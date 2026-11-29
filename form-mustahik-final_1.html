@@ -8736,8 +8736,8 @@ async function dmMuatRiwayat(d) {
     ${usulanAktif.length ? `<div class="sub">⏳ Sedang diusulkan</div>${tbl(['Usulan', 'Program', 'Tahap', 'Nilai'], usulanAktif.map(u => `<tr><td class="mono">${dmE(u.id)}</td><td>${dmE(u.program)}<div class="dm-sub">${dmE(u.judul)}</div></td><td>${dmE(u.status_usulan)}</td><td class="n">${dmRp(u.nilai)}</td></tr>`))}` : ''}
     <div class="sub">📜 Riwayat penyaluran</div>
     ${r.penyaluran.length ? tbl(['Tanggal', 'Program / bidang', 'Bentuk', 'No. bukti', 'Nilai'], r.penyaluran.map(p => `<tr><td style="white-space:nowrap">${dmE(dmTgl(p.tanggal))}</td>
-      <td><b>${dmE(p.program || '—')}</b><div class="dm-sub">${dmE(p.bidang || '')}${p.lembaga ? ' · ' + dmE(p.lembaga) + (p.jenjang ? ' (' + dmE(p.jenjang) + ')' : '') : ''}${p.keterangan ? ' · ' + dmE(String(p.keterangan).slice(0, 90)) : ''}</div></td>
-      <td>${dmE(p.bentuk || '—')}</td><td class="mono" style="font-size:11px">${dmE(p.no_bukti || '—')}</td><td class="n">${dmRp(p.nilai)}</td></tr>`)) : '<div class="kosong">Belum pernah menerima penyaluran yang tercatat.</div>'}
+      <td><b>${dmE(p.program || '—')}</b><div class="dm-sub">${dmE(p.bidang || '')}${p.lembaga ? ' · ' + dmE(p.lembaga) + (p.jenjang ? ' (' + dmE(p.jenjang) + ')' : '') : ''}${p.keterangan ? ' · ' + dmE(String(p.keterangan).slice(0, 90)) : ''}</div>${p.sumber_dana ? `<div class="dm-sub">💰 ${dmE(p.sumber_dana)}${p.dicatat_oleh ? ' · dicatat ' + dmE(p.dicatat_oleh) : ''}</div>` : ''}</td>
+      <td>${dmE(p.bentuk || '—')}</td><td class="mono" style="font-size:11px">${dmE(p.no_bukti || '—')}${/^WEB-/.test(p.kunci || '') && typeof pyData !== 'undefined' && pyData && pyData.boleh_batal ? `<div><button class="btn btn-outline btn-sm" type="button" style="margin-top:3px;color:#b91c1c" onclick="pyBatal('${dmE(p.kunci)}','${dmE(d.mustahikId)}')">Batalkan</button></div>` : ''}</td><td class="n">${dmRp(p.nilai)}</td></tr>`)) : '<div class="kosong">Belum pernah menerima penyaluran yang tercatat.</div>'}
     ${r.barang.length ? `<div class="sub">📦 Barang / aset bantuan</div>${tbl(['Jenis', 'Kelompok', 'Sejak', 'Status'], r.barang.map(b => `<tr><td>${dmE(b.jenis)}</td><td>${dmE(b.kelompok || '—')}</td><td>${dmE(dmTgl(b.sejak))}</td><td>${dmE(b.status)}</td></tr>`))}` : ''}
     ${r.monitoring.length ? `<div class="sub">🔎 Monitoring pascabantuan</div>${tbl(['Tahap', 'Jenis bantuan', 'Jatuh tempo', 'Status'], r.monitoring.map(m => `<tr><td>${dmE(m.tahap)}</td><td>${dmE(m.jenis)}</td><td>${dmE(dmTgl(m.jatuh_tempo))}</td><td>${dmE(m.status)}${m.kesimpulan ? '<div class="dm-sub">' + dmE(m.kesimpulan) + '</div>' : ''}</td></tr>`))}` : ''}
     ${r.usulan.filter(u => u.status_item !== 'aktif' || /Selesai|Dibatalkan/.test(u.status_usulan)).length ? `<div class="sub">🗂 Riwayat usulan</div>${tbl(['Usulan', 'Program', 'Hasil', 'Nilai'], r.usulan.filter(u => !usulanAktif.includes(u)).map(u => `<tr><td class="mono">${dmE(u.id)}</td><td>${dmE(u.program)}</td><td>${u.status_item === 'dibayar' ? '✅ Dibayar ' + dmE(dmTgl(u.tgl_bayar)) : u.status_item === 'dicoret' ? '✖ Dicoret' + (u.alasan_coret ? ': ' + dmE(u.alasan_coret) : '') : dmE(u.status_usulan)}</td><td class="n">${dmRp(u.nilai)}</td></tr>`))}` : ''}
@@ -8844,7 +8844,7 @@ function klDetail(kunci) {
       ${k.mustahik.map(m => `<tr><td><b>${klE(m.nama)}</b><div class="kl-k">${klE(m.mustahikId)}${m.program_awal ? ' · program awal: ' + klE(m.program_awal) : ''}</div></td><td>${klE(m.hubungan || '—')}</td><td>${klUmur(m.tanggalLahir)}</td>
         <td><span class="kl-chip m">Mustahik${m.aktif ? '' : ' (nonaktif)'}</span>${m.desil ? '<div class="kl-k">Desil ' + klE(m.desil) + (m.desilBaznas ? ' · BZ ' + klE(m.desilBaznas) : '') + '</div>' : ''}${m.desilDtsen ? '<div class="kl-k">DTSEN ' + klE(m.desilDtsen) + '</div>' : ''}</td>
         <td>${bantuan(m)}${jalan(m)}</td>
-        <td style="white-space:nowrap">${m.aktif ? `<button class="btn btn-primary btn-sm" type="button" onclick="klUsulkan('${klE(m.mustahikId)}')">+ Usulkan bantuan</button>` : ''}</td></tr>`).join('')}
+        <td style="white-space:nowrap">${m.aktif ? `<button class="btn btn-primary btn-sm" type="button" onclick="klUsulkan('${klE(m.mustahikId)}')">+ Usulkan bantuan</button>` : ''}${typeof pyTombol === 'function' ? '<br>' + pyTombol(m.mustahikId) : ''}</td></tr>`).join('')}
       ${k.lain.map(a => `<tr><td>${klE(a.nama)}<div class="kl-k">${a.nik ? 'NIK tercatat' : 'NIK belum ada'}</div></td><td>${klE(a.hubungan || '—')}</td><td>${klUmur(a.tanggalLahir)}</td><td><span class="kl-chip">Bukan mustahik</span></td>
         <td><span class="kl-k">${klE([a.pendidikan, a.pekerjaan, a.kesehatan].filter(Boolean).join(' · ') || '—')}</span></td><td></td></tr>`).join('')}
       </tbody></table></div>
@@ -8860,6 +8860,162 @@ async function klUsulkan(mid) {
   for (let i = 0; i < 40 && !(typeof usData !== 'undefined' && usData); i++) await new Promise(r => setTimeout(r, 250));
   if (typeof usEditor === 'function' && usData) usEditor('');
 }
+
+// ═══ v95 Fase 1 T2+T3: ringkasan bantuan di Daftar Mustahik + catat penyaluran di web (kunci WEB-) ═══
+(function () {
+  const st = document.createElement('style');
+  st.textContent = `.py-ring{margin-top:4px;font-size:11.5px;line-height:1.35}.py-ring b{color:var(--teal-dark,#0b6b58)}.py-ring.nol{color:#a16207}
+.py-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-4px 0 12px;font-size:12.5px}.py-bar select{padding:5px 8px;border:1px solid var(--g200);border-radius:8px;font:inherit}
+.py-bar label.py-sk{margin-left:auto;display:flex;gap:6px;align-items:center;color:var(--g500)}
+.py-ov{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:30px 12px}
+.py-box{background:#fff;border-radius:14px;max-width:560px;width:100%;padding:18px 20px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.py-box h3{margin:0 0 4px;font-size:17px}.py-g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.py-g .pn{grid-column:1/-1}
+.py-g label{display:block;font-size:12px;color:var(--g500);margin-bottom:3px}.py-g input,.py-g select,.py-g textarea{width:100%;padding:7px 9px;border:1px solid var(--g200);border-radius:8px;font:inherit;box-sizing:border-box}
+.py-er{color:#b91c1c;font-size:12.5px;margin-top:8px;white-space:pre-line}.py-ak{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+@media(max-width:560px){.py-g{grid-template-columns:1fr}}`;
+  document.head.appendChild(st);
+})();
+let pyData = null, pySaring = '';
+const pyE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pyRp = n => 'Rp' + (Number(n) || 0).toLocaleString('id-ID');
+const pyRpS = n => { n = Number(n) || 0; return n >= 1e6 ? 'Rp' + (n / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt' : n >= 1e3 ? 'Rp' + Math.round(n / 1e3) + ' rb' : pyRp(n); };
+const pyTgl = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? `${m[3]}/${m[2]}/${m[1]}` : (s || ''); };
+async function pyMuat() {
+  let r; try { r = await dbApi('bantuan_ringkas', {}); } catch (e) { r = null; }
+  if (!r || !r.ok) return;
+  pyData = r; pyBar(); if (typeof renderTable === 'function') renderTable();
+}
+function pyRingHtml(d) {
+  if (!pyData || !d.mustahikId) return '';
+  const m = pyData.data[d.mustahikId];
+  if (!m || !m.kali) return '<div class="py-ring nol">belum pernah dibantu</div>';
+  return `<div class="py-ring" title="${pyE(m.program.map(p => p.program + ' ' + p.tahun + ' · ' + p.kali + '× · ' + pyRp(p.nilai)).join('\n'))}">🎁 <b>${m.kali}×</b> · ${pyRpS(m.total)}${m.tahun_ini ? ` · tahun ini ${pyRpS(m.tahun_ini)}` : ''}<br><span class="dm-sub">terakhir ${pyE(pyTgl(m.terakhir))}${m.terakhir_program ? ' · ' + pyE(m.terakhir_program) : ''}</span></div>`;
+}
+function pyBar() {
+  const ring = document.getElementById('dm-ring'); if (!ring || !pyData) return;
+  let bar = document.getElementById('py-bar');
+  if (!bar) { bar = document.createElement('div'); bar.id = 'py-bar'; bar.className = 'py-bar'; ring.after(bar); }
+  bar.innerHTML = `<span>🎁 Bantuan:</span><select id="py-saring" onchange="pySaring=this.value;applyFilter()">
+    <option value="">Semua mustahik</option><option value="belum">Belum pernah dibantu</option><option value="sudah">Sudah pernah dibantu</option><option value="tahun">Dibantu tahun ini</option>
+    ${pyData.program.length ? '<optgroup label="Pernah menerima program">' + pyData.program.map(p => `<option value="p:${pyE(p)}">${pyE(p)}</option>`).join('') + '</optgroup>' : ''}</select>
+    ${pyData.boleh_batal ? `<label class="py-sk" title="Bila dicentang, kiriman penyaluran dari Excel BBK ditolak server — semua penyaluran wajib dicatat di web."><input type="checkbox" id="py-websaja" ${pyData.web_saja ? 'checked' : ''} onchange="pyModeWeb(this)"> Penyaluran hanya dari web</label>`
+      : pyData.web_saja ? '<span class="py-sk dm-sub" style="margin-left:auto">Penyaluran hanya dicatat di web</span>' : ''}`;
+  const s = document.getElementById('py-saring'); if (s) s.value = pySaring;
+}
+async function pyModeWeb(el) {
+  const on = el.checked;
+  if (!confirm(on ? 'Matikan kiriman penyaluran dari Excel? Setelah ini semua penyaluran wajib dicatat di web.' : 'Izinkan lagi kiriman penyaluran dari Excel?')) { el.checked = !on; return; }
+  let r; try { r = await dbApi('penyaluran_mode', { web_saja: on }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  if (!r || !r.ok) { el.checked = !on; toast((r && r.pesan) || 'Gagal menyimpan.', true); return; }
+  pyData.web_saja = on; toast(on ? 'Kiriman penyaluran dari Excel dimatikan.' : 'Kiriman dari Excel diizinkan lagi.');
+}
+// filter bantuan ikut applyFilter
+(function () {
+  const asli = applyFilter;
+  applyFilter = function () {
+    asli.apply(this, arguments);
+    if (pySaring && pyData) {
+      const th = String(new Date().getFullYear());
+      filteredData = filteredData.filter(d => {
+        const m = pyData.data[d.mustahikId], n = m ? m.kali : 0;
+        if (pySaring === 'belum') return !n; if (pySaring === 'sudah') return n > 0; if (pySaring === 'tahun') return !!(m && m.tahun_ini);
+        if (pySaring.startsWith('p:')) return !!(m && m.program.some(p => p.program === pySaring.slice(2)));
+        return true;
+      });
+      currentPage = 1; renderTable();
+    }
+  };
+  const rs = resetFilter; resetFilter = function () { pySaring = ''; return rs.apply(this, arguments); };
+})();
+// ringkasan masuk sel "Asnaf & Bantuan"
+(function () {
+  const asli = renderTable;
+  renderTable = function () {
+    const r = asli.apply(this, arguments);
+    if (pyData) (filteredData || []).forEach(d => { const tr = document.getElementById('tr-' + d.id); if (tr && tr.cells[4] && !tr.cells[4].querySelector('.py-ring')) tr.cells[4].insertAdjacentHTML('beforeend', pyRingHtml(d)); });
+    return r;
+  };
+})();
+// menu ⋯
+(function () {
+  const asli = dmMenu;
+  dmMenu = function (ev, id) {
+    asli.apply(this, arguments);
+    const d = dataList.find(x => x.id == id), pop = document.getElementById('dm-pop');
+    if (d && pop && pyData && pyData.boleh_catat && d.mustahikId) pop.insertAdjacentHTML('afterbegin', `<button type="button" onclick="dmTutupPop();pyBuka('${pyE(d.mustahikId)}')">💸 Catat penyaluran</button>`);
+  };
+})();
+function pyTombol(mid) {
+  return pyData && pyData.boleh_catat && mid ? `<button class="btn btn-outline btn-sm" type="button" style="margin-top:4px" onclick="pyBuka('${pyE(mid)}')">💸 Catat penyaluran</button>` : '';
+}
+function pyBuka(mid) {
+  const d = (dataList || []).find(x => x.mustahikId === mid) || {};
+  const P = pyData, hari = new Date().toISOString().slice(0, 10);
+  const prog = Array.from(new Set([].concat(P.program, typeof PROG_BAKU !== 'undefined' ? PROG_BAKU : [])));
+  const opsi = (arr, v) => arr.map(x => `<option${x === v ? ' selected' : ''}>${pyE(x)}</option>`).join('');
+  const ov = document.createElement('div'); ov.className = 'py-ov'; ov.id = 'py-ov';
+  ov.innerHTML = `<div class="py-box" role="dialog" aria-modal="true" aria-labelledby="py-jd">
+    <h3 id="py-jd">💸 Catat penyaluran</h3><div class="dm-sub">${pyE(d.nama || '')} · ${pyE(mid)}${d.asnaf ? ' · ' + pyE(d.asnaf) : ''}</div>
+    <div class="py-g">
+      <div><label for="py-tgl">Tanggal penyaluran *</label><input id="py-tgl" type="date" max="${hari}" min="2020-01-01" value="${hari}"></div>
+      <div><label for="py-bentuk">Bentuk *</label><select id="py-bentuk"><option value="">— pilih —</option>${opsi(P.bentuk)}</select></div>
+      <div class="pn"><label for="py-prog">Program *</label><input id="py-prog" list="py-prog-l" maxlength="150" placeholder="ketik atau pilih"><datalist id="py-prog-l">${prog.map(p => `<option value="${pyE(p)}">`).join('')}</datalist></div>
+      <div><label for="py-nilai">Nilai (Rp) *</label><input id="py-nilai" inputmode="numeric" placeholder="0" oninput="this.value=(Number(this.value.replace(/\\D/g,''))||'').toLocaleString('id-ID')"></div>
+      <div><label for="py-sumber">Sumber dana *</label><select id="py-sumber"><option value="">— pilih —</option>${opsi(P.sumber)}</select></div>
+      <div><label for="py-asnaf">Asnaf (wajib bila dana zakat)</label><select id="py-asnaf"><option value="">—</option>${opsi(P.asnaf, d.asnaf)}</select></div>
+      <div><label for="py-bukti">No. bukti (BKK/kuitansi) *</label><input id="py-bukti" maxlength="60"></div>
+      <div><label for="py-sem">Semester/termin (bila ada)</label><input id="py-sem" maxlength="40"></div>
+      <div><label for="py-lem">Lembaga pendidikan (bila ada)</label><input id="py-lem" maxlength="120"></div>
+      <div class="pn"><label for="py-ket">Keterangan</label><textarea id="py-ket" rows="2" maxlength="300"></textarea></div>
+    </div><div class="py-er" id="py-er" role="alert"></div>
+    <div class="py-ak"><button class="btn btn-outline" type="button" onclick="pyTutup()">Batal</button><button class="btn btn-primary" type="button" id="py-simpan" onclick="pySimpan('${pyE(mid)}')">Simpan</button></div></div>`;
+  ov.addEventListener('click', e => { if (e.target === ov) pyTutup(); });
+  document.body.appendChild(ov); document.getElementById('py-tgl').focus();
+}
+function pyTutup() { const o = document.getElementById('py-ov'); if (o) o.remove(); }
+async function pySimpan(mid, tetap) {
+  const v = id => (document.getElementById(id) || {}).value || '', er = document.getElementById('py-er'), b = document.getElementById('py-simpan');
+  const isi = { mustahikId: mid, tanggal: v('py-tgl'), bentuk: v('py-bentuk'), program: v('py-prog').trim(), nilai: Number(v('py-nilai').replace(/\D/g, '')) || 0, sumber_dana: v('py-sumber'),
+    asnaf: v('py-asnaf'), no_bukti: v('py-bukti').trim(), semester: v('py-sem').trim(), lembaga_pendidikan: v('py-lem').trim(), keterangan: v('py-ket').trim() };
+  const salah = [];
+  if (!isi.tanggal) salah.push('Isi tanggal.'); if (!isi.bentuk) salah.push('Pilih bentuk.'); if (!isi.program) salah.push('Isi program.');
+  if (!(isi.nilai > 0)) salah.push('Nilai harus lebih dari 0.'); if (!isi.sumber_dana) salah.push('Pilih sumber dana.');
+  if (/^zakat/i.test(isi.sumber_dana) && !isi.asnaf) salah.push('Dana zakat wajib memilih asnaf.'); if (isi.no_bukti.length < 3) salah.push('Isi nomor bukti.');
+  if (salah.length) { er.textContent = salah.join('\n'); return; }
+  if (tetap) isi.tetap_simpan = true;
+  er.textContent = ''; b.disabled = true; b.textContent = 'Menyimpan…';
+  let r; try { r = await dbApi('penyaluran_catat', isi); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  b.disabled = false; b.textContent = 'Simpan';
+  if (r && r.kode === 'GANDA') { if (confirm((r.pesan || 'Catatan serupa sudah ada.') + '\n\nTetap simpan?')) return pySimpan(mid, true); return; }
+  if (!r || !r.ok) { er.textContent = (r && r.pesan) || 'Gagal menyimpan.'; return; }
+  pyTutup(); toast('Penyaluran tercatat: ' + r.kunci);
+  await pyMuat();
+  if (typeof klMuat === 'function' && document.getElementById('kl-view')) klMuat();
+  if (document.getElementById('dm-rw-isi')) { const d = (dataList || []).find(x => x.mustahikId === mid); if (d) dmMuatRiwayat(d); }
+}
+async function pyBatal(kunci, mid) {
+  const alasan = prompt('Alasan membatalkan ' + kunci + ' (min. 5 huruf):'); if (alasan == null) return;
+  if (alasan.trim().length < 5) { toast('Alasan minimal 5 huruf.', true); return; }
+  let r; try { r = await dbApi('penyaluran_batal', { kunci: kunci, alasan: alasan.trim() }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  if (!r || !r.ok) { toast((r && r.pesan) || 'Gagal membatalkan.', true); return; }
+  toast(r.pesan || 'Dibatalkan.'); await pyMuat();
+  const d = (dataList || []).find(x => x.mustahikId === mid); if (d && document.getElementById('dm-rw-isi')) dmMuatRiwayat(d);
+}
+// riwayat 👁: tombol catat di judul
+(function () {
+  const asli = dmMuatRiwayat;
+  dmMuatRiwayat = async function (d) {
+    const res = await asli.apply(this, arguments);
+    const h = document.querySelector('#dm-rw h4'); if (h && !h.querySelector('.py-cat') && d.mustahikId) h.insertAdjacentHTML('beforeend', `<span class="py-cat">${pyTombol(d.mustahikId)}</span>`);
+    return res;
+  };
+})();
+// muat ulang ringkasan setiap daftar mustahik dimuat dari server
+(function () {
+  if (typeof dbMuatDaftar !== 'function') return;
+  const asli = dbMuatDaftar;
+  dbMuatDaftar = async function () { const r = await asli.apply(this, arguments); if (typeof getToken === 'function' && getToken()) pyMuat(); return r; };
+})();
 
 document.querySelectorAll('input[name=dok-jenis]').forEach(r=>r.addEventListener('change',ndOpsiToggle));
 
@@ -10629,7 +10785,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='94 · 29 Nov 2026';
+const APP_VERSI='95 · 30 Nov 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
