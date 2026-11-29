@@ -7272,13 +7272,14 @@ function atFormKatalog() {
   <div class="rk-h" style="font-size:12.5px;margin-top:10px">Asnaf yang boleh <span class="rk-k">(tidak dicentang semua = tidak dibatasi)</span></div>
   ${cek('at-as', r.asnaf, k.asnaf_boleh)}
   <div class="rk-h" style="font-size:12.5px;margin-top:10px">Kelayakan program <span class="rk-k">(v93 — kosong = tidak diatur; di luar kriteria → peringatan saat usulan, bukan blokir)</span></div>
-  <div class="at-f"><label>Program Prioritas BAZNAS 2026–2031<select id="at-pp"><option value="">—</option>${opsi(AT_PRIORITAS, k.program_prioritas || '')}</select></label>
+  <div class="at-f"><label>Program Prioritas BAZNAS 2026–2031<select id="at-pp" onchange="atIsiTemplat(this.value)"><option value="">—</option>${opsi(AT_PRIORITAS, k.program_prioritas || '')}</select></label>
     <label>Sasaran<select id="at-sas"><option value="">—</option>${opsi(['Perorangan', 'Keluarga', 'Lembaga'], k.sasaran || '')}</select></label>
-    <label>Dasar desil<select id="at-dd">${opsi(['Desil pengeluaran', 'Desil BAZNAS'], k.desil_dasar || 'Desil pengeluaran')}</select></label>
+    <label>Dasar desil<select id="at-dd">${opsi(['Desil pengeluaran', 'Desil BAZNAS', 'Desil DTSEN'], k.desil_dasar || 'Desil pengeluaran')}</select></label>
     <label>Desil minimal<input id="at-dmin" type="number" min="1" max="10" value="${k.desil_min || ''}"></label>
     <label>Desil maksimal<input id="at-dmaks" type="number" min="1" max="10" value="${k.desil_maks || ''}"></label>
     <label>Usia minimal (th)<input id="at-umin" type="number" min="1" max="120" value="${k.usia_min || ''}"></label>
     <label>Usia maksimal (th)<input id="at-umaks" type="number" min="1" max="120" value="${k.usia_maks || ''}"></label></div>
+  <div id="at-templat-ket" class="hint" style="margin:4px 0 0"></div>
   <div class="at-f" style="margin-top:10px"><label>Berkas wajib (satu per baris)<textarea id="at-bw" rows="6">${atE(k.berkas_wajib.join('\n'))}</textarea></label>
     <label>Berkas pendukung (satu per baris)<textarea id="at-bp" rows="6">${atE(k.berkas_pendukung.join('\n'))}</textarea></label></div>
   <div style="display:flex;gap:8px"><button class="btn btn-primary btn-sm" type="button" onclick="atSimpanItem()">Simpan</button>
@@ -7455,6 +7456,21 @@ async function agSimpanTabel() {
     const b = s.split('|'); return { batas: Number(String(b[0] || '').replace(/[^\d]/g, '')) || 0, tarif: Number(String(b[1] || '').replace(',', '.').replace(/[^\d.]/g, '')) };
   });
   if (await atKirim('gaji_tarif_simpan', { tabel: agTabEdit.tabel, berlaku_mulai: document.getElementById('ag-tm').value, dasar: document.getElementById('ag-td').value, lapis })) { agTabEdit = null; agMuat(); }
+}
+
+// v94: pilih Program Prioritas → isian terisi dari templat kompilasi (tetap bisa diubah sebelum simpan)
+function atIsiTemplat(p) {
+  const t = (atData.prioritas_templat || {})[p], ket = document.getElementById('at-templat-ket'); if (!t) { if (ket) ket.textContent = ''; return; }
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+  set('at-sas', t.sasaran);
+  if (t.desil_min || t.desil_maks) set('at-dd', 'Desil DTSEN');
+  set('at-dmin', t.desil_min); set('at-dmaks', t.desil_maks); set('at-umin', t.usia_min); set('at-umaks', t.usia_maks);
+  if (t.asnaf && t.asnaf.length && !document.querySelector('input[name="at-as"]:checked')) document.querySelectorAll('input[name="at-as"]').forEach(c => { c.checked = t.asnaf.includes(c.value); });
+  if (t.sumber && t.sumber.length && !document.querySelector('input[name="at-sd"]:checked')) document.querySelectorAll('input[name="at-sd"]').forEach(c => { c.checked = t.sumber.includes(c.value); });
+  const tambah = (id, daftar) => { const el = document.getElementById(id); if (!el) return; const ada = el.value.split('\n').map(x => x.trim()).filter(Boolean); daftar.forEach(b => { if (!ada.some(a => a.toLowerCase() === b.toLowerCase())) ada.push(b); }); el.value = ada.join('\n'); };
+  if (!document.getElementById('at-bw').value.trim()) tambah('at-bw', atData.berkas_umum_prioritas || []);
+  tambah('at-bp', t.berkas || []);
+  if (ket) ket.innerHTML = '📋 Terisi dari templat: pilar BAZNAS <b>' + atE(t.pilar_baznas) + '</b>' + (t.catatan ? ' · ' + atE(t.catatan) : '') + '. Dasar: ' + atE(atData.dasar_templat || '') + '. Periksa lalu Simpan.';
 }
 
 // ════════════════════════════════════════════
@@ -8284,7 +8300,8 @@ function dsGambar() {
         <label>Z-Chicken prioritas: s.d. Desil ${kecil('ds-zc1', a.aturan.zchicken.prioritas_maks, 1, 10)}</label>
         <label>Z-Chicken layak (produktif): s.d. Desil ${kecil('ds-zc2', a.aturan.zchicken.layak_maks, 1, 10)}</label>
         <label>Prioritas konsumtif: s.d. Desil ${kecil('ds-ko', a.aturan.konsumtif.desil_maks, 1, 10)}</label></div>
-      <div class="hint" style="margin:4px 0 0">Kelayakan program lain (13 Program Prioritas BAZNAS: rentang desil, usia, sasaran) diatur per program di tab <b>Katalog Bantuan</b>.</div></div>
+      <div class="hint" style="margin:4px 0 0">Kelayakan program lain (13 Program Prioritas BAZNAS: rentang desil, usia, sasaran) diatur per program di tab <b>Katalog Bantuan</b> — ringkasannya di bawah.</div>
+      ${dsTabelPrioritas()}</div>
     ${ro ? '' : `<div class="at-kotak"><div class="rk-h">Simpan sebagai versi baru</div>
       <div class="at-f"><label>Berlaku mulai *<input id="ds-mulai" type="date" value="${hari}"></label>
         <label style="grid-column:span 2">Dasar perubahan *<input id="ds-dasar" maxlength="200" placeholder="mis. BPS Kota Lubuklinggau Maret 2027 / SK BAZNAS RI No. …"></label></div>
@@ -8330,6 +8347,37 @@ async function dsBatal(versi) {
   let r; try { r = await dbApi('desil_batal', { versi }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
   toast(r.pesan || (r.ok ? 'Dibatalkan.' : 'Gagal.'), !r.ok); if (r.ok) dsMuat();
 }
+
+// v94: tabel 13 Program Prioritas BAZNAS — program lokal terhubung & status kriteria
+function dsTabelPrioritas() {
+  const P = (dsData && dsData.prioritas) || [], ro = !dsData.boleh_ubah;
+  if (!P.length) return '';
+  const krit = k => k.sasaran === 'Lembaga' && !k.desil_min && !k.desil_maks ? 'Lembaga' : (k.desil_min || k.desil_maks ? (k.desil_dasar === 'Desil DTSEN' ? 'DTSEN ' : k.desil_dasar === 'Desil BAZNAS' ? 'BZ ' : 'Desil ') + (k.desil_min || 1) + '–' + (k.desil_maks || 10) : '') + (k.usia_min || k.usia_maks ? ' · usia ' + (k.usia_min || 0) + '–' + (k.usia_maks || '…') : '');
+  return `<div class="rk-h" style="margin-top:12px">13 Program Prioritas BAZNAS 2026–2031</div><div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>Program prioritas</th><th>Pilar BAZNAS</th><th>Program lokal (Katalog)</th><th>Kriteria</th><th></th></tr></thead><tbody>
+    ${P.map(p => !p.lokal.length ? `<tr><td><b>${dsE(p.program)}</b></td><td>${dsE(p.pilar_baznas)}</td><td colspan="2"><span style="color:#b45309">⚠️ belum terhubung ke program lokal</span></td>
+        <td>${ro ? '' : `<button class="btn btn-outline btn-sm" type="button" onclick="dsHubungkan('${dsE(p.program)}')">+ Hubungkan</button>`}</td></tr>`
+      : p.lokal.map((k, i) => `<tr>${i ? '<td></td><td></td>' : `<td rowspan="1"><b>${dsE(p.program)}</b></td><td>${dsE(p.pilar_baznas)}</td>`}<td>${dsE(k.nama)} <span class="rk-k">${dsE(k.kode)}${k.aktif ? '' : ' · nonaktif'}</span></td>
+        <td>${k.diatur ? '✅ ' + dsE(krit(k)) : '<span style="color:#b45309">⚠️ belum diatur</span>'}</td><td>${ro ? '' : `<button class="btn btn-outline btn-sm" type="button" onclick="dsAtur('${dsE(k.kode)}')">Atur</button>`}</td></tr>`).join('')).join('')}
+    </tbody></table></div><div class="hint" style="margin:4px 0 0">Kriteria awal dari kompilasi internal (acuan sementara sampai juknis BAZNAS RI). "+ Hubungkan" membuat program baru di Katalog dengan isian dari templat.</div>`;
+}
+function dsAtur(kode) { atTab = 'katalog'; atBukaItem(kode); window.scrollTo(0, 0); }
+function dsHubungkan(p) {
+  atTab = 'katalog'; atBukaItem('');
+  const sel = document.getElementById('at-pp'); if (sel) { sel.value = p; atIsiTemplat(p); }
+  const nm = document.getElementById('at-nama'); if (nm && !nm.value) nm.value = p;
+  window.scrollTo(0, 0);
+}
+// v94: isian Desil DTSEN di form mustahik (hasil cek Dinsos/SIKS-NG)
+(function () {
+  const ph = document.getElementById('f-penghasilan'), fld = ph && ph.closest('.field');
+  if (fld && !document.getElementById('f-desilDtsen')) {
+    const d = document.createElement('div'); d.className = 'field';
+    d.innerHTML = '<label>Desil DTSEN <span class="hint">— hasil cek Dinsos/SIKS-NG; kosongkan bila belum dicek</span></label><select id="f-desilDtsen"><option value="">— belum dicek —</option>' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => '<option value="' + i + '">Desil ' + i + '</option>').join('') + '</select>';
+    fld.after(d);
+  }
+  if (typeof readForm === 'function') { const a = readForm; window.readForm = readForm = function () { const o = a.apply(this, arguments); const el = document.getElementById('f-desilDtsen'); if (o && el) o.desilDtsen = el.value; return o; }; }
+  if (typeof fillForm === 'function') { const f = fillForm; window.fillForm = fillForm = function (d) { const r = f.apply(this, arguments); const el = document.getElementById('f-desilDtsen'); if (el) el.value = (d && d.desilDtsen) || ''; return r; }; }
+})();
 
 // ════════════════════════════════════════════
 // v39 — TATA LETAK: menu samping kiri per bidang (Pengumpulan · Pendistribusian & Pendayagunaan · Keuangan, Pelaporan & Akuntansi ·
@@ -8794,7 +8842,7 @@ function klDetail(kunci) {
       ${k.masalah.length ? '<div class="pgw-w" style="margin:6px 0">⚠️ Perlu dicek:<br>• ' + k.masalah.map(klE).join('<br>• ') + '</div>' : ''}
       <div class="rk-wrap"><table class="rk-tbl kl-tbl"><thead><tr><th>Anggota</th><th>Hubungan</th><th>Umur</th><th>Status</th><th>Bantuan diterima (program · tahun · kali · nilai)</th><th></th></tr></thead><tbody>
       ${k.mustahik.map(m => `<tr><td><b>${klE(m.nama)}</b><div class="kl-k">${klE(m.mustahikId)}${m.program_awal ? ' · program awal: ' + klE(m.program_awal) : ''}</div></td><td>${klE(m.hubungan || '—')}</td><td>${klUmur(m.tanggalLahir)}</td>
-        <td><span class="kl-chip m">Mustahik${m.aktif ? '' : ' (nonaktif)'}</span>${m.desil ? '<div class="kl-k">Desil ' + klE(m.desil) + (m.desilBaznas ? ' · BZ ' + klE(m.desilBaznas) : '') + '</div>' : ''}</td>
+        <td><span class="kl-chip m">Mustahik${m.aktif ? '' : ' (nonaktif)'}</span>${m.desil ? '<div class="kl-k">Desil ' + klE(m.desil) + (m.desilBaznas ? ' · BZ ' + klE(m.desilBaznas) : '') + '</div>' : ''}${m.desilDtsen ? '<div class="kl-k">DTSEN ' + klE(m.desilDtsen) + '</div>' : ''}</td>
         <td>${bantuan(m)}${jalan(m)}</td>
         <td style="white-space:nowrap">${m.aktif ? `<button class="btn btn-primary btn-sm" type="button" onclick="klUsulkan('${klE(m.mustahikId)}')">+ Usulkan bantuan</button>` : ''}</td></tr>`).join('')}
       ${k.lain.map(a => `<tr><td>${klE(a.nama)}<div class="kl-k">${a.nik ? 'NIK tercatat' : 'NIK belum ada'}</div></td><td>${klE(a.hubungan || '—')}</td><td>${klUmur(a.tanggalLahir)}</td><td><span class="kl-chip">Bukan mustahik</span></td>
@@ -10581,7 +10629,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='93 · 29 Nov 2026';
+const APP_VERSI='94 · 29 Nov 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
