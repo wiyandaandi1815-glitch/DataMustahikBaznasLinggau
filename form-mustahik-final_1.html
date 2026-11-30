@@ -4840,7 +4840,8 @@ const UPZF=(function(){
    * @param d     data awal (kunci pendaftaran)
    * @param opsi  {jenis:'UPZ'|'Perorangan', mode:'daftar'|'admin', status:[], amilDefault:5}
    */
-  function html(d,opsi){
+  let dTerakhir={},wl=null;   // v99: alamat berjenjang (komponen Wil, bila ada)
+  function html(d,opsi){dTerakhir=d||{};wl=null;
     d=Object.assign({},d||{});if(d.rek_bank==='BSI')d.rek_bank='Bank Syariah Indonesia (BSI)';   // v26: data lama "BSI" = pilihan baku
     const upz=opsi.jenis!=='Perorangan',daftar=opsi.mode==='daftar',bankAda=!d.rek_bank||BANK.includes(d.rek_bank);
     let h='<div class="uf-grid">';
@@ -4872,6 +4873,7 @@ const UPZF=(function(){
   }
   /** Pasang perilaku isian (angka saja, dll.) setelah html() dimasukkan ke halaman. */
   function pasang(){
+    if(window.Wil&&$('kelurahan')&&!$('kelurahan').dataset.wl){wl=Wil.pasang({prov:'uf-provinsi',kota:'uf-kota',kec:'uf-kecamatan',kel:'uf-kelurahan',jalan:'uf-alamat',kode:'uf-kodeWilayah',rt:'uf-rt',rw:'uf-rw'});if(wl)wl.isi(dTerakhir);}
     [['nik_pic',16],['kode_pos',5],['rek_nomor',30]].forEach(([k,n])=>{const el=$(k);if(el)el.addEventListener('input',()=>{el.value=el.value.replace(/\D/g,'').slice(0,n);});});
   }
   function bankUbah(){const l=$('rek_bank_pil').value==='Lainnya';$('rek_bank_lain').style.display=l?'':'none';if(l)$('rek_bank_lain').focus();}
@@ -4881,6 +4883,7 @@ const UPZF=(function(){
     const o={};
     ['kategori','nama','ketua','sekretaris','bendahara','nama_pic','jabatan_pic','nik_pic','tgl_lahir_pic','telepon','email','alamat','kelurahan','kecamatan','kota','provinsi','kode_pos','rek_nomor','rek_pemilik',
       'status','sk_nomor','sk_tanggal','sk_berlaku_sampai','amil_zakat_baznas','amil_zakat_upz','amil_infak_baznas','amil_infak_upz','catatan'].forEach(k=>{const x=v(k);if(x!==undefined)o[k]=x;});
+    if(wl)Object.assign(o,wl.nilai());   // v99
     const pil=v('rek_bank_pil');o.rek_bank=pil==='Lainnya'?v('rek_bank_lain'):pil||'';
     if($('ag-baris'))o.anggota=[...$('ag-baris').children].map(r=>({nama:r.querySelector('.uf-ag-nama').value.trim(),jabatan:r.querySelector('.uf-ag-jab').value.trim(),hp:r.querySelector('.uf-ag-hp').value.trim()})).filter(g=>g.nama);
     if(o.rek_nomor!==undefined)o.rek_nomor=o.rek_nomor.replace(/\D/g,'');
@@ -4896,6 +4899,7 @@ const UPZF=(function(){
     if(!/^(\+?62|0)8\d{7,12}$/.test((o.telepon||'').replace(/[\s-]/g,'')))k.push('nomor HP/WA');
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(o.email||''))k.push('email');
     if(!o.alamat||!o.kelurahan||!o.kecamatan)k.push('alamat, kelurahan, kecamatan');
+    else if(wl&&!wl.valid())k.push('kecamatan & kelurahan dipilih dari daftar wilayah');   // v99
     if(o.kode_pos&&!/^\d{5}$/.test(o.kode_pos))k.push('kode pos 5 digit');
     if((o.rek_nomor||o.rek_bank||o.rek_pemilik)&&!(o.rek_nomor&&o.rek_bank&&o.rek_pemilik))k.push('lengkapi bank, nomor, dan pemilik rekening');
     (o.anggota||[]).forEach(g=>{if(g.hp&&!/^(\+?62|0)8\d{7,12}$/.test(g.hp.replace(/[\s-]/g,'')))k.push('No. HP anggota '+g.nama);});
@@ -8647,6 +8651,29 @@ let wlForm = null;
     return a.apply(this, arguments);
   });
 })();
+// v99 — form Muzaki/Donatur (admin): alamat berjenjang + RT/RW; kolom baru Muzaki: kodeWilayah, rt, rw
+let wlMz = null;
+// dipasang setelah halaman selesai dimuat: blok muzaki (MZ_ISIAN, mzForm) didefinisikan lebih belakang di halaman
+(function () { const jalan = () => { try { wlMzPasang(); } catch (e) { console.warn('wilayah muzaki', e); } };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', jalan); else setTimeout(jalan, 0); })();
+function wlMzPasang() {
+  if (typeof mzForm !== 'function' || typeof MZ_ISIAN === 'undefined' || mzForm.wl99) return;
+  ['kodeWilayah', 'rt', 'rw'].forEach(k => { if (MZ_ISIAN.indexOf(k) < 0) MZ_ISIAN.push(k); });
+  const asli = mzForm;
+  mzForm = function () {
+    const r = asli.apply(this, arguments);
+    wlMz = window.Wil ? Wil.pasang({ prov: 'mz-provinsi', kota: 'mz-kota', kec: 'mz-kecamatan', kel: 'mz-kelurahan', jalan: 'mz-alamat', kode: 'mz-kodeWilayah', rt: 'mz-rt', rw: 'mz-rw' }) : null;
+    if (wlMz) wlMz.isi(typeof mzEdit !== 'undefined' ? mzEdit || {} : {});
+    return r;
+  };
+  const val = mzValidasi;
+  mzValidasi = function (o) {
+    const e = val.apply(this, arguments) || [];
+    if (wlMz && !wlMz.valid()) e.push('Pilih kecamatan & kelurahan dari daftar wilayah resmi (Kepmendagri).');
+    return e;
+  };
+  mzForm.wl99 = true;
+}
 
 // ════════════════════════════════════════════
 // v52 — DAFTAR MUSTAHIK RAPI: tombol dikelompokkan (menu Cetak & Dokumen, Lainnya), bilah "n dipilih", kartu ringkasan
@@ -11312,7 +11339,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='98 · 30 Nov 2026';
+const APP_VERSI='99 · 30 Nov 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
