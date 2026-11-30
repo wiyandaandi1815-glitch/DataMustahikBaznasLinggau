@@ -5056,7 +5056,7 @@ async function pgUpzSimpan(kode){
 // v26 — "Lengkapi & Terima" memakai hasil survei: isian kosong diisi otomatis, isian yang berbeda dari
 // pengajuan ditandai (nilai survei dipasang, nilai pengajuan bisa dipakai kembali). Keputusan oleh WK2/WK3.
 // ════════════════════════════════════════════
-const LS_PETA={telepon:'f-telepon',alamat:'f-alamat',kelurahan:'f-kelurahan',kecamatan:'f-kecamatan',kategoriBantuan:'f-katBantuan',asnaf:'f-asnaf',
+const LS_PETA={kodeWilayah:'f-kodeWilayah',rt:'f-rt',rw:'f-rw',telepon:'f-telepon',alamat:'f-alamat',kelurahan:'f-kelurahan',kecamatan:'f-kecamatan',kategoriBantuan:'f-katBantuan',asnaf:'f-asnaf',
   pekerjaan:'f-pekerjaan',penghasilan:'f-penghasilan',totalPengeluaran:'f-pengeluaran',jumlahAnggota:'f-jmlAnggota',jumlahTanggungan:'f-tanggungan',
   kondisiRumah:'f-kondisiRumah',kebutuhanUtama:'f-kebutuhan',statusJkn:'f-jkn',aksesFaskes:'f-faskes',kondisiKesehatan:'f-kondisiKes',anggotaSakit:'f-anggotaSakit',
   tanggalSurvey:'f-tglSurvey',surveyor:'f-surveyor',nik:'f-nik',noKK:'f-noKK',
@@ -9686,6 +9686,22 @@ function fbPasang(){
 function kdzMulai(){fbPasang();kdzPasang();if(!document.getElementById('kdz-kartu-j'))setTimeout(kdzPasang,300);}
 document.addEventListener('DOMContentLoaded',kdzMulai);setTimeout(kdzMulai,0);
 
+// ════════════════════════════════════════════
+// v102 — Alamat berjenjang (Kepmendagri) di form lain halaman admin: Data Pegawai (alamat KTP & domisili). Master UPZ lama tidak diubah: simpan_upz sudah dialihkan ke Data UPZ (v33).
+// ════════════════════════════════════════════
+// ── Pegawai: form digambar ulang (innerHTML) → komponen dipasang ulang tiap pgwGambar ──
+const PGW_WL={};
+if(typeof PGW_ISIAN!=='undefined')['kode_wil_ktp','rt_ktp','rw_ktp','kode_wil_dom','rt_dom','rw_dom'].forEach(k=>{if(!PGW_ISIAN.includes(k))PGW_ISIAN.push(k);});
+function pgwWlPasang(){
+  ['ktp','dom'].forEach(s=>{
+    PGW_WL[s]=null;const kel=document.getElementById('pgw-kel_'+s);if(!kel||!window.Wil||typeof pgwEdit==='undefined'||!pgwEdit)return;
+    ['alamat','kel','kec','kota','pos'].forEach(k=>{const e=document.getElementById('pgw-'+k+'_'+s);if(e&&e.parentElement&&e.parentElement.tagName==='LABEL')e.parentElement.classList.add('field');});
+    const w=Wil.pasang({kota:'pgw-kota_'+s,kec:'pgw-kec_'+s,kel:'pgw-kel_'+s,jalan:'pgw-alamat_'+s,pos:'pgw-pos_'+s,kode:'pgw-kode_wil_'+s,rt:'pgw-rt_'+s,rw:'pgw-rw_'+s,bawaan:'16.73'});
+    PGW_WL[s]=w;if(w)w.isi({kodeWilayah:pgwEdit['kode_wil_'+s]||'',rt:pgwEdit['rt_'+s]||'',rw:pgwEdit['rw_'+s]||''});
+  });
+}
+if(typeof pgwGambar==='function'){const _pgG=pgwGambar;pgwGambar=function(){const r=_pgG.apply(this,arguments);pgwWlPasang();return r;};}
+
 document.querySelectorAll('input[name=dok-jenis]').forEach(r=>r.addEventListener('change',ndOpsiToggle));
 
 // ── Data pendidikan (beasiswa) ──
@@ -11464,7 +11480,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='101 · 30 Nov 2026';
+const APP_VERSI='102 · 30 Nov 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
