@@ -324,7 +324,7 @@ function tgl3(id){
 function tgl3Salah(id){const el=document.getElementById(id);return !!(el&&el.dataset.tgl3Isi&&!el.value);}
 /* v97 — Alamat berjenjang (Provinsi → Kab/Kota → Kecamatan → Desa/Kelurahan) + Jalan/No, RT, RW.
    Data: Kepmendagri No. 300.2.2-2430 Tahun 2025 (cahyadsn/wilayah, MIT), file statis /wilayah/*.json di situs sendiri.
-   Pakai: const w = Wil.pasang({ prov:'id', kota:'id', kec:'id', kel:'id', jalan:'id', kode:'id', rt:'id', rw:'id', bawaan:'16.73' });
+   Pakai: const w = Wil.pasang({ prov:'id', kota:'id', kec:'id', kel:'id', jalan:'id', kode:'id', rt:'id', rw:'id', pos:'id', bawaan:'16.73' });
    Isian asli (prov/kota/kec/kel) tetap ada (disembunyikan) dan diisi NAMA resmi → kode lama yang membaca isian itu tetap jalan.
    w.muat() = selaraskan pilihan dari isian asli/kode (setelah form diisi program); w.valid() = sudah memilih sampai kelurahan. */
 (function () {
@@ -344,6 +344,10 @@ function tgl3Salah(id){const el=document.getElementById(id);return !!(el&&el.dat
   const tulis = (e, v) => { if (!e || e.value === v) return;
     if (e.tagName === 'SELECT' && v && ![...e.options].some(o => o.value === v)) { const op = document.createElement('option'); op.value = op.textContent = v; e.append(op); }
     e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); };
+  // v101: kode pos resmi per desa/kelurahan (cahyadsn/wilayah_kodepos, MIT) — tersedia untuk provinsi berikut
+  const POS_PROV = ['16'];
+  const kodePos = async k => { const m = /^(\d{2})\.\d{2}\.\d{2}\.\d{4}$/.exec(k || ''); if (!m || POS_PROV.indexOf(m[1]) < 0) return '';
+    try { return (await muat('pos-' + m[1] + '.json'))[k] || ''; } catch (e) { return ''; } };
   const pad3 = v => { v = String(v || '').replace(/\D/g, '').slice(0, 3); return v ? ('00' + v).slice(-3) : ''; };
 
   function pasang(o) {
@@ -392,9 +396,15 @@ function tgl3Salah(id){const el=document.getElementById(id);return !!(el&&el.dat
     const tampKec = v => opsi(s.kec, kecArr().map(x => [s.kota.value + '.' + x[0], x[1]]), 0, 1, '— pilih kecamatan —', v);
     const tampKel = v => opsi(s.kel, kelArr().map(x => [s.kec.value + '.' + x[0], x[1]]), 0, 1, '— pilih desa/kelurahan —', v);
     const nama = sel => sel.value ? sel.options[sel.selectedIndex].text : '';
-    const salin = () => {
+    // kode pos: pilihan kelurahan oleh pengguna → kode pos resmi dipasang; saat memuat data lama → hanya bila kosong
+    const isiPos = async (paksa) => { const pe = el(o.pos); if (!pe) return; const k = s.kel.value;
+      if (!k) { if (pe.dataset.wlPos && pe.value === pe.dataset.wlPos) { tulis(pe, ''); pe.dataset.wlPos = ''; } return; }
+      const v = await kodePos(k); if (!v || s.kel.value !== k) return;
+      if (paksa || !String(pe.value || '').trim() || pe.value === pe.dataset.wlPos) { tulis(pe, v); pe.dataset.wlPos = v; } };
+    const salin = (ev) => {
       tulis(asli.prov, nama(s.prov)); tulis(asli.kota, nama(s.kota)); tulis(asli.kec, nama(s.kec)); tulis(asli.kel, nama(s.kel));
       tulis(kode, s.kel.value || ''); if (s.kel.value) lama.hidden = true; jepret = potret();
+      isiPos(!!(ev && ev.type));
     };
     const muatProv = async (pk) => { D = pk ? await muat(pk + '.json') : null; };
     s.prov.addEventListener('change', async () => { await muatProv(s.prov.value); tampKab(''); tampKec(''); tampKel(''); salin(); });
@@ -420,6 +430,7 @@ function tgl3Salah(id){const el=document.getElementById(id);return !!(el&&el.dat
       opsi(s.prov, P, 0, 1, '— pilih provinsi —', pk);
       if (pk) await muatProv(pk);
       tampKab(kab); tampKec(kec); tampKel(kel);
+      if (kel) isiPos(false);   // v101
       if (kel) { if (!k) { tulis(kode, kel); salin(); } lama.hidden = true; }   // data lama cocok → nama resmi ikut dipakai saat disimpan
       else if (adaTeks) { lama.hidden = false; lama.textContent = `Data lama: "${[asli.kel.value, asli.kec.value].filter(Boolean).join(', ')}" belum cocok dengan daftar resmi — pilih ulang kecamatan & kelurahan.`; tulis(kode, ''); }
       else { lama.hidden = true; tulis(kode, ''); }
@@ -451,7 +462,7 @@ function tgl3Salah(id){const el=document.getElementById(id);return !!(el&&el.dat
     const c = kb && kb[2].find(x => x[0] === m[3]), d = c && c[2].find(x => x[0] === m[4]);
     return { prov: p ? p[1] : '', kota: kb ? kb[1] : '', kec: c ? c[1] : '', kel: d ? d[1] : '' };
   }
-  window.Wil = { pasang, norm, muat, nama };
+  window.Wil = { pasang, norm, muat, nama, kodePos };
 })();
 // ── v25: KOMPONEN FORM UPZ BERSAMA — dipakai penggalang.html (pendaftaran) & halaman admin (ubah master UPZ) ──
 // Satu sumber isian & tampilan supaya kedua halaman tidak berbeda. Nama kunci = kunci pendaftaran;

@@ -391,7 +391,12 @@ async function tugaskan(id,btn){
 
 // ── Form (survei / monitoring) ──
 const cfgTipe=x=>mode==='survei'?null:(rs().tipe[x.tipe]||rs().tipe.lain);
-const formDef=x=>mode==='survei'?rs().form:cfgTipe(x).form;
+const formDef=x=>mode==='survei'?svDef(x):cfgTipe(x).form;
+// v101: data awal KDZ (bagian J–K) — survei ulang: opsional, disembunyikan bila data awal sudah terkunci
+function svDef(x){const f=rs().form||[];if(!x||x.jenis!=='ulang')return f;
+  return f.filter(b=>!(b.kdz&&x.kdz_kunci)).map(b=>b.kdz?Object.assign({},b,{isi:b.isi.map(i=>Object.assign({},i,{w:0,wu:0}))}):b);}
+const KDZ_PRODUKTIF=['Zakat Produktif','Bantuan Modal Usaha'];
+const kdzUsahaWajib=(is,x)=>!!x&&x.jenis!=='ulang'&&(is.kdzUsaha==='Ya'||KDZ_PRODUKTIF.includes(is.kategoriBantuan||x.kategoriBantuan));
 // v28: foto survei sesuai jenis bantuan (konfigurasi dari server; kategori dari isian survei bila sudah dipilih)
 function fotoGrup(k){k=String(k||'');if(/rumah layak huni|\brlh\b/i.test(k))return 'rlh';if(/produktif|modal|usaha|chicken/i.test(k))return 'usaha';if(/pendidikan|beasiswa/i.test(k))return 'pendidikan';if(/kesehatan/i.test(k))return 'kesehatan';return 'umum';}
 const fotoCfg=x=>{const J=rs()&&rs().foto_jenis;if(mode!=='survei'||!J||!x)return null;const k=(x===aktif&&draf&&draf.isian&&draf.isian.kategoriBantuan)||(x.isian&&x.isian.kategoriBantuan)||x.kategoriBantuan;return J[fotoGrup(k)]||J.umum;};
@@ -404,6 +409,8 @@ function fotoKurang(x,foto){const c=fotoCfg(x);if(!c)return [];const h={},e=[];
   Object.keys(c.maks||{}).forEach(k=>{if((h[k]||0)>c.maks[k])e.push('foto '+k+' maksimal '+c.maks[k]);});return e;}
 const opsiKes=x=>mode==='survei'?rs().rekomendasi:cfgTipe(x).kesimpulan;
 function medan(f){
+  const h=medan0(f);return f.catatan||f.wu?h.replace('</label>',(f.wu?' <span class="kecil">(wajib bila punya usaha / bantuan produktif)</span>':'')+'</label>'+(f.catatan?'<div class="kecil">'+esc(f.catatan)+'</div>':'')):h;}   // v101
+function medan0(f){
   const id='q-'+f.k,w=f.w?' <span class="w">*</span>':'';
   if(f.t==='pilih')return '<label>'+esc(f.l)+w+'</label><div class="pil">'+f.o.map(o=>{const[nv,lb]=Array.isArray(o)?o:[o,o];return '<label><input type="radio" name="'+id+'" value="'+esc(nv)+'"><span>'+esc(lb)+'</span></label>';}).join('')+'</div>';
   if(f.t==='banyak')return '<label>'+esc(f.l)+w+'</label><div class="pil banyak">'+f.o.map(o=>'<label><input type="checkbox" name="'+id+'" value="'+esc(o)+'"><span>'+esc(o)+'</span></label>').join('')+'</div>';   // v31
@@ -609,6 +616,7 @@ async function kirimSurvei(){
   await simpanDraf(true);
   const e=[],d=draf,x=aktif,md=mode;
   formDef(x).forEach(b=>b.isi.forEach(f=>{if(f.w&&(d.isian[f.k]===undefined||d.isian[f.k]===''))e.push(f.l);}));
+  if(md==='survei'&&kdzUsahaWajib(d.isian,x))formDef(x).forEach(b=>b.isi.forEach(f=>{if(f.wu&&(d.isian[f.k]===undefined||d.isian[f.k]===''))e.push(f.l+' (punya usaha / bantuan produktif)');}));   // v101
   if(md==='monitoring'&&x.rpd)x.rpd.item.forEach((it,i)=>{const n=d.nota[i]||{};
     if(!n.hasil)e.push('kecocokan nota baris '+(i+1));else if(n.hasil!=='Tidak ada nota'&&!n.nilai)e.push('nilai nota baris '+(i+1));});
   if(d.foto.length<minFoto(x))e.push('minimal '+minFoto(x)+' foto');
