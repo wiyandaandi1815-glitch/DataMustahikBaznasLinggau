@@ -9017,6 +9017,154 @@ async function pyBatal(kunci, mid) {
   dbMuatDaftar = async function () { const r = await asli.apply(this, arguments); if (typeof getToken === 'function' && getToken()) pyMuat(); return r; };
 })();
 
+// ═════════ v96 — FASE 1 T4: REKAP WILAYAH & PROGRAM (Daftar Mustahik › 📊 Rekap) ═════════
+// Data dari aksi rekap_baca (hanya membaca, dihitung di server, cache 10 menit). Program dua tingkat: nama asli + kelompok.
+// Klik angka "dibantu/belum" → daftar orangnya (dari data mustahik yang sudah dimuat). Ekspor/cetak & pemetaan program: WK3.
+let rwData = null, rwMemuat = false, rwF = { tahun: '', sumber: '', asnaf: '' }, rwBukaKec = {}, rwBukaKel = {};
+const rwE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const rwRp = n => 'Rp' + Math.round(+n || 0).toLocaleString('id-ID');
+const rwN = n => (+n || 0).toLocaleString('id-ID');
+(function () {
+  const css = document.createElement('style');
+  css.textContent = `#t-daftar.rw-mode .main>*:not(.pg-title):not(.pg-sub):not(.kl-bar):not(#rw-view){display:none!important}
+#t-daftar:not(.rw-mode) #rw-view{display:none}
+.rw-sar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;font-size:12.5px}.rw-sar select{padding:6px 8px;border:1px solid var(--g200);border-radius:8px;font:inherit}
+.rw-sar .rw-kanan{margin-left:auto;display:flex;gap:6px;align-items:center}
+.rw-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:12px}.rw-kpi div{background:#fff;border:1px solid var(--g200);border-radius:10px;padding:8px 12px;font-size:11.5px;color:var(--g500)}
+.rw-kpi b{display:block;font-size:18px;color:var(--g800,#1f2937)}
+.rk-tbl td.n,.rk-tbl th.n{text-align:right;white-space:nowrap}.rk-tbl tr.rw-sub td{background:#f8fafc;font-size:12px}.rk-tbl tr.rw-sub td:first-child{padding-left:26px}
+.rk-tbl button.rw-ang{background:none;border:0;padding:0;color:var(--teal-dark,#0b6b58);font:inherit;font-weight:600;text-decoration:underline dotted;cursor:pointer}
+.rk-tbl button.rw-ang.belum{color:#b45309}.rk-tbl button.rw-tg{background:none;border:0;cursor:pointer;font:inherit;padding:0;text-align:left;color:inherit;font-weight:600}
+.rw-dua{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:900px){.rw-dua{grid-template-columns:1fr}}
+.rw-ov{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:30px 12px}
+.rw-box{background:#fff;border-radius:14px;max-width:820px;width:100%;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.25)}.rw-box h3{margin:0 0 4px;font-size:17px}
+.rw-box select{max-width:260px;padding:5px 6px;border:1px solid var(--g200);border-radius:7px;font:inherit;font-size:12.5px}
+@media print{body.rw-cetak *{visibility:hidden}body.rw-cetak #rw-view,body.rw-cetak #rw-view *{visibility:visible}body.rw-cetak #rw-view{position:absolute;left:0;top:0;width:100%}body.rw-cetak .rw-sar,body.rw-cetak .rw-noprint{display:none!important}}`;
+  document.head.appendChild(css);
+  const pasang = () => {
+    const bar = document.getElementById('kl-bar'); if (!bar || bar.querySelector('[data-kl-mode="rekap"]')) return !!bar;
+    bar.insertAdjacentHTML('beforeend', '<button type="button" data-kl-mode="rekap" role="tab" aria-selected="false">📊 Rekap</button>');
+    const v = document.createElement('div'); v.id = 'rw-view'; (document.getElementById('kl-view') || bar).after(v);
+    return true;
+  };
+  if (!pasang()) document.addEventListener('DOMContentLoaded', pasang);
+})();
+(function () {
+  const asli = klMode;
+  klMode = function (m) {
+    const t = document.getElementById('t-daftar');
+    if (m !== 'rekap') { t.classList.remove('rw-mode'); return asli.apply(this, arguments); }
+    t.classList.remove('kl-mode'); t.classList.add('rw-mode');
+    document.querySelectorAll('[data-kl-mode]').forEach(b => { const on = b.dataset.klMode === 'rekap'; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    if (rwData) rwGambar(); rwMuat();
+  };
+})();
+async function rwMuat(segar) {
+  if (rwMemuat) return; rwMemuat = true;
+  const v = document.getElementById('rw-view'); if (!rwData || segar) v.innerHTML = '<div class="hint">⏳ Menghitung rekap di server…</div>';
+  let r; try { r = await dbApi('rekap_baca', { tahun: rwF.tahun, sumber: rwF.sumber, asnaf: rwF.asnaf, segar: segar === true }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  rwMemuat = false;
+  if (!r || !r.ok) { v.innerHTML = `<div class="hint" style="color:#c0392b">${rwE((r && r.pesan) || 'Gagal memuat.')} <button class="btn btn-outline btn-sm" type="button" onclick="rwMuat()">Coba lagi</button></div>`; return; }
+  rwData = r; if (!rwF.tahun) rwF.tahun = r.filter.tahun; rwGambar();
+}
+function rwSaring(k, val) { rwF[k] = val; rwMuat(); }
+function rwGambar() {
+  const r = rwData, v = document.getElementById('rw-view'); if (!r || !v) return;
+  const tot = r.wilayah.reduce((a, w) => { a.m += w.mustahik; a.d += w.dibantu; a.b += w.belum; a.kk += w.kk; a.j += w.jiwa; a.kb += w.kk_dibantu; return a; }, { m: 0, d: 0, b: 0, kk: 0, j: 0, kb: 0 });
+  const th = new Date().getFullYear() + '', tahunOps = Array.from(new Set([th].concat(r.tahun_ada)));
+  const opsi = (arr, val, semua) => `<option value="">${semua}</option>` + arr.map(x => `<option${x === val ? ' selected' : ''}>${rwE(x)}</option>`).join('');
+  const ang = (n, k, belum) => n ? `<button type="button" class="rw-ang${belum ? ' belum' : ''}" onclick="rwOrang(${k},${belum ? 1 : 0})" title="Lihat daftar orangnya">${rwN(n)}</button>` : '0';
+  rwIdx = [];
+  const baris = (w, kec, sub) => { const k = rwIdx.push({ kec: kec, kel: sub ? w.nama : '' }) - 1;
+    return `<tr${sub ? ' class="rw-sub"' : ''}><td>${sub ? rwE(w.nama) : `<button type="button" class="rw-tg" onclick="rwBukaKec['${rwE(kec)}']=!rwBukaKec['${rwE(kec)}'];rwGambar()" aria-expanded="${!!rwBukaKec[kec]}">${rwBukaKec[kec] ? '▾' : '▸'} ${rwE(w.nama)}</button> <span class="kl-k">${w.kel.length} kel.</span>`}</td>
+      <td class="n">${rwN(w.mustahik)}</td><td class="n">${rwN(w.kk)}</td><td class="n">${rwN(w.jiwa)}</td><td class="n">${ang(w.dibantu, k, 0)}</td><td class="n">${ang(w.belum, k, 1)}</td>
+      <td class="n">${rwN(w.kk_dibantu)}</td><td class="n">${rwRp(w.nilai)}</td><td class="n">${w.rata_kk ? rwRp(w.rata_kk) : '—'}</td></tr>`; };
+  const kel = r.kelompok.map(g => `<tr><td><button type="button" class="rw-tg" onclick="rwBukaKel['${rwE(g.kelompok)}']=!rwBukaKel['${rwE(g.kelompok)}'];rwGambar()" aria-expanded="${!!rwBukaKel[g.kelompok]}">${rwBukaKel[g.kelompok] ? '▾' : '▸'} ${rwE(g.kelompok)}</button> <span class="kl-k">${g.nama} nama asli</span></td>
+      <td class="n">${rwN(g.penerima)}</td><td class="n">${rwN(g.kali)}</td><td class="n">${rwRp(g.nilai)}</td></tr>` +
+    (rwBukaKel[g.kelompok] ? r.program.filter(p => p.kelompok === g.kelompok).map(p => `<tr class="rw-sub"><td>${rwE(p.nama)} <span class="kl-k">${rwE(p.tahun)}</span></td><td class="n">${rwN(p.penerima)}</td><td class="n">${rwN(p.kali)}</td><td class="n">${rwRp(p.nilai)}</td></tr>`).join('') : '')).join('');
+  const lain = r.kelompok.find(g => g.kelompok === 'Lainnya');
+  v.innerHTML = `<div class="rw-sar">
+      <label>Tahun <select onchange="rwSaring('tahun',this.value)"><option value="semua"${rwF.tahun === 'semua' ? ' selected' : ''}>Semua tahun</option>${tahunOps.map(t => `<option${t === rwF.tahun ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label>Sumber dana <select onchange="rwSaring('sumber',this.value)">${opsi(r.pilihan_sumber, rwF.sumber, 'Semua')}</select></label>
+      <label>Asnaf <select onchange="rwSaring('asnaf',this.value)">${opsi(r.pilihan_asnaf, rwF.asnaf, 'Semua')}</select></label>
+      <span class="rw-kanan"><span class="kl-k">dihitung ${rwE(r.dihitung)}</span><button class="btn btn-outline btn-sm" type="button" onclick="rwMuat(true)">↻ Hitung ulang</button>
+      ${r.boleh_ekspor ? '<button class="btn btn-outline btn-sm" type="button" onclick="rwEkspor()">⬇ Excel (CSV)</button><button class="btn btn-outline btn-sm" type="button" onclick="rwCetak()">🖨 Cetak/PDF</button>' : ''}
+      ${r.boleh_peta ? `<button class="btn btn-primary btn-sm" type="button" onclick="rwPetaBuka()">🔗 Petakan program${lain ? ' (' + lain.nama + ')' : ''}</button>` : ''}</span></div>
+    <div class="rk-h" style="font-weight:700;margin-bottom:6px">Rekap mustahik & penyaluran · ${rwF.tahun === 'semua' ? 'semua tahun' : 'tahun ' + rwE(rwF.tahun)}${rwF.sumber ? ' · ' + rwE(rwF.sumber) : ''}${rwF.asnaf ? ' · asnaf ' + rwE(rwF.asnaf) : ''}</div>
+    <div class="rw-kpi"><div>Mustahik aktif<b>${rwN(tot.m)}</b></div><div>Sudah dibantu<b style="color:#0b7a5a">${rwN(tot.d)}</b></div><div>Belum dibantu<b style="color:#b45309">${rwN(tot.b)}</b></div>
+      <div>Keluarga (KK)<b>${rwN(tot.kk)}</b></div><div>Jiwa<b>${rwN(tot.j)}</b></div><div>Nilai penyaluran<b>${rwRp(r.total.nilai)}</b></div><div>Kali penyaluran<b>${rwN(r.total.kali)}</b></div></div>
+    <div class="at-kotak"><div class="rk-h" style="font-weight:700">🗺️ Per wilayah</div><div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>Kecamatan / kelurahan</th><th class="n">Mustahik</th><th class="n">KK</th><th class="n">Jiwa</th><th class="n">Dibantu</th><th class="n">Belum</th><th class="n">KK dibantu</th><th class="n">Nilai</th><th class="n">Rata-rata/KK</th></tr></thead>
+      <tbody>${r.wilayah.map(w => baris(w, w.nama) + (rwBukaKec[w.nama] ? w.kel.map(l => baris(l, w.nama, true)).join('') : '')).join('') || '<tr><td colspan="9">Tidak ada data.</td></tr>'}</tbody></table></div>
+      <div class="hint">Klik angka <b>Dibantu</b>/<b>Belum</b> untuk melihat orangnya. Jiwa = jumlah anggota tertulis di KK (minimal jumlah mustahik di KK itu). Mustahik nonaktif tidak dihitung.</div></div>
+    <div class="at-kotak" style="margin-top:12px"><div class="rk-h" style="font-weight:700">🎁 Per program — kelompok ▸ nama asli</div><div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>Kelompok / nama asli (tahun)</th><th class="n">Penerima</th><th class="n">Kali</th><th class="n">Nilai</th></tr></thead><tbody>${kel || '<tr><td colspan="4">Belum ada penyaluran.</td></tr>'}</tbody></table></div>
+      <div class="hint">Nama asli = persis seperti tercatat. Kelompok mengikuti Katalog Bantuan / 13 Program Prioritas; yang belum dipetakan masuk "Lainnya".</div></div>
+    <div class="rw-dua" style="margin-top:12px">
+      <div class="at-kotak"><div class="rk-h" style="font-weight:700">Per asnaf</div><table class="rk-tbl"><thead><tr><th>Asnaf</th><th class="n">Penerima</th><th class="n">Nilai</th></tr></thead><tbody>${r.asnaf.map(a => `<tr><td>${rwE(a.asnaf)}</td><td class="n">${rwN(a.penerima)}</td><td class="n">${rwRp(a.nilai)}</td></tr>`).join('') || '<tr><td colspan="3">—</td></tr>'}</tbody></table></div>
+      <div class="at-kotak"><div class="rk-h" style="font-weight:700">Per sumber dana</div><table class="rk-tbl"><thead><tr><th>Sumber dana</th><th class="n">Kali</th><th class="n">Nilai</th></tr></thead><tbody>${r.sumber_rekap.map(a => `<tr><td>${rwE(a.sumber)}</td><td class="n">${rwN(a.kali)}</td><td class="n">${rwRp(a.nilai)}</td></tr>`).join('') || '<tr><td colspan="3">—</td></tr>'}</tbody></table>
+        <div class="hint">"(belum tercatat)" = penyaluran lama dari Excel yang belum punya kolom sumber dana.</div></div></div>`;
+}
+let rwIdx = [];
+function rwOrang(k, belum) {
+  const w = rwIdx[k], r = rwData; if (!w) return;
+  const nm = s => String(s || '').trim() || '(belum diisi)';
+  const L = (typeof dataList !== 'undefined' ? dataList : []).filter(d => d.mustahikId && d.isActive !== 'false' && nm(d.kecamatan) === w.kec && (!w.kel || nm(d.kelurahan) === w.kel) && (!rwF.asnaf || d.asnaf === rwF.asnaf))
+    .filter(d => belum ? !r.orang[d.mustahikId] : !!r.orang[d.mustahikId]).sort((a, b) => String(a.nama).localeCompare(String(b.nama)));
+  const ov = document.createElement('div'); ov.className = 'rw-ov'; ov.id = 'rw-ov';
+  ov.innerHTML = `<div class="rw-box" role="dialog" aria-modal="true" aria-labelledby="rw-jd"><h3 id="rw-jd">${belum ? '⏳ Belum dibantu' : '✅ Sudah dibantu'} · ${rwE(w.kel || w.kec)}</h3>
+    <div class="kl-k">${L.length} orang · ${rwF.tahun === 'semua' ? 'semua tahun' : 'tahun ' + rwE(rwF.tahun)}${rwF.sumber ? ' · ' + rwE(rwF.sumber) : ''}</div>
+    <div class="rk-wrap" style="max-height:60vh;overflow:auto;margin-top:8px"><table class="rk-tbl"><thead><tr><th>Nama</th><th>Kelurahan</th><th>Asnaf</th>${belum ? '' : '<th class="n">Kali</th><th class="n">Nilai</th>'}<th></th></tr></thead><tbody>
+    ${L.map(d => { const o = r.orang[d.mustahikId]; return `<tr><td><b>${rwE(d.nama)}</b><div class="kl-k">${rwE(d.mustahikId)}</div></td><td>${rwE(d.kelurahan || '—')}</td><td>${rwE(d.asnaf || '—')}</td>${belum ? '' : `<td class="n">${o[0]}</td><td class="n">${rwRp(o[1])}</td>`}
+      <td style="white-space:nowrap"><button class="btn btn-outline btn-sm" type="button" onclick="rwTutup();lihatDetail(${d.id})">👁</button>${typeof klUsulkan === 'function' ? ` <button class="btn btn-primary btn-sm" type="button" onclick="rwTutup();klUsulkan('${rwE(d.mustahikId)}')">+ Usulkan</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="6">Tidak ada (data mustahik di perangkat ini mungkin belum termuat).</td></tr>'}
+    </tbody></table></div><div style="text-align:right;margin-top:10px"><button class="btn btn-outline" type="button" onclick="rwTutup()">Tutup</button></div></div>`;
+  ov.addEventListener('click', e => { if (e.target === ov) rwTutup(); });
+  document.body.appendChild(ov);
+}
+function rwTutup() { const o = document.getElementById('rw-ov'); if (o) o.remove(); }
+function rwEkspor() {
+  const r = rwData; if (!r || !r.boleh_ekspor) return;
+  const q = v => { const s = String(v == null ? '' : v); return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const rows = [['REKAP MUSTAHIK & PENYALURAN BAZNAS KOTA LUBUKLINGGAU'], ['Tahun', r.filter.tahun, 'Sumber', r.filter.sumber || 'Semua', 'Asnaf', r.filter.asnaf || 'Semua', 'Dihitung', r.dihitung], [],
+    ['PER WILAYAH'], ['Kecamatan', 'Kelurahan', 'Mustahik', 'KK', 'Jiwa', 'Dibantu', 'Belum', 'KK dibantu', 'Nilai', 'Rata-rata/KK']];
+  r.wilayah.forEach(w => { rows.push([w.nama, '(semua)', w.mustahik, w.kk, w.jiwa, w.dibantu, w.belum, w.kk_dibantu, w.nilai, w.rata_kk]); w.kel.forEach(l => rows.push([w.nama, l.nama, l.mustahik, l.kk, l.jiwa, l.dibantu, l.belum, l.kk_dibantu, l.nilai, l.rata_kk])); });
+  rows.push([], ['PER PROGRAM'], ['Kelompok', 'Nama asli', 'Tahun', 'Penerima', 'Kali', 'Nilai']);
+  r.program.forEach(p => rows.push([p.kelompok, p.nama, p.tahun, p.penerima, p.kali, p.nilai]));
+  rows.push([], ['PER ASNAF'], ['Asnaf', 'Penerima', 'Kali', 'Nilai']); r.asnaf.forEach(a => rows.push([a.asnaf, a.penerima, a.kali, a.nilai]));
+  rows.push([], ['PER SUMBER DANA'], ['Sumber dana', 'Kali', 'Nilai']); r.sumber_rekap.forEach(a => rows.push([a.sumber, a.kali, a.nilai]));
+  const blob = new Blob(['﻿' + rows.map(x => x.map(q).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'rekap-mustahik-' + r.filter.tahun + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function rwCetak() {
+  if (!rwData || !rwData.boleh_ekspor) return;
+  document.body.classList.add('rw-cetak');
+  const lepas = () => { document.body.classList.remove('rw-cetak'); window.removeEventListener('afterprint', lepas); };
+  window.addEventListener('afterprint', lepas); window.print(); setTimeout(lepas, 1500);
+}
+// ── Pemetaan nama asli → kelompok (WK3)
+let rwPeta = null;
+async function rwPetaBuka() {
+  let r; try { r = await dbApi('peta_program_baca', {}); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  if (!r || !r.ok) { toast((r && r.pesan) || 'Gagal memuat.', true); return; }
+  rwPeta = r;
+  const ov = document.createElement('div'); ov.className = 'rw-ov'; ov.id = 'rw-ov';
+  ov.innerHTML = `<div class="rw-box" role="dialog" aria-modal="true" aria-labelledby="rw-pj"><h3 id="rw-pj">🔗 Petakan nama program ke kelompok</h3>
+    <div class="kl-k">${r.data.length} nama asli · ${r.belum} belum terpetakan. Nama asli di buku penyaluran <b>tidak diubah</b> — hanya dikelompokkan untuk rekap.</div>
+    <div class="rk-wrap" style="max-height:60vh;overflow:auto;margin-top:8px"><table class="rk-tbl"><thead><tr><th>Nama asli</th><th class="n">Kali</th><th class="n">Nilai</th><th>Kelompok</th></tr></thead><tbody>
+    ${r.data.map((q, i) => `<tr><td>${rwE(q.nama_asli)}${q.cara === 'otomatis' ? ' <span class="kl-k">(otomatis)</span>' : ''}</td><td class="n">${rwN(q.kali)}</td><td class="n">${rwRp(q.nilai)}</td>
+      <td><select data-rw-i="${i}" aria-label="Kelompok untuk ${rwE(q.nama_asli)}">${r.pilihan.map(p => `<option${p === q.kelompok ? ' selected' : ''}>${rwE(p)}</option>`).join('')}</select></td></tr>`).join('')}
+    </tbody></table></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn btn-outline" type="button" onclick="rwTutup()">Batal</button><button class="btn btn-primary" type="button" id="rw-peta-simpan" onclick="rwPetaSimpan()">Simpan pemetaan</button></div></div>`;
+  ov.addEventListener('click', e => { if (e.target === ov) rwTutup(); });
+  document.body.appendChild(ov);
+}
+async function rwPetaSimpan() {
+  const ubah = [...document.querySelectorAll('#rw-ov select[data-rw-i]')].map(s => { const q = rwPeta.data[+s.dataset.rwI]; return s.value !== q.kelompok ? { nama_asli: q.nama_asli, kelompok: s.value === 'Lainnya' && q.cara !== 'otomatis' ? '' : s.value } : null; }).filter(Boolean);
+  if (!ubah.length) { rwTutup(); return; }
+  const b = document.getElementById('rw-peta-simpan'); b.disabled = true; b.textContent = 'Menyimpan…';
+  let r; try { r = await dbApi('peta_program_simpan', { peta: ubah }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  if (!r || !r.ok) { b.disabled = false; b.textContent = 'Simpan pemetaan'; toast((r && r.pesan) || 'Gagal menyimpan.', true); return; }
+  rwTutup(); toast(r.pesan || 'Pemetaan disimpan.'); rwMuat(true);
+}
+
 document.querySelectorAll('input[name=dok-jenis]').forEach(r=>r.addEventListener('change',ndOpsiToggle));
 
 // ── Data pendidikan (beasiswa) ──
@@ -10785,7 +10933,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='95 · 30 Nov 2026';
+const APP_VERSI='96 · 30 Nov 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
