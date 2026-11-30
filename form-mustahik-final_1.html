@@ -9373,6 +9373,177 @@ async function rwCocokSimpan() {
   rwMuat(true);
 }
 
+// ═════════ v98 — EKSPOR SIMBA (Daftar Mustahik › 📊 Rekap › ⬇ Ekspor SIMBA, khusus WK3) ═════════
+// Paket ZIP: mustahik belum ber-NRM (Migrasi Mustahik Perorangan) + Kas Keluar dipecah per Program Kegiatan × bentuk × jenis akun + PERLU-CEK + PETUNJUK.
+let sbData = null, sbHasil = null;
+const sbE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sbRp = n => 'Rp' + Math.round(+n || 0).toLocaleString('id-ID');
+// ── ZIP (tanpa kompresi) & pembaca XLSX sederhana
+const sbCrcT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const sbCrc = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = sbCrcT[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function sbZip(files) {
+  const enc = new TextEncoder(), bag = [], pusat = []; let off = 0;
+  const u16 = v => [v & 255, (v >>> 8) & 255], u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+  files.forEach(f => {
+    const nm = enc.encode(f.nama), data = typeof f.isi === 'string' ? enc.encode(f.isi) : f.isi, crc = sbCrc(data);
+    const lok = new Uint8Array([0x50, 0x4b, 3, 4, ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nm.length), ...u16(0)]);
+    bag.push(lok, nm, data);
+    pusat.push(new Uint8Array([0x50, 0x4b, 1, 2, ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nm.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nm);
+    off += lok.length + nm.length + data.length;
+  });
+  const pj = pusat.reduce((a, b) => a + b.length, 0);
+  return new Blob([...bag, ...pusat, new Uint8Array([0x50, 0x4b, 5, 6, 0, 0, 0, 0, ...u16(files.length), ...u16(files.length), ...u32(pj), ...u32(off), 0, 0])], { type: 'application/zip' });
+}
+async function sbBacaZip(buf) {
+  const v = new DataView(buf), u = new Uint8Array(buf), dec = new TextDecoder(), out = {};
+  let e = buf.byteLength - 22; while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error('bukan file xlsx');
+  let p = v.getUint32(e + 16, true); const n = v.getUint16(e + 10, true);
+  for (let i = 0; i < n; i++) {
+    const met = v.getUint16(p + 10, true), sz = v.getUint32(p + 20, true), ln = v.getUint16(p + 28, true), lx = v.getUint16(p + 30, true), lc = v.getUint16(p + 32, true), lo = v.getUint32(p + 42, true);
+    const nama = dec.decode(u.subarray(p + 46, p + 46 + ln)); p += 46 + ln + lx + lc;
+    if (!/^xl\/(sharedStrings|worksheets\/sheet1)\.xml$/.test(nama)) continue;
+    const st = lo + 30 + v.getUint16(lo + 26, true) + v.getUint16(lo + 28, true), raw = u.subarray(st, st + sz);
+    out[nama] = met === 0 ? dec.decode(raw) : await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+  }
+  return out;
+}
+async function sbBacaXlsx(file) {
+  const z = await sbBacaZip(await file.arrayBuffer()), ss = [];
+  const ent = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+  (z['xl/sharedStrings.xml'] || '').replace(/<si>([\s\S]*?)<\/si>/g, (m, a) => { ss.push(ent((a.match(/<t[^>]*>([\s\S]*?)<\/t>/g) || []).map(t => t.replace(/<[^>]+>/g, '')).join(''))); return ''; });
+  const rows = [];
+  (z['xl/worksheets/sheet1.xml'] || '').replace(/<row[^>]*>([\s\S]*?)<\/row>/g, (m, a) => {
+    const r = []; let urut = 0; a.replace(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, (mm, at, isi) => {
+      const ref = (at.match(/\br="([A-Z]+)\d+"/) || [])[1]; let i = urut;
+      if (ref) { i = 0; for (const ch of ref) i = i * 26 + ch.charCodeAt(0) - 64; i--; } urut = i + 1;
+      const vv = ((isi || '').match(/<v>([\s\S]*?)<\/v>/) || [])[1], t = ((isi || '').match(/<t[^>]*>([\s\S]*?)<\/t>/) || [])[1];
+      r[i] = /t="s"/.test(at) ? ss[+vv] : ent(t != null ? t : (vv || '')); return '';
+    }); rows.push(r); return '';
+  });
+  return rows;
+}
+function sbBacaCsv(teks) {
+  const rows = []; let r = [], c = '', q = false;
+  for (let i = 0; i < teks.length; i++) { const ch = teks[i];
+    if (q) { if (ch === '"' && teks[i + 1] === '"') { c += '"'; i++; } else if (ch === '"') q = false; else c += ch; }
+    else if (ch === '"') q = true; else if (ch === ',' || ch === ';') { r.push(c); c = ''; } else if (ch === '\n') { r.push(c.replace(/\r$/, '')); rows.push(r); r = []; c = ''; } else c += ch; }
+  if (c || r.length) { r.push(c); rows.push(r); } return rows;
+}
+const sbCsv = rows => rows.map(r => r.map(v => { const s = String(v == null ? '' : v); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\r\n') + '\r\n';
+// akun SIMBA yang disarankan untuk tiap file
+function sbAkun(f) {
+  const x = f.bentuk === 'Natura' ? '02' : f.bentuk === 'Jasa' ? '03' : '01', z = f.bentuk === 'Natura' ? '02' : '01', a = [];
+  const kolom = c => f.baris.some(b => +b[c] > 0);
+  const fit = /Fitrah/.test(f.jenis) ? '01' : '02';
+  if (kolom('fm')) a.push('Fakir Miskin: ' + (/^Fakir/.test(f.jenis) ? '5.1.02.' : '5.1.03.') + fit + '.' + z + ' (' + (/^Fakir/.test(f.jenis) ? 'Fakir' : 'Miskin') + ' | Zakat ' + (fit === '01' ? 'Fitrah' : 'Maal') + ' | ' + (z === '02' ? 'Natura' : 'Kas') + ')');
+  [['rq', 'Riqab', '5.1.04'], ['gh', 'Gharimin', '5.1.05'], ['mf', 'Muallaf', '5.1.06'], ['fs', 'Fisabilillah', '5.1.07'], ['is', 'Ibnu Sabil', '5.1.08']].forEach(([c, n, k]) => { if (kolom(c)) a.push(n + ': ' + k + '.02.' + z + ' (Zakat Maal | ' + (z === '02' ? 'Natura' : 'Kas') + ')'); });
+  const ist = /CSR/.test(f.jenis) ? '5.2.03.04.' + x + ' (Dana Hibah Perusahaan/TJSL/CSR)' : /DSK/.test(f.jenis) ? '5.2.03.99.' + z + ' (DSK Lainnya)' : '5.2.03.01.' + x + ' (Terikat)';
+  a.push('Terikat (IST): ' + ist + (kolom('ist') ? '' : ' — wajib dipilih walau kolom kosong'));
+  a.push('Tidak Terikat (ISTT): 5.2.04.01.' + x + (kolom('istt') ? '' : ' — wajib dipilih walau kolom kosong'));
+  return a;
+}
+// ── tombol di Rekap
+(function () {
+  if (typeof rwGambar !== 'function') return;
+  const asli = rwGambar;
+  rwGambar = function () {
+    const r = asli.apply(this, arguments);
+    const k = document.querySelector('#rw-view .rw-kanan');
+    if (k && rwData && rwData.boleh_ekspor && !k.querySelector('.sb-btn')) k.insertAdjacentHTML('beforeend', '<button class="btn btn-primary btn-sm sb-btn" type="button" onclick="sbBuka()">⬇ Ekspor SIMBA</button>');
+    return r;
+  };
+})();
+async function sbBuka() {
+  let r; try { r = await dbApi('simba_baca', {}); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  if (!r || !r.ok) { toast((r && r.pesan) || 'Gagal memuat.', true); return; }
+  sbData = r; sbHasil = null;
+  const d = new Date(), awal = d.toISOString().slice(0, 8) + '01', hari = d.toISOString().slice(0, 10);
+  const blm = r.peta.filter(q => !q.program_kegiatan).length;
+  const opsi = (v, usul) => '<option value="">— belum dipetakan —</option>' + r.program.map(p => { const k = p.split(' ')[0]; return `<option value="${k}"${k === (v || usul) ? ' selected' : ''}>${sbE(p)}${!v && k === usul ? ' (usulan)' : ''}</option>`; }).join('');
+  const ov = document.createElement('div'); ov.className = 'rw-ov'; ov.id = 'rw-ov';
+  ov.innerHTML = `<div class="rw-box" role="dialog" aria-modal="true" aria-labelledby="sb-j" style="max-width:920px"><h3 id="sb-j">⬇ Ekspor ke SIMBA</h3>
+    <div class="kl-k">Format mengikuti template resmi SIMBA (Migrasi Kas Keluar & Migrasi Mustahik Perorangan, CSV). File CSV langsung diunggah ke SIMBA — jangan dibuka lalu disimpan ulang di Excel (NIK/NRM akan rusak).</div>
+    <div class="at-kotak" style="margin-top:10px"><div class="rk-h" style="font-weight:700">1. Mustahik yang sudah ber-NRM di SIMBA</div>
+      <div class="kl-k">Tersimpan: <b id="sb-jml">${r.terdaftar}</b> orang${r.terdaftar_pada ? ' · diperbarui ' + sbE(String(r.terdaftar_pada).slice(0, 16).replace('T', ' ')) : ''} · awalan NRM <b>${sbE(r.awalan_nrm)}</b>.
+      Unduh daftar terbaru dari SIMBA › Mustahik (Excel), lalu unggah di sini agar yang sudah terdaftar tidak didaftarkan ulang.</div>
+      <input type="file" id="sb-file" accept=".xlsx,.csv" style="margin-top:6px" onchange="sbUnggahTerdaftar(this)"> <span class="kl-k" id="sb-file-st"></span></div>
+    <div class="at-kotak" style="margin-top:10px"><div class="rk-h" style="font-weight:700">2. Pemetaan ke Program Kegiatan SIMBA ${blm ? `<span style="color:#b45309">(${blm} belum)</span>` : '✅'}</div>
+      <div class="rk-wrap" style="max-height:34vh;overflow:auto"><table class="rk-tbl"><thead><tr><th>Kelompok / nama asli</th><th class="n">Kali</th><th class="n">Nilai</th><th>Program Kegiatan SIMBA</th></tr></thead><tbody>
+      ${r.peta.map((q, i) => `<tr><td>${sbE(q.kunci)} <span class="kl-k">${q.jenis}</span></td><td class="n">${q.kali}</td><td class="n">${sbRp(q.nilai)}</td><td><select data-sb-i="${i}" style="max-width:380px" aria-label="Program Kegiatan untuk ${sbE(q.kunci)}">${opsi(q.program_kegiatan, q.usul)}</select></td></tr>`).join('')}
+      </tbody></table></div><div style="text-align:right;margin-top:6px"><button class="btn btn-outline btn-sm" type="button" id="sb-peta-simpan" onclick="sbPetaSimpan()">Simpan pemetaan</button></div></div>
+    <div class="at-kotak" style="margin-top:10px"><div class="rk-h" style="font-weight:700">3. Buat paket</div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:13px"><label>Dari <input type="date" id="sb-dari" value="${awal}"></label><label>Sampai <input type="date" id="sb-sampai" value="${hari}"></label>
+      <label><input type="checkbox" id="sb-lewati" checked> Lewati yang sudah ditandai diimpor</label>
+      <button class="btn btn-primary btn-sm" type="button" id="sb-buat" onclick="sbBuat()">Buat paket ZIP</button></div><div id="sb-hasil"></div></div>
+    <div style="text-align:right;margin-top:10px"><button class="btn btn-outline" type="button" onclick="rwTutup()">Tutup</button></div></div>`;
+  ov.addEventListener('click', e => { if (e.target === ov) rwTutup(); });
+  document.body.appendChild(ov);
+}
+async function sbUnggahTerdaftar(inp) {
+  const f = inp.files && inp.files[0], st = document.getElementById('sb-file-st'); if (!f) return;
+  st.textContent = 'Membaca…';
+  let rows; try { rows = /\.csv$/i.test(f.name) ? sbBacaCsv(await f.text()) : await sbBacaXlsx(f); } catch (e) { st.textContent = '❌ File tidak terbaca: ' + e.message; return; }
+  const h = (rows[0] || []).map(x => String(x || '').trim().toLowerCase()), iN = h.indexOf('nik'), iR = h.indexOf('nrm'), iNm = h.findIndex(x => /^nama/.test(x)), iT = h.findIndex(x => /registrasi/.test(x));
+  if (iN < 0) { st.textContent = '❌ Kolom NIK tidak ditemukan.'; return; }
+  const data = rows.slice(1).map(r => ({ nik: r[iN], nrm: iR >= 0 ? r[iR] : '', nama: iNm >= 0 ? r[iNm] : '', tgl: iT >= 0 ? r[iT] : '' })).filter(x => x.nik);
+  let r; try { r = await dbApi('simba_terdaftar_simpan', { data }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  st.textContent = r && r.ok ? '✅ ' + r.pesan : '❌ ' + ((r && r.pesan) || 'Gagal.');
+  if (r && r.ok) document.getElementById('sb-jml').textContent = r.jumlah;
+}
+async function sbPetaSimpan() {
+  const ubah = [...document.querySelectorAll('#rw-ov select[data-sb-i]')].map(s => { const q = sbData.peta[+s.dataset.sbI]; return s.value !== (q.program_kegiatan || '') ? { kunci: q.kunci, program_kegiatan: s.value } : null; }).filter(Boolean);
+  if (!ubah.length) { toast('Tidak ada perubahan pemetaan.'); return; }
+  const b = document.getElementById('sb-peta-simpan'); b.disabled = true;
+  let r; try { r = await dbApi('simba_peta_simpan', { peta: ubah }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  b.disabled = false;
+  if (!r || !r.ok) { toast((r && r.pesan) || 'Gagal menyimpan.', true); return; }
+  ubah.forEach(u => { const q = sbData.peta.find(x => x.kunci === u.kunci); if (q) q.program_kegiatan = u.program_kegiatan; });
+  toast(r.pesan);
+}
+async function sbBuat() {
+  const b = document.getElementById('sb-buat'), box = document.getElementById('sb-hasil');
+  const ada = [...document.querySelectorAll('#rw-ov select[data-sb-i]')].some(s => s.value !== (sbData.peta[+s.dataset.sbI].program_kegiatan || ''));
+  if (ada && !confirm('Ada pemetaan yang diubah tetapi belum disimpan. Lanjut tanpa menyimpan?')) return;
+  b.disabled = true; b.textContent = 'Menyusun…';
+  let r; try { r = await dbApi('simba_ekspor', { dari: document.getElementById('sb-dari').value, sampai: document.getElementById('sb-sampai').value, lewati_tertanda: document.getElementById('sb-lewati').checked }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  b.disabled = false; b.textContent = 'Buat paket ZIP';
+  if (!r || !r.ok) { box.innerHTML = `<div class="hint" style="color:#c0392b">${sbE((r && r.pesan) || 'Gagal.')}</div>`; return; }
+  sbHasil = r;
+  const files = [], petunjuk = ['PAKET EKSPOR SIMBA — BAZNAS Kota Lubuklinggau', 'Periode ' + r.dari + ' s.d. ' + r.sampai, '', 'URUTAN UNGGAH:'];
+  let no = 1;
+  if (r.mustahik_baru.length) {
+    files.push({ nama: '1-MUSTAHIK-BARU.csv', isi: sbCsv([['Tanggal registrasi', 'Nama lengkap', 'NIK', 'Tempat Lahir', 'Tanggal Lahir', 'Jenis Kelamin', 'Pekerjaan', 'Alamat', 'Telepon', 'Handphone', 'Email', 'Keterangan']]
+      .concat(r.mustahik_baru.map(m => [m.tgl, m.nama, m.nik, m.tempat, m.lahir, m.jk, m.pekerjaan, m.alamat, m.telepon, m.hp, m.email, m.ket]))) });
+    petunjuk.push(no++ + '. SIMBA › Mustahik › Migrasi › Mustahik Perorangan → unggah 1-MUSTAHIK-BARU.csv (' + r.mustahik_baru.length + ' orang). Setelah selesai, unduh ulang daftar mustahik SIMBA dan unggah di aplikasi (langkah 1).');
+  }
+  r.files.forEach((f, i) => {
+    const kode = f.program.split(' ')[0], nama = ('2-KASKELUAR-' + String(i + 1).padStart(2, '0') + '_' + kode + '_' + f.bentuk + '_' + f.jenis).replace(/[^\w.-]+/g, '-') + '.csv';
+    files.push({ nama, isi: sbCsv([['No', 'Tanggal', 'NRM', 'Nama', 'Penerima Manfaat', 'Fakir Miskin', 'Riqab', 'Gharimin', 'Muallaf', 'Fisabilillah', 'Ibnu Sabil', 'IST', 'ISTT', 'Keterangan']]
+      .concat(f.baris.map((x, j) => [j + 1, x.tanggal, x.nrm, x.nama, x.jiwa, x.fm, x.rq, x.gh, x.mf, x.fs, x.is, x.ist, x.istt, x.ket]))) });
+    petunjuk.push('', no++ + '. SIMBA › Kas Keluar › Migrasi → unggah ' + nama + ' (' + f.baris.length + ' baris, ' + sbRp(f.total) + ', ' + f.baris.reduce((a, x) => a + x.jiwa, 0) + ' jiwa)',
+      '   Via            : pilih rekening/kas yang dipakai membayar', '   Program Kegiatan: ' + f.program, ...sbAkun(f).map(a => '   ' + a));
+  });
+  if (r.perlu_cek.length) files.push({ nama: '9-PERLU-CEK.csv', isi: sbCsv([['Kunci', 'Tanggal', 'NIK', 'Program', 'Nilai', 'Sumber dana', 'Alasan']].concat(r.perlu_cek.map(p => [p.kunci, p.tanggal, p.nik, p.program, p.nilai, p.sumber, p.alasan]))) });
+  petunjuk.push('', 'Setelah semua berhasil diimpor, klik "Tandai sudah diimpor" di aplikasi agar ekspor berikutnya tidak ganda.', r.perlu_cek.length ? r.perlu_cek.length + ' penyaluran perlu dicek — lihat 9-PERLU-CEK.csv.' : '');
+  files.push({ nama: '0-PETUNJUK.txt', isi: petunjuk.join('\r\n') });
+  const nBaris = r.files.reduce((a, f) => a + f.baris.length, 0), nJiwa = r.files.reduce((a, f) => a + f.baris.reduce((s, x) => s + x.jiwa, 0), 0), tot = r.files.reduce((a, f) => a + f.total, 0);
+  if (nBaris || r.mustahik_baru.length) {
+    const zip = sbZip(files), a = document.createElement('a'); a.href = URL.createObjectURL(zip); a.download = 'simba-' + r.dari + '_' + r.sampai + '.zip'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  }
+  box.innerHTML = `<div class="rw-kpi" style="margin-top:10px"><div>File kas keluar<b>${r.files.length}</b></div><div>Penyaluran<b>${nBaris}</b></div><div>Penerima manfaat<b>${nJiwa} jiwa</b></div><div>Nilai<b>${sbRp(tot)}</b></div>
+      <div>Mustahik baru (NRM)<b>${r.mustahik_baru.length}</b></div><div>Perlu dicek<b style="color:${r.perlu_cek.length ? '#b45309' : 'inherit'}">${r.perlu_cek.length}</b></div><div>Dilewati (sudah diimpor)<b>${r.dilewati}</b></div></div>
+    ${nBaris || r.mustahik_baru.length ? '<div class="kl-k">✅ Paket ZIP terunduh — buka 0-PETUNJUK.txt untuk urutan unggah & pilihan akun di SIMBA.</div>' : '<div class="kl-k">Tidak ada penyaluran baru pada periode ini.</div>'}
+    ${r.perlu_cek.length ? `<div class="rk-wrap" style="max-height:24vh;overflow:auto;margin-top:6px"><table class="rk-tbl"><thead><tr><th>Tanggal</th><th>Program</th><th class="n">Nilai</th><th>Alasan</th></tr></thead><tbody>${r.perlu_cek.slice(0, 200).map(p => `<tr><td>${sbE(p.tanggal)}</td><td>${sbE(p.program)}</td><td class="n">${sbRp(p.nilai)}</td><td style="color:#b45309">${sbE(p.alasan)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${nBaris ? `<div style="text-align:right;margin-top:8px"><button class="btn btn-outline btn-sm" type="button" id="sb-tandai" onclick="sbTandai()">✔ Tandai ${nBaris} penyaluran sudah diimpor ke SIMBA</button></div>` : ''}`;
+}
+async function sbTandai() {
+  if (!sbHasil || !confirm('Tandai penyaluran dalam paket ini sudah berhasil diimpor ke SIMBA? Lakukan setelah impor di SIMBA selesai.')) return;
+  const kunci = sbHasil.files.flatMap(f => f.baris.map(b => b.kunci));
+  let r; try { r = await dbApi('simba_tandai', { kunci, file: 'simba-' + sbHasil.dari + '_' + sbHasil.sampai }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  if (!r || !r.ok) { toast((r && r.pesan) || 'Gagal.', true); return; }
+  toast(r.pesan); const b = document.getElementById('sb-tandai'); if (b) { b.disabled = true; b.textContent = '✔ Sudah ditandai'; }
+}
+
 document.querySelectorAll('input[name=dok-jenis]').forEach(r=>r.addEventListener('change',ndOpsiToggle));
 
 // ── Data pendidikan (beasiswa) ──
@@ -11141,7 +11312,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='97 · 30 Nov 2026';
+const APP_VERSI='98 · 30 Nov 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
