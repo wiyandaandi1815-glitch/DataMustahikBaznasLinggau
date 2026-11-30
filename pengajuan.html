@@ -199,6 +199,7 @@ footer{text-align:center;font-size:12px;color:var(--g500);padding:20px 16px 32px
 
     <div class="card"><h2>B. ALAMAT &amp; KONTAK</h2><div class="body grid">
       <div class="full"><label>Alamat (jalan, RT/RW, nomor rumah) <span class="req">*</span></label><textarea id="alamat" maxlength="300" style="min-height:60px"></textarea></div>
+      <input type="hidden" id="provinsi"><input type="hidden" id="kota">
       <div><label>Kecamatan <span class="req">*</span></label><select id="kecamatan"><option value="">— Pilih —</option>
         <option>Lubuklinggau Barat I</option><option>Lubuklinggau Barat II</option><option>Lubuklinggau Selatan I</option><option>Lubuklinggau Selatan II</option>
         <option>Lubuklinggau Timur I</option><option>Lubuklinggau Timur II</option><option>Lubuklinggau Utara I</option><option>Lubuklinggau Utara II</option></select></div>
@@ -515,6 +516,138 @@ function tgl3(id){
 }
 /** true bila kotak tanggal diisi tetapi belum benar (dipakai validasi sebelum kirim). */
 function tgl3Salah(id){const el=document.getElementById(id);return !!(el&&el.dataset.tgl3Isi&&!el.value);}
+/* v97 — Alamat berjenjang (Provinsi → Kab/Kota → Kecamatan → Desa/Kelurahan) + Jalan/No, RT, RW.
+   Data: Kepmendagri No. 300.2.2-2430 Tahun 2025 (cahyadsn/wilayah, MIT), file statis /wilayah/*.json di situs sendiri.
+   Pakai: const w = Wil.pasang({ prov:'id', kota:'id', kec:'id', kel:'id', jalan:'id', kode:'id', rt:'id', rw:'id', bawaan:'16.73' });
+   Isian asli (prov/kota/kec/kel) tetap ada (disembunyikan) dan diisi NAMA resmi → kode lama yang membaca isian itu tetap jalan.
+   w.muat() = selaraskan pilihan dari isian asli/kode (setelah form diisi program); w.valid() = sudah memilih sampai kelurahan. */
+(function () {
+  if (window.Wil) return;
+  const AKAR = (document.currentScript && document.currentScript.src ? document.currentScript.src.replace(/[^/]*$/, '') : '') || 'wilayah/';
+  const cache = {}, muat = (f) => cache[f] || (cache[f] = fetch(AKAR + f, { cache: 'force-cache' }).then(r => { if (!r.ok) throw new Error('wilayah ' + f); return r.json(); }).catch(e => { delete cache[f]; throw e; }));
+  const ROMAWI = { '1': 'i', '2': 'ii', '3': 'iii', '4': 'iv', '5': 'v' };
+  const norm = s => String(s || '').toLowerCase().replace(/^(kota|kabupaten|kab\.?|kecamatan|kec\.?|kelurahan|kel\.?|desa|provinsi|prov\.?)\s+/, '')
+    .replace(/\b([1-5])\b/g, (m, d) => ROMAWI[d]).replace(/[^a-z]/g, '');
+  const cari = (arr, nama, idx) => { const n = norm(nama); if (!n) return null; return arr.find(x => norm(x[idx]) === n) || null; };
+  const css = document.createElement('style');
+  css.textContent = `.wl-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.wl-grid label{display:block;font-size:12px;color:#64748b;margin-bottom:3px}
+.wl-grid select,.wl-grid input{width:100%;box-sizing:border-box}.wl-rt{display:grid;grid-template-columns:1fr 90px 90px;gap:10px;margin-top:10px}
+.wl-lama{font-size:12px;color:#b45309;margin-top:4px}.wl-sumber{font-size:11px;color:#94a3b8;margin-top:4px}@media(max-width:560px){.wl-grid{grid-template-columns:1fr}.wl-rt{grid-template-columns:1fr 80px 80px}}`;
+  document.head.appendChild(css);
+  const el = id => id ? document.getElementById(id) : null;
+  const tulis = (e, v) => { if (!e || e.value === v) return;
+    if (e.tagName === 'SELECT' && v && ![...e.options].some(o => o.value === v)) { const op = document.createElement('option'); op.value = op.textContent = v; e.append(op); }
+    e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); };
+  const pad3 = v => { v = String(v || '').replace(/\D/g, '').slice(0, 3); return v ? ('00' + v).slice(-3) : ''; };
+
+  function pasang(o) {
+    const asli = { prov: el(o.prov), kota: el(o.kota), kec: el(o.kec), kel: el(o.kel) };
+    if (!asli.kec || !asli.kel || asli.kel.dataset.wl) return null;
+    const bawaan = o.bawaan || '16.73', idp = (o.awalan || asli.kel.id) + '-wl';
+    // simpan isian kode/rt/rw: pakai elemen yang ada, atau buat
+    const buat = (id, tipe) => { let e = el(id); if (!e) { e = document.createElement('input'); e.type = tipe; e.id = id; } return e; };
+    const kode = buat(o.kode || idp + '-kode', 'hidden');
+    const rt = buat(o.rt || idp + '-rt', 'text'), rw = buat(o.rw || idp + '-rw', 'text');
+    [rt, rw].forEach(e => { e.inputMode = 'numeric'; e.maxLength = 3; e.placeholder = '000'; e.addEventListener('blur', () => { e.value = pad3(e.value); }); });
+    // kotak pilihan
+    const box = document.createElement('div'); box.className = 'wl-box';
+    const s = { prov: document.createElement('select'), kota: document.createElement('select'), kec: document.createElement('select'), kel: document.createElement('select') };
+    const label = { prov: 'Provinsi', kota: 'Kabupaten/Kota', kec: 'Kecamatan', kel: 'Desa/Kelurahan' };
+    const g = document.createElement('div'); g.className = 'wl-grid';
+    Object.keys(s).forEach(k => { s[k].id = idp + '-' + k; s[k].setAttribute('aria-label', label[k]); const d = document.createElement('div'); const l = document.createElement('label'); l.htmlFor = s[k].id; l.textContent = label[k] + (k === 'kec' || k === 'kel' ? ' *' : ''); d.append(l, s[k]); g.append(d); });
+    const lama = document.createElement('div'); lama.className = 'wl-lama'; lama.hidden = true;
+    box.append(g, lama);
+    // sembunyikan isian asli (beserta pembungkus .field bila ada) lalu sisipkan kotak sebelum isian kelurahan
+    const sembunyi = e => { if (!e) return; e.dataset.wl = '1'; const f = e.closest('.field') || e.closest('div'); (f && f !== document.body && !f.contains(box) && f.querySelectorAll('input,select,textarea').length === 1 ? f : e).style.display = 'none'; };
+    const jalan = el(o.jalan);
+    const fJalan = jalan ? (jalan.closest('.field') || jalan.parentElement) : null;
+    const jangkar = fJalan || asli.kel.closest('.field') || asli.kel.parentElement;
+    const wadah = document.createElement('div'); wadah.className = 'wl-wadah'; wadah.style.gridColumn = '1/-1';
+    wadah.append(box);
+    if (!kode.parentNode) wadah.append(kode);
+    const sumber = document.createElement('div'); sumber.className = 'wl-sumber'; sumber.textContent = 'Daftar wilayah: Kepmendagri No. 300.2.2-2430 Tahun 2025.'; wadah.append(sumber);
+    jangkar.parentNode.insertBefore(wadah, jangkar);
+    if (jalan) {
+      jalan.placeholder = 'Contoh: Jl. Jend. Sudirman No. 15A'; if (jalan.tagName === 'TEXTAREA') jalan.rows = 1;
+      const lbJ = fJalan && fJalan.querySelector('label'); if (lbJ) lbJ.innerHTML = 'Jalan / Gang / No. Rumah' + (lbJ.querySelector('.req') ? ' <span class="req">*</span>' : '');
+    }
+    const lbl = (t, e) => { const d = document.createElement('div'); const l = document.createElement('label'); l.textContent = t; l.htmlFor = e.id; l.style.cssText = 'display:block;font-size:12px;color:#64748b;margin-bottom:3px'; d.append(l, e); return d; };
+    const baris = document.createElement('div'); baris.className = 'wl-rt2'; baris.style.cssText = 'grid-column:1/-1;display:grid;grid-template-columns:110px 110px;gap:10px';
+    if (!rt.parentNode) baris.append(lbl('RT', rt)); if (!rw.parentNode) baris.append(lbl('RW', rw));
+    if (baris.children.length) (jangkar.nextSibling ? jangkar.parentNode.insertBefore(baris, jangkar.nextSibling) : jangkar.parentNode.append(baris));
+    Object.values(asli).forEach(sembunyi);
+
+    let P = null, D = null, siap = Promise.resolve(), sibuk = 0, jepret = null;
+    const potret = () => ({ t: [asli.prov, asli.kota, asli.kec, asli.kel].map(e => e ? e.value : '').join('|'), k: kode.value });
+    const opsi = (sel, arr, kdIdx, nmIdx, kosong, pilih) => { sel.innerHTML = `<option value="">${kosong}</option>` + arr.map(x => `<option value="${x[kdIdx]}">${String(x[nmIdx]).replace(/</g, '&lt;')}</option>`).join(''); sel.value = pilih || ''; sel.disabled = !arr.length; };
+    const kabArr = () => D || [], kecArr = () => { const k = kabArr().find(x => x[0] === (s.kota.value || '').slice(3)); return k ? k[2] : []; };
+    const kelArr = () => { const c = kecArr().find(x => x[0] === (s.kec.value || '').slice(6)); return c ? c[2] : []; };
+    const tampKab = v => opsi(s.kota, kabArr().map(x => [s.prov.value + '.' + x[0], x[1]]), 0, 1, '— pilih kab/kota —', v);
+    const tampKec = v => opsi(s.kec, kecArr().map(x => [s.kota.value + '.' + x[0], x[1]]), 0, 1, '— pilih kecamatan —', v);
+    const tampKel = v => opsi(s.kel, kelArr().map(x => [s.kec.value + '.' + x[0], x[1]]), 0, 1, '— pilih desa/kelurahan —', v);
+    const nama = sel => sel.value ? sel.options[sel.selectedIndex].text : '';
+    const salin = () => {
+      tulis(asli.prov, nama(s.prov)); tulis(asli.kota, nama(s.kota)); tulis(asli.kec, nama(s.kec)); tulis(asli.kel, nama(s.kel));
+      tulis(kode, s.kel.value || ''); if (s.kel.value) lama.hidden = true; jepret = potret();
+    };
+    const muatProv = async (pk) => { D = pk ? await muat(pk + '.json') : null; };
+    s.prov.addEventListener('change', async () => { await muatProv(s.prov.value); tampKab(''); tampKec(''); tampKel(''); salin(); });
+    s.kota.addEventListener('change', () => { tampKec(''); tampKel(''); salin(); });
+    s.kec.addEventListener('change', () => { tampKel(''); salin(); });
+    s.kel.addEventListener('change', salin);
+
+    /** Selaraskan pilihan dengan isian asli: utamakan kode; bila tidak ada, cocokkan nama (data lama). Kosong = bawaan. */
+    async function sinkron() { sibuk++; try { await sinkron1(); } finally { sibuk--; jepret = potret(); } }
+    async function sinkron1() {
+      try { P = P || await muat('p.json'); } catch (e) { lama.hidden = false; lama.textContent = '⚠️ Daftar wilayah gagal dimuat — periksa internet lalu muat ulang halaman.'; return; }
+      let k = String(kode.value || ''), pk = '', kab = '', kec = '', kel = '';
+      const adaTeks = (asli.kec.value || asli.kel.value || '').trim();
+      if (/^\d{2}\.\d{2}\.\d{2}\.\d{4}$/.test(k)) { pk = k.slice(0, 2); kab = k.slice(0, 5); kec = k.slice(0, 8); kel = k; }
+      else {
+        const pv = asli.prov && asli.prov.value ? cari(P, asli.prov.value, 1) : null;
+        pk = pv ? pv[0] : bawaan.slice(0, 2);
+        await muatProv(pk);
+        let kb = asli.kota && asli.kota.value ? cari(D, asli.kota.value, 1) : null;
+        if (!kb && (!asli.kota || !asli.kota.value || norm(asli.kota.value) === 'lubuklinggau') && bawaan.slice(0, 2) === pk) kb = D.find(x => pk + '.' + x[0] === bawaan);
+        if (kb) { kab = pk + '.' + kb[0]; const c = cari(kb[2], asli.kec.value, 1); if (c) { kec = kab + '.' + c[0]; const d = cari(c[2], asli.kel.value, 1); if (d) kel = kec + '.' + d[0]; } }
+      }
+      opsi(s.prov, P, 0, 1, '— pilih provinsi —', pk);
+      if (pk) await muatProv(pk);
+      tampKab(kab); tampKec(kec); tampKel(kel);
+      if (kel) { if (!k) { tulis(kode, kel); salin(); } lama.hidden = true; }   // data lama cocok → nama resmi ikut dipakai saat disimpan
+      else if (adaTeks) { lama.hidden = false; lama.textContent = `Data lama: "${[asli.kel.value, asli.kec.value].filter(Boolean).join(', ')}" belum cocok dengan daftar resmi — pilih ulang kecamatan & kelurahan.`; tulis(kode, ''); }
+      else { lama.hidden = true; tulis(kode, ''); }
+    }
+    const api = {
+      muat: () => (siap = siap.then(sinkron, sinkron)),
+      valid: () => !!s.kel.value,
+      kosongkan: () => { tulis(kode, ''); rt.value = ''; rw.value = ''; [asli.kec, asli.kel].forEach(e => tulis(e, '')); if (asli.kota) tulis(asli.kota, ''); if (asli.prov) tulis(asli.prov, ''); return api.muat(); },
+      fokus: () => { (s.kec.value ? s.kel : s.kec).focus(); },
+      nilai: () => ({ kodeWilayah: kode.value || '', rt: pad3(rt.value), rw: pad3(rw.value) }),
+      isi: (d) => { kode.value = (d && d.kodeWilayah) || ''; rt.value = (d && d.rt) || ''; rw.value = (d && d.rw) || ''; return api.muat(); },
+      el: { kode, rt, rw, s }
+    };
+    asli.kel.dataset.wl = '1';
+    api.muat();
+    // isian asli diubah program lain (salin dari pengajuan/survei/KK) → selaraskan; kode lama dibuang bila tidak ikut berubah
+    setInterval(() => {
+      if (sibuk || !jepret || !box.isConnected || box.offsetParent === null) return;
+      const n = potret(); if (n.t === jepret.t) return;
+      if (n.k === jepret.k) kode.value = '';
+      api.muat();
+    }, 700);
+    return api;
+  }
+  /** Nama resmi dari kode desa 'pp.kk.cc.dddd' (dddd boleh 0000 untuk tingkat kecamatan). */
+  async function nama(k) {
+    const m = /^(\d{2})\.(\d{2})\.(\d{2})\.(\d{4})$/.exec(k || ''); if (!m) return null;
+    const P = await muat('p.json'), D = await muat(m[1] + '.json'), p = P.find(x => x[0] === m[1]), kb = D.find(x => x[0] === m[2]);
+    const c = kb && kb[2].find(x => x[0] === m[3]), d = c && c[2].find(x => x[0] === m[4]);
+    return { prov: p ? p[1] : '', kota: kb ? kb[1] : '', kec: c ? c[1] : '', kel: d ? d[1] : '' };
+  }
+  window.Wil = { pasang, norm, muat, nama };
+})();
+window.PJ_WL=Wil.pasang({prov:'provinsi',kota:'kota',kec:'kecamatan',kel:'kelurahan',jalan:'alamat',kode:'kodeWilayah',rt:'rt',rw:'rw'});   // v97 alamat berjenjang
 ['tanggalLahir','s-tgl','lb-tgl'].forEach(tgl3);
 const dok={ktp:null,kk:null,bukti:null,kia:null,rapor:null};
 
@@ -662,7 +795,7 @@ document.getElementById('fpj').addEventListener('submit',async ev=>{
   const diisi=document.querySelector('input[name=diisi]:checked').value;
   const d=Object.assign(pjtBaca(),{website:v('website'),diisi_oleh:diisi,persetujuan:document.getElementById('persetujuan').checked});   // v37
   if(PJ_BANTU){d.bantu_token=PJ_BANTU.token;d.persetujuan_bantu=document.getElementById('persetujuan-bantu').checked;}   // v38
-  ['nama','nik','noKK','jenisKelamin','statusKeluarga','tempatLahir','tanggalLahir','alamat','kecamatan','kelurahan','telepon','email',
+  ['nama','nik','noKK','jenisKelamin','statusKeluarga','tempatLahir','tanggalLahir','alamat','kecamatan','kelurahan','provinsi','kota','kodeWilayah','rt','rw','telepon','email',
    'pekerjaan','penghasilan','totalPengeluaran','jumlahAnggota','jumlahTanggungan','kondisiRumah','kategoriBantuan','kebutuhanUtama','alasan',
    'nama_pengisi','hubungan_pengisi','hp_pengisi','nik_pengisi','lembagaPendidikan','jenjangPendidikan','prodiKelas','semester','statusKuliah','kelas'].forEach(k=>d[k]=v(k));
   if(!/pendidikan|beasiswa/i.test(d.kategoriBantuan)){d.lembagaPendidikan='';d.jenjangPendidikan='';d.prodiKelas='';d.semester='';d.kelas='';}
@@ -681,6 +814,7 @@ document.getElementById('fpj').addEventListener('submit',async ev=>{
   if(jt&&!(/^\d{1,2}$/.test(jt)&&+jt<=30))s.push('Jumlah orang yang ditanggung (0–30 jiwa, bukan rupiah)');
   else if(jt&&ja&&+jt>+ja)s.push('Jumlah orang yang ditanggung tidak boleh lebih dari anggota serumah');
   if(!d.alamat||!d.kecamatan||!d.kelurahan)s.push('Alamat, kecamatan, kelurahan');
+  else if(window.PJ_WL&&!PJ_WL.valid())s.push('Kecamatan & kelurahan dipilih dari daftar');   // v97
   if(!/^(\+?62|0)8\d{7,12}$/.test(d.telepon.replace(/[\s-]/g,'')))s.push('Nomor HP/WA yang benar (08…)');
   if(d.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email))s.push('Format email yang benar (contoh nama@gmail.com)');
   if(!d.kategoriBantuan)s.push('Jenis bantuan');
@@ -893,7 +1027,7 @@ function simpanKeluarga(d,no){
   // Calon wali bagi anggota anak: pemohon dewasa sebelumnya, atau wali yang mengisi untuk anak sebelumnya
   const dewasa=!adalahAnak();
   const wali=dewasa?{nama:d.nama,nik:d.nik,hp:d.telepon}:(d.nik_pengisi?{nama:d.nama_pengisi,nik:d.nik_pengisi,hp:d.hp_pengisi}:null);
-  const x={ref_pj:no,noKK:d.noKK,alamat:d.alamat,kelurahan:d.kelurahan,kecamatan:d.kecamatan,telepon:d.telepon,
+  const x={ref_pj:no,noKK:d.noKK,alamat:d.alamat,kelurahan:d.kelurahan,kecamatan:d.kecamatan,telepon:d.telepon,provinsi:d.provinsi,kota:d.kota,kodeWilayah:d.kodeWilayah,rt:d.rt,rw:d.rw,
     ekonomi:{pekerjaan:d.pekerjaan,penghasilan:d.penghasilan,totalPengeluaran:d.totalPengeluaran,jumlahAnggota:d.jumlahAnggota,jumlahTanggungan:d.jumlahTanggungan,kondisiRumah:d.kondisiRumah},
     wali:wali,pemohon:d.nama};
   try{sessionStorage.setItem(KEL_KUNCI+'_baru',JSON.stringify(x));}catch(e){}
@@ -907,6 +1041,7 @@ function isiKeluarga(){
   const k=bacaKel();if(!k)return;
   const set=(id,val)=>{const el=document.getElementById(id);if(!el||val==null||val==='')return;el.value=el.classList.contains('rp')?fmtRp(val):val;};
   set('noKK',k.noKK);set('alamat',k.alamat);set('kelurahan',k.kelurahan);set('kecamatan',k.kecamatan);set('telepon',k.telepon);
+  set('provinsi',k.provinsi);set('kota',k.kota);set('rt',k.rt);set('rw',k.rw);if(window.PJ_WL)PJ_WL.isi({kodeWilayah:k.kodeWilayah,rt:k.rt,rw:k.rw});   // v97
   Object.keys(k.ekonomi||{}).forEach(f=>set(f,k.ekonomi[f]));
   document.getElementById('kel-isi-teks').innerHTML='👨‍👩‍👧 Mengisi untuk <strong>anggota keluarga lain</strong> (satu KK dengan pengajuan <strong>'+esc(k.ref_pj)+'</strong>). No. KK, alamat, dan data ekonomi rumah tangga sudah terisi — periksa kembali.';
   document.getElementById('kel-isi').classList.remove('hidden');
