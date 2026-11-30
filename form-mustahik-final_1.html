@@ -11140,7 +11140,8 @@ function exJalankan(){
 }
 
 // ── 4. Label Map Tom & Jerry No. 121 (38 × 75 mm) ──
-const LBL_DEF={kolom:2,baris:5,lebar:75,tinggi:38,atas:5,kiri:5,jarakK:3,jarakB:2,kertasL:163,kertasT:208};
+// v100: halaman cetak = kertas printer (A4, pasti didukung driver); lembar T&J diletakkan sesuai posisinya di baki (Canon: rapat kanan)
+const LBL_DEF={kolom:2,baris:5,lebar:75,tinggi:38,atas:5,kiri:5,jarakK:3,jarakB:2,kertasL:165,kertasT:205,printerL:210,printerT:297,posisi:'kanan',geserX:0,geserY:0};
 function lblSetel(){return Object.assign({},LBL_DEF,v14Ls('baznas_label121')||{});}
 function lblTgl(s){s=String(s||'').trim();let m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s);if(m)return m[1]+'-'+m[2]+'-'+m[3];
   m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s);if(m)return m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2);return '';}
@@ -11158,12 +11159,15 @@ function lblDialog(){
       <div class="field"><label>Salinan per mustahik</label><input type="number" id="lbl-salin" min="1" max="10" value="1" style="max-width:110px"/></div></div>
     <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700;font-size:12.5px">⚙️ Setelan lembar label (sesuaikan dengan kertas T&amp;J 121)</summary>
       <div class="grid g2" style="margin-top:6px">${f('kolom','Kolom per lembar')}${f('baris','Baris per lembar')}${f('lebar','Lebar label','mm')}${f('tinggi','Tinggi label','mm')}
-      ${f('atas','Margin atas','mm')}${f('kiri','Margin kiri','mm')}${f('jarakK','Jarak antar kolom','mm')}${f('jarakB','Jarak antar baris','mm')}${f('kertasL','Lebar kertas','mm')}${f('kertasT','Tinggi kertas','mm')}</div>
+      ${f('atas','Margin atas','mm')}${f('kiri','Margin kiri','mm')}${f('jarakK','Jarak antar kolom','mm')}${f('jarakB','Jarak antar baris','mm')}${f('kertasL','Lebar lembar label','mm')}${f('kertasT','Tinggi lembar label','mm')}
+      ${f('printerL','Lebar kertas di printer','mm (A4 = 210)')}${f('printerT','Tinggi kertas di printer','mm (A4 = 297)')}
+      <div class="field"><label>Posisi lembar di baki printer</label><select id="lbl-posisi" style="max-width:200px">${[['kanan','Rapat kanan (Canon iP2700)'],['tengah','Di tengah'],['kiri','Rapat kiri']].map(([v,t])=>`<option value="${v}"${s.posisi===v?' selected':''}>${t}</option>`).join('')}</select></div>
+      ${f('geserX','Koreksi geser kanan (+) / kiri (−)','mm')}${f('geserY','Koreksi geser bawah (+) / atas (−)','mm')}</div>
       <div style="font-size:11.5px;color:var(--g500)">Cetak <b>Garis Uji</b> di kertas HVS, tumpuk dengan lembar label di depan lampu, lalu geser margin/jarak sampai pas. Setelan tersimpan di perangkat ini. Di dialog printer pilih <b>Skala 100% / Actual size</b>.</div>
       <div style="display:flex;gap:6px;margin-top:6px"><button class="btn btn-outline btn-sm" type="button" onclick="lblCetak(true)">📐 Cetak Garis Uji</button><button class="btn btn-outline btn-sm" type="button" onclick="lblReset()">↺ Setelan bawaan</button></div></details>`;
   openModal('modal-lbl');
 }
-function lblBacaSetel(){const s={};Object.keys(LBL_DEF).forEach(k=>{const v=parseFloat(gv('lbl-'+k));s[k]=isNaN(v)?LBL_DEF[k]:v;});s.kolom=Math.max(1,Math.round(s.kolom));s.baris=Math.max(1,Math.round(s.baris));v14Ls('baznas_label121',s);return s;}
+function lblBacaSetel(){const s={};Object.keys(LBL_DEF).forEach(k=>{if(k==='posisi'){s[k]=gv('lbl-posisi')||LBL_DEF.posisi;return;}const v=parseFloat(gv('lbl-'+k));s[k]=isNaN(v)?LBL_DEF[k]:v;});s.kolom=Math.max(1,Math.round(s.kolom));s.baris=Math.max(1,Math.round(s.baris));v14Ls('baznas_label121',s);return s;}
 function lblReset(){v14Ls('baznas_label121',{});closeModal('modal-lbl');lblDialog();}
 function lblNoPj(){const m={};(typeof pjList!=='undefined'?pjList:[]).forEach(p=>{const k=p.mustahikId||'';if(k&&(!m[k]||p.no_pengajuan>m[k]))m[k]=p.no_pengajuan;const n='nik:'+p.nik;if(!m[n]||p.no_pengajuan>m[n])m[n]=p.no_pengajuan;});return m;}
 async function lblCetak(uji){
@@ -11186,7 +11190,9 @@ async function lblCetak(uji){
   const isi=uji?Array(perLembar).fill(null):[].concat(...list.map(d=>Array(salin).fill(d)));
   const slot=Array(mulai).fill(undefined).concat(isi),hal=[];
   for(let i=0;i<slot.length;i+=perLembar)hal.push(slot.slice(i,i+perLembar));
-  const pos=i=>{const c=i%s.kolom,r=Math.floor(i/s.kolom);return `left:${s.kiri+c*(s.lebar+s.jarakK)}mm;top:${s.atas+r*(s.tinggi+s.jarakB)}mm`;};
+  // asal lembar label di atas kertas printer (mm)
+  const ox=(s.posisi==='kanan'?s.printerL-s.kertasL:s.posisi==='tengah'?(s.printerL-s.kertasL)/2:0)+(+s.geserX||0),oy=+s.geserY||0;
+  const pos=i=>{const c=i%s.kolom,r=Math.floor(i/s.kolom);return `left:${ox+s.kiri+c*(s.lebar+s.jarakK)}mm;top:${oy+s.atas+r*(s.tinggi+s.jarakB)}mm`;};
   const satu=d=>{const pj=noPj[d.mustahikId]||noPj['nik:'+d.nik]||'';
     const alamat=[d.alamat,d.kelurahan?'Kel. '+d.kelurahan:'',d.kecamatan?'Kec. '+d.kecamatan:''].filter(Boolean).join(', ');
     const qr=qrOk&&d.mustahikId?mzQrSvg(d.mustahikId,2):'';
@@ -11194,12 +11200,15 @@ async function lblCetak(uji){
       <div class="id">${v14E(d.mustahikId||'(ID belum terbit)')}</div>
       <div class="pj">No. Pengajuan: <b>${v14E(pj||'Input langsung')}</b></div>
       <div class="nama">${v14E(d.nama||'')}</div><div class="alamat">${v14E(alamat)}</div></div>${qr?`<div class="qr">${qr}</div>`:''}</div>`;};
-  const html=hal.map(h=>`<div class="lembar">${h.map((d,i)=>d===undefined?'':`<div class="lbl${uji?' uji':''}" style="${pos(i)}">${uji?`<span>${i+1}</span>`:satu(d)}</div>`).join('')}</div>`).join('');
+  const tepi=uji?`<div class="tepi" style="left:${ox}mm;top:${oy}mm;width:${s.kertasL}mm;height:${s.kertasT}mm"></div>`:'';
+  const panduan=`<div class="panduan"><b>Sebelum klik Print</b> — di dialog printer buka <b>More settings / Setelan lainnya</b>: Paper size <b>A4</b> · Margins <b>None / Tidak ada</b> · Scale <b>Default / 100</b> · <b>Headers and footers</b> tidak dicentang. Lembar T&amp;J dimasukkan ${s.posisi==='kanan'?'<b>rapat ke sisi kanan baki</b>':s.posisi==='tengah'?'<b>di tengah baki</b>':'<b>rapat ke sisi kiri baki</b>'}. Coba dulu <b>Garis Uji</b> di HVS A4.</div>`;
+  const html=panduan+hal.map(h=>`<div class="lembar">${tepi}${h.map((d,i)=>d===undefined?'':`<div class="lbl${uji?' uji':''}" style="${pos(i)}">${uji?`<span>${i+1}</span>`:satu(d)}</div>`).join('')}</div>`).join('');
   w.document.open();
   w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>Label Map T&amp;J 121 — BAZNAS Kota Lubuklinggau</title><style>
-    @page{size:${s.kertasL}mm ${s.kertasT}mm;margin:0}*{box-sizing:border-box}
+    @page{size:${s.printerL}mm ${s.printerT}mm;margin:0}*{box-sizing:border-box}
+    .tepi{position:absolute;border:0.3mm dashed #c00}.panduan{display:none}
     body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-    .lembar{position:relative;width:${s.kertasL}mm;height:${s.kertasT}mm;overflow:hidden;page-break-after:always;break-after:page}
+    .lembar{position:relative;width:${s.printerL}mm;height:${s.printerT}mm;overflow:hidden;page-break-after:always;break-after:page}
     .lembar:last-child{page-break-after:auto;break-after:auto}
     .lbl{position:absolute;width:${s.lebar}mm;height:${s.tinggi}mm;padding:2mm 2.6mm;overflow:hidden;display:flex;flex-direction:column}
     .lbl.uji{border:0.3mm solid #000;align-items:center;justify-content:center;font-size:14pt;color:#666}
@@ -11209,7 +11218,8 @@ async function lblCetak(uji){
     .pj{font-size:7pt}.nama{font-size:9.5pt;font-weight:bold;line-height:1.15;max-height:2.3em;overflow:hidden;text-transform:uppercase}
     .alamat{font-size:7pt;line-height:1.2;max-height:3.6em;overflow:hidden}
     .qr{flex:none;width:17mm;display:flex;align-items:flex-start;justify-content:flex-end}.qr svg{width:17mm;height:17mm}
-    @media screen{body{background:#888}.lembar{background:#fff;margin:8mm auto;box-shadow:0 2px 10px rgba(0,0,0,.4)}.lbl:not(.uji){outline:1px dashed #bbb}}
+    @media screen{body{background:#888}.lembar{background:#fff;margin:8mm auto;box-shadow:0 2px 10px rgba(0,0,0,.4)}.lbl:not(.uji){outline:1px dashed #bbb}
+      .panduan{display:block;max-width:${s.printerL}mm;margin:8mm auto 0;background:#fff8e1;border:1px solid #e0b84a;border-radius:6px;padding:8px 12px;font-size:13px;line-height:1.45}}
   </style></head><body>${html}</body></html>`);
   w.document.close();setTimeout(()=>{w.focus();w.print();},500);
   closeModal('modal-lbl');
@@ -11339,7 +11349,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='99 · 30 Nov 2026';
+const APP_VERSI='100 · 30 Nov 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
