@@ -7207,11 +7207,32 @@ const atRp = n => n ? 'Rp' + Math.round(n).toLocaleString('id-ID') : '—';
       <div class="pg-sub">Daftar induk yang dipakai seluruh aplikasi. Semua petugas dapat melihat; perubahan hanya oleh Wakil Ketua III dan tercatat di Log.</div>
       <div class="rk-sub" id="at-sub"></div><div id="at-isi"><div class="hint">Memuat…</div></div></div>`;
     const imp = document.getElementById('t-import'); (imp ? imp.parentNode : document.body).insertBefore(p, imp || null);
-    const st = document.createElement('style'); st.textContent = `.at-f{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-bottom:10px}
-.at-f label{font-size:12px;font-weight:600;color:var(--g600,#444);display:flex;flex-direction:column;gap:4px}
-.at-f input,.at-f select,.at-f textarea,.at-kotak textarea,.at-kotak input{font:inherit;font-size:13px;padding:7px 9px;border:1px solid var(--g200);border-radius:8px;background:#fff}
-.at-cek{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12.5px}.at-cek label{display:flex;gap:4px;align-items:center;font-weight:400}
-.at-kotak{background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:14px;margin-bottom:14px}
+    const st = document.createElement('style'); st.textContent = `#t-atur .at-f{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px 14px;margin-bottom:12px}
+#t-atur .at-f>*{grid-column:span 3;min-width:0}
+#t-atur .at-f>label:has(textarea),#t-atur .at-f>.w6{grid-column:span 6}#t-atur .at-f>.w5{grid-column:span 5}#t-atur .at-f>.w4{grid-column:span 4}#t-atur .at-f>.w12{grid-column:1/-1}
+#t-atur .at-f label{font-size:12px;font-weight:600;color:var(--g600,#444);display:flex;flex-direction:column;gap:5px}
+#t-atur .at-f input,#t-atur .at-f select,#t-atur .at-f textarea,#t-atur .at-kotak textarea,#t-atur .at-kotak input:not([type=checkbox]):not([type=radio]),#t-atur .at-kecil{font:inherit;font-size:13px;padding:8px 10px;border:1px solid var(--g200);border-radius:8px;background:#fff;width:100%;box-sizing:border-box;min-height:38px}
+#t-atur .at-f textarea,#t-atur .at-kotak textarea{min-height:110px;resize:vertical;line-height:1.45}
+#t-atur .at-kotak .at-kecil,#t-atur select.at-kecil{width:110px !important;flex:none}
+#t-atur .at-kotak>input[type=date]{max-width:200px}
+#t-atur input[type=checkbox]{width:16px;height:16px;flex:none;margin:0;padding:0;accent-color:var(--primary,#0a7a5a)}
+#t-atur .at-cek{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px 16px;font-size:13px;margin-bottom:4px}
+#t-atur .at-cek label{display:flex;flex-direction:row;gap:8px;align-items:center;font-weight:400;line-height:1.3}
+#t-atur label.rk-k{display:inline-flex;align-items:center;gap:6px}
+#t-atur .at-bag{font-size:13px;margin:16px 0 10px;padding-top:12px;border-top:1px solid var(--g100,#eee)}
+#t-atur .at-bag .rk-k{font-weight:400}
+#t-atur .at-baris{display:flex;align-items:center;gap:10px;font-size:13px}
+#t-atur .at-aksi{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;padding-top:12px;border-top:1px solid var(--g100,#eee)}
+#t-atur .at-kotak{background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:16px 18px;margin-bottom:14px}
+#t-atur .ag-tbl{table-layout:fixed;width:100%}#t-atur .ag-tbl td{overflow-wrap:anywhere;white-space:normal}
+#t-atur .at-tbl-pg td:last-child{text-align:right;width:90px}
+#t-atur .at-d9{grid-template-columns:repeat(9,minmax(0,1fr))}#t-atur .at-d9>*{grid-column:span 1}
+#t-atur .ds-pot{display:grid;grid-template-columns:auto 72px minmax(0,1fr);gap:6px 8px;align-items:center;margin-top:6px}
+#t-atur .ds-pot span{white-space:nowrap;font-size:12.5px;color:var(--g600,#555)}
+#t-atur .at-f label.at-inl{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px;font-weight:600}
+#t-atur .at-inl input{width:72px !important;min-height:34px}
+@media(max-width:900px){#t-atur .at-f>*,#t-atur .at-f>.w4,#t-atur .at-f>.w5{grid-column:span 6}#t-atur .at-d9{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){#t-atur .at-f>*,#t-atur .at-f>.w6{grid-column:1/-1}}
 .at-tag{display:inline-block;background:var(--g100);border-radius:6px;padding:1px 6px;font-size:11px;margin:1px 2px 1px 0}
 .at-off td{opacity:.5}.at-kode{font-family:monospace;font-size:20px;letter-spacing:2px;background:#fff8e1;border:1px dashed #f0b400;border-radius:8px;padding:10px;text-align:center;margin:8px 0}`;
     document.head.appendChild(st);
@@ -7265,18 +7286,18 @@ function atFormKatalog() {
   const k = atEdit, r = atData, opsi = (a, v) => a.map(x => `<option${x === v ? ' selected' : ''}>${atE(x)}</option>`).join('');
   const cek = (nm, a, pilih) => `<div class="at-cek">${a.map(x => `<label><input type="checkbox" name="${nm}" value="${atE(x)}"${pilih.includes(x) ? ' checked' : ''}>${atE(x)}</label>`).join('')}</div>`;
   return `<div class="at-kotak"><div class="rk-h">${k.kode ? 'Ubah ' + atE(k.kode) : 'Program baru'}</div>
-  <div class="at-f"><label>Nama program *<input id="at-nama" maxlength="120" value="${atE(k.nama_program)}" placeholder="Kategori - Pilar - Sub-program"></label>
+  <div class="at-f"><label class="w6">Nama program *<input id="at-nama" maxlength="120" value="${atE(k.nama_program)}" placeholder="Kategori - Pilar - Sub-program"></label>
     <label>Kategori bantuan *<select id="at-kat"><option value="">— pilih —</option>${opsi(r.kategori, k.kategori)}</select></label>
     <label>Pilar Linggau Juara<select id="at-pilar"><option value="">—</option>${opsi(r.pilar, k.pilar)}</select></label>
     <label>Nilai standar (Rp)<input id="at-std" inputmode="numeric" value="${k.nilai_standar || ''}"></label>
     <label>Batas maksimal (Rp)<input id="at-maks" inputmode="numeric" value="${k.nilai_maks || ''}" placeholder="kosong = tanpa batas"></label>
     <label>Status<select id="at-aktif"><option value="1"${k.aktif ? ' selected' : ''}>Aktif</option><option value="0"${k.aktif ? '' : ' selected'}>Nonaktif</option></select></label></div>
-  <div class="rk-h" style="font-size:12.5px">Sumber dana yang boleh <span class="rk-k">(tidak dicentang semua = tidak dibatasi; Dana Non-Halal tidak untuk perorangan)</span></div>
+  <div class="rk-h at-bag">Sumber dana yang boleh <span class="rk-k">(tidak dicentang semua = tidak dibatasi; Dana Non-Halal tidak untuk perorangan)</span></div>
   ${cek('at-sd', r.sumber.filter(s => s !== 'Dana Non-Halal'), k.sumber_boleh)}
-  <div class="rk-h" style="font-size:12.5px;margin-top:10px">Asnaf yang boleh <span class="rk-k">(tidak dicentang semua = tidak dibatasi)</span></div>
+  <div class="rk-h at-bag">Asnaf yang boleh <span class="rk-k">(tidak dicentang semua = tidak dibatasi)</span></div>
   ${cek('at-as', r.asnaf, k.asnaf_boleh)}
-  <div class="rk-h" style="font-size:12.5px;margin-top:10px">Kelayakan program <span class="rk-k">(v93 — kosong = tidak diatur; di luar kriteria → peringatan saat usulan, bukan blokir)</span></div>
-  <div class="at-f"><label>Program Prioritas BAZNAS 2026–2031<select id="at-pp" onchange="atIsiTemplat(this.value)"><option value="">—</option>${opsi(AT_PRIORITAS, k.program_prioritas || '')}</select></label>
+  <div class="rk-h at-bag">Kelayakan program <span class="rk-k">(v93 — kosong = tidak diatur; di luar kriteria → peringatan saat usulan, bukan blokir)</span></div>
+  <div class="at-f"><label class="w6">Program Prioritas BAZNAS 2026–2031<select id="at-pp" onchange="atIsiTemplat(this.value)"><option value="">—</option>${opsi(AT_PRIORITAS, k.program_prioritas || '')}</select></label>
     <label>Sasaran<select id="at-sas"><option value="">—</option>${opsi(['Perorangan', 'Keluarga', 'Lembaga'], k.sasaran || '')}</select></label>
     <label>Dasar desil<select id="at-dd">${opsi(['Desil pengeluaran', 'Desil BAZNAS', 'Desil DTSEN'], k.desil_dasar || 'Desil pengeluaran')}</select></label>
     <label>Desil minimal<input id="at-dmin" type="number" min="1" max="10" value="${k.desil_min || ''}"></label>
@@ -7284,9 +7305,9 @@ function atFormKatalog() {
     <label>Usia minimal (th)<input id="at-umin" type="number" min="1" max="120" value="${k.usia_min || ''}"></label>
     <label>Usia maksimal (th)<input id="at-umaks" type="number" min="1" max="120" value="${k.usia_maks || ''}"></label></div>
   <div id="at-templat-ket" class="hint" style="margin:4px 0 0"></div>
-  <div class="at-f" style="margin-top:10px"><label>Berkas wajib (satu per baris)<textarea id="at-bw" rows="6">${atE(k.berkas_wajib.join('\n'))}</textarea></label>
+  <div class="rk-h at-bag">Persyaratan berkas</div><div class="at-f"><label>Berkas wajib (satu per baris)<textarea id="at-bw" rows="6">${atE(k.berkas_wajib.join('\n'))}</textarea></label>
     <label>Berkas pendukung (satu per baris)<textarea id="at-bp" rows="6">${atE(k.berkas_pendukung.join('\n'))}</textarea></label></div>
-  <div style="display:flex;gap:8px"><button class="btn btn-primary btn-sm" type="button" onclick="atSimpanItem()">Simpan</button>
+  <div class="at-aksi"><button class="btn btn-primary btn-sm" type="button" onclick="atSimpanItem()">Simpan</button>
     <button class="btn btn-outline btn-sm" type="button" onclick="atEdit=null;atGambar()">Batal</button></div></div>`;
 }
 const atAngka = id => Number(String(document.getElementById(id).value || '').replace(/\D/g, '')) || 0;
@@ -7327,7 +7348,7 @@ function atFormLibur() {
       <label>Dasar penetapan<input id="at-ld" maxlength="120" value="${atE(e.dasar || '')}" placeholder="mis. ${AT_DASAR_SKB}"></label></div>
     <button class="btn btn-primary btn-sm" type="button" onclick="atSimpanSatuLibur()">Simpan</button> <button class="btn btn-outline btn-sm" type="button" onclick="atLbEdit=null;atGambar()">Batal</button></div>` : '';
   return `<div class="at-kotak"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
-      <b>Hari libur tahun</b><select onchange="atTahun=this.value;atLbEdit=null;atGambar()">${th.map(t => `<option${t === atTahun ? ' selected' : ''}>${t}</option>`).join('')}</select>
+      <b>Hari libur tahun</b><select class="at-kecil" onchange="atTahun=this.value;atLbEdit=null;atGambar()">${th.map(t => `<option${t === atTahun ? ' selected' : ''}>${t}</option>`).join('')}</select>
       <span class="rk-k">${aktif} tanggal aktif · Sabtu–Minggu otomatis libur · dipakai hitung hari kerja PPID & tenggat usulan</span>
       <label class="rk-k" style="margin-left:auto"><input type="checkbox" ${atLbHapus ? 'checked' : ''} onchange="atLbHapus=this.checked;atGambar()"> tampilkan yang dihapus</label></div>
     ${ubah ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="btn btn-primary btn-sm" type="button" onclick="atLbEdit={tanggal:atTahun+'-01-01'};atGambar()">+ Tambah tanggal</button>
@@ -7340,8 +7361,8 @@ function atFormLibur() {
       ${ubah ? `<td style="white-space:nowrap">${x.dihapus ? `<button class="btn btn-outline btn-sm" type="button" onclick="atLbEdit={tanggal:'${x.tanggal}',ket:${atE(JSON.stringify(x.ket))},jenis:'${atE(x.jenis)}',dasar:${atE(JSON.stringify(x.dasar))}};atGambar()">Aktifkan</button>`
         : `<button class="btn btn-outline btn-sm" type="button" onclick="atLbEdit={tanggal:'${x.tanggal}',tanggal_lama:'${x.tanggal}',ket:${atE(JSON.stringify(x.ket))},jenis:'${atE(x.jenis)}',dasar:${atE(JSON.stringify(x.dasar))}};atGambar()">Ubah</button> <button class="btn btn-outline btn-sm" type="button" onclick="atHapusLibur('${x.tanggal}')">Hapus</button>`}</td>` : ''}</tr>`).join('') || `<tr><td colspan="6">Belum ada hari libur tahun ${atE(atTahun)}.</td></tr>`}</tbody></table></div></div>
   <div class="at-kotak"><div class="rk-h">Batas waktu penyerahan berkas pengajuan</div>
-    <input id="at-batas" type="number" min="1" max="90" value="${r.hari_batas_berkas}" style="width:90px"${ubah ? '' : ' disabled'}> hari kalender sejak pengajuan ${ket('HARI_BATAS_BERKAS')}
-    ${ubah ? '<div style="margin-top:10px"><button class="btn btn-primary btn-sm" type="button" onclick="atSimpanBatas()">Simpan</button></div>' : ''}</div>`;
+    <div class="at-baris"><input id="at-batas" class="at-kecil" type="number" min="1" max="90" value="${r.hari_batas_berkas}"${ubah ? '' : ' disabled'}><span>hari kalender sejak pengajuan</span></div>${ket('HARI_BATAS_BERKAS')}
+    ${ubah ? '<div class="at-aksi"><button class="btn btn-primary btn-sm" type="button" onclick="atSimpanBatas()">Simpan</button></div>' : ''}</div>`;
 }
 async function atKirim(aksi, data) {
   let r; try { r = await dbApi(aksi, data); } catch (e) { toast('Gagal terhubung ke server.', true); return false; }
@@ -7364,10 +7385,10 @@ async function atSimpanBatas() { if (await atKirim('pengaturan_simpan', { hari_b
 function atFormKantor() {
   const r = atData, ro = r.boleh_ubah ? '' : ' disabled', k = r.kantor;
   return `<div class="at-kotak"><div class="hint" style="margin:0 0 8px">Tampil di halaman pengajuan, tanda terima, dan pendaftaran muzaki.</div>
-    <div class="at-f"><label>Alamat kantor<textarea id="at-alamat" rows="3" maxlength="200"${ro}>${atE(k.alamat)}</textarea></label>
-    <label>Jam layanan<textarea id="at-jam" rows="3" maxlength="120"${ro}>${atE(k.jam)}</textarea></label>
+    <div class="at-f"><label class="w5">Alamat kantor<textarea id="at-alamat" rows="3" maxlength="200"${ro}>${atE(k.alamat)}</textarea></label>
+    <label class="w4">Jam layanan<textarea id="at-jam" rows="3" maxlength="120"${ro}>${atE(k.jam)}</textarea></label>
     <label>Telepon / WA<input id="at-telp" maxlength="40" value="${atE(k.telp)}"${ro}></label></div>
-    ${r.boleh_ubah ? '<button class="btn btn-primary btn-sm" type="button" onclick="atSimpanKantor()">Simpan</button>' : ''}</div>`;
+    ${r.boleh_ubah ? '<div class="at-aksi"><button class="btn btn-primary btn-sm" type="button" onclick="atSimpanKantor()">Simpan</button></div>' : ''}</div>`;
 }
 async function atSimpanKantor() {
   const kantor = { alamat: document.getElementById('at-alamat').value, jam: document.getElementById('at-jam').value, telp: document.getElementById('at-telp').value };
@@ -7381,14 +7402,14 @@ async function atMuatPengguna(kodeBaru) {
   atPengguna = r;
   isi.innerHTML = `${kodeBaru ? `<div class="at-kotak"><b>Kode akses baru untuk ${atE(kodeBaru.nama)}</b><div class="at-kode">${atE(kodeBaru.kode)}</div>
       <div class="hint" style="margin:0">Catat dan serahkan langsung ke yang bersangkutan. Kode ini tidak ditampilkan lagi.</div></div>` : ''}
-    <div class="at-kotak"><div class="rk-h">Tambah pengguna</div><div class="at-f"><label>Nama<input id="at-pn" maxlength="80"></label>
-      <label>Jabatan<select id="at-pj">${r.jabatan.map(j => '<option value="' + j + '">' + atE((r.jabatan_label || {})[j] || j) + '</option>').join('')}</select></label></div>
-      <div class="hint" style="margin:0 0 8px">Kepala Pelaksana, Kepala Bidang & Staf: hak akses sama dengan Petugas. Satuan Audit Internal & Dewan Pengawas Syariah: hanya melihat.</div>
-      <button class="btn btn-primary btn-sm" type="button" onclick="atTambahPengguna()">Buat kode akses</button></div>
-    <div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>Nama</th><th>Jabatan</th><th>Kode</th><th></th></tr></thead><tbody>
+    <div class="at-kotak"><div class="rk-h">Tambah pengguna</div><div class="at-f"><label class="w6">Nama<input id="at-pn" maxlength="80"></label>
+      <label class="w6">Jabatan<select id="at-pj">${r.jabatan.map(j => '<option value="' + j + '">' + atE((r.jabatan_label || {})[j] || j) + '</option>').join('')}</select></label></div>
+      <div class="hint" style="margin:0">Kepala Pelaksana, Kepala Bidang & Staf: hak akses sama dengan Petugas. Satuan Audit Internal & Dewan Pengawas Syariah: hanya melihat.</div>
+      <div class="at-aksi"><button class="btn btn-primary btn-sm" type="button" onclick="atTambahPengguna()">Buat kode akses</button></div></div>
+    <div class="at-kotak"><div class="rk-h">Daftar pengguna (${r.pengguna.length})</div><div class="rk-wrap"><table class="rk-tbl at-tbl-pg"><thead><tr><th>Nama</th><th>Jabatan</th><th>Kode</th><th></th></tr></thead><tbody>
     ${r.pengguna.map((p, i) => `<tr><td><b>${atE(p.nama)}</b></td><td>${atE((r.jabatan_label || {})[p.jabatan] || p.jabatan)}</td><td class="mono">${atE(p.id)}</td>
       <td><button class="btn btn-outline btn-sm" type="button" onclick="atCabut(${i})">Cabut</button></td></tr>`).join('')}</tbody></table></div>
-    <div class="hint">Kode akses UPZ/penggalang dikelola di menu Penggalang & UPZ.</div>`;
+    <div class="hint" style="margin:8px 0 0">Kode akses UPZ/penggalang dikelola di menu Penggalang & UPZ.</div></div>`;
 }
 async function atTambahPengguna() {
   const nama = document.getElementById('at-pn').value.trim(), jabatan = document.getElementById('at-pj').value;
@@ -7447,7 +7468,7 @@ function agGambar() {
   document.getElementById('at-isi').innerHTML = `<div class="at-kotak" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <b>Nilai yang berlaku per tanggal</b><input type="date" value="${atE(agTgl)}" onchange="agTgl=this.value;agMuat()">
       <span class="rk-k">Dipakai menu Gaji (Tahap C). ${ubah ? 'Perubahan = versi baru dengan tanggal berlaku & dasar hukum; tercatat di Log.' : 'Hanya Wakil Ketua III yang dapat mengubah.'}</span></div>
-    ${kel.map(k => `<div class="at-kotak"><div class="rk-h">${atE(k)}</div><div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>Parameter</th><th class="n">Nilai</th><th>Berlaku mulai</th><th>Dasar</th>${ubah ? '<th></th>' : ''}</tr></thead><tbody>
+    ${kel.map(k => `<div class="at-kotak"><div class="rk-h">${atE(k)}</div><div class="rk-wrap"><table class="rk-tbl ag-tbl"><colgroup><col style="width:34%"><col style="width:18%"><col style="width:13%"><col>${ubah ? '<col style="width:76px">' : ''}</colgroup><thead><tr><th>Parameter</th><th class="n">Nilai</th><th>Berlaku mulai</th><th>Dasar</th>${ubah ? '<th></th>' : ''}</tr></thead><tbody>
       ${r.param.filter(p => p.kelompok === k).map(baris).join('')}</tbody></table></div></div>`).join('')}
     <div class="rk-h" style="margin-top:6px">Tabel tarif PPh 21</div>${tabs}`;
 }
@@ -8280,18 +8301,18 @@ function dsGambar() {
   const r = dsData, a = dsDraf, ro = !r.boleh_ubah, dis = ro ? ' disabled' : '';
   const ang = (id, v, extra) => `<input id="${id}" inputmode="numeric" value="${v === '' || v == null ? '' : dsRp(v)}"${dis} ${extra || ''}>`;
   const kecil = (id, v, lo, hi) => `<input id="${id}" type="number" min="${lo}" max="${hi}" value="${v}" style="width:70px"${dis}>`;
-  const potong = (pref, arr) => arr.map((p, i) => `<div style="display:flex;gap:6px;align-items:center;margin:3px 0">s.d. Desil ${kecil(pref + 'd' + i, p[0], 1, 10)}<input id="${pref}l${i}" value="${dsE(p[1])}" maxlength="40"${dis}></div>`).join('');
+  const potong = (pref, arr) => arr.map((p, i) => `<span>s.d. Desil</span>${kecil(pref + 'd' + i, p[0], 1, 10)}<input id="${pref}l${i}" value="${dsE(p[1])}" maxlength="40"${dis}>`).join('');
   const hari = new Date().toISOString().slice(0, 10);
   document.getElementById('at-isi').innerHTML = `<div class="at-kotak"><div class="rk-h">Acuan aktif: ${dsE(a.versi || 'nilai awal')}${a.berlaku_mulai ? ' · berlaku ' + dsE(a.berlaku_mulai) : ''}</div>
       <div class="hint" style="margin:0">Dasar: ${dsE(a.dasar || a.sumber || '—')}${a.diubah_oleh ? ' · oleh ' + dsE(a.diubah_oleh) : ''}. ${ro ? 'Hanya Wakil Ketua III yang dapat mengubah.' : 'Ubah angka di bawah, klik <b>Pratinjau dampak</b>, lalu simpan sebagai versi baru.'}</div></div>
     <div class="at-kotak"><div class="rk-h">1. Desil pengeluaran per kapita — dasar <b>prioritas & rekomendasi</b></div>
       <div class="hint" style="margin:0 0 6px">Batas atas pengeluaran per orang per bulan (Rp). Desil 10 = di atas batas Desil 9.</div>
-      <div class="at-f">${a.pengeluaran.batas.map((x, i) => `<label>Desil ${i + 1} (≤)${ang('ds-pb' + i, x)}</label>`).join('')}</div>
-      <div class="at-f" style="margin-top:6px"><div><div class="rk-k">Status ekonomi</div>${potong('ds-pl', a.pengeluaran.label)}</div>
-        <label>Prioritas bantuan = Desil 1 s.d.${kecil('ds-pp', a.pengeluaran.prioritas_maks, 1, 10)}</label></div></div>
+      <div class="at-f at-d9">${a.pengeluaran.batas.map((x, i) => `<label>Desil ${i + 1} (≤)${ang('ds-pb' + i, x)}</label>`).join('')}</div>
+      <div class="at-f" style="margin-top:6px"><div class="w6"><div class="rk-k">Status ekonomi</div><div class="ds-pot">${potong('ds-pl', a.pengeluaran.label)}</div></div>
+        <label class="at-inl w6" style="align-self:start">Prioritas bantuan = Desil 1 s.d.${kecil('ds-pp', a.pengeluaran.prioritas_maks, 1, 10)}</label></div></div>
     <div class="at-kotak"><div class="rk-h">2. Desil BAZNAS — pendapatan keluarga per bulan</div>
-      <div class="at-f">${a.batas.map((x, i) => `<label>Desil ${i + 1} (&lt;)${ang('ds-bb' + i, x)}</label>`).join('')}</div>
-      <div style="margin-top:6px"><div class="rk-k">Kelompok pendapatan</div>${potong('ds-bk', a.kelompok)}</div></div>
+      <div class="at-f at-d9">${a.batas.map((x, i) => `<label>Desil ${i + 1} (&lt;)${ang('ds-bb' + i, x)}</label>`).join('')}</div>
+      <div class="at-f" style="margin-top:6px"><div class="w6"><div class="rk-k">Kelompok pendapatan</div><div class="ds-pot">${potong('ds-bk', a.kelompok)}</div></div></div></div>
     <div class="at-kotak"><div class="rk-h">3. Garis acuan (Rp/bulan)</div>
       <div class="at-f"><label>GK BPS per kapita (Kota Lubuklinggau)${ang('ds-gkpk', a.gkPerKapita || '', 'placeholder="kosong = pakai angka per KK"')}</label>
         <label>GK ekstrem per kapita${ang('ds-gkepk', a.gkEkstremPerKapita || '', 'placeholder="kosong = pakai angka per KK"')}</label>
@@ -8299,16 +8320,16 @@ function dsGambar() {
         <label>Had kifayah per KK${ang('ds-hk', a.hadKifayah)}</label><label>UMP Sumatera Selatan${ang('ds-ump', a.ump)}</label><label>Nisab zakat pendapatan${ang('ds-nisab', a.nisab)}</label></div>
       <div class="hint" style="margin:4px 0 0">Bila GK per kapita diisi: garis kemiskinan keluarga = GK per kapita × jumlah anggota (metode CIBEST/IZN). Dipakai untuk Jaring BAZNAS.</div></div>
     <div class="at-kotak"><div class="rk-h">4. Kelayakan program (dari Desil BAZNAS)</div>
-      <div class="at-f"><label>Z-Auto: Desil ${kecil('ds-za1', a.aturan.zauto.desil_min, 1, 10)} s.d. ${kecil('ds-za2', a.aturan.zauto.desil_maks, 1, 10)}</label>
-        <label>Z-Auto: usia ${kecil('ds-zu1', a.aturan.zauto.usia_min, 0, 120)} s.d. ${kecil('ds-zu2', a.aturan.zauto.usia_maks, 0, 120)} th</label>
-        <label>Z-Chicken prioritas: s.d. Desil ${kecil('ds-zc1', a.aturan.zchicken.prioritas_maks, 1, 10)}</label>
-        <label>Z-Chicken layak (produktif): s.d. Desil ${kecil('ds-zc2', a.aturan.zchicken.layak_maks, 1, 10)}</label>
-        <label>Prioritas konsumtif: s.d. Desil ${kecil('ds-ko', a.aturan.konsumtif.desil_maks, 1, 10)}</label></div>
+      <div class="at-f"><label class="at-inl w6">Z-Auto: Desil ${kecil('ds-za1', a.aturan.zauto.desil_min, 1, 10)} s.d. ${kecil('ds-za2', a.aturan.zauto.desil_maks, 1, 10)}</label>
+        <label class="at-inl w6">Z-Auto: usia ${kecil('ds-zu1', a.aturan.zauto.usia_min, 0, 120)} s.d. ${kecil('ds-zu2', a.aturan.zauto.usia_maks, 0, 120)} th</label>
+        <label class="at-inl w6">Z-Chicken prioritas: s.d. Desil ${kecil('ds-zc1', a.aturan.zchicken.prioritas_maks, 1, 10)}</label>
+        <label class="at-inl w6">Z-Chicken layak (produktif): s.d. Desil ${kecil('ds-zc2', a.aturan.zchicken.layak_maks, 1, 10)}</label>
+        <label class="at-inl w6">Prioritas konsumtif: s.d. Desil ${kecil('ds-ko', a.aturan.konsumtif.desil_maks, 1, 10)}</label></div>
       <div class="hint" style="margin:4px 0 0">Kelayakan program lain (13 Program Prioritas BAZNAS: rentang desil, usia, sasaran) diatur per program di tab <b>Katalog Bantuan</b> — ringkasannya di bawah.</div>
       ${dsTabelPrioritas()}</div>
     ${ro ? '' : `<div class="at-kotak"><div class="rk-h">Simpan sebagai versi baru</div>
       <div class="at-f"><label>Berlaku mulai *<input id="ds-mulai" type="date" value="${hari}"></label>
-        <label style="grid-column:span 2">Dasar perubahan *<input id="ds-dasar" maxlength="200" placeholder="mis. BPS Kota Lubuklinggau Maret 2027 / SK BAZNAS RI No. …"></label></div>
+        <label class="w6">Dasar perubahan *<input id="ds-dasar" maxlength="200" placeholder="mis. BPS Kota Lubuklinggau Maret 2027 / SK BAZNAS RI No. …"></label></div>
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn btn-outline btn-sm" type="button" onclick="dsPratinjau()">🔍 Pratinjau dampak</button>
         <button class="btn btn-primary btn-sm" type="button" id="ds-simpan" onclick="dsSimpan()">💾 Simpan versi</button><button class="btn btn-ghost btn-sm" type="button" onclick="dsMuat()">Batal</button></div>
       <div id="ds-dampak" style="margin-top:8px"></div></div>`}
@@ -11504,7 +11525,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='103 · 1 Des 2026';
+const APP_VERSI='104 · 1 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
