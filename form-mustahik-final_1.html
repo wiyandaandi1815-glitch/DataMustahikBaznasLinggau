@@ -9745,7 +9745,10 @@ function pgwRapikan(){
     if(!el.querySelector('input,select,textarea')&&el.tagName!=='DETAILS')w=12;
     if(el.querySelector('#pgw-pkwt'))w=4;el.style.gridColumn='span '+w;});
 }
-if(typeof pgwGambar==='function'){const _pgG=pgwGambar;pgwGambar=function(){const r=_pgG.apply(this,arguments);try{pgwRapikan();}catch(e){}pgwWlPasang();return r;};}
+// v105: pilih jabatan → bidang terisi otomatis bila masih kosong.
+function pgwJabBidang(){const j=document.getElementById('pgw-jabatan'),b=document.getElementById('pgw-bidang');if(!j||!b||j.dataset.jb)return;j.dataset.jb=1;
+j.addEventListener('change',()=>{const m=((pgwData&&pgwData.pilihan)||{}).jabatan_bidang||{};if(!b.value&&m[j.value])b.value=m[j.value];});}
+if(typeof pgwGambar==='function'){const _pgG=pgwGambar;pgwGambar=function(){const r=_pgG.apply(this,arguments);try{pgwRapikan();}catch(e){}try{pgwJabBidang();}catch(e){}pgwWlPasang();return r;};}
 
 document.querySelectorAll('input[name=dok-jenis]').forEach(r=>r.addEventListener('change',ndOpsiToggle));
 
@@ -11525,7 +11528,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='104 · 1 Des 2026';
+const APP_VERSI='105 · 1 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
