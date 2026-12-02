@@ -10184,8 +10184,8 @@ function iznMedan(f, val, ro) {
   else if (f.t === 'multi') { const set = String(val || '').split(','); inp = `<div class="izn-multi">${f.o.map((t, i) => `<label><input type="checkbox" data-k="${f.k}" value="${i + 1}"${set.includes(String(i + 1)) ? ' checked' : ''} onchange="iznSetMulti('${f.k}')"${dis}>${ksE(t)}</label>`).join('')}</div>`; }
   else if (f.t === 'panjang') inp = `<textarea id="${id}" rows="3" maxlength="400"${on}${dis} style="width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid var(--g200);border-radius:8px;font:inherit">${ksE(val || '')}</textarea>`;
   else inp = `<input id="${id}" type="${f.t === 'teks' ? 'text' : 'text'}" inputmode="${f.t === 'teks' ? 'text' : 'decimal'}" value="${ksE(val || '')}" placeholder="${f.t === 'rp' ? 'Rp' : f.t === 'persen' ? '%' : f.t === 'desimal' ? '0,00' : ''}"${on}${dis}>`;
-  const sv = { '903': s['903'], '906': s['906'], '916': s['916'], X221_PCT: s.kdz && s.kdz.muzaki_pct, X222_PCT: s.kdz && s.kdz.entas_pct, X223_ASPEK: s.kdz && s.kdz.ipz_positif, X224_IDX: s.kdz && s.kdz.cibest_k1, X221_UKUR: s.kdz ? 'Ya' : undefined }[f.k];
-  if (sv !== undefined && sv !== '' && sv !== null) sar = `<div class="izn-saran">Saran dari aplikasi: <b>${ksE(f.t === 'pilih' ? (f.o.find(o => o[0] === String(sv)) || ['', sv])[1] : sv)}</b>${f.k === '916' && s.bpjs ? ` (${s.bpjs.lengkap}/${s.bpjs.pelaksana} amil lengkap)` : ''}${/^X22/.test(f.k) && s.kdz ? ` · analisis KDZ ${s.kdz.n} responden (${s.kdz.cakupan})` : ''}</div>`;
+  const sv = { '903': s['903'], '906': s['906'], '916': s['916'], X221_PCT: s.grad ? s.grad.muzaki_pct : s.kdz && s.kdz.muzaki_pct, X222_PCT: s.grad ? s.grad.entas_pct : s.kdz && s.kdz.entas_pct, X223_ASPEK: s.kdz && s.kdz.ipz_positif, X224_IDX: s.kdz && s.kdz.cibest_k1, X221_UKUR: s.kdz ? 'Ya' : undefined }[f.k];
+  if (sv !== undefined && sv !== '' && sv !== null) sar = `<div class="izn-saran">Saran dari aplikasi: <b>${ksE(f.t === 'pilih' ? (f.o.find(o => o[0] === String(sv)) || ['', sv])[1] : sv)}</b>${f.k === '916' && s.bpjs ? ` (${s.bpjs.lengkap}/${s.bpjs.pelaksana} amil lengkap)` : ''}${/^X22[12]/.test(f.k) && s.grad ? ` · graduasi ditetapkan ${s.grad.n} mustahik` : /^X22/.test(f.k) && s.kdz ? ` · analisis KDZ ${s.kdz.n} responden (${s.kdz.cakupan})` : ''}</div>`;
   if (['1003', '1004', '1005'].includes(f.k) && s.penerima && Object.keys(s.penerima).length) sar = `<div class="izn-saran">Penerima tercatat ${ksE(s.penerima_tahun)} per bidang: ${Object.entries(s.penerima).map(([b, n]) => ksE(b) + ' ' + n).join(' · ')}</div>`;
   return `<div class="field"${f.t === 'multi' || f.t === 'panjang' ? ' style="grid-column:1/-1"' : ''}><label for="${id}">${/^\d/.test(f.k) ? '<b>' + f.k.replace(/[A-D]$/, '') + '</b> ' : ''}${ksE(f.l)}</label>${inp}${sar}</div>`;
 }
@@ -10223,6 +10223,7 @@ function iznGambar() {
 function iznIsiSaran() {
   const s = iznData.saran || {}, k = s.kdz || null, n = iznData.nilai, isi = { '903': s['903'], '906': s['906'], '916': s['916'] };
   if (k) Object.assign(isi, { X221_UKUR: 'Ya', X221_PCT: k.muzaki_pct, X222_PCT: k.entas_pct, X223_ASPEK: k.ipz_positif, X224_IDX: k.cibest_k1 });
+  if (s.grad) Object.assign(isi, { X221_UKUR: 'Ya', X221_PCT: s.grad.muzaki_pct, X222_PCT: s.grad.entas_pct });   // v113: graduasi yang ditetapkan WK3
   let c = 0; Object.entries(isi).forEach(([kk, vv]) => { if (vv !== undefined && vv !== '' && vv !== null && (n[kk] == null || n[kk] === '')) { n[kk] = String(vv).replace('.', ','); c++; } });
   iznUbah = iznUbah || c > 0; iznGambar();
   alert(c ? `✨ ${c} isian kosong diisi dari data aplikasi (SDM, BPJS${k ? ', analisis KDZ' : ''}). Periksa lalu Simpan.` : 'Tidak ada isian kosong yang dapat diisi otomatis.');
@@ -10249,6 +10250,142 @@ function iznCetak() {
   ${Object.keys(IZN_SEK).map(sk => `<h3>${sk}. ${ksE(IZN_SEK[sk]).toUpperCase()}</h3><table><thead><tr><th style="width:9%">Kode</th><th style="width:42%">Pertanyaan</th><th>Jawaban</th><th style="width:9%">Skor var.</th></tr></thead><tbody>
     ${IZN_DEF.filter(d => d.s === sk).map(d => d.it.map((f, i) => `<tr><td>${/^\d/.test(f.k) ? f.k : '(bantu)'}</td><td>${ksE(f.l)}</td><td>${ksE(iznTeks(f, r.nilai[f.k]))}</td>${i === 0 ? `<td rowspan="${d.it.length + (r.cat[d.id] ? 1 : 0)}">${d.id}<br><b>${h.vr[d.id].skor === null ? '—' : h.vr[d.id].skor.toFixed(2)}</b></td>` : ''}</tr>`).join('') + (r.cat[d.id] ? `<tr><td></td><td><i>Bukti/catatan ${d.id}</i></td><td>${ksE(r.cat[d.id])}</td></tr>` : '')).join('')}</tbody></table>`).join('')}`;
   document.body.classList.add('izn-cetak'); setTimeout(() => { window.print(); document.body.classList.remove('izn-cetak'); }, 60);
+}
+
+// ═════════ v113 — Graduasi mustahik (KDZ Sesudah › 🎓 Graduasi · lencana di Daftar Mustahik · peringatan usulan konsumtif) ═════════
+// Usulan otomatis dari survei sesudah (server grad_daftar); WK3 menetapkan (boleh menurunkan dengan alasan). Lencana & saringan memakai
+// penetapan terbaru (grad_peta). Mustahik yang sudah graduasi (lepas/mandiri/muzaki) diusulkan untuk bantuan konsumtif → peringatan, tidak diblokir.
+let grData = null, grPeta = null, grSaring = '';
+const GR_IKON = { muzaki: '🎓', mandiri: '🌱', lepas: '✅', membaik: '↗️', tetap: '➖' };
+const GR_KELAS = { muzaki: 'gr-mz', mandiri: 'gr-md', lepas: 'gr-lp', membaik: 'gr-mb', tetap: 'gr-tp' };
+const GR_LABEL = { muzaki: 'Menjadi muzaki', mandiri: 'Mandiri', lepas: 'Lepas kemiskinan', membaik: 'Membaik', tetap: 'Belum berubah / turun' };
+const GR_LULUS = ['lepas', 'mandiri', 'muzaki'];
+const grB = t => t ? `<span class="gr-b ${GR_KELAS[t] || ''}">${GR_IKON[t] || ''} ${ksE(GR_LABEL[t] || t)}</span>` : '<span class="hint" style="margin:0">—</span>';
+(function () {
+  const css = document.createElement('style');
+  css.textContent = `.gr-b{display:inline-block;border-radius:7px;padding:1px 7px;font-size:11px;font-weight:600;white-space:nowrap;margin:1px 2px 1px 0}
+.gr-mz{background:#ede9fe;color:#5b21b6}.gr-md{background:#dcfce7;color:#166534}.gr-lp{background:#e0f2fe;color:#075985}.gr-mb{background:#fef9c3;color:#854d0e}.gr-tp{background:#f1f5f9;color:#64748b}
+#gr-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;margin:6px 0}#gr-bar select{padding:5px 8px;border:1px solid var(--g200);border-radius:8px;font:inherit}
+.gr-aksi select,.gr-aksi input{padding:5px 7px;border:1px solid var(--g200);border-radius:7px;font:inherit;font-size:12px}.gr-aksi input{width:170px}`;
+  document.head.appendChild(css);
+  // tombol di bar KDZ Sesudah + mode tampilan
+  const asli = ksGambar;
+  ksGambar = function () {
+    if (ksF.mode === 'grad') return grGambar();
+    asli.apply(this, arguments);
+    const bar = document.querySelector('#ks-view .rw-sar');
+    if (bar && !bar.querySelector('.gr-btn')) bar.insertAdjacentHTML('afterbegin', '<button class="btn btn-primary btn-sm gr-btn" type="button" onclick="grBuka()">🎓 Graduasi</button>');
+  };
+  // lencana di sel nama Daftar Mustahik
+  if (typeof renderTable === 'function') {
+    const rt = renderTable;
+    renderTable = function () {
+      const r = rt.apply(this, arguments); grBarSiap(); grHias(); return r;
+    };
+  }
+  if (typeof applyFilter === 'function') {
+    const af = applyFilter;
+    applyFilter = function () {
+      af.apply(this, arguments);
+      if (grSaring && grPeta) {
+        filteredData = filteredData.filter(d => { const g = grPeta.peta[d.mustahikId]; return grSaring === 'lulus' ? !!(g && GR_LULUS.includes(g.t)) : grSaring === 'belum' ? !(g && GR_LULUS.includes(g.t)) : !!(g && g.t === grSaring); });
+        currentPage = 1; renderTable();
+      }
+    };
+  }
+  if (typeof resetFilter === 'function') { const rf = resetFilter; resetFilter = function () { grSaring = ''; return rf.apply(this, arguments); }; }
+  // peta dimuat bersamaan daftar, tanpa mengubah tabel sesudahnya (lencana ikut render berikutnya — mis. saat ringkasan bantuan selesai dimuat)
+  if (typeof dbMuatDaftar === 'function') { const dm = dbMuatDaftar; dbMuatDaftar = async function () { grMuatPeta(true); return dm.apply(this, arguments); }; }
+  // peringatan usulan konsumtif
+  if (typeof usSimpan === 'function') {
+    const us = usSimpan;
+    usSimpan = async function (kirim, btn) {
+      try {
+        if (!grPeta) await grMuatPeta();
+        const prog = ((document.getElementById('us-prog') || {}).value || '') + ' ' + ((document.getElementById('us-bid') || {}).value || '');
+        const produktif = /modal|usaha|produktif|ekonomi|ternak|chicken|umkm|pemberdayaan/i.test(prog);
+        const lulus = grPeta && usEdit ? usEdit.items.filter(i => { const g = grPeta.peta[i.mustahikId]; return g && GR_LULUS.includes(g.t); }) : [];
+        if (!produktif && lulus.length && !confirm(`⚠️ ${lulus.length} mustahik dalam usulan ini sudah GRADUASI (${lulus.slice(0, 5).map(i => (i.nama || i.mustahikId) + ' — ' + GR_LABEL[grPeta.peta[i.mustahikId].t]).join('; ')}${lulus.length > 5 ? '; …' : ''}).\n\nBantuan konsumtif sebaiknya diprioritaskan untuk yang belum mandiri. Tetap lanjutkan?`)) return;
+      } catch (e) { }
+      return us.apply(this, arguments);
+    };
+  }
+})();
+async function grMuatPeta(diam) {
+  try { const r = await dbApi('grad_peta', {}); if (r && r.ok) { grPeta = r; if (!diam) grTunda(); } } catch (e) { }   // tanpa render ulang tabel (menu ⋯ yang terbuka tidak tertutup)
+}
+function grTunda() {   // jangan ubah tinggi baris saat menu ⋯ terbuka (scroll → menu tertutup); coba lagi setelah ditutup
+  if (document.querySelector('#dm-pop.buka')) return setTimeout(grTunda, 800);
+  grBar(); grHias();
+}
+function grHias() {
+  if (!grPeta || typeof filteredData === 'undefined') return;
+  (filteredData || []).forEach(d => { const g = grPeta.peta[d.mustahikId], tr = document.getElementById('tr-' + d.id);
+    if (g && tr && tr.cells[2] && !tr.cells[2].querySelector('.gr-b')) { const l = tr.cells[2].querySelector('.dm-lbl') || tr.cells[2]; l.insertAdjacentHTML('beforeend', grB(g.t).replace('</span>', ` ${g.th}</span>`)); } });
+}
+// tempat bar dibuat bersamaan render tabel (tinggi tetap) — sisipan belakangan menggeser halaman & menutup menu ⋯ yang sedang terbuka
+function grBarSiap() {
+  if (document.getElementById('gr-bar')) return document.getElementById('gr-bar');
+  const ring = document.getElementById('dm-ring'); if (!ring) return null;
+  const bar = document.createElement('div'); bar.id = 'gr-bar'; bar.style.minHeight = '30px';
+  ring.parentNode.insertBefore(bar, ring.nextSibling); return bar;
+}
+function grBar() {
+  if (!grPeta) return; const bar = document.getElementById('gr-bar') || grBarSiap(); if (!bar) return;
+  const n = Object.values(grPeta.peta).filter(g => GR_LULUS.includes(g.t)).length;
+  bar.innerHTML = `<span>🎓 Graduasi:</span><select onchange="grSaring=this.value;applyFilter()"><option value="">Semua mustahik</option><option value="lulus">Sudah graduasi (${n})</option><option value="belum">Belum graduasi</option>
+    ${['muzaki', 'mandiri', 'lepas', 'membaik'].map(t => `<option value="${t}">${GR_IKON[t]} ${GR_LABEL[t]}</option>`).join('')}</select>`;
+  bar.querySelector('select').value = grSaring;
+}
+function grBuka() { ksF.mode = 'grad'; grData = null; grMuat(); }
+function grTutup() { ksF.mode = ''; ksGambar(); }
+async function grMuat() {
+  const v = document.getElementById('ks-view'); v.innerHTML = '<div class="hint">⏳ Menghitung usulan graduasi…</div>';
+  let r; try { r = await dbApi('grad_daftar', { tahun: ksF.tahun }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  if (!r || !r.ok) { v.innerHTML = `<div class="hint" style="color:#c0392b">${ksE((r && r.pesan) || 'Gagal memuat.')} <button class="btn btn-outline btn-sm" type="button" onclick="grTutup()">← Kembali</button></div>`; return; }
+  grData = r; grGambar();
+}
+function grGambar() {
+  const r = grData, v = document.getElementById('ks-view'); if (!r || !v) return;
+  const th = new Date().getFullYear(), st = r.standar, U = r.urut.slice().reverse(), belum = r.baris.filter(b => !b.tingkat).length;
+  v.innerHTML = `<div class="rw-sar"><button class="btn btn-outline btn-sm" type="button" onclick="grTutup()">← KDZ</button>
+    <select onchange="ksF.tahun=this.value;grBuka()">${[th, th - 1, th - 2].map(t => `<option${String(t) === String(r.tahun) ? ' selected' : ''}>${t}</option>`).join('')}</select>
+    <span class="rw-kanan">${r.boleh_tetapkan && belum ? `<button class="btn btn-primary btn-sm" type="button" onclick="grSemua()">✔ Tetapkan ${belum} sesuai usulan</button>` : ''}</span></div>
+  <div class="ka-sec"><h3>🎓 Graduasi Mustahik ${ksE(r.tahun)}</h3><div class="hint">Usulan otomatis dari survei sesudah lengkap: 🎓 ≥ Nisab ${ksRp(st.NISAB)} atau sudah tercatat muzaki · 🌱 ≥ Had Kifayah ${ksRp(st.HK)} + CIBEST kuadran I (spiritual > ${st.SV}) · ✅ dari di bawah GK ke ≥ GK ${ksRp(st.GK)} · ↗️ pendapatan naik. Penetapan oleh Wakil Ketua III (boleh menurunkan dengan alasan).</div></div>
+  <div class="rw-kpi">${U.map(t => `<div>${GR_IKON[t]} ${GR_LABEL[t]}<b>${r.hitung.tetap[t] || 0}</b><span class="hint">usulan ${r.hitung.usulan[t] || 0}</span></div>`).join('')}</div>
+  ${r.baris.length ? `<div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>Mustahik</th><th class="n">Pendapatan sebelum → sesudah</th><th>CIBEST (HK)</th><th>Usulan</th><th>Ditetapkan</th><th></th></tr></thead><tbody>
+    ${r.baris.map((b, i) => `<tr><td><b>${ksE(b.nama)}</b><div class="hint" style="margin:0">${ksE(b.mustahikId)}${b.sampel ? ' · sampel ' + ksE(b.sampel) : ''} · ${ksE(b.program || b.kategori || '')}</div></td>
+      <td class="n">${ksRp(b.y0)} → <b>${ksRp(b.y1)}</b></td><td>K${b.kuadran_hk}</td>
+      <td>${grB(b.usulan)}${b.muzaki_tercatat ? '<div class="hint" style="margin:0">NIK sudah tercatat di Muzaki</div>' : ''}</td>
+      <td>${grB(b.tingkat)}${b.alasan && b.tingkat !== b.usulan ? `<div class="hint" style="margin:0">${ksE(b.alasan)}</div>` : ''}${b.ditetapkan_oleh ? `<div class="hint" style="margin:0">${ksE(b.ditetapkan_oleh)}</div>` : ''}</td>
+      <td class="gr-aksi" style="white-space:nowrap">${r.boleh_tetapkan ? `<select id="gr-t-${i}">${r.urut.slice(0, r.urut.indexOf(b.usulan) + 1).reverse().map(t => `<option value="${t}"${(b.tingkat || b.usulan) === t ? ' selected' : ''}>${GR_IKON[t]} ${GR_LABEL[t]}</option>`).join('')}<option value="">✕ Cabut</option></select>
+        <input id="gr-a-${i}" placeholder="Alasan (wajib bila diturunkan)" value="${ksE(b.tingkat && b.tingkat !== b.usulan ? b.alasan : '')}"><button class="btn btn-outline btn-sm" type="button" onclick="grTetap(${i})">Tetapkan</button>` : ''}
+        ${b.tingkat === 'muzaki' || (!b.tingkat && b.usulan === 'muzaki') ? (b.muzaki_tercatat ? '' : `<button class="btn btn-outline btn-sm" type="button" onclick="grMuzaki('${ksE(b.mustahikId)}')">+ Daftarkan muzaki</button>`) : ''}</td></tr>`).join('')}</tbody></table></div>`
+    : '<div class="ka-sec"><div class="hint">Belum ada survei sesudah yang lengkap dengan data sebelum terkunci untuk tahun ini.</div></div>'}`;
+}
+async function grTetap(i) {
+  const b = grData.baris[i], t = document.getElementById('gr-t-' + i).value, a = document.getElementById('gr-a-' + i).value.trim();
+  if ((t !== b.usulan) && !a) return alert(t ? 'Isi alasan karena tingkat diturunkan dari usulan.' : 'Isi alasan pencabutan.');
+  const r = await dbApi('grad_tetapkan', { tahun: grData.tahun, mustahikId: b.mustahikId, tingkat: t, alasan: a });
+  if (!r || !r.ok) return alert((r && r.pesan) || 'Gagal menyimpan.');
+  if (typeof toast === 'function') toast('✓ Graduasi ' + b.nama + ': ' + (t ? GR_LABEL[t] : 'dicabut'));
+  grMuatPeta(); grMuat();
+}
+async function grSemua() {
+  const n = grData.baris.filter(b => !b.tingkat).length;
+  if (!confirm(`Tetapkan ${n} mustahik sesuai usulan otomatis?`)) return;
+  const r = await dbApi('grad_tetapkan', { tahun: grData.tahun, semua: true });
+  if (!r || !r.ok) return alert((r && r.pesan) || 'Gagal menyimpan.');
+  if (typeof toast === 'function') toast('✓ ' + r.ditetapkan + ' mustahik ditetapkan.');
+  grMuatPeta(); grMuat();
+}
+function grMuzaki(mid) {
+  const d = (typeof dataList !== 'undefined' ? dataList : []).find(x => x.mustahikId === mid) || {};
+  const pre = { nama: d.nama || '', jenisDonatur: 'Muzaki', bentukEntitas: 'Perorangan', jenisIdentitas: 'NIK', nomorIdentitas: d.nik || '', jenisKelamin: d.jenisKelamin || '',
+    tempatLahir: d.tempatLahir || '', tanggalLahir: d.tanggalLahir || '', pekerjaan: d.pekerjaan || '', alamat: d.alamat || '', kelurahan: d.kelurahan || '', kecamatan: d.kecamatan || '',
+    kota: d.kota || 'Lubuklinggau', provinsi: d.provinsi || 'Sumatera Selatan', hp: d.telepon || '', catatan: 'Graduasi mustahik ' + mid + ' (KDZ ' + grData.tahun + ')' };
+  const t = document.getElementById('tab-mz-btn'); if (t) t.click();
+  setTimeout(() => { if (typeof mzForm === 'function') mzForm(null, pre); }, 400);
 }
 
 // ════════════════════════════════════════════
@@ -12072,7 +12209,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='112 · 2 Des 2026';
+const APP_VERSI='113 · 2 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
