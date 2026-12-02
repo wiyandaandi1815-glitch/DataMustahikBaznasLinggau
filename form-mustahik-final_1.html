@@ -8465,7 +8465,7 @@ const LM_ST_KELAS = { 'Terverifikasi': 'lm-ok', 'Menunggu verifikasi': 'lm-tg', 
     const p = document.createElement('div'); p.id = 't-lembaga'; p.className = 'tab-pane';
     p.innerHTML = `<div class="main"><div class="pg-title">Penerima Lembaga</div>
       <div class="pg-sub">Masjid/musala, pesantren, panti asuhan, sekolah/madrasah, TPA, majelis taklim, kelompok usaha & yayasan sosial penerima bantuan. Terpisah dari mustahik perorangan.</div>
-      <div class="lm-mode" role="tablist"><button type="button" data-lm="daftar" class="on" onclick="lmMode('daftar')">🏛️ Daftar Lembaga</button><button type="button" data-lm="rekap" onclick="lmMode('rekap')">📊 Penyaluran & Rekap</button></div>
+      <div class="lm-mode" role="tablist"><button type="button" data-lm="daftar" class="on" onclick="lmMode('daftar')">🏛️ Daftar Lembaga</button><button type="button" data-lm="prl" onclick="lmMode('prl')">📥 Proposal & LPJ <span id="lm-prl-n" class="badge b-red" style="display:none">0</span></button><button type="button" data-lm="rekap" onclick="lmMode('rekap')">📊 Penyaluran & Rekap</button></div>
       <div id="lm-isi"><div class="hint">Memuat…</div></div></div>`;
     const imp = document.getElementById('t-import'); (imp ? imp.parentNode : document.body).insertBefore(p, imp || null);
   };
@@ -8484,10 +8484,12 @@ const LM_ST_KELAS = { 'Terverifikasi': 'lm-ok', 'Menunggu verifikasi': 'lm-tg', 
 })();
 function lmMode(m) {
   lmF.mode = m; document.querySelectorAll('#t-lembaga [data-lm]').forEach(b => { const on = b.dataset.lm === m; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
-  if (m === 'rekap') { if (lmRk) lmGambarRekap(); lmMuatRekap(); } else lmGambar();
+  if (m === 'rekap') { if (lmRk) lmGambarRekap(); lmMuatRekap(); } else if (m === 'prl') { if (prData) prGambar(); prMuat(); } else { lmGambar(); if (!lmData) lmMuat(); }
 }
 async function lmMuat() {
   if (lmF.mode === 'rekap') return lmMuatRekap();
+  if (lmF.mode === 'prl') return prMuat();
+  prMuat(true);
   let r; try { r = await dbApi('lmb_daftar', {}); } catch (e) { r = null; }
   if (!r || !r.ok) { document.getElementById('lm-isi').innerHTML = `<div class="hint">${lmE((r && r.pesan) || 'Gagal memuat data lembaga.')}</div>`; return; }
   lmData = r; lmGambar();
@@ -8612,6 +8614,7 @@ function lmSalur(id) {
   const opsi = arr => '<option value="">— pilih —</option>' + arr.map(x => `<option>${lmE(x)}</option>`).join('');
   lmOv(`<h3 id="lm-jd">💸 Catat penyaluran ke lembaga</h3><div class="lm-sub">${lmE(d.nama)} · ${lmE(d.lembagaId)}${d.bank ? ' · ' + lmE(d.bank + ' ' + d.no_rekening) : ''}</div>
     <div class="lm-g" style="padding:12px 0 0">
+      ${(d.tiket_siap || []).length ? `<div class="pn"><label for="ls-tiket">Atas proposal (tiket)</label><select id="ls-tiket" onchange="lmTiket(this)"><option value="">— bukan dari proposal —</option>${d.tiket_siap.map(t => `<option value="${lmE(t.noTiket)}" data-n="${t.nilai}" data-j="${lmE(t.judul)}">${lmE(t.noTiket)} · ${lmE(t.judul)} · disetujui ${lmRp(t.nilai)}</option>`).join('')}</select></div>` : ''}
       <div><label for="ls-tgl">Tanggal *</label><input id="ls-tgl" type="date" max="${hari}" min="2020-01-01" value="${hari}"></div>
       <div><label for="ls-bentuk">Bentuk *</label><select id="ls-bentuk">${opsi(r.bentuk)}</select></div>
       <div class="pn"><label for="ls-prog">Program *</label><input id="ls-prog" list="ls-prog-l" maxlength="150" placeholder="ketik atau pilih"><datalist id="ls-prog-l">${prog.map(p => `<option value="${lmE(p)}">`).join('')}</datalist></div>
@@ -8629,7 +8632,7 @@ function lmSalur(id) {
 async function lmSalurSimpan(id, tetap) {
   const v = k => ((document.getElementById(k) || {}).value || '').trim(), er = document.getElementById('lm-er'), b = document.getElementById('lm-simpan');
   const isi = { lembagaId: id, tanggal: v('ls-tgl'), bentuk: v('ls-bentuk'), program: v('ls-prog'), nilai: Number(v('ls-nilai').replace(/\D/g, '')) || 0, sumber_dana: v('ls-sumber'),
-    asnaf: v('ls-asnaf'), jiwa_manfaat: v('ls-jiwa'), no_bukti: v('ls-bukti'), kode_rkat: v('ls-rkat'), keterangan: v('ls-ket') };
+    asnaf: v('ls-asnaf'), jiwa_manfaat: v('ls-jiwa'), no_bukti: v('ls-bukti'), kode_rkat: v('ls-rkat'), keterangan: v('ls-ket'), noTiket: v('ls-tiket') };
   const s = [];
   if (!isi.tanggal) s.push('Isi tanggal.'); if (!isi.bentuk) s.push('Pilih bentuk.'); if (isi.program.length < 3) s.push('Isi program.');
   if (!(isi.nilai > 0)) s.push('Nilai harus lebih dari 0.'); if (!isi.sumber_dana) s.push('Pilih sumber dana.');
@@ -8641,7 +8644,7 @@ async function lmSalurSimpan(id, tetap) {
   b.disabled = false; b.textContent = 'Simpan';
   if (r && r.kode === 'GANDA') { if (confirm(r.pesan)) return lmSalurSimpan(id, true); return; }
   if (!r || !r.ok) { er.textContent = (r && r.pesan) || 'Gagal menyimpan.'; return; }
-  lmTutup(); toast('Penyaluran tercatat: ' + r.kunci); lmRk = null; lmMuat();
+  lmTutup(); toast(r.pesan || ('Penyaluran tercatat: ' + r.kunci)); lmRk = null; prData = null; lmMuat();
 }
 // ── Penyaluran & rekap ──
 async function lmMuatRekap() {
@@ -8683,6 +8686,113 @@ function lmEkspor() {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   a.download = 'penyaluran-lembaga-' + r.tahun + '.csv'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
+
+function lmTiket(sel) {
+  const o = sel.selectedOptions[0]; if (!o || !o.value) return;
+  const n = document.getElementById('ls-nilai'), pg = document.getElementById('ls-prog');
+  if (n && !n.value) n.value = Number(o.dataset.n).toLocaleString('id-ID'); if (pg && !pg.value) pg.value = o.dataset.j;
+}
+// ═════════ v115: 📥 Proposal & LPJ lembaga ═════════
+let prData = null, prF = { status: 'tindak' };
+const PR_KELAS = { 'Baru': 'lm-tg', 'Disurvei': 'lm-tg', 'Disetujui': 'lm-ok', 'Ditolak': 'lm-tl', 'Disalurkan': 'lm-ok' };
+const PR_LPJ_KELAS = { 'Menunggu LPJ': 'lm-tg', 'Diperiksa': 'lm-tg', 'Diterima': 'lm-ok', 'Perlu perbaikan': 'lm-tl' };
+function prTindak(o) { return o.status === 'Baru' || o.status === 'Disurvei' || o.status === 'Disetujui' || o.status_lpj === 'Diperiksa' || o.terlambat; }
+async function prMuat(diam) {
+  let r; try { r = await dbApi('prl_daftar', {}); } catch (e) { r = null; }
+  if (!r || !r.ok) { if (!diam && lmF.mode === 'prl') document.getElementById('lm-isi').innerHTML = `<div class="hint">${lmE((r && r.pesan) || 'Gagal memuat proposal.')}</div>`; return; }
+  prData = r;
+  const n = r.data.filter(o => o.status === 'Baru' || o.status_lpj === 'Diperiksa' || (r.boleh_putus && o.status === 'Disurvei')).length, b = document.getElementById('lm-prl-n');
+  if (b) { b.textContent = n; b.style.display = n ? '' : 'none'; }
+  if (lmF.mode === 'prl') prGambar();
+}
+function prLpjSel(o) {
+  if (!o.status_lpj) return '<span class="lm-sub">—</span>';
+  return `<span class="lm-b ${o.terlambat ? 'lm-tl' : PR_LPJ_KELAS[o.status_lpj] || ''}">${lmE(o.status_lpj)}${o.terlambat ? ' · TERLAMBAT' : ''}</span><div class="lm-sub">batas ${lmTgl(o.batas_lpj)}</div>`;
+}
+function prGambar() {
+  const box = document.getElementById('lm-isi'); if (!box || lmF.mode !== 'prl') return;
+  const r = prData; if (!r) { box.innerHTML = '<div class="hint">Memuat…</div>'; return; }
+  const h = r.hitung, rows = r.data.filter(o => !prF.status || (prF.status === 'tindak' ? prTindak(o) : prF.status === 'terlambat' ? o.terlambat : o.status === prF.status));
+  const op = [['tindak', 'Perlu tindakan'], ['', 'Semua'], ['Baru', 'Baru'], ['Disurvei', 'Disurvei'], ['Disetujui', 'Disetujui'], ['Disalurkan', 'Disalurkan'], ['Ditolak', 'Ditolak'], ['terlambat', 'LPJ terlambat']];
+  box.innerHTML = `<div class="lm-bar"><label>Tampilkan <select onchange="prF.status=this.value;prGambar()">${op.map(([v, l]) => `<option value="${v}"${v === prF.status ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+    <span class="lm-kanan"><button class="btn btn-outline btn-sm" type="button" onclick="prMuat()">↻</button></span></div>
+    <div class="rw-kpi"><div>Proposal masuk<b>${lmN(h.total)}</b></div><div>Menunggu survei<b style="color:#b45309">${lmN(h.status.Baru || 0)}</b></div><div>Menunggu keputusan<b style="color:#b45309">${lmN(h.status.Disurvei || 0)}</b></div>
+      <div>Disetujui / disalurkan<b style="color:#0b7a5a">${lmN((h.status.Disetujui || 0) + (h.status.Disalurkan || 0))}</b></div><div>Ditolak<b>${lmN(h.status.Ditolak || 0)}</b></div>
+      <div>Nilai diminta<b>${lmRp(h.diminta)}</b></div><div>Nilai disetujui<b>${lmRp(h.disetujui)}</b></div>
+      <div>LPJ tepat waktu<b>${h.lpj_tepat_pct == null ? '—' : String(h.lpj_tepat_pct).replace('.', ',') + '%'}</b></div><div>LPJ terlambat<b style="color:${h.terlambat ? '#b91c1c' : 'inherit'}">${lmN(h.terlambat)}</b></div></div>
+    <div class="at-kotak"><div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>Tiket / tanggal</th><th>Lembaga</th><th>Kegiatan</th><th class="n">Nilai</th><th>Status</th><th>LPJ</th><th></th></tr></thead><tbody>
+    ${rows.map(o => `<tr${o.terlambat ? ' style="background:#fef2f2"' : ''}><td><b>${lmE(o.noTiket)}</b><div class="lm-sub">${lmTgl(o.tanggal_masuk)} · ${lmE(o.sumber)}</div></td>
+      <td>${lmE(o.nama_lembaga)}<div class="lm-sub">${lmE(o.jenis)} · ${lmE(o.kelurahan)}</div>${o.peringatan ? `<div class="lm-sub" style="color:#b91c1c;font-weight:600">⚠️ ${lmE(o.peringatan)}</div>` : ''}${o.lembagaId ? `<div class="lm-sub">${lmE(o.lembagaId)}</div>` : o.cocok ? `<div class="lm-sub">mirip ${lmE(o.cocok.lembagaId)}</div>` : ''}</td>
+      <td>${lmE(o.judul)}<div class="lm-sub">${lmE(o.jenis_bantuan)}</div></td>
+      <td class="n">${lmRp(o.nilai_diminta)}${o.nilai_disetujui ? `<div class="lm-sub" style="color:#0b7a5a">disetujui ${lmRp(o.nilai_disetujui)}</div>` : ''}</td>
+      <td><span class="lm-b ${PR_KELAS[o.status] || ''}">${lmE(o.status)}</span></td><td>${prLpjSel(o)}</td>
+      <td><button class="btn btn-outline btn-sm" type="button" onclick="prBuka('${lmE(o.noTiket)}')">Buka</button></td></tr>`).join('') || '<tr><td colspan="7">Tidak ada proposal pada pilihan ini.</td></tr>'}</tbody></table></div>
+    <div class="hint">Proposal publik masuk dari halaman Pengajuan › 🏛️ Proposal Lembaga. Batas LPJ = ${r.lpj_hari} hari setelah dana disalurkan (dicatat di 💸 Catat penyaluran dengan memilih tiket).</div></div>`;
+}
+async function prBerkas(o) {
+  let r; try { r = await dbApi('prl_file', o); } catch (e) { r = null; }
+  if (!r || !r.ok) { toast((r && r.pesan) || 'Gagal membuka berkas.', true); return; }
+  const bin = atob(r.base64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  const url = URL.createObjectURL(new Blob([u], { type: r.mime })), a = document.createElement('a');
+  a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 60000);
+}
+function prBuka(tk) {
+  const r = prData, o = r.data.find(x => x.noTiket === tk); if (!o) return;
+  const baris = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
+  const bk = (j, l) => o['ada_' + j] ? `<button class="btn btn-outline btn-sm" type="button" onclick="prBerkas({noTiket:'${lmE(tk)}',jenis:'${j}'})">📎 ${l}</button>` : '';
+  const lembagaOpsi = (lmData ? lmData.data.filter(l => l.nonaktif !== 'TRUE') : []).map(l => `<option value="${lmE(l.lembagaId)}"${(o.lembagaId || (o.cocok && o.cocok.lembagaId)) === l.lembagaId ? ' selected' : ''}>${lmE(l.lembagaId + ' · ' + l.nama)}</option>`).join('');
+  const bisaSurvei = r.boleh_survei && (o.status === 'Baru' || o.status === 'Disurvei'), bisaPutus = r.boleh_putus && (o.status === 'Baru' || o.status === 'Disurvei');
+  lmOv(`<h3 id="lm-jd">📥 ${lmE(o.noTiket)} · ${lmE(o.judul)}</h3><div class="lm-sub">${lmE(o.nama_lembaga)} · <span class="lm-b ${PR_KELAS[o.status] || ''}">${lmE(o.status)}</span>${o.peringatan ? ` · <b style="color:#b91c1c">⚠️ ${lmE(o.peringatan)}</b>` : ''}</div>
+    <dl class="lm-info">${baris('Jenis lembaga', lmE(o.jenis === 'Lainnya' ? 'Lainnya: ' + o.jenis_lain : o.jenis))}${baris('Legalitas', lmE([o.no_legalitas, o.npsn_nspp].filter(Boolean).join(' · ')))}
+      ${baris('Alamat', lmE([o.alamat, o.rt ? 'RT ' + o.rt : '', o.rw ? 'RW ' + o.rw : '', o.kelurahan, o.kecamatan].filter(Boolean).join(', ')))}
+      ${baris('Penanggung jawab', lmE([o.pj_nama, o.pj_jabatan, o.pj_hp].filter(Boolean).join(' · ')))}${baris('NIK PJ', lmE(o.pj_nik))}
+      ${baris('Rekening', lmE([o.bank, o.no_rekening, o.atas_nama_rekening ? 'a.n. ' + o.atas_nama_rekening : ''].filter(Boolean).join(' · ')))}${baris('Penerima manfaat', lmN(o.jiwa_manfaat) + ' jiwa')}
+      ${baris('Jenis bantuan', lmE(o.jenis_bantuan))}${baris('Nilai diminta', lmRp(o.nilai_diminta))}${baris('Rincian', lmE(o.rincian).replace(/\n/g, '<br>'))}
+      ${baris('Berkas', [bk('surat', 'Surat'), bk('proposal', 'Proposal'), bk('legalitas', 'Legalitas'), bk('foto', 'Foto')].join(' '))}
+      ${baris('Hasil survei', o.catatan_survei ? lmE(o.catatan_survei) + `<div class="lm-sub">${lmE(o.disurvei_oleh)}, ${lmTgl(o.disurvei_pada)}${o.rekomendasi_nilai ? ' · rekomendasi ' + lmRp(o.rekomendasi_nilai) : ''}</div>` : '')}
+      ${baris('Keputusan', o.diputus_oleh ? `${lmE(o.status === 'Ditolak' ? 'Ditolak' : 'Disetujui ' + lmRp(o.nilai_disetujui))}${o.alasan_putusan ? ' — ' + lmE(o.alasan_putusan) : ''}<div class="lm-sub">${lmE(o.diputus_oleh)}, ${lmTgl(o.diputus_pada)}${o.lembagaId ? ' · ' + lmE(o.lembagaId) : ''}</div>` : '')}
+      ${baris('Penyaluran', o.kunci_salur ? `${lmE(o.kunci_salur)} · ${lmTgl(o.tgl_salur)}` : '')}${baris('LPJ', o.status_lpj ? prLpjSel(o) + (o.alasan_perpanjang ? `<div class="lm-sub">Perpanjangan: ${lmE(o.alasan_perpanjang)}</div>` : '') : '')}</dl>
+    ${o.lpj.length ? `<div class="lm-kartu"><div>Riwayat LPJ</div><div style="padding:8px 14px">${o.lpj.map(q => `<div style="border-bottom:1px dashed #e2e8f0;padding:6px 0"><b>${lmE(q.idLpj)}</b> · ${lmTgl(q.tanggal)} · realisasi ${lmRp(q.realisasi)} · <span class="lm-b ${PR_LPJ_KELAS[q.status] || ''}">${lmE(q.status)}</span>
+      <div style="font-size:13px;margin:4px 0">${lmE(q.uraian)}</div>${q.catatan ? `<div class="lm-sub">Catatan: ${lmE(q.catatan)} (${lmE(q.diperiksa_oleh)})</div>` : ''}
+      ${['foto', 'kuitansi', 'lain'].filter(j => q['ada_' + j]).map(j => `<button class="btn btn-outline btn-sm" type="button" onclick="prBerkas({idLpj:'${lmE(q.idLpj)}',jenis:'${j}'})">📎 ${j}</button>`).join(' ')}
+      ${r.boleh_periksa && q.status === 'Diperiksa' ? `<div class="lm-g" style="padding:8px 0 0"><div class="pn"><label for="pr-lc">Catatan pemeriksaan</label><input id="pr-lc" maxlength="500" placeholder="Wajib bila perlu perbaikan"></div></div>
+        <div style="display:flex;gap:6px;justify-content:flex-end"><button class="btn btn-outline btn-sm" type="button" style="color:#b91c1c" onclick="prPeriksa('${lmE(q.idLpj)}','Perlu perbaikan')">↩ Perlu perbaikan</button><button class="btn btn-primary btn-sm" type="button" onclick="prPeriksa('${lmE(q.idLpj)}','Diterima')">✅ LPJ diterima</button></div>` : ''}</div>`).join('')}</div></div>` : ''}
+    ${bisaSurvei ? `<div class="lm-kartu"><div>Hasil survei / verifikasi lapangan</div><div class="lm-g"><div class="pn"><label for="pr-sc">Catatan *</label><textarea id="pr-sc" rows="2" maxlength="1000">${lmE(o.catatan_survei)}</textarea></div>
+      <div><label for="pr-sn">Rekomendasi nilai</label><input id="pr-sn" inputmode="numeric" value="${o.rekomendasi_nilai ? Number(o.rekomendasi_nilai).toLocaleString('id-ID') : ''}" oninput="this.value=(Number(this.value.replace(/\\D/g,''))||'').toLocaleString('id-ID')"></div>
+      <div style="display:flex;align-items:end;justify-content:flex-end"><button class="btn btn-outline" type="button" onclick="prSurvei('${lmE(tk)}')">💾 Simpan hasil survei</button></div></div></div>` : ''}
+    ${bisaPutus ? `<div class="lm-kartu"><div>Keputusan Wakil Ketua III</div><div class="lm-g">
+      <div class="pn"><label for="pr-lm">Lembaga penerima</label><select id="pr-lm"><option value="">➕ Daftarkan sebagai lembaga baru (langsung terverifikasi)</option>${lembagaOpsi}</select></div>
+      <div><label for="pr-nl">Nilai disetujui</label><input id="pr-nl" inputmode="numeric" value="${Number(o.rekomendasi_nilai || o.nilai_diminta).toLocaleString('id-ID')}" oninput="this.value=(Number(this.value.replace(/\\D/g,''))||'').toLocaleString('id-ID')"></div>
+      <div><label for="pr-al">Catatan / alasan</label><input id="pr-al" maxlength="500" placeholder="Wajib bila menolak"></div></div></div>` : ''}
+    ${r.boleh_perpanjang && o.batas_lpj && o.status_lpj !== 'Diterima' ? `<div class="lm-kartu"><div>Perpanjang batas LPJ</div><div class="lm-g"><div><label for="pr-pb">Batas baru</label><input id="pr-pb" type="date" min="${o.batas_lpj}"></div>
+      <div><label for="pr-pa">Alasan</label><input id="pr-pa" maxlength="300"></div><div class="pn" style="text-align:right"><button class="btn btn-outline" type="button" onclick="prPerpanjang('${lmE(tk)}')">📅 Perpanjang</button></div></div></div>` : ''}
+    <div class="lm-er" id="lm-er" role="alert"></div>
+    <div class="lm-ak"><button class="btn btn-outline" type="button" onclick="lmTutup()">Tutup</button>${bisaPutus ? `<button class="btn btn-outline" type="button" style="color:#b91c1c" onclick="prPutus('${lmE(tk)}','tolak')">✖ Tolak</button><button class="btn btn-primary" type="button" onclick="prPutus('${lmE(tk)}','setuju')">✅ Setujui</button>` : ''}</div>`);
+  if (bisaPutus && !lmData) dbApi('lmb_daftar', {}).then(x => { if (x && x.ok) { lmData = x; if (document.getElementById('pr-lm')) prBuka(tk); } }).catch(() => { });
+}
+async function prKirim(aksi, data, sesudah) {
+  const er = document.getElementById('lm-er');
+  let r; try { r = await dbApi(aksi, data); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  if (r && r.kode === 'GANDA' && sesudah && confirm(r.pesan)) return sesudah();
+  if (!r || !r.ok) { if (er) er.textContent = (r && r.pesan) || 'Gagal menyimpan.'; return; }
+  lmTutup(); toast(r.pesan || 'Tersimpan.'); lmData = null; await prMuat();
+}
+const prV = id => ((document.getElementById(id) || {}).value || '').trim();
+function prSurvei(tk) {
+  if (prV('pr-sc').length < 10) { document.getElementById('lm-er').textContent = 'Isi catatan hasil survei (minimal 10 huruf).'; return; }
+  prKirim('prl_survei', { noTiket: tk, catatan: prV('pr-sc'), rekomendasi_nilai: prV('pr-sn').replace(/\D/g, '') });
+}
+function prPutus(tk, k, tetap) {
+  const al = prV('pr-al');
+  if (k === 'tolak' && al.length < 5) { document.getElementById('lm-er').textContent = 'Isi alasan penolakan.'; return; }
+  const d = { noTiket: tk, keputusan: k, nilai: prV('pr-nl').replace(/\D/g, ''), alasan: al, lembagaId: prV('pr-lm') }; if (tetap) d.tetap_simpan = true;
+  prKirim('prl_putus', d, () => prPutus(tk, k, true));
+}
+function prPeriksa(id, st) {
+  const c = prV('pr-lc'); if (st === 'Perlu perbaikan' && c.length < 5) { document.getElementById('lm-er').textContent = 'Isi catatan apa yang perlu diperbaiki.'; return; }
+  prKirim('prl_lpj_periksa', { idLpj: id, status: st, catatan: c });
+}
+function prPerpanjang(tk) { prKirim('prl_perpanjang', { noTiket: tk, batas: prV('pr-pb'), alasan: prV('pr-pa') }); }
 
 // ════════════════════════════════════════════
 // v39 — TATA LETAK: menu samping kiri per bidang (Pengumpulan · Pendistribusian & Pendayagunaan · Keuangan, Pelaporan & Akuntansi ·
@@ -12464,7 +12574,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='114 · 2 Des 2026';
+const APP_VERSI='115 · 2 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){

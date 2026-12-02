@@ -167,6 +167,7 @@ footer{text-align:center;font-size:12px;color:var(--g500);padding:20px 16px 32px
   <button id="tab-s" onclick="tab('s')">🔎 Cek Status</button>
   <button id="tab-l" onclick="tab('l')">🎓 Laporan Beasiswa</button>
   <button id="tab-z" onclick="tab('z')">💚 Cek Setoran</button>
+  <button id="tab-p" onclick="tab('p')">🏛️ Proposal Lembaga</button>
 </nav>
 <main>
 
@@ -350,6 +351,75 @@ footer{text-align:center;font-size:12px;color:var(--g500);padding:20px 16px 32px
       <div class="full"><button class="btn" id="btn-lb-kirim" onclick="lbKirim()">Kirim Laporan</button></div>
     </div></div>
     <button class="btn ghost" onclick="lbKeluar()">Keluar</button>
+  </div>
+</section>
+
+<!-- ═════════ v115: PROPOSAL LEMBAGA + LPJ ═════════ -->
+<section id="sec-p" class="hidden">
+  <div class="intro"><strong>Proposal bantuan untuk lembaga</strong> — masjid/musala, pondok pesantren, panti asuhan, sekolah/madrasah, TPA/TPQ, majelis taklim, kelompok usaha, dan yayasan sosial.
+    Setelah dikirim Anda mendapat <strong>nomor tiket</strong>. Bila disetujui dan dana disalurkan, lembaga wajib mengirim <strong>LPJ paling lambat 30 hari</strong> setelah dana diterima (foto kegiatan + kuitansi).</div>
+  <div style="margin:0 0 12px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn ghost" id="prl-m-a" style="width:auto;padding:8px 14px;font-size:14px" onclick="prlMode('a')">📝 Ajukan proposal</button><button type="button" class="btn ghost" id="prl-m-c" style="width:auto;padding:8px 14px;font-size:14px" onclick="prlMode('c')">🔎 Cek status / kirim LPJ</button></div>
+  <div id="prl-a">
+    <div class="card"><h2>A. IDENTITAS LEMBAGA</h2><div class="body grid">
+      <div class="hp" aria-hidden="true"><label>Website<input id="prl-website" tabindex="-1" autocomplete="off"></label></div>
+      <div class="full"><label>Nama lembaga <span class="req">*</span></label><input id="prl-nama" maxlength="150" placeholder="Contoh: TPQ Nurul Huda"></div>
+      <div><label>Jenis lembaga <span class="req">*</span></label><select id="prl-jenis"><option value="">— pilih —</option><option>Masjid/Musala</option><option>Pondok Pesantren</option><option>Panti Asuhan</option><option>Sekolah/Madrasah</option><option>TPA/TPQ</option><option>Majelis Taklim</option><option>Kelompok Usaha</option><option>Yayasan Sosial</option><option>Lainnya</option></select></div>
+      <div id="prl-jl-w" class="hidden"><label>Jenis lainnya <span class="req">*</span></label><input id="prl-jenis_lain" maxlength="60"></div>
+      <div><label>No. SK/akta/izin operasional</label><input id="prl-no_legalitas" maxlength="120"></div>
+      <div><label>NPSN / NSPP <span class="hint">(bila ada)</span></label><input id="prl-npsn_nspp" maxlength="30"></div>
+      <div><label>Tahun berdiri</label><input id="prl-tahun_berdiri" inputmode="numeric" maxlength="4"></div>
+      <div><label>Penerima manfaat (jiwa) <span class="req">*</span></label><input id="prl-jiwa_manfaat" inputmode="numeric" maxlength="7" placeholder="jumlah santri/anak asuh/jamaah binaan"></div>
+    </div></div>
+    <div class="card"><h2>B. ALAMAT LEMBAGA</h2><div class="body grid">
+      <input type="hidden" id="prl-kota"><input type="hidden" id="prl-kec"><input type="hidden" id="prl-kel"><input type="hidden" id="prl-kode">
+      <div class="full"><label>Jalan / Gang / No. <span class="req">*</span></label><input id="prl-alamat" maxlength="250"></div>
+    </div></div>
+    <div class="card"><h2>C. PENANGGUNG JAWAB</h2><div class="body grid">
+      <div><label>Nama <span class="req">*</span></label><input id="prl-pj_nama" maxlength="120"></div>
+      <div><label>Jabatan di lembaga</label><input id="prl-pj_jabatan" maxlength="80" placeholder="Ketua/Pengasuh/Kepala"></div>
+      <div><label>NIK <span class="req">*</span></label><input id="prl-pj_nik" inputmode="numeric" maxlength="16" autocomplete="off"></div>
+      <div><label>No. HP/WA <span class="req">*</span> <span class="hint">dipakai untuk cek status</span></label><input id="prl-pj_hp" inputmode="tel" maxlength="16" placeholder="08…"></div>
+      <div class="full"><label>Email lembaga</label><input id="prl-email" type="email" maxlength="120"></div>
+    </div></div>
+    <div class="card"><h2>D. REKENING LEMBAGA</h2><div class="body grid">
+      <div><label>Bank <span class="req">*</span></label><input id="prl-bank" maxlength="60" placeholder="BSI / Bank Sumsel Babel Syariah / …"></div>
+      <div><label>No. rekening <span class="req">*</span></label><input id="prl-no_rekening" inputmode="numeric" maxlength="20" autocomplete="off"></div>
+      <div class="full"><label>Atas nama <span class="req">*</span> <span class="hint">sebaiknya nama lembaga</span></label><input id="prl-atas_nama_rekening" maxlength="150"></div>
+    </div></div>
+    <div class="card"><h2>E. PROPOSAL</h2><div class="body grid">
+      <div class="full"><label>Nama kegiatan / kebutuhan <span class="req">*</span></label><input id="prl-judul" maxlength="200" placeholder="Contoh: Pengadaan meja belajar santri"></div>
+      <div><label>Jenis bantuan <span class="req">*</span></label><select id="prl-jenis_bantuan"><option value="">— pilih —</option><option>Sarana/prasarana</option><option>Operasional</option><option>Kegiatan/program</option><option>Modal usaha kelompok</option><option>Bantuan pangan/sembako</option><option>Beasiswa/pendidikan santri</option><option>Lainnya</option></select></div>
+      <div><label>Nilai yang diminta <span class="req">*</span></label><input id="prl-nilai_diminta" class="rp" inputmode="numeric" placeholder="Rp 0"></div>
+      <div class="full"><label>Rincian kebutuhan <span class="req">*</span></label><textarea id="prl-rincian" maxlength="2000" rows="4" placeholder="Barang/kegiatan, jumlah, harga satuan, dan manfaatnya"></textarea></div>
+      <div class="full"><label>Surat permohonan <span class="req">*</span></label><div class="upl"><input type="file" id="prlf-surat" accept="image/*,application/pdf"><div id="prlv-surat"></div></div></div>
+      <div class="full"><label>Proposal <span class="req">*</span> <span class="hint">PDF maks. 3 MB atau foto</span></label><div class="upl"><input type="file" id="prlf-proposal" accept="image/*,application/pdf"><div id="prlv-proposal"></div></div></div>
+      <div><label>Legalitas lembaga <span class="hint">(SK/akta/izin)</span></label><div class="upl"><input type="file" id="prlf-legalitas" accept="image/*,application/pdf"><div id="prlv-legalitas"></div></div></div>
+      <div><label>Foto lembaga / kondisi saat ini</label><div class="upl"><input type="file" id="prlf-foto" accept="image/*,application/pdf"><div id="prlv-foto"></div></div></div>
+      <div class="full"><label class="consent"><input type="checkbox" id="prl-setuju"><span>Kami menyatakan data dan berkas yang dikirim benar, dan bersedia mengirim <strong>LPJ paling lambat 30 hari</strong> setelah dana diterima.</span></label></div>
+      <div id="prl-err" class="full err"></div>
+      <div class="full"><button class="btn" id="btn-prl" onclick="prlKirim()">Kirim Proposal</button></div>
+    </div></div>
+  </div>
+  <div id="prl-ok" class="card hidden"><div class="hasil"><div>Proposal terkirim. Simpan nomor tiket berikut:</div><div class="no" id="prl-no"></div>
+    <div class="hint">Cek status kapan saja di tab ini memakai nomor tiket + nomor HP penanggung jawab.</div></div></div>
+  <div id="prl-c" class="hidden">
+    <div class="card" id="prl-login"><h2>MASUK DENGAN NOMOR TIKET</h2><div class="body grid">
+      <div><label>Nomor tiket</label><input id="prl-tk" placeholder="PRL-2026-00012" style="text-transform:uppercase" maxlength="20"></div>
+      <div><label>No. HP penanggung jawab</label><input id="prl-hp" inputmode="tel" maxlength="16" placeholder="08…" autocomplete="off"></div>
+      <div id="prl-err2" class="full err"></div>
+      <div class="full"><button class="btn" id="btn-prl-cek" onclick="prlCek()">Cek Status</button></div>
+    </div></div>
+    <div id="prl-st" class="card hidden"><h2>STATUS PROPOSAL</h2><div class="body" id="prl-st-isi"></div></div>
+    <div id="prl-lpj" class="card hidden"><h2>KIRIM LPJ (LAPORAN PERTANGGUNGJAWABAN)</h2><div class="body grid">
+      <div class="hp" aria-hidden="true"><label>Website<input id="lpj-website" tabindex="-1" autocomplete="off"></label></div>
+      <div><label>Realisasi penggunaan dana <span class="req">*</span></label><input id="lpj-realisasi" class="rp" inputmode="numeric" placeholder="Rp 0"></div>
+      <div class="full"><label>Uraian penggunaan dana <span class="req">*</span></label><textarea id="lpj-uraian" maxlength="2000" rows="4" placeholder="Apa saja yang dibeli/dilaksanakan, jumlah, dan hasilnya"></textarea></div>
+      <div><label>Foto kegiatan/hasil <span class="req">*</span></label><div class="upl"><input type="file" id="lpjf-foto" accept="image/*,application/pdf"><div id="lpjv-foto"></div></div></div>
+      <div><label>Kuitansi / nota <span class="req">*</span></label><div class="upl"><input type="file" id="lpjf-kuitansi" accept="image/*,application/pdf"><div id="lpjv-kuitansi"></div></div></div>
+      <div class="full"><label>Berkas lain <span class="hint">(bila ada)</span></label><div class="upl"><input type="file" id="lpjf-lain" accept="image/*,application/pdf"><div id="lpjv-lain"></div></div></div>
+      <div id="lpj-err" class="full err"></div>
+      <div class="full"><button class="btn" id="btn-lpj" onclick="lpjKirim()">Kirim LPJ</button></div>
+    </div></div>
   </div>
 </section>
 
@@ -663,11 +733,11 @@ window.PJ_WL=Wil.pasang({prov:'provinsi',kota:'kota',kec:'kecamatan',kel:'kelura
 const dok={ktp:null,kk:null,bukti:null,kia:null,rapor:null};
 
 function tab(t){
-  ['f','s','l','z'].forEach(x=>{document.getElementById('sec-'+x).classList.toggle('hidden',t!==x);document.getElementById('tab-'+x).classList.toggle('on',t===x);});
+  ['f','s','l','z','p'].forEach(x=>{document.getElementById('sec-'+x).classList.toggle('hidden',t!==x);document.getElementById('tab-'+x).classList.toggle('on',t===x);});
   window.scrollTo({top:0});
   if(t==='z')muatBeasiswaPublik();
 }
-async function api(aksi,data){return kirimApi(aksi,data,aksi==='ajukan'?120:45);}
+async function api(aksi,data){return kirimApi(aksi,data,['ajukan','prl_kirim','prl_lpj'].includes(aksi)?120:45);}
 function v(id){const el=document.getElementById(id);const x=(el.value||'').trim();return el.classList.contains('rp')?x.replace(/\D/g,''):x;}
 // ── Rupiah: tampil 1.500.000 saat diketik, dikirim angka murni ──
 function fmtRp(d){d=String(d||'').replace(/\D/g,'').replace(/^0+(?=\d)/,'').slice(0,13);return d?'Rp '+d.replace(/\B(?=(\d{3})+(?!\d))/g,'.'):'';}
@@ -954,6 +1024,8 @@ async function verifBsz(){
   const h=decodeURIComponent(location.hash||'');
   if(h==='#setoran'){tab('z');}
   else if(h==='#laporan'){tab('l');}
+  else if(h==='#lembaga'){tab('p');}
+  else if(h==='#lpj'){tab('p');prlMode('c');}
   else if(h.startsWith('#cek=')){tab('s');const n=document.getElementById('s-no');if(n)n.value=h.slice(5).toUpperCase();}
   else if(h.startsWith('#bsz=')){tab('z');document.getElementById('b-no').value=h.slice(5);setTimeout(verifBsz,50);}
 })();
@@ -1169,7 +1241,74 @@ async function muatBeasiswaPublik(){
     box.classList.remove('hidden');
   }catch(e){}
 }
-window.addEventListener('hashchange',()=>{const h=location.hash;if(h==='#laporan')tab('l');else if(h==='#setoran')tab('z');});
+window.addEventListener('hashchange',()=>{const h=location.hash;if(h==='#laporan')tab('l');else if(h==='#setoran')tab('z');else if(h==='#lembaga')tab('p');});
+// ═════════ v115: Proposal lembaga + LPJ (tiket + HP penanggung jawab, POST) ═════════
+const prlDok={},lpjDok={};let prlMasuk=null;
+window.PRL_WL=Wil.pasang({kota:'prl-kota',kec:'prl-kec',kel:'prl-kel',jalan:'prl-alamat',kode:'prl-kode',rt:'prl-rt',rw:'prl-rw',bawaan:'16.73'});
+document.getElementById('prl-jenis').addEventListener('change',e=>document.getElementById('prl-jl-w').classList.toggle('hidden',e.target.value!=='Lainnya'));
+['prl-pj_nik','prl-no_rekening','prl-jiwa_manfaat','prl-tahun_berdiri'].forEach(id=>document.getElementById(id).addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'');}));
+function prlPasangFile(awal,simpan,jenis){jenis.forEach(j=>document.getElementById(awal+'f-'+j).addEventListener('change',async e=>{
+  const pv=document.getElementById(awal+'v-'+j);simpan[j]=null;pv.innerHTML='';const f=e.target.files[0];if(!f)return;pv.textContent='Memproses…';
+  try{simpan[j]=await kompres(f);pv.innerHTML='<div class="ok">✓ '+esc(f.name)+'</div>'+(simpan[j].preview?'<img src="'+simpan[j].preview+'" alt="pratinjau">':'');}
+  catch(err){pv.innerHTML='<span style="color:var(--red)">'+esc(err.message)+'</span>';e.target.value='';}}));}
+prlPasangFile('prl',prlDok,['surat','proposal','legalitas','foto']);prlPasangFile('lpj',lpjDok,['foto','kuitansi','lain']);
+function prlMode(m){document.getElementById('prl-a').classList.toggle('hidden',m!=='a');document.getElementById('prl-c').classList.toggle('hidden',m!=='c');document.getElementById('prl-ok').classList.add('hidden');
+  ['a','c'].forEach(x=>{const b=document.getElementById('prl-m-'+x);b.style.background=x===m?'var(--teal)':'#fff';b.style.color=x===m?'#fff':'var(--teal)';});}
+prlMode(location.hash==='#lpj'?'c':'a');
+function prlErr(id,m){const e=document.getElementById(id);e.innerHTML=m;e.style.display=m?'block':'none';if(m)e.scrollIntoView({behavior:'smooth',block:'center'});}
+const prlRp=n=>'Rp'+(Number(n)||0).toLocaleString('id-ID');
+async function prlKirim(){
+  const g=k=>v('prl-'+k),d={website:g('website'),berkas:{}};
+  ['nama','jenis','jenis_lain','no_legalitas','npsn_nspp','tahun_berdiri','jiwa_manfaat','alamat','pj_nama','pj_jabatan','pj_nik','pj_hp','email','bank','no_rekening','atas_nama_rekening','judul','jenis_bantuan','nilai_diminta','rincian','rt','rw'].forEach(k=>{const el=document.getElementById('prl-'+k);d[k]=el?g(k):'';});
+  d.kodeWilayah=g('kode');d.kota=g('kota');d.kecamatan=g('kec');d.kelurahan=g('kel');d.setuju=document.getElementById('prl-setuju').checked;
+  Object.keys(prlDok).forEach(k=>{if(prlDok[k])d.berkas[k]={mime:prlDok[k].mime,base64:prlDok[k].base64};});
+  const s=[];
+  if(d.nama.length<3)s.push('Isi nama lembaga.');if(!d.jenis)s.push('Pilih jenis lembaga.');if(!d.kodeWilayah)s.push('Pilih alamat sampai kelurahan/desa.');
+  if(d.pj_nik.length!==16)s.push('NIK penanggung jawab harus 16 digit.');if(!/^(0|62)8\d{7,12}$/.test(d.pj_hp.replace(/\D/g,'')))s.push('No. HP tidak valid.');
+  if(!d.bank||d.no_rekening.length<6||d.atas_nama_rekening.length<3)s.push('Lengkapi rekening lembaga.');if(!(Number(d.jiwa_manfaat)>0))s.push('Isi jumlah penerima manfaat.');
+  if(d.judul.length<5)s.push('Isi nama kegiatan.');if(!d.jenis_bantuan)s.push('Pilih jenis bantuan.');if(!(Number(d.nilai_diminta)>=100000))s.push('Nilai yang diminta minimal Rp100.000.');
+  if(d.rincian.length<20)s.push('Isi rincian kebutuhan (minimal 20 huruf).');if(!d.berkas.surat)s.push('Unggah surat permohonan.');if(!d.berkas.proposal)s.push('Unggah proposal.');
+  if(!d.setuju)s.push('Centang pernyataan kebenaran data.');
+  if(s.length)return prlErr('prl-err',s.map(esc).join('<br>'));
+  prlErr('prl-err','');const b=document.getElementById('btn-prl');b.disabled=true;b.textContent='Mengirim…';
+  let r;try{r=await api('prl_kirim',d);}catch(e){r={ok:false,pesan:'Gagal terhubung ke server. Coba lagi.'};}
+  b.disabled=false;b.textContent='Kirim Proposal';
+  if(!r||!r.ok)return prlErr('prl-err',esc((r&&r.pesan)||'Gagal mengirim.'));
+  document.getElementById('prl-a').classList.add('hidden');document.getElementById('prl-ok').classList.remove('hidden');document.getElementById('prl-no').textContent=r.noTiket;
+  document.getElementById('prl-tk').value=r.noTiket;document.getElementById('prl-hp').value=d.pj_hp;window.scrollTo({top:0});
+}
+async function prlCek(){
+  const d={noTiket:v('prl-tk').toUpperCase(),pj_hp:v('prl-hp')};const b=document.getElementById('btn-prl-cek');
+  if(!/^PRL-\d{4}-\d{5}$/.test(d.noTiket)||d.pj_hp.replace(/\D/g,'').length<9)return prlErr('prl-err2','Isi nomor tiket (contoh PRL-2026-00012) dan nomor HP penanggung jawab.');
+  prlErr('prl-err2','');b.disabled=true;b.textContent='Memeriksa…';
+  let r;try{r=await api('prl_status',d);}catch(e){r={ok:false,pesan:'Gagal terhubung ke server. Coba lagi.'};}
+  b.disabled=false;b.textContent='Cek Status';
+  if(!r||!r.ok){document.getElementById('prl-st').classList.add('hidden');document.getElementById('prl-lpj').classList.add('hidden');return prlErr('prl-err2',esc((r&&r.pesan)||'Gagal.'));}
+  prlMasuk=d;prlTampil(r);
+}
+function prlTgl(s){const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(s||''));return m?m[3]+'/'+m[2]+'/'+m[1]:'';}
+function prlTampil(r){
+  const baris=(k,x)=>x?'<tr><td style="color:var(--g500);padding:4px 10px 4px 0;vertical-align:top">'+k+'</td><td style="padding:4px 0">'+x+'</td></tr>':'';
+  const st={Baru:'Diterima, menunggu survei/verifikasi petugas',Disurvei:'Sudah disurvei, menunggu keputusan pimpinan',Disetujui:'Disetujui, menunggu penyaluran dana',Ditolak:'Tidak dapat dibantu',Disalurkan:'Dana sudah disalurkan'}[r.status]||r.status;
+  document.getElementById('prl-st-isi').innerHTML='<table style="font-size:14px;border-collapse:collapse;width:100%">'+baris('Tiket','<b>'+esc(r.noTiket)+'</b>')+baris('Lembaga',esc(r.nama_lembaga))+baris('Kegiatan',esc(r.judul))+
+    baris('Tanggal masuk',prlTgl(r.tanggal_masuk))+baris('Nilai diminta',prlRp(r.nilai_diminta))+baris('Status','<b>'+esc(st)+'</b>')+(r.nilai_disetujui?baris('Nilai disetujui','<b>'+prlRp(r.nilai_disetujui)+'</b>'):'')+
+    (r.alasan?baris('Alasan',esc(r.alasan)):'')+(r.tgl_salur?baris('Tanggal salur',prlTgl(r.tgl_salur)):'')+(r.batas_lpj?baris('Batas LPJ','<b style="color:'+(r.terlambat?'var(--red)':'inherit')+'">'+prlTgl(r.batas_lpj)+(r.terlambat?' — TERLAMBAT':'')+'</b>'):'')+
+    (r.status_lpj?baris('Status LPJ',esc(r.status_lpj)):'')+(r.lpj.length?baris('Riwayat LPJ',r.lpj.map(q=>prlTgl(q.tanggal)+' · '+esc(q.status)+(q.catatan?' — <span style="color:var(--red)">'+esc(q.catatan)+'</span>':'')).join('<br>')):'')+'</table>';
+  document.getElementById('prl-st').classList.remove('hidden');document.getElementById('prl-lpj').classList.toggle('hidden',!r.boleh_lpj);
+}
+async function lpjKirim(){
+  if(!prlMasuk)return;const d=Object.assign({},prlMasuk,{website:v('lpj-website'),realisasi:v('lpj-realisasi'),uraian:v('lpj-uraian'),berkas:{}});
+  Object.keys(lpjDok).forEach(k=>{if(lpjDok[k])d.berkas[k]={mime:lpjDok[k].mime,base64:lpjDok[k].base64};});
+  const s=[];if(!(Number(d.realisasi)>0))s.push('Isi nilai realisasi.');if(d.uraian.length<20)s.push('Isi uraian penggunaan dana (minimal 20 huruf).');
+  if(!d.berkas.foto)s.push('Unggah foto kegiatan/hasil.');if(!d.berkas.kuitansi)s.push('Unggah kuitansi/nota.');
+  if(s.length)return prlErr('lpj-err',s.map(esc).join('<br>'));
+  prlErr('lpj-err','');const b=document.getElementById('btn-lpj');b.disabled=true;b.textContent='Mengirim…';
+  let r;try{r=await api('prl_lpj',d);}catch(e){r={ok:false,pesan:'Gagal terhubung ke server. Coba lagi.'};}
+  b.disabled=false;b.textContent='Kirim LPJ';
+  if(!r||!r.ok)return prlErr('lpj-err',esc((r&&r.pesan)||'Gagal mengirim.'));
+  alert(r.pesan);prlCek();
+}
+
 aturKelas();isiKeluarga();
 laporPesan('tampilErr');laporPesan('lbErr');drafPasang('fpj');
 </script>
