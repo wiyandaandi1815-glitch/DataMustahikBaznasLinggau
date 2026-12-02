@@ -7545,7 +7545,8 @@ function pgwDaftar() {
       <input type="search" placeholder="Cari nama atau NIA" value="${pgwE(pgwCari)}" oninput="pgwCari=this.value;clearTimeout(window._pgwT);window._pgwT=setTimeout(()=>{pgwGambar();const i=document.querySelector('#pgw-isi input[type=search]');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)" style="min-width:200px">
       ${sel('jabatan', P.jabatan, 'Semua jabatan', pgwJab)}${sel('bidang', P.bidang, 'Semua bidang')}${sel('status', P.status, 'Semua status')}
       <select onchange="pgwF.aktif=this.value;pgwGambar()"><option value="">Aktif & nonaktif</option><option value="aktif"${pgwF.aktif === 'aktif' ? ' selected' : ''}>Aktif</option><option value="nonaktif"${pgwF.aktif === 'nonaktif' ? ' selected' : ''}>Nonaktif</option></select>
-      ${r.boleh_ubah ? '<button class="btn btn-primary btn-sm" type="button" style="margin-left:auto" onclick="pgwBuka(\'\')">+ Tambah Pegawai Baru</button>' : ''}</div>
+      <span style="margin-left:auto;display:flex;gap:8px">${r.boleh_ekspor ? '<button class="btn btn-outline btn-sm" type="button" id="pgw-ekspor" onclick="pgwEkspor(this)" title="Unduh semua kolom sesuai filter di layar">⬇ Ekspor Excel</button>' : ''}
+      ${r.boleh_ubah ? '<button class="btn btn-primary btn-sm" type="button" onclick="pgwBuka(\'\')">+ Tambah Pegawai Baru</button>' : ''}</span></div>
     ${(r.nia_ganda || []).length ? '<div class="pgw-w" style="color:#c0392b">⚠️ Ada ' + r.nia_ganda.length + ' NIA yang sama dipakai lebih dari satu pegawai (ditandai merah). Buka Ubah, kosongkan NIA, lalu Simpan agar dibuat ulang otomatis.</div>' : ''}
     ${r.boleh_ubah && r.tanpa_nia ? '<div class="pgw-w">' + r.tanpa_nia + ' pegawai belum punya NIA. <button class="btn btn-primary btn-sm" type="button" onclick="pgwNiaIsi(this)">Bentuk NIA otomatis</button></div>' : ''}
     ${r.ringkas ? '<div class="hint">Tampilan ringkas: data pribadi, pajak, rekening, dan gaji tidak ditampilkan untuk jabatan Anda.</div>' : ''}
@@ -7648,6 +7649,46 @@ async function pgwNiaIsi(btn) {
   btn.disabled = false; btn.textContent = 'Bentuk NIA otomatis';
   if (!r.ok) { toast(r.pesan, true); return; }
   toast('✓ ' + r.pesan, !!(r.kurang && r.kurang.length)); pgwMuat();
+}
+
+// ── v118: Ekspor Data Pegawai ke Excel (hanya WK3; semua kolom; filter = layar; dicatat di Log server)
+const PGW_JUDUL = { id_pegawai: 'ID Pegawai', nip: 'NIP', nama: 'Nama', email: 'Email', jabatan: 'Kode Jabatan', bidang: 'Bidang/Unit', no_sk: 'No. SK', tgl_sk: 'Tgl SK',
+  status_kepegawaian: 'Status Kepegawaian', pkwt: 'PKWT', tgl_mulai: 'Tgl Mulai Bertugas', tgl_berakhir: 'Tgl Berakhir', aktif: 'Aktif', tempat_lahir: 'Tempat Lahir', tgl_lahir: 'Tgl Lahir',
+  jk: 'Jenis Kelamin', status_kawin: 'Status Kawin', gol_darah: 'Gol. Darah', ibu_kandung: 'Nama Ibu Kandung', jenis_identitas: 'Jenis Identitas', no_identitas: 'No. Identitas (NIK)',
+  identitas_berlaku: 'Identitas Berlaku s.d.', npwp: 'NPWP', ptkp: 'PTKP', ter: 'Kategori TER', alamat_ktp: 'Alamat KTP', kel_ktp: 'Kel. KTP', kec_ktp: 'Kec. KTP', kota_ktp: 'Kota KTP', pos_ktp: 'Kode Pos KTP',
+  domisili_sama: 'Domisili = KTP', alamat_dom: 'Alamat Domisili', kel_dom: 'Kel. Domisili', kec_dom: 'Kec. Domisili', kota_dom: 'Kota Domisili', pos_dom: 'Kode Pos Domisili', hp: 'No. HP', catatan: 'Catatan',
+  jenis_penerima: 'Jenis Penerima Penghasilan', bpjs_kes_no: 'No. BPJS Kesehatan', bpjs_kes_kelas: 'Kelas BPJS Kes', bpjs_kes_tanggungan: 'Tanggungan BPJS Kes', bpjs_tk_no: 'No. BPJS TK',
+  bpjs_tk_program: 'Program BPJS TK', bpjs_tk_risiko: 'Risiko JKK', bank: 'Bank', no_rekening: 'No. Rekening', nama_rekening: 'Nama Rekening', gaji_pokok: 'Gaji Pokok', tunj_jabatan: 'Tunjangan Jabatan',
+  tunj_lain: 'Tunjangan Lain', dibuat_oleh: 'Dibuat Oleh', dibuat_pada: 'Dibuat Pada', diubah_oleh: 'Diubah Oleh', diubah_pada: 'Diubah Pada', suami_tidak_berpenghasilan: 'Suami Tidak Berpenghasilan',
+  ptkp_potong: 'PTKP Dipakai', potong_sosial_persen: 'Potongan Zakat/Infak (%)', potong_sosial_jenis: 'Jenis Potongan Sosial', infak_tetap: 'Infak Tetap (Rp)', nia: 'NIA', jabatan_rangkap: 'Jabatan Rangkap',
+  kode_wil_ktp: 'Kode Wilayah KTP', rt_ktp: 'RT KTP', rw_ktp: 'RW KTP', kode_wil_dom: 'Kode Wilayah Domisili', rt_dom: 'RT Domisili', rw_dom: 'RW Domisili' };
+const PGW_ANGKA = ['gaji_pokok', 'tunj_jabatan', 'tunj_lain', 'infak_tetap', 'potong_sosial_persen'];
+async function pgwEkspor(btn) {
+  if (typeof XLSX === 'undefined') { alert('Pustaka Excel belum termuat. Muat ulang halaman lalu coba lagi.'); return; }
+  const t0 = btn ? btn.textContent : ''; if (btn) { btn.disabled = true; btn.textContent = 'Menyiapkan…'; }
+  try {
+    let r; try { r = await dbApi('pegawai_ekspor', { filter: pgwF, cari: pgwCari }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+    if (!r || !r.ok) { alert((r && r.pesan) || 'Ekspor gagal.'); return; }
+    const kol = r.kolom.slice(), iJ = kol.indexOf('jabatan') + 1;
+    const head = kol.map(k => PGW_JUDUL[k] || k); head.splice(iJ, 0, 'Jabatan');
+    const baris = r.data.map(x => {
+      const b = kol.map(k => { const v = x[k] == null ? '' : x[k]; if (PGW_ANGKA.includes(k) && v !== '' && !isNaN(Number(v))) return Number(v); return String(v); });
+      b.splice(iJ, 0, (r.jabatan_label || {})[x.jabatan] || x.jabatan || '');
+      return b;
+    });
+    const ws = XLSX.utils.aoa_to_sheet([head].concat(baris));
+    ws['!cols'] = head.map((h, i) => ({ wch: Math.min(40, Math.max(10, h.length + 2, ...baris.slice(0, 200).map(b => String(b[i] ?? '').length + 1))) }));
+    ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: baris.length, c: head.length - 1 } }) };
+    ws['!freeze'] = { xSplit: 3, ySplit: 1 };
+    const kini = new Date(), tgl = kini.toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' });
+    const ket = XLSX.utils.aoa_to_sheet([['DATA PEGAWAI — BAZNAS KOTA LUBUKLINGGAU'], ['RAHASIA: berisi data pribadi, pajak, rekening, dan gaji. Jangan dibagikan.'], [],
+      ['Diekspor oleh', r.oleh || ''], ['Waktu ekspor', tgl], ['Filter', r.filter || 'semua'], ['Jumlah pegawai', baris.length], ['Kolom', head.length]]);
+    ket['!cols'] = [{ wch: 18 }, { wch: 70 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Data Pegawai'); XLSX.utils.book_append_sheet(wb, ket, 'Keterangan');
+    const d = new Date(kini.getTime() + 7 * 3600e3).toISOString().slice(0, 10);
+    XLSX.writeFile(wb, 'data-pegawai-' + d + '.xlsx');
+  } finally { if (btn) { btn.disabled = false; btn.textContent = t0; } }
 }
 
 // ════════════════════════════════════════════
@@ -12667,7 +12708,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='117 · 2 Des 2026';
+const APP_VERSI='118 · 2 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
