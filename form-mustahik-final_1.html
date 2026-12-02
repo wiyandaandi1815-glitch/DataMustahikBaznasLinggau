@@ -8141,7 +8141,7 @@ const HK_DOM = {
   survei: ['a.tab-btn[href="survei.html"]', ''], monitoring: ['a.tab-btn[href="survei.html#monitoring"]', ''],
   mustahik_daftar: ['[onclick^="switchTab(\'t-daftar\'"]', 't-daftar'], mustahik_input: ['[onclick^="switchTab(\'t-form\'"]', 't-form'],
   beasiswa: ['#tab-lb-btn', 't-beasiswa'], rkat: ['#tab-rkat-btn', 't-rkat'], ppid: ['#tab-ppid-btn', 't-ppid'], pegawai: ['#tab-pegawai-btn', 't-pegawai'],
-  gaji: ['#tab-gaji-btn', 't-gaji'], kasbon: ['#tab-kasbon-btn', 't-kasbon'], import: ['#tab-import-btn', 't-import'], pengaturan: ['#tab-atur-btn', 't-atur']
+  gaji: ['#tab-gaji-btn', 't-gaji'], kasbon: ['#tab-kasbon-btn', 't-kasbon'], import: ['#tab-import-btn', 't-import'], pengaturan: ['#tab-atur-btn', 't-atur'], lembaga: ['#tab-lmb-btn', 't-lembaga']
 };
 let HK = null;   // {menu:[...], semua:[...]}
 const hkE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -8429,6 +8429,261 @@ function dsHubungkan(p) {
   if (typeof fillForm === 'function') { const f = fillForm; window.fillForm = fillForm = function (d) { const r = f.apply(this, arguments); const el = document.getElementById('f-desilDtsen'); if (el) el.value = (d && d.desilDtsen) || ''; return r; }; }
 })();
 
+// ═════════ v114 — B2: PENERIMA LEMBAGA (menu Pendistribusian › 🏛️ Penerima Lembaga) ═════════
+// Data induk lembaga (LMB-0001) terpisah dari mustahik perorangan; petugas input → WK3 verifikasi; penyaluran (LPY-…) oleh Bidang Keuangan
+// hanya ke lembaga Terverifikasi; rekap per jenis/kecamatan/program/sumber/asnaf + jiwa manfaat; ekspor CSV & batal: WK3. Semua kiriman POST.
+let lmData = null, lmRk = null, lmF = { cari: '', jenis: '', status: '', mode: 'daftar', tahun: '' }, lmEdit = null, lmWl = null;
+const lmE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const lmRp = n => 'Rp' + Math.round(+n || 0).toLocaleString('id-ID');
+const lmN = n => (+n || 0).toLocaleString('id-ID');
+const lmTgl = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? `${m[3]}/${m[2]}/${m[1]}` : (s || ''); };
+const LM_ST_KELAS = { 'Terverifikasi': 'lm-ok', 'Menunggu verifikasi': 'lm-tg', 'Ditolak': 'lm-tl' };
+(function () {
+  if (typeof document === 'undefined') return;
+  const css = document.createElement('style');
+  css.textContent = `#t-lembaga .lm-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;font-size:12.5px}
+#t-lembaga .lm-bar input,#t-lembaga .lm-bar select{padding:6px 8px;border:1px solid var(--g200);border-radius:8px;font:inherit;width:auto;min-width:170px}#t-lembaga .lm-bar input[type=search]{flex:1 1 240px}#t-lembaga .lm-bar .lm-kanan{margin-left:auto;display:flex;gap:6px}
+#t-lembaga .lm-mode{display:flex;gap:6px;margin-bottom:12px}#t-lembaga .lm-mode button{border:1px solid var(--g200);background:#fff;border-radius:20px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}
+#t-lembaga .lm-mode button.on{background:var(--teal-light);border-color:var(--teal);color:var(--teal-dark,#0b6b58);font-weight:700}
+.lm-b{display:inline-block;border-radius:7px;padding:1px 7px;font-size:11px;font-weight:600;white-space:nowrap}.lm-ok{background:#dcfce7;color:#166534}.lm-tg{background:#fef9c3;color:#854d0e}.lm-tl{background:#fee2e2;color:#991b1b}.lm-na{background:#e2e8f0;color:#475569}
+#t-lembaga .lm-sub{font-size:11.5px;color:var(--g500);margin-top:2px}#t-lembaga td .btn{margin:2px 2px 2px 0}
+.lm-ov{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px}
+.lm-box{background:#fff;border-radius:14px;max-width:760px;width:100%;padding:18px 20px;box-shadow:0 10px 40px rgba(0,0,0,.25)}.lm-box h3{margin:0 0 4px;font-size:17px}
+.lm-kartu{border:1px solid #e2e8f0;border-radius:12px;margin:12px 0 0;overflow:hidden}.lm-kartu>div:first-child{padding:8px 14px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-weight:700;font-size:13px;color:#0f5132}
+.lm-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;padding:12px 14px}.lm-g .pn{grid-column:1/-1}
+.lm-g label{display:block;font-size:12px;color:#475569;font-weight:600;margin-bottom:3px}.lm-g input,.lm-g select,.lm-g textarea{width:100%;padding:7px 9px;border:1px solid var(--g200);border-radius:8px;font:inherit;box-sizing:border-box;min-height:36px}
+.lm-er{color:#b91c1c;font-size:12.5px;margin-top:8px;white-space:pre-line}.lm-ak{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;position:sticky;bottom:0;background:#fff;padding-top:8px}
+.lm-info{display:grid;grid-template-columns:150px 1fr;gap:4px 10px;font-size:13px;margin-top:10px}.lm-info dt{color:var(--g500)}.lm-info dd{margin:0}
+.lm-lmb{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:8px 12px;font-size:12.5px;margin:-4px 0 12px}
+@media(max-width:600px){.lm-g{grid-template-columns:1fr}.lm-info{grid-template-columns:1fr}}`;
+  document.head.appendChild(css);
+  const pasang = () => {
+    const bar = document.querySelector('.tab-bar'); if (!bar || document.getElementById('tab-lmb-btn')) return;
+    const b = document.createElement('button'); b.className = 'tab-btn'; b.id = 'tab-lmb-btn'; b.type = 'button'; b.innerHTML = '🏛️ Penerima Lembaga';
+    b.onclick = function () { switchTab('t-lembaga', this); lmMuat(); };
+    const lb = document.getElementById('tab-lb-btn'); lb && lb.parentNode === bar ? lb.after(b) : bar.appendChild(b);
+    const p = document.createElement('div'); p.id = 't-lembaga'; p.className = 'tab-pane';
+    p.innerHTML = `<div class="main"><div class="pg-title">Penerima Lembaga</div>
+      <div class="pg-sub">Masjid/musala, pesantren, panti asuhan, sekolah/madrasah, TPA, majelis taklim, kelompok usaha & yayasan sosial penerima bantuan. Terpisah dari mustahik perorangan.</div>
+      <div class="lm-mode" role="tablist"><button type="button" data-lm="daftar" class="on" onclick="lmMode('daftar')">🏛️ Daftar Lembaga</button><button type="button" data-lm="rekap" onclick="lmMode('rekap')">📊 Penyaluran & Rekap</button></div>
+      <div id="lm-isi"><div class="hint">Memuat…</div></div></div>`;
+    const imp = document.getElementById('t-import'); (imp ? imp.parentNode : document.body).insertBefore(p, imp || null);
+  };
+  if (document.querySelector('.tab-bar')) pasang(); else document.addEventListener('DOMContentLoaded', pasang);
+  // Rekap (Daftar Mustahik › 📊 Rekap): baris ringkas penerima lembaga
+  document.addEventListener('DOMContentLoaded', () => {
+    if (typeof rwGambar !== 'function') return;
+    const asli = rwGambar;
+    rwGambar = function () {
+      const r = asli.apply(this, arguments);
+      const L = rwData && rwData.lembaga, k = document.querySelector('#rw-view .rw-kpi');
+      if (L && k && !document.getElementById('rw-lmb')) k.insertAdjacentHTML('afterend', `<div class="lm-lmb" id="rw-lmb">🏛️ <b>Penerima lembaga</b> (${rwF.tahun === 'semua' ? 'semua tahun' : 'tahun ' + lmE(rwF.tahun)}, tanpa saringan sumber/asnaf): <b>${lmN(L.lembaga)}</b> lembaga dibantu · <b>${lmN(L.jiwa)}</b> jiwa manfaat · <b>${lmRp(L.nilai)}</b> (${lmN(L.kali)} kali). Terdaftar ${lmN(L.terdaftar)}, terverifikasi ${lmN(L.terverifikasi)}. Rincian di menu 🏛️ Penerima Lembaga.</div>`);
+      return r;
+    };
+  });
+})();
+function lmMode(m) {
+  lmF.mode = m; document.querySelectorAll('#t-lembaga [data-lm]').forEach(b => { const on = b.dataset.lm === m; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  if (m === 'rekap') { if (lmRk) lmGambarRekap(); lmMuatRekap(); } else lmGambar();
+}
+async function lmMuat() {
+  if (lmF.mode === 'rekap') return lmMuatRekap();
+  let r; try { r = await dbApi('lmb_daftar', {}); } catch (e) { r = null; }
+  if (!r || !r.ok) { document.getElementById('lm-isi').innerHTML = `<div class="hint">${lmE((r && r.pesan) || 'Gagal memuat data lembaga.')}</div>`; return; }
+  lmData = r; lmGambar();
+}
+function lmStatus(d) { return d.nonaktif === 'TRUE' ? '<span class="lm-b lm-na">Nonaktif</span>' : `<span class="lm-b ${LM_ST_KELAS[d.status] || ''}">${lmE(d.status)}</span>`; }
+function lmJenis(d) { return d.jenis === 'Lainnya' && d.jenis_lain ? 'Lainnya: ' + d.jenis_lain : d.jenis; }
+function lmGambar() {
+  const box = document.getElementById('lm-isi'); if (!box || lmF.mode !== 'daftar') return;
+  const r = lmData; if (!r) { box.innerHTML = '<div class="hint">Memuat…</div>'; return; }
+  const q = lmF.cari.toLowerCase();
+  const rows = r.data.filter(d => (!lmF.jenis || d.jenis === lmF.jenis) && (!lmF.status || (lmF.status === 'Nonaktif' ? d.nonaktif === 'TRUE' : d.nonaktif !== 'TRUE' && d.status === lmF.status))
+    && (!q || [d.lembagaId, d.nama, d.kelurahan, d.kecamatan, d.pj_nama].join(' ').toLowerCase().includes(q)));
+  const tunggu = r.data.filter(d => d.nonaktif !== 'TRUE' && d.status === 'Menunggu verifikasi').length;
+  const opsi = (arr, v, k) => `<option value="">${k}</option>` + arr.map(x => `<option${x === v ? ' selected' : ''}>${lmE(x)}</option>`).join('');
+  box.innerHTML = `<div class="lm-bar"><input type="search" placeholder="Cari nama/ID/kelurahan/PJ…" value="${lmE(lmF.cari)}" oninput="lmF.cari=this.value;lmGambarTunda()" aria-label="Cari lembaga">
+    <select onchange="lmF.jenis=this.value;lmGambar()" aria-label="Jenis">${opsi(r.jenis, lmF.jenis, 'Semua jenis')}</select>
+    <select onchange="lmF.status=this.value;lmGambar()" aria-label="Status">${opsi(['Menunggu verifikasi', 'Terverifikasi', 'Ditolak', 'Nonaktif'], lmF.status, 'Semua status')}</select>
+    <span class="lm-kanan">${r.boleh_simpan ? '<button class="btn btn-primary btn-sm" type="button" onclick="lmForm()">➕ Tambah lembaga</button>' : ''}<button class="btn btn-outline btn-sm" type="button" onclick="lmMuat()">↻</button></span></div>
+    ${tunggu && r.boleh_verifikasi ? `<div class="lm-lmb" style="background:#fffbeb;border-color:#fde68a">⏳ ${tunggu} lembaga menunggu verifikasi Anda.</div>` : ''}
+    <div class="at-kotak"><div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>Lembaga</th><th>Wilayah</th><th>Penanggung jawab</th><th class="n">Jiwa</th><th>Status</th><th class="n">Penyaluran</th><th>Aksi</th></tr></thead><tbody>
+    ${rows.map(d => `<tr><td><b>${lmE(d.nama)}</b><div class="lm-sub">${lmE(d.lembagaId)} · ${lmE(lmJenis(d))}</div></td>
+      <td>${lmE(d.kelurahan)}<div class="lm-sub">${lmE(d.kecamatan)}</div></td><td>${lmE(d.pj_nama)}<div class="lm-sub">${lmE([d.pj_jabatan, d.pj_hp].filter(Boolean).join(' · '))}</div></td>
+      <td class="n">${lmN(d.jiwa_manfaat)}</td><td>${lmStatus(d)}${d.catatan_verifikasi && d.status !== 'Terverifikasi' ? `<div class="lm-sub">${lmE(d.catatan_verifikasi)}</div>` : ''}</td>
+      <td class="n">${d.salur.kali ? `${lmRp(d.salur.total)}<div class="lm-sub">${d.salur.kali}× · terakhir ${lmTgl(d.salur.terakhir)}</div>` : '<span class="lm-sub">belum</span>'}</td>
+      <td>${lmTombol(d)}</td></tr>`).join('') || '<tr><td colspan="7">Belum ada data lembaga.</td></tr>'}</tbody></table></div>
+    <div class="hint">${rows.length} dari ${r.data.length} lembaga. Perubahan data oleh petugas mengembalikan status ke "Menunggu verifikasi". Penyaluran hanya ke lembaga terverifikasi.</div></div>`;
+}
+let lmTunda = null; function lmGambarTunda() { clearTimeout(lmTunda); lmTunda = setTimeout(() => { lmGambar(); const i = document.querySelector('#lm-isi input[type=search]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); }
+function lmTombol(d) {
+  const r = lmData, id = lmE(d.lembagaId), na = d.nonaktif === 'TRUE', b = [`<button class="btn btn-outline btn-sm" type="button" onclick="lmLihat('${id}')">👁 Lihat</button>`];
+  if (r.boleh_simpan && (!na || r.boleh_verifikasi)) b.push(`<button class="btn btn-outline btn-sm" type="button" onclick="lmForm('${id}')">✏️ Ubah</button>`);
+  if (r.boleh_verifikasi && !na && d.status !== 'Terverifikasi') b.push(`<button class="btn btn-primary btn-sm" type="button" onclick="lmLihat('${id}')">✅ Verifikasi</button>`);
+  if (r.boleh_catat && !na && d.status === 'Terverifikasi') b.push(`<button class="btn btn-outline btn-sm" type="button" onclick="lmSalur('${id}')">💸 Catat penyaluran</button>`);
+  return b.join('');
+}
+function lmTutup() { const o = document.getElementById('lm-ov'); if (o) o.remove(); lmWl = null; }
+function lmOv(html) {
+  lmTutup(); const ov = document.createElement('div'); ov.className = 'lm-ov'; ov.id = 'lm-ov';
+  ov.innerHTML = `<div class="lm-box" role="dialog" aria-modal="true" aria-labelledby="lm-jd">${html}</div>`;
+  ov.addEventListener('click', e => { if (e.target === ov) lmTutup(); }); document.body.appendChild(ov); return ov;
+}
+// ── Lihat & verifikasi ──
+function lmLihat(id) {
+  const d = lmData.data.find(x => x.lembagaId === id); if (!d) return; const r = lmData, na = d.nonaktif === 'TRUE';
+  const baris = (k, v) => v ? `<dt>${k}</dt><dd>${lmE(v)}</dd>` : '';
+  lmOv(`<h3 id="lm-jd">🏛️ ${lmE(d.nama)}</h3><div class="lm-sub">${lmE(d.lembagaId)} · ${lmE(lmJenis(d))} · ${lmStatus(d)}</div>
+    <dl class="lm-info">${baris('Legalitas', d.no_legalitas)}${baris('NPSN/NSPP', d.npsn_nspp)}${baris('Tahun berdiri', d.tahun_berdiri)}
+      ${baris('Alamat', [d.alamat, d.rt ? 'RT ' + d.rt : '', d.rw ? 'RW ' + d.rw : '', d.kelurahan, d.kecamatan, d.kota].filter(Boolean).join(', '))}
+      ${baris('Penanggung jawab', [d.pj_nama, d.pj_jabatan].filter(Boolean).join(' — '))}${baris('NIK PJ', d.pj_nik)}${baris('HP PJ', d.pj_hp)}${baris('Email', d.email)}
+      ${baris('Rekening', [d.bank, d.no_rekening, d.atas_nama_rekening ? 'a.n. ' + d.atas_nama_rekening : ''].filter(Boolean).join(' · '))}
+      ${baris('Penerima manfaat', d.jiwa_manfaat ? lmN(d.jiwa_manfaat) + ' jiwa' : '')}${baris('Keterangan', d.keterangan)}
+      ${baris('Catatan verifikasi', d.catatan_verifikasi)}${baris('Diverifikasi', d.diverifikasi_oleh ? d.diverifikasi_oleh + ', ' + lmTgl(d.diverifikasi_pada) : '')}
+      ${baris('Alasan nonaktif', d.alasan_nonaktif)}${baris('Dicatat', d.dibuat_oleh ? d.dibuat_oleh + ', ' + lmTgl(d.dibuat_pada) : '')}${baris('Terakhir diubah', d.diubah_oleh ? d.diubah_oleh + ', ' + lmTgl(d.diubah_pada) : '')}</dl>
+    ${r.boleh_verifikasi ? `<div class="lm-kartu"><div>Keputusan Wakil Ketua III</div><div class="lm-g"><div class="pn"><label for="lm-cat">Catatan / alasan</label><textarea id="lm-cat" rows="2" maxlength="300" placeholder="Wajib diisi bila menolak atau menonaktifkan"></textarea></div></div></div>` : ''}
+    <div class="lm-er" id="lm-er" role="alert"></div>
+    <div class="lm-ak"><button class="btn btn-outline" type="button" onclick="lmTutup()">Tutup</button>
+      ${r.boleh_verifikasi ? (na ? `<button class="btn btn-outline" type="button" onclick="lmPutus('${lmE(id)}',{nonaktif:false})">♻️ Aktifkan kembali</button>`
+        : `<button class="btn btn-outline" type="button" onclick="lmPutus('${lmE(id)}',{nonaktif:true})">⛔ Nonaktifkan</button>${d.status !== 'Ditolak' ? `<button class="btn btn-outline" type="button" style="color:#b91c1c" onclick="lmPutus('${lmE(id)}',{status:'Ditolak'})">✖ Tolak</button>` : ''}${d.status !== 'Terverifikasi' ? `<button class="btn btn-primary" type="button" onclick="lmPutus('${lmE(id)}',{status:'Terverifikasi'})">✅ Verifikasi</button>` : ''}`) : ''}</div>`);
+}
+async function lmPutus(id, o) {
+  const er = document.getElementById('lm-er'), cat = ((document.getElementById('lm-cat') || {}).value || '').trim();
+  if ((o.status === 'Ditolak' || o.nonaktif === true) && cat.length < 5) { er.textContent = 'Isi catatan/alasan (min. 5 huruf).'; return; }
+  let r; try { r = await dbApi('lmb_verifikasi', Object.assign({ lembagaId: id, catatan: cat, alasan: cat }, o)); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  if (!r || !r.ok) { er.textContent = (r && r.pesan) || 'Gagal menyimpan.'; return; }
+  lmTutup(); toast(r.pesan || 'Tersimpan.'); lmMuat();
+}
+// ── Form tambah/ubah ──
+function lmForm(id) {
+  const r = lmData, d = id ? r.data.find(x => x.lembagaId === id) : {}; lmEdit = d || {};
+  const v = k => lmE(lmEdit[k] || ''), opsi = (arr, val) => '<option value="">— pilih —</option>' + arr.map(x => `<option${x === val ? ' selected' : ''}>${lmE(x)}</option>`).join('');
+  const f = (k, lbl, a, pn) => `<div${pn ? ' class="pn"' : ''}><label for="lmf-${k}">${lbl}</label><input id="lmf-${k}" value="${v(k)}" ${a || ''}></div>`;
+  lmOv(`<h3 id="lm-jd">${id ? '✏️ Ubah data lembaga' : '➕ Tambah lembaga penerima'}</h3><div class="lm-sub">${id ? lmE(id) + ' · ' : ''}Isian bertanda * wajib.${id && lmEdit.status === 'Terverifikasi' && !r.boleh_verifikasi ? ' Menyimpan perubahan akan mengembalikan status ke "Menunggu verifikasi".' : ''}</div>
+    <div class="lm-kartu"><div>A. Identitas lembaga</div><div class="lm-g">
+      ${f('nama', 'Nama lembaga *', 'maxlength="150" placeholder="Contoh: Panti Asuhan Al-Ikhlas"', true)}
+      <div><label for="lmf-jenis">Jenis *</label><select id="lmf-jenis" onchange="document.getElementById('lmf-jl').hidden=this.value!=='Lainnya'">${opsi(r.jenis, lmEdit.jenis)}</select></div>
+      <div id="lmf-jl"${lmEdit.jenis === 'Lainnya' ? '' : ' hidden'}><label for="lmf-jenis_lain">Jenis lainnya *</label><input id="lmf-jenis_lain" value="${v('jenis_lain')}" maxlength="60"></div>
+      ${f('no_legalitas', 'No. SK/akta/izin operasional', 'maxlength="120"')}${f('npsn_nspp', 'NPSN / NSPP (bila ada)', 'maxlength="30"')}
+      ${f('tahun_berdiri', 'Tahun berdiri', 'inputmode="numeric" maxlength="4"')}${f('jiwa_manfaat', 'Penerima manfaat (jiwa) *', 'inputmode="numeric" maxlength="7" placeholder="mis. jumlah santri/anak asuh/jamaah binaan"')}</div></div>
+    <div class="lm-kartu"><div>B. Alamat</div><div class="lm-g" id="lmf-alamat-g">
+      <div class="pn field"><label for="lmf-alamat">Jalan / Gang / No. *</label><input id="lmf-alamat" value="${v('alamat')}" maxlength="250"></div>
+      <input id="lmf-kota" type="hidden" value="${v('kota')}"><input id="lmf-kec" type="hidden" value="${v('kecamatan')}"><input id="lmf-kel" type="hidden" value="${v('kelurahan')}">
+      <input id="lmf-kode" type="hidden" value="${v('kodeWilayah')}"></div></div>
+    <div class="lm-kartu"><div>C. Penanggung jawab</div><div class="lm-g">
+      ${f('pj_nama', 'Nama penanggung jawab *', 'maxlength="120"')}${f('pj_jabatan', 'Jabatan di lembaga', 'maxlength="80" placeholder="Ketua/Pengasuh/Kepala Sekolah"')}
+      ${f('pj_nik', 'NIK penanggung jawab *', 'inputmode="numeric" maxlength="16" autocomplete="off"')}${f('pj_hp', 'No. HP/WA *', 'inputmode="tel" maxlength="16" placeholder="08…"')}
+      ${f('email', 'Email lembaga', 'type="email" maxlength="120"', true)}</div></div>
+    <div class="lm-kartu"><div>D. Rekening lembaga (untuk transfer)</div><div class="lm-g">
+      ${f('bank', 'Bank', 'maxlength="60" placeholder="BSI / Bank Sumsel Babel Syariah / …"')}${f('no_rekening', 'No. rekening', 'inputmode="numeric" maxlength="20" autocomplete="off"')}
+      ${f('atas_nama_rekening', 'Atas nama (sebaiknya nama lembaga)', 'maxlength="150"', true)}</div></div>
+    <div class="lm-kartu"><div>E. Keterangan</div><div class="lm-g"><div class="pn"><label for="lmf-keterangan">Keterangan</label><textarea id="lmf-keterangan" rows="2" maxlength="500">${v('keterangan')}</textarea></div></div></div>
+    <div class="lm-er" id="lm-er" role="alert"></div>
+    <div class="lm-ak"><button class="btn btn-outline" type="button" onclick="lmTutup()">Batal</button><button class="btn btn-primary" type="button" id="lm-simpan" onclick="lmSimpan()">💾 Simpan</button></div>`);
+  if (window.Wil) {
+    lmWl = Wil.pasang({ kota: 'lmf-kota', kec: 'lmf-kec', kel: 'lmf-kel', jalan: 'lmf-alamat', kode: 'lmf-kode', rt: 'lmf-rt', rw: 'lmf-rw', bawaan: '16.73' });
+    if (lmWl && lmWl.isi) lmWl.isi({ kodeWilayah: lmEdit.kodeWilayah || '', rt: lmEdit.rt || '', rw: lmEdit.rw || '' });
+  }
+  document.getElementById('lmf-nama').focus();
+}
+async function lmSimpan(tetap) {
+  const v = id => ((document.getElementById('lmf-' + id) || {}).value || '').trim(), er = document.getElementById('lm-er'), b = document.getElementById('lm-simpan');
+  const isi = {};
+  ['nama', 'jenis', 'jenis_lain', 'no_legalitas', 'npsn_nspp', 'tahun_berdiri', 'jiwa_manfaat', 'alamat', 'pj_nama', 'pj_jabatan', 'pj_nik', 'pj_hp', 'email', 'bank', 'no_rekening', 'atas_nama_rekening', 'keterangan', 'rt', 'rw'].forEach(k => { isi[k] = v(k); });
+  isi.kodeWilayah = v('kode'); isi.kota = v('kota'); isi.kecamatan = v('kec'); isi.kelurahan = v('kel');
+  if (lmEdit && lmEdit.lembagaId) isi.lembagaId = lmEdit.lembagaId;
+  const s = [];
+  if (isi.nama.length < 3) s.push('Isi nama lembaga.'); if (!isi.jenis) s.push('Pilih jenis lembaga.');
+  if (!isi.kodeWilayah) s.push('Pilih alamat sampai kelurahan/desa.'); if (isi.pj_nik.replace(/\D/g, '').length !== 16) s.push('NIK penanggung jawab harus 16 digit.');
+  if (!(Number(isi.jiwa_manfaat) > 0)) s.push('Isi jumlah penerima manfaat (jiwa).');
+  if (s.length) { er.textContent = s.join('\n'); return; }
+  if (tetap) isi.tetap_simpan = true;
+  er.textContent = ''; b.disabled = true; b.textContent = 'Menyimpan…';
+  let r; try { r = await dbApi('lmb_simpan', isi); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  b.disabled = false; b.textContent = '💾 Simpan';
+  if (r && r.kode === 'GANDA') { if (confirm(r.pesan)) return lmSimpan(true); return; }
+  if (!r || !r.ok) { er.textContent = (r && r.pesan) || 'Gagal menyimpan.'; return; }
+  lmTutup(); toast(r.pesan || 'Tersimpan.'); lmMuat();
+}
+// ── Catat penyaluran ──
+function lmSalur(id) {
+  const d = lmData.data.find(x => x.lembagaId === id); if (!d) return; const r = lmData, hari = new Date().toISOString().slice(0, 10);
+  const prog = Array.from(new Set([].concat(r.program, typeof PROG_BAKU !== 'undefined' ? PROG_BAKU : [])));
+  const opsi = arr => '<option value="">— pilih —</option>' + arr.map(x => `<option>${lmE(x)}</option>`).join('');
+  lmOv(`<h3 id="lm-jd">💸 Catat penyaluran ke lembaga</h3><div class="lm-sub">${lmE(d.nama)} · ${lmE(d.lembagaId)}${d.bank ? ' · ' + lmE(d.bank + ' ' + d.no_rekening) : ''}</div>
+    <div class="lm-g" style="padding:12px 0 0">
+      <div><label for="ls-tgl">Tanggal *</label><input id="ls-tgl" type="date" max="${hari}" min="2020-01-01" value="${hari}"></div>
+      <div><label for="ls-bentuk">Bentuk *</label><select id="ls-bentuk">${opsi(r.bentuk)}</select></div>
+      <div class="pn"><label for="ls-prog">Program *</label><input id="ls-prog" list="ls-prog-l" maxlength="150" placeholder="ketik atau pilih"><datalist id="ls-prog-l">${prog.map(p => `<option value="${lmE(p)}">`).join('')}</datalist></div>
+      <div><label for="ls-nilai">Nilai (Rp) *</label><input id="ls-nilai" inputmode="numeric" placeholder="0" oninput="this.value=(Number(this.value.replace(/\\D/g,''))||'').toLocaleString('id-ID')"></div>
+      <div><label for="ls-sumber">Sumber dana *</label><select id="ls-sumber">${opsi(r.sumber)}</select></div>
+      <div><label for="ls-asnaf">Asnaf (wajib bila Zakat)</label><select id="ls-asnaf">${opsi(r.asnaf)}</select></div>
+      <div><label for="ls-jiwa">Jiwa manfaat</label><input id="ls-jiwa" inputmode="numeric" maxlength="7" value="${lmE(d.jiwa_manfaat)}"></div>
+      <div><label for="ls-bukti">No. bukti (BKK/kuitansi/BAST) *</label><input id="ls-bukti" maxlength="60"></div>
+      <div><label for="ls-rkat">Kode RKAT (bila ada)</label><input id="ls-rkat" maxlength="30"></div>
+      <div class="pn"><label for="ls-ket">Keterangan</label><textarea id="ls-ket" rows="2" maxlength="300"></textarea></div></div>
+    <div class="lm-er" id="lm-er" role="alert"></div>
+    <div class="lm-ak"><button class="btn btn-outline" type="button" onclick="lmTutup()">Batal</button><button class="btn btn-primary" type="button" id="lm-simpan" onclick="lmSalurSimpan('${lmE(id)}')">Simpan</button></div>`);
+  document.getElementById('ls-tgl').focus();
+}
+async function lmSalurSimpan(id, tetap) {
+  const v = k => ((document.getElementById(k) || {}).value || '').trim(), er = document.getElementById('lm-er'), b = document.getElementById('lm-simpan');
+  const isi = { lembagaId: id, tanggal: v('ls-tgl'), bentuk: v('ls-bentuk'), program: v('ls-prog'), nilai: Number(v('ls-nilai').replace(/\D/g, '')) || 0, sumber_dana: v('ls-sumber'),
+    asnaf: v('ls-asnaf'), jiwa_manfaat: v('ls-jiwa'), no_bukti: v('ls-bukti'), kode_rkat: v('ls-rkat'), keterangan: v('ls-ket') };
+  const s = [];
+  if (!isi.tanggal) s.push('Isi tanggal.'); if (!isi.bentuk) s.push('Pilih bentuk.'); if (isi.program.length < 3) s.push('Isi program.');
+  if (!(isi.nilai > 0)) s.push('Nilai harus lebih dari 0.'); if (!isi.sumber_dana) s.push('Pilih sumber dana.');
+  if (isi.sumber_dana === 'Zakat' && !isi.asnaf) s.push('Dana zakat wajib memilih asnaf.'); if (isi.no_bukti.length < 3) s.push('Isi nomor bukti.');
+  if (s.length) { er.textContent = s.join('\n'); return; }
+  if (tetap) isi.tetap_simpan = true;
+  er.textContent = ''; b.disabled = true; b.textContent = 'Menyimpan…';
+  let r; try { r = await dbApi('lmb_salur_catat', isi); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  b.disabled = false; b.textContent = 'Simpan';
+  if (r && r.kode === 'GANDA') { if (confirm(r.pesan)) return lmSalurSimpan(id, true); return; }
+  if (!r || !r.ok) { er.textContent = (r && r.pesan) || 'Gagal menyimpan.'; return; }
+  lmTutup(); toast('Penyaluran tercatat: ' + r.kunci); lmRk = null; lmMuat();
+}
+// ── Penyaluran & rekap ──
+async function lmMuatRekap() {
+  let r; try { r = await dbApi('lmb_rekap', { tahun: lmF.tahun || '' }); } catch (e) { r = null; }
+  if (!r || !r.ok) { const b = document.getElementById('lm-isi'); if (b && lmF.mode === 'rekap') b.innerHTML = `<div class="hint">${lmE((r && r.pesan) || 'Gagal memuat rekap.')}</div>`; return; }
+  lmRk = r; if (!lmF.tahun) lmF.tahun = r.tahun; lmGambarRekap();
+}
+function lmGambarRekap() {
+  const box = document.getElementById('lm-isi'); if (!box || lmF.mode !== 'rekap') return;
+  const r = lmRk; if (!r) { box.innerHTML = '<div class="hint">Memuat…</div>'; return; }
+  const th = Array.from(new Set([String(new Date().getFullYear())].concat(r.tahun_ada))).sort().reverse();
+  const tabel = (judul, arr) => `<div class="at-kotak"><div class="rk-h" style="font-weight:700">${judul}</div><div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>${judul.replace(/^\S+\s/, '')}</th><th class="n">Lembaga</th><th class="n">Jiwa</th><th class="n">Kali</th><th class="n">Nilai</th></tr></thead><tbody>
+    ${arr.map(o => `<tr><td>${lmE(o.nama)}</td><td class="n">${lmN(o.lembaga)}</td><td class="n">${lmN(o.jiwa)}</td><td class="n">${lmN(o.kali)}</td><td class="n">${lmRp(o.nilai)}</td></tr>`).join('') || '<tr><td colspan="5">—</td></tr>'}</tbody></table></div></div>`;
+  box.innerHTML = `<div class="lm-bar"><label>Tahun <select onchange="lmF.tahun=this.value;lmMuatRekap()">${th.map(t => `<option${t === lmF.tahun ? ' selected' : ''}>${t}</option>`).join('')}<option value="semua"${lmF.tahun === 'semua' ? ' selected' : ''}>Semua</option></select></label>
+    <span class="lm-kanan"><button class="btn btn-outline btn-sm" type="button" onclick="lmMuatRekap()">↻</button>${r.boleh_ekspor ? '<button class="btn btn-outline btn-sm" type="button" onclick="lmEkspor()">⬇ Excel (CSV)</button>' : ''}</span></div>
+    <div class="rw-kpi"><div>Lembaga terdaftar<b>${lmN(r.daftar.total)}</b></div><div>Terverifikasi<b style="color:#0b7a5a">${lmN(r.daftar.terverifikasi)}</b></div><div>Menunggu verifikasi<b style="color:#b45309">${lmN(r.daftar.menunggu)}</b></div>
+      <div>Lembaga dibantu<b>${lmN(r.total.lembaga)}</b></div><div>Jiwa manfaat<b>${lmN(r.total.jiwa)}</b></div><div>Nilai penyaluran<b>${lmRp(r.total.nilai)}</b></div><div>Kali penyaluran<b>${lmN(r.total.kali)}</b></div></div>
+    <div class="rw-dua">${tabel('🏷️ Jenis lembaga', r.jenis)}${tabel('🗺️ Kecamatan', r.kecamatan)}</div>
+    <div class="rw-dua">${tabel('📦 Program', r.program)}${tabel('💰 Sumber dana', r.sumber)}</div>
+    ${tabel('🕌 Asnaf (dana zakat)', r.asnaf)}
+    <div class="at-kotak"><div class="rk-h" style="font-weight:700">🧾 Rincian penyaluran</div><div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>Kunci / tanggal</th><th>Lembaga</th><th>Program</th><th>Sumber · asnaf</th><th class="n">Jiwa</th><th class="n">Nilai</th>${r.boleh_batal ? '<th></th>' : ''}</tr></thead><tbody>
+    ${r.baris.map(b => `<tr><td>${lmE(b.kunci)}<div class="lm-sub">${lmTgl(b.tanggal)} · ${lmE(b.no_bukti)}</div></td><td>${lmE(b.nama)}<div class="lm-sub">${lmE(b.jenis)} · ${lmE(b.kecamatan)}</div></td>
+      <td>${lmE(b.program)}<div class="lm-sub">${lmE(b.bentuk)}${b.kode_rkat ? ' · ' + lmE(b.kode_rkat) : ''}</div></td><td>${lmE(b.sumber_dana)}${b.asnaf ? '<div class="lm-sub">' + lmE(b.asnaf) + '</div>' : ''}</td>
+      <td class="n">${lmN(b.jiwa_manfaat)}</td><td class="n">${lmRp(b.nilai)}</td>${r.boleh_batal ? `<td><button class="btn btn-outline btn-sm" type="button" onclick="lmBatal('${lmE(b.kunci)}')">Batalkan</button></td>` : ''}</tr>`).join('') || `<tr><td colspan="${r.boleh_batal ? 7 : 6}">Belum ada penyaluran ke lembaga.</td></tr>`}</tbody></table></div>
+    <div class="hint">Jiwa manfaat dihitung sekali per lembaga (nilai terbesar dalam periode). Penyaluran yang dibatalkan tidak dihitung.</div></div>`;
+}
+async function lmBatal(kunci) {
+  const a = prompt('Alasan membatalkan ' + kunci + ' (min. 5 huruf):'); if (a == null) return;
+  if (a.trim().length < 5) { toast('Alasan minimal 5 huruf.', true); return; }
+  let r; try { r = await dbApi('lmb_salur_batal', { kunci: kunci, alasan: a.trim() }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  if (!r || !r.ok) { toast((r && r.pesan) || 'Gagal membatalkan.', true); return; }
+  toast(r.pesan); lmData = null; lmMuatRekap();
+}
+function lmEkspor() {
+  const r = lmRk; if (!r || !r.boleh_ekspor) return;
+  const kol = ['kunci', 'tanggal', 'no_bukti', 'lembagaId', 'nama', 'jenis', 'kelurahan', 'kecamatan', 'program', 'bentuk', 'kode_rkat', 'sumber_dana', 'asnaf', 'jiwa_manfaat', 'nilai', 'keterangan', 'dicatat_oleh'];
+  const q = v => { v = String(v == null ? '' : v); return /[",;\n]/.test(v) || /^[=+\-@]/.test(v) ? '"' + (/^[=+\-@]/.test(v) ? "'" : '') + v.replace(/"/g, '""') + '"' : v; };
+  const csv = '﻿' + [kol.join(';')].concat(r.baris.map(b => kol.map(k => q(b[k])).join(';'))).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'penyaluran-lembaga-' + r.tahun + '.csv'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
 // ════════════════════════════════════════════
 // v39 — TATA LETAK: menu samping kiri per bidang (Pengumpulan · Pendistribusian & Pendayagunaan · Keuangan, Pelaporan & Akuntansi ·
 // Administrasi, SDM, Umum & Komunikasi). Tombol tab lama dipindah (bukan dibuat ulang) → onclick, badge, & aturan peran tetap.
@@ -8437,7 +8692,7 @@ function dsHubungkan(p) {
 (function(){
   const SB_GRUP=[
     {ik:'💰',nama:'Pengumpulan',isi:['#tab-mz-btn','#tab-ol-btn','#tab-pg-btn','#tab-kt-btn','#tab-hl-btn']},
-    {ik:'🤲',nama:'Pendistribusian & Pendayagunaan',isi:['#tab-pj-btn','#tab-us-btn','@survei','@monitoring','[onclick^="switchTab(\'t-daftar\'"]','[onclick^="switchTab(\'t-form\'"]','#tab-lb-btn']},
+    {ik:'🤲',nama:'Pendistribusian & Pendayagunaan',isi:['#tab-pj-btn','#tab-us-btn','@survei','@monitoring','[onclick^="switchTab(\'t-daftar\'"]','[onclick^="switchTab(\'t-form\'"]','#tab-lb-btn','#tab-lmb-btn']},
     {ik:'📊',nama:'Keuangan, Pelaporan & Akuntansi',isi:['#tab-rkat-btn','~Laporan & rekap keuangan']},
     {ik:'🗂',nama:'Administrasi, SDM, Umum & Komunikasi',isi:['#tab-ppid-btn','#tab-pegawai-btn','#tab-gaji-btn','#tab-kasbon-btn','#tab-import-btn','#tab-atur-btn']}
   ];
@@ -12209,7 +12464,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='113 · 2 Des 2026';
+const APP_VERSI='114 · 2 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
