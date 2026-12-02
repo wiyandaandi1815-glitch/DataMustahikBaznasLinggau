@@ -8759,7 +8759,8 @@ function prBuka(tk) {
       ${baris('Penyaluran', o.kunci_salur ? `${lmE(o.kunci_salur)} · ${lmTgl(o.tgl_salur)}` : '')}${baris('LPJ', o.status_lpj ? prLpjSel(o) + (o.alasan_perpanjang ? `<div class="lm-sub">Perpanjangan: ${lmE(o.alasan_perpanjang)}</div>` : '') : '')}</dl>
     ${o.lpj.length ? `<div class="lm-kartu"><div>Riwayat LPJ</div><div style="padding:8px 14px">${o.lpj.map(q => `<div style="border-bottom:1px dashed #e2e8f0;padding:6px 0"><b>${lmE(q.idLpj)}</b> · ${lmTgl(q.tanggal)} · realisasi ${lmRp(q.realisasi)} · <span class="lm-b ${PR_LPJ_KELAS[q.status] || ''}">${lmE(q.status)}</span>
       <div style="font-size:13px;margin:4px 0">${lmE(q.uraian)}</div>${q.catatan ? `<div class="lm-sub">Catatan: ${lmE(q.catatan)} (${lmE(q.diperiksa_oleh)})</div>` : ''}
-      ${['foto', 'kuitansi', 'lain'].filter(j => q['ada_' + j]).map(j => `<button class="btn btn-outline btn-sm" type="button" onclick="prBerkas({idLpj:'${lmE(q.idLpj)}',jenis:'${j}'})">📎 ${j}</button>`).join(' ')}
+      ${q.rincian && q.rincian.length ? prLpjRinci(q) : ''}
+      ${['foto', 'kuitansi', 'naskah', 'bast', 'sisa', 'lain'].filter(j => q['ada_' + j]).map(j => `<button class="btn btn-outline btn-sm" type="button" onclick="prBerkas({idLpj:'${lmE(q.idLpj)}',jenis:'${j}'})">📎 ${{ foto: 'foto', kuitansi: 'kuitansi', naskah: 'naskah LPJ', bast: 'BAST', sisa: 'bukti sisa', lain: 'lain' }[j]}</button>`).join(' ')}
       ${r.boleh_periksa && q.status === 'Diperiksa' ? `<div class="lm-g" style="padding:8px 0 0"><div class="pn"><label for="pr-lc">Catatan pemeriksaan</label><input id="pr-lc" maxlength="500" placeholder="Wajib bila perlu perbaikan"></div></div>
         <div style="display:flex;gap:6px;justify-content:flex-end"><button class="btn btn-outline btn-sm" type="button" style="color:#b91c1c" onclick="prPeriksa('${lmE(q.idLpj)}','Perlu perbaikan')">↩ Perlu perbaikan</button><button class="btn btn-primary btn-sm" type="button" onclick="prPeriksa('${lmE(q.idLpj)}','Diterima')">✅ LPJ diterima</button></div>` : ''}</div>`).join('')}</div></div>` : ''}
     ${bisaSurvei ? `<div class="lm-kartu"><div>Verifikasi administrasi & survei lapangan</div><div class="lm-g">
@@ -8777,7 +8778,7 @@ function prBuka(tk) {
     ${r.boleh_perpanjang && o.batas_lpj && o.status_lpj !== 'Diterima' ? `<div class="lm-kartu"><div>Perpanjang batas LPJ</div><div class="lm-g"><div><label for="pr-pb">Batas baru</label><input id="pr-pb" type="date" min="${o.batas_lpj}"></div>
       <div><label for="pr-pa">Alasan</label><input id="pr-pa" maxlength="300"></div><div class="pn" style="text-align:right"><button class="btn btn-outline" type="button" onclick="prPerpanjang('${lmE(tk)}')">📅 Perpanjang</button></div></div></div>` : ''}
     <div class="lm-er" id="lm-er" role="alert"></div>
-    <div class="lm-ak"><button class="btn btn-outline" type="button" onclick="lmTutup()">Tutup</button>${bisaPutus ? `<button class="btn btn-outline" type="button" style="color:#b91c1c" onclick="prPutus('${lmE(tk)}','tolak')">✖ Tolak</button><button class="btn btn-primary" type="button" onclick="prPutus('${lmE(tk)}','setuju')">✅ Setujui</button>` : ''}</div>`);
+    <div class="lm-ak" style="flex-wrap:wrap">${o.rpd_setuju && o.rpd_setuju.length ? `<button class="btn btn-outline" type="button" onclick="prCetak('${lmE(tk)}','rpd')">🖨️ RPD disetujui</button>` : ''}${o.kunci_salur ? `<button class="btn btn-outline" type="button" onclick="prCetak('${lmE(tk)}','bast')">🖨️ BAST</button>` : ''}${o.lpj.some(q => q.rincian && q.rincian.length) ? `<button class="btn btn-outline" type="button" onclick="prCetak('${lmE(tk)}','lpj')">🖨️ Rekap LPJ</button>` : ''}<span style="flex:1"></span><button class="btn btn-outline" type="button" onclick="lmTutup()">Tutup</button>${bisaPutus ? `<button class="btn btn-outline" type="button" style="color:#b91c1c" onclick="prPutus('${lmE(tk)}','tolak')">✖ Tolak</button><button class="btn btn-primary" type="button" onclick="prPutus('${lmE(tk)}','setuju')">✅ Setujui</button>` : ''}</div>`);
   if (bisaPutus && !lmData) dbApi('lmb_daftar', {}).then(x => { if (x && x.ok) { lmData = x; if (document.getElementById('pr-lm')) prBuka(tk); } }).catch(() => { });
 }
 async function prKirim(aksi, data, sesudah) {
@@ -8825,6 +8826,65 @@ function prRpdEdit(arr) {
 function prRpdHitung() {
   let t = 0; document.querySelectorAll('#pr-rpd tbody tr[data-u]').forEach(tr => { const j = Math.round((Number(tr.querySelector('.pv').value.replace(',', '.')) || 0) * (Number(tr.querySelector('.ph').value.replace(/\D/g, '')) || 0)); t += j; tr.querySelector('.pj').textContent = lmRp(j); });
   const e = document.getElementById('pr-rpd-t'); if (e) e.textContent = lmRp(t);
+}
+
+// ═════════ v117: rincian LPJ per baris RPD + cetak (RPD disetujui, BAST BAZNAS → lembaga, rekap LPJ) ═════════
+function prLpjRinci(q) {
+  const t = q.rincian.reduce((a, x) => ({ ang: a.ang + (x.anggaran || 0), rea: a.rea + (x.jumlah || 0) }), { ang: 0, rea: 0 });
+  return `<div class="rk-wrap" style="margin:6px 0"><table class="rk-tbl"><thead><tr><th>No</th><th>Uraian (RPD)</th><th>Bukti</th><th class="n">Volume</th><th class="n">Anggaran</th><th class="n">Realisasi</th><th class="n">Selisih</th><th>Keterangan</th></tr></thead><tbody>
+    ${q.rincian.map((x, i) => `<tr><td>${i + 1}</td><td>${lmE(x.uraian)}</td><td>${x.no_bukti ? lmE(x.no_bukti) + '<div class="lm-sub">' + lmTgl(x.tanggal) + '</div>' : '—'}</td><td class="n">${lmE(String(x.volume_rpd).replace('.', ','))} → ${lmE(String(x.volume || 0).replace('.', ','))} ${lmE(x.satuan)}</td>
+      <td class="n">${lmRp(x.anggaran)}</td><td class="n">${lmRp(x.jumlah)}</td><td class="n" style="color:${x.selisih < 0 ? '#b91c1c' : x.selisih > 0 ? '#b45309' : 'inherit'}">${lmRp(x.selisih)}</td><td>${lmE(x.keterangan)}</td></tr>`).join('')}
+    <tr><td colspan="4" class="n"><b>Jumlah</b></td><td class="n"><b>${lmRp(t.ang)}</b></td><td class="n"><b>${lmRp(t.rea)}</b></td><td class="n"><b>${lmRp(t.ang - t.rea)}</b></td><td></td></tr></tbody></table></div>
+    <div class="lm-sub">Dana diterima ${lmRp(q.dana_diterima)} · realisasi ${lmRp(q.realisasi)} · sisa ${lmRp(q.sisa)} · penyerapan ${q.dana_diterima ? String(Math.round(q.realisasi / q.dana_diterima * 10000) / 100).replace('.', ',') : 0}%
+      · pelaksanaan ${lmTgl(q.pelaksanaan_mulai)}–${lmTgl(q.pelaksanaan_selesai)} · ${lmN(q.jumlah_penerima)} penerima manfaat</div>
+    <div style="font-size:12.5px;margin-top:4px"><b>Capaian:</b> ${lmE(q.capaian)}${q.kendala ? ` · <b>Kendala:</b> ${lmE(q.kendala)}` : ''}</div>`;
+}
+function prCetak(tk, jenis) {
+  const o = prData && prData.data.find(x => x.noTiket === tk); if (!o) return;
+  if (typeof dKop !== 'function') { toast('Modul cetak belum termuat.', true); return; }
+  const R = (l, v) => `<tr><td class="lbl">${l}</td><td class="sep">:</td><td>${v}</td></tr>`, Rp = v => 'Rp ' + Math.round(+v || 0).toLocaleString('id-ID');
+  const tbl = (arr) => { let t = 0; return `<table class="tbl"><tr><th>No</th><th>Uraian</th><th>Spesifikasi</th><th>Volume</th><th>Harga Satuan</th><th>Jumlah</th></tr>${arr.map((x, i) => { t += x.jumlah || 0; return `<tr><td class="c">${i + 1}</td><td>${dE(x.uraian)}</td><td>${dE(x.spesifikasi || '')}</td><td class="c">${dE(String(x.volume).replace('.', ','))} ${dE(x.satuan)}</td><td style="text-align:right">${Rp(x.harga)}</td><td style="text-align:right">${Rp(x.jumlah)}</td></tr>`; }).join('')}<tr><td colspan="5" style="text-align:right"><b>Total</b></td><td style="text-align:right"><b>${Rp(t)}</b></td></tr></table>`; };
+  const idL = `<table class="data">${R('Nomor tiket', dE(o.noTiket))}${R('Nama lembaga', dE(o.nama_lembaga) + (o.lembagaId ? ' (' + dE(o.lembagaId) + ')' : ''))}${R('Jenis lembaga', dE(o.jenis))}${R('Alamat', dE([o.alamat, o.kelurahan, o.kecamatan].filter(Boolean).join(', ')))}${R('Penanggung jawab', dE(o.pj_nama + (o.pj_jabatan ? ' — ' + o.pj_jabatan : '')))}${R('Kegiatan', dE(o.judul))}</table>`;
+  const tglI = d => dE(dTgl(d || new Date().toISOString().slice(0, 10)));
+  let isi = '', judul = '';
+  if (jenis === 'rpd') {
+    judul = 'RPD Disetujui ' + o.noTiket;
+    isi = `<div class="hal">${dKop()}<div class="judul" style="margin-bottom:0">RENCANA PENGGUNAAN DANA (RPD) DISETUJUI</div><div style="text-align:center;margin-bottom:3mm">Bantuan Lembaga — ${dE(o.noTiket)}</div>
+      ${idL}<div class="sub">Rincian yang disetujui (acuan LPJ)</div>${tbl(o.rpd_setuju)}
+      <p class="isi-surat">Nilai disetujui <b>${Rp(o.nilai_disetujui)}</b> <i>(${terbilang(+o.nilai_disetujui || 0)})</i>. Dana wajib digunakan sesuai rincian di atas; perubahan pos/item dikonsultasikan terlebih dahulu kepada BAZNAS Kota Lubuklinggau.
+      LPJ per pos RPD disampaikan paling lambat <b>${prData.lpj_hari} hari</b> sejak dana diterima melalui portal pengajuan (tab Kirim LPJ).${o.alasan_putusan ? ' Catatan: ' + dE(o.alasan_putusan) + '.' : ''}</p>
+      ${dTtd([{ atas: 'Pemohon,', jabatan: 'Ketua ' + dE(o.nama_lembaga), nama: o.pj_nama }, { atas: 'Lubuklinggau, ' + tglI(o.diputus_pada), jabatan: 'Wakil Ketua III BAZNAS Kota Lubuklinggau', nama: o.diputus_oleh }])}</div>`;
+  } else if (jenis === 'bast') {
+    const sl = o.salur || {}, nilai = sl.nilai || +o.nilai_disetujui || 0;
+    judul = 'BAST ' + o.noTiket;
+    isi = `<div class="hal bast">${dKop()}<div class="judul" style="margin-bottom:0">BERITA ACARA SERAH TERIMA BANTUAN LEMBAGA</div><div style="text-align:center;margin-bottom:3mm">Nomor: <span class="nk"></span>/BAST/BAZNAS-LL/${dE(o.kunci_salur || '')}</div>
+      <p class="isi-surat">Pada tanggal ${tglI(o.tgl_salur)}, yang bertanda tangan di bawah ini:</p>
+      <table class="data ind">${R('I. Nama', dE(DOK_PIMPINAN.waka2.nama))}${R('Jabatan', DOK_PIMPINAN.waka2.jabatan + ' BAZNAS Kota Lubuklinggau')}</table>
+      <p class="isi-surat" style="margin:1mm 0">selanjutnya disebut <b>PIHAK PERTAMA</b> (yang menyerahkan), dan</p>
+      <table class="data ind">${R('II. Nama', dE(o.pj_nama))}${R('Jabatan', dE((o.pj_jabatan || 'Ketua') + ' ' + o.nama_lembaga))}${R('Alamat lembaga', dE([o.alamat, o.kelurahan, o.kecamatan, 'Kota Lubuklinggau'].filter(Boolean).join(', ')))}</table>
+      <p class="isi-surat" style="margin:1mm 0">selanjutnya disebut <b>PIHAK KEDUA</b> (lembaga penerima). PIHAK PERTAMA telah menyerahkan dan PIHAK KEDUA telah menerima bantuan:</p>
+      <table class="data ind">${R('Nomor tiket / penyaluran', dE(o.noTiket + ' / ' + (o.kunci_salur || '')))}${R('Kegiatan', dE(o.judul))}${R('Nilai bantuan', `<b>${Rp(nilai)}</b> <i>(${terbilang(nilai)})</i>`)}
+        ${R('Bentuk / sumber dana', dE([sl.bentuk, sl.sumber_dana, sl.asnaf].filter(Boolean).join(' · ')))}${R('Rekening tujuan', dE([o.bank, o.no_rekening, o.atas_nama_rekening ? 'a.n. ' + o.atas_nama_rekening : ''].filter(Boolean).join(' · ')))}</table>
+      ${o.rpd_setuju && o.rpd_setuju.length ? '<div class="sub">Rincian sesuai RPD yang disetujui</div>' + tbl(o.rpd_setuju) : ''}
+      <p class="isi-surat" style="margin-top:2mm">Bantuan wajib digunakan sesuai proposal, RPD yang disetujui, dan SPTJM, serta dipertanggungjawabkan melalui LPJ per pos RPD paling lambat <b>${dE(dTgl(o.batas_lpj))}</b>. Sisa dana dikembalikan ke BAZNAS Kota Lubuklinggau.</p>
+      ${dTtd([{ atas: 'PIHAK KEDUA,', jabatan: 'Yang Menerima', nama: o.pj_nama }, { atas: 'PIHAK PERTAMA,', jabatan: 'Yang Menyerahkan', nama: DOK_PIMPINAN.waka2.nama }])}
+      ${dTtd([{ spacer: true }, { atas: 'Mengetahui,', jabatan: DOK_PIMPINAN.ketua.jabatan + ' BAZNAS Kota Lubuklinggau', nama: DOK_PIMPINAN.ketua.nama }])}</div>`;
+  } else {
+    const q = o.lpj.filter(x => x.rincian && x.rincian.length).slice(-1)[0]; if (!q) return;
+    const t = q.rincian.reduce((a, x) => ({ ang: a.ang + (x.anggaran || 0), rea: a.rea + (x.jumlah || 0) }), { ang: 0, rea: 0 });
+    judul = 'Rekap LPJ ' + q.idLpj;
+    isi = `<div class="hal">${dKop()}<div class="judul" style="margin-bottom:0">REKAPITULASI LAPORAN PERTANGGUNGJAWABAN (LPJ)</div><div style="text-align:center;margin-bottom:3mm">${dE(q.idLpj)} — status: ${dE(q.status)}</div>
+      ${idL}<table class="data">${R('Dana diterima', Rp(q.dana_diterima))}${R('Total realisasi', Rp(q.realisasi))}${R('Sisa dana', Rp(q.sisa) + (q.ada_sisa ? ' (bukti pengembalian terlampir)' : ''))}${R('Penyerapan', (q.dana_diterima ? String(Math.round(q.realisasi / q.dana_diterima * 10000) / 100).replace('.', ',') : 0) + '%')}
+        ${R('Pelaksanaan', dE(dTgl(q.pelaksanaan_mulai) + ' s.d. ' + dTgl(q.pelaksanaan_selesai)))}${R('Penerima manfaat', dE(q.jumlah_penerima) + ' jiwa')}${R('Capaian', dE(q.capaian))}${q.kendala ? R('Kendala & solusi', dE(q.kendala)) : ''}</table>
+      <div class="sub">Realisasi per pos RPD</div><table class="tbl"><tr><th>No</th><th>Uraian</th><th>Tgl / No. bukti</th><th>Volume (RPD → realisasi)</th><th>Anggaran</th><th>Realisasi</th><th>Selisih</th><th>Keterangan</th></tr>
+      ${q.rincian.map((x, i) => `<tr><td class="c">${i + 1}</td><td>${dE(x.uraian)}</td><td>${dE(x.tanggal ? dTgl(x.tanggal) : '')}<br>${dE(x.no_bukti)}</td><td class="c">${dE(String(x.volume_rpd).replace('.', ','))} → ${dE(String(x.volume || 0).replace('.', ','))} ${dE(x.satuan)}</td><td style="text-align:right">${Rp(x.anggaran)}</td><td style="text-align:right">${Rp(x.jumlah)}</td><td style="text-align:right">${Rp(x.selisih)}</td><td>${dE(x.keterangan)}</td></tr>`).join('')}
+      <tr><td colspan="4" style="text-align:right"><b>Jumlah</b></td><td style="text-align:right"><b>${Rp(t.ang)}</b></td><td style="text-align:right"><b>${Rp(t.rea)}</b></td><td style="text-align:right"><b>${Rp(t.ang - t.rea)}</b></td><td></td></tr></table>
+      <p class="isi-surat">Catatan pemeriksaan: ${dE(q.catatan || '—')}${q.diperiksa_oleh ? ' (' + dE(q.diperiksa_oleh) + ')' : ''}.</p>
+      ${dTtd([{ atas: 'Diperiksa oleh,', jabatan: 'Petugas Pendistribusian', nama: q.diperiksa_oleh || '' }, { atas: 'Lubuklinggau, ' + tglI(), jabatan: 'Wakil Ketua III BAZNAS Kota Lubuklinggau', nama: '' }])}</div>`;
+  }
+  const w = window.open('', '_blank', 'width=950,height=750,scrollbars=yes'); if (!w) { toast('Popup diblokir browser. Izinkan popup untuk halaman ini.', true); return; }
+  w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>${dE(judul)} — BAZNAS Kota Lubuklinggau</title><style>${DOK_CSS}</style></head><body>${isi}</body></html>`); w.document.close();
+  setTimeout(() => { w.focus(); w.print(); }, 600);
 }
 
 // ════════════════════════════════════════════
@@ -12607,7 +12667,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='116 · 2 Des 2026';
+const APP_VERSI='117 · 2 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){

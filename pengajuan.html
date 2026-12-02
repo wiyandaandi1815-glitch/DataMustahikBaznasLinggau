@@ -46,6 +46,7 @@ textarea{min-height:80px;resize:vertical}
 .rpd-t input{width:100%;padding:5px 6px;border:1px solid var(--g200);border-radius:6px;font:inherit;font-size:13px;box-sizing:border-box}.rpd-t .no{text-align:center;width:32px}.rpd-t .r-j{text-align:right;white-space:nowrap;width:110px}
 .rpd-t .r-x{border:0;background:none;color:var(--red);cursor:pointer;font-size:14px}.rpd-t.ro{min-width:560px}
 .bk-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center;border-bottom:1px dashed var(--g200);padding:8px 0}.bk-l{font-size:13.5px}
+.lpj-t{min-width:1050px}.lpj-t input{min-width:70px}.lpj-rek{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}.lpj-rek div{border:1px solid var(--g200);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--g500)}.lpj-rek b{display:block;font-size:15px;color:var(--g800,#1e293b)}
 .bk-row .upl{padding:6px}.bk-row .upl input{padding:6px;min-height:0}
 .bk-tag{display:inline-block;font-size:11px;border-radius:6px;padding:1px 6px;margin-left:4px;font-weight:600}.bk-tag.w{background:#fee2e2;color:#991b1b}.bk-tag.m{background:#fef9c3;color:#854d0e}.bk-tag.o{background:#e2e8f0;color:#475569}
 @media(max-width:640px){.bk-row{grid-template-columns:1fr}}
@@ -439,16 +440,11 @@ footer{text-align:center;font-size:12px;color:var(--g500);padding:20px 16px 32px
     <div id="prl-st" class="card hidden"><h2>STATUS PROPOSAL</h2><div class="body" id="prl-st-isi"></div></div>
     <div id="prl-bk" class="card hidden"><h2>LENGKAPI BERKAS</h2><div class="body"><div id="prl-bk-isi"></div><div id="prl-err3" class="err"></div></div></div>
     <div id="prl-lpj-tutup" class="card hidden"><div class="body" id="prl-lpj-alasan"></div></div>
-    <div id="prl-lpj" class="card hidden"><h2>KIRIM LPJ (LAPORAN PERTANGGUNGJAWABAN)</h2><div class="body grid">
+    <div id="prl-lpj" class="card hidden"><h2>KIRIM LPJ (LAPORAN PERTANGGUNGJAWABAN)</h2><div class="body">
       <div class="hp" aria-hidden="true"><label>Website<input id="lpj-website" tabindex="-1" autocomplete="off"></label></div>
-      <div class="full hint">Gunakan template <a href="templat/04-LPJ-Laporan-Pertanggungjawaban-Penggunaan-Dana.docx" download>LPJ + Tabel Realisasi per Pos RPD</a>. Isian realisasi per baris RPD di portal menyusul pada pembaruan berikutnya.</div>
-      <div><label>Realisasi penggunaan dana <span class="req">*</span></label><input id="lpj-realisasi" class="rp" inputmode="numeric" placeholder="Rp 0"></div>
-      <div class="full"><label>Uraian penggunaan dana <span class="req">*</span></label><textarea id="lpj-uraian" maxlength="2000" rows="4" placeholder="Apa saja yang dibeli/dilaksanakan, jumlah, dan hasilnya"></textarea></div>
-      <div><label>Foto kegiatan/hasil <span class="req">*</span></label><div class="upl"><input type="file" id="lpjf-foto" accept="image/*,application/pdf"><div id="lpjv-foto"></div></div></div>
-      <div><label>Kuitansi / nota <span class="req">*</span></label><div class="upl"><input type="file" id="lpjf-kuitansi" accept="image/*,application/pdf"><div id="lpjv-kuitansi"></div></div></div>
-      <div class="full"><label>Naskah LPJ bertanda tangan / berkas lain</label><div class="upl"><input type="file" id="lpjf-lain" accept="image/*,application/pdf"><div id="lpjv-lain"></div></div></div>
-      <div id="lpj-err" class="full err"></div>
-      <div class="full"><button class="btn" id="btn-lpj" onclick="lpjKirim()">Kirim LPJ</button></div>
+      <div id="lpj-isi"></div>
+      <div id="lpj-err" class="err"></div>
+      <div style="margin-top:10px"><button class="btn" id="btn-lpj" onclick="lpjKirim()">Kirim LPJ</button></div>
     </div></div>
   </div>
 </section>
@@ -1303,7 +1299,7 @@ function rpdHitung(){let t=0;document.querySelectorAll('#rpd-rows tr').forEach((
 rpdTambah();rpdTambah();rpdTambah();
 // ── Berkas ──
 function prlDaftarB(jenis){return PRL_UMUM.concat(PRL_KHUSUS[jenis]||[]);}
-function prlTplLink(t){return t&&PRL_TPL[t]?` <a href="templat/${PRL_TPL[t]}.docx" download>(template)</a>`:'';}
+function prlTplLink(t){return t&&PRL_TPL[t]?` <a href="${tplHref(PRL_TPL[t])}" download>(template)</a>`:'';}
 function prlBerkasForm(){
   const jenis=v('prl-jenis'),box=document.getElementById('prl-berkas');
   if(!jenis){box.innerHTML='<div class="hint">Pilih jenis lembaga (bagian A) untuk melihat daftar berkas.</div>';return;}
@@ -1316,7 +1312,6 @@ function prlPasang1(awal,simpan,j,cb){const el=document.getElementById(awal+'f-'
   const pv=document.getElementById(awal+'v-'+j);simpan[j]=null;pv.innerHTML='';const f=e.target.files[0];if(!f)return;pv.textContent='Memproses…';
   try{simpan[j]=await kompres(f);pv.innerHTML='<div class="ok">✓ '+esc(f.name)+'</div>'+(simpan[j].preview?'<img src="'+simpan[j].preview+'" alt="pratinjau">':'');if(cb)cb(j);}
   catch(err){pv.innerHTML='<span style="color:var(--red)">'+esc(err.message)+'</span>';e.target.value='';}});}
-['foto','kuitansi','lain'].forEach(j=>prlPasang1('lpj',lpjDok,j));
 // ── mode ──
 function prlMode(m){prlModeNow=m;document.getElementById('prl-a').classList.toggle('hidden',m!=='a');document.getElementById('prl-c').classList.toggle('hidden',m==='a');document.getElementById('prl-ok').classList.add('hidden');
   ['a','s','b','l'].forEach(x=>document.getElementById('prl-m-'+x).classList.toggle('on',x===m));
@@ -1386,16 +1381,65 @@ function prlTampil(r){
       const p2=document.getElementById('bkv-'+k);if(p2)p2.innerHTML='<div class="ok">✓ '+esc(x.pesan)+'</div>';}));}
     document.getElementById('prl-bk').classList.remove('hidden');
   }else if(m==='l'){
-    if(r.boleh_lpj){document.getElementById('prl-lpj').classList.remove('hidden');}
+    if(r.boleh_lpj){lpjForm(r);document.getElementById('prl-lpj').classList.remove('hidden');}
     else{document.getElementById('prl-lpj-alasan').innerHTML='<b>'+esc(r.noTiket)+'</b> — '+(r.status_lpj==='Diterima'?'LPJ sudah diterima. Terima kasih.':r.status_lpj==='Diperiksa'?'LPJ sedang diperiksa petugas.':r.status==='Disalurkan'?'LPJ belum dapat dikirim.':'LPJ dikirim setelah dana disalurkan. Status saat ini: <b>'+esc(st)+'</b>.');
       document.getElementById('prl-lpj-tutup').classList.remove('hidden');}
   }
 }
+// ── v117: LPJ per baris RPD disetujui ──
+function lpjUpl(k,l,wajib,tpl){return '<div class="bk-row"><div class="bk-l"><b>'+l+'</b>'+(tpl?' <a href="'+tplHref(tpl)+'" download>(template)</a>':'')+' <span class="bk-tag '+(wajib?'w':'o')+'" id="lpjt-'+k+'">'+(wajib?'Wajib':'Bila ada')+'</span></div><div class="upl"><input type="file" id="lpjf-'+k+'" accept="image/*,application/pdf" aria-label="'+l+'"><div id="lpjv-'+k+'"></div></div></div>';}
+function lpjForm(r){
+  Object.keys(lpjDok).forEach(k=>delete lpjDok[k]);
+  const rpd=r.rpd_setuju||[],box=document.getElementById('lpj-isi'),lb=(t,x)=>'<label>'+t+'</label>'+x;
+  const perbaikan=(r.lpj||[]).filter(q=>q.catatan).slice(-1)[0];
+  let h=(perbaikan?'<div class="err" style="display:block">Perlu perbaikan: '+esc(perbaikan.catatan)+'</div>':'')+
+    '<div class="hint" style="margin-bottom:8px">Gunakan template <a href="'+tplHref('04-LPJ-Laporan-Pertanggungjawaban-Penggunaan-Dana')+'" download>LPJ + Tabel Realisasi</a> untuk naskah bertanda tangan. Batas LPJ: <b>'+prlTgl(r.batas_lpj)+'</b>.</div>';
+  if(rpd.length){
+    h+='<div style="font-weight:700;margin:6px 0">A. Realisasi per pos RPD yang disetujui</div><div class="rpd-wrap"><table class="rpd-t lpj-t"><thead><tr><th>No</th><th>Uraian (RPD)</th><th>Anggaran</th><th>Tgl bukti</th><th>No. bukti</th><th>Volume realisasi</th><th>Realisasi (Rp)</th><th>Selisih</th><th>Keterangan / alasan selisih</th></tr></thead><tbody>'+
+      rpd.map((x,i)=>'<tr data-i="'+i+'" data-a="'+(x.jumlah||0)+'"><td class="no">'+(i+1)+'</td><td>'+esc(x.uraian)+'<div class="hint">'+esc(String(x.volume).replace('.',','))+' '+esc(x.satuan)+' × '+prlRp(x.harga)+'</div></td><td style="text-align:right">'+prlRp(x.jumlah)+'</td>'+
+        '<td><input type="date" class="l-tg"></td><td><input class="l-nb" maxlength="60" placeholder="KWT-001"></td><td><input class="l-v" inputmode="decimal" maxlength="9" placeholder="'+esc(String(x.volume).replace('.',','))+'"></td>'+
+        '<td><input class="l-j" inputmode="numeric" maxlength="15" placeholder="0"></td><td class="l-s" style="text-align:right;white-space:nowrap">'+prlRp(x.jumlah)+'</td><td><input class="l-k" maxlength="300" placeholder="wajib bila ada selisih"></td></tr>').join('')+
+      '</tbody></table></div><div class="hint">Tidak boleh menambah item di luar RPD. Perubahan pos harus dikonsultasikan dulu dengan BAZNAS.</div>'+
+      '<div class="lpj-rek" id="lpj-rek"></div>'+
+      '<div style="font-weight:700;margin:12px 0 6px">B. Pelaksanaan & capaian</div><div class="grid">'+
+      '<div>'+lb('Waktu pelaksanaan <span class="req">*</span>','<div style="display:flex;gap:6px;align-items:center"><input type="date" id="lpj-pm"><span>s.d.</span><input type="date" id="lpj-ps"></div>')+'</div>'+
+      '<div>'+lb('Jumlah penerima manfaat <span class="req">*</span>','<input id="lpj-jp" inputmode="numeric" maxlength="7">')+'</div>'+
+      '<div class="full">'+lb('Uraian realisasi <span class="req">*</span>','<textarea id="lpj-uraian" maxlength="2000" rows="3" placeholder="Tahapan: pembelian, pengerjaan, penyerahan/penyaluran sampai selesai"></textarea>')+'</div>'+
+      '<div class="full">'+lb('Capaian hasil (output) <span class="req">*</span>','<textarea id="lpj-cap" maxlength="1000" rows="2" placeholder="Contoh: tempat wudhu selesai direnovasi 100%"></textarea>')+'</div>'+
+      '<div class="full">'+lb('Kendala & solusi','<textarea id="lpj-kend" maxlength="1000" rows="2"></textarea>')+'</div></div>'+
+      '<div style="font-weight:700;margin:12px 0 6px">C. Lampiran</div>'+lpjUpl('foto','Foto sebelum – proses – selesai',1)+lpjUpl('kuitansi','Kuitansi / nota (gabungkan dalam 1 PDF)',1)+lpjUpl('naskah','Naskah LPJ bertanda tangan & stempel',1,'04-LPJ-Laporan-Pertanggungjawaban-Penggunaan-Dana')+
+      lpjUpl('bast','BAST penyaluran ke penerima manfaat',0,'05-BAST-Penyaluran-ke-Penerima-Manfaat')+lpjUpl('sisa','Bukti pengembalian sisa dana',0)+lpjUpl('lain','Berkas lain',0);
+  }else{
+    h+='<div class="grid"><div>'+lb('Realisasi penggunaan dana <span class="req">*</span>','<input id="lpj-realisasi" class="rp" inputmode="numeric" placeholder="Rp 0">')+'</div>'+
+      '<div class="full">'+lb('Uraian penggunaan dana <span class="req">*</span>','<textarea id="lpj-uraian" maxlength="2000" rows="4"></textarea>')+'</div></div>'+lpjUpl('foto','Foto kegiatan/hasil',1)+lpjUpl('kuitansi','Kuitansi / nota',1)+lpjUpl('lain','Naskah LPJ / berkas lain',0);
+  }
+  box.innerHTML=h;
+  ['foto','kuitansi','naskah','bast','sisa','lain'].forEach(k=>prlPasang1('lpj',lpjDok,k));
+  const rp=document.getElementById('lpj-realisasi');if(rp)rp.addEventListener('input',e=>{const n=e.target.value.replace(/\D/g,'');e.target.value=n?Number(n).toLocaleString('id-ID'):'';});
+  box.querySelectorAll('.l-j').forEach(i=>i.addEventListener('input',e=>{const n=e.target.value.replace(/\D/g,'');e.target.value=n?Number(n).toLocaleString('id-ID'):'';lpjHitung();}));
+  box.querySelectorAll('.l-v').forEach(i=>i.addEventListener('input',e=>{e.target.value=e.target.value.replace(/[^\d,.]/g,'');}));
+  if(rpd.length)lpjHitung();
+}
+function lpjHitung(){
+  let tot=0;document.querySelectorAll('.lpj-t tbody tr').forEach(tr=>{const j=Number(tr.querySelector('.l-j').value.replace(/\D/g,''))||0,s=(+tr.dataset.a)-j;tot+=j;const c=tr.querySelector('.l-s');c.textContent=prlRp(s);c.style.color=s<0?'var(--red)':s>0?'#b45309':'inherit';});
+  const dt=prlSt.dana_diterima||0,sisa=Math.max(0,dt-tot),pct=dt?Math.round(tot/dt*10000)/100:0;
+  const t=document.getElementById('lpjt-sisa');if(t){t.textContent=sisa>0?'Wajib (ada sisa)':'Bila ada';t.className='bk-tag '+(sisa>0?'w':'o');}
+  document.getElementById('lpj-rek').innerHTML='<div>Dana diterima<b>'+prlRp(dt)+'</b></div><div>Total realisasi<b>'+prlRp(tot)+'</b></div><div>Sisa dana<b style="color:'+(sisa?'#b45309':'inherit')+'">'+prlRp(sisa)+'</b></div><div>Penyerapan<b>'+String(pct).replace('.',',')+'%</b></div>';
+  return {tot,sisa};
+}
 async function lpjKirim(){
-  if(!prlMasuk)return;const d=Object.assign({},prlMasuk,{website:v('lpj-website'),realisasi:v('lpj-realisasi'),uraian:v('lpj-uraian'),berkas:{}});
+  if(!prlMasuk||!prlSt)return;const rpd=prlSt.rpd_setuju||[],d=Object.assign({},prlMasuk,{website:v('lpj-website'),uraian:v('lpj-uraian'),berkas:{}});
   Object.keys(lpjDok).forEach(k=>{if(lpjDok[k])d.berkas[k]={mime:lpjDok[k].mime,base64:lpjDok[k].base64};});
-  const s=[];if(!(Number(d.realisasi)>0))s.push('Isi nilai realisasi.');if(d.uraian.length<20)s.push('Isi uraian penggunaan dana (minimal 20 huruf).');
-  if(!d.berkas.foto)s.push('Unggah foto kegiatan/hasil.');if(!d.berkas.kuitansi)s.push('Unggah kuitansi/nota.');
+  const s=[];
+  if(rpd.length){
+    d.rincian=[...document.querySelectorAll('.lpj-t tbody tr')].map(tr=>({tanggal:tr.querySelector('.l-tg').value,no_bukti:tr.querySelector('.l-nb').value.trim(),volume:Number(tr.querySelector('.l-v').value.replace(',','.'))||0,jumlah:Number(tr.querySelector('.l-j').value.replace(/\D/g,''))||0,keterangan:tr.querySelector('.l-k').value.trim()}));
+    d.rincian.forEach((x,i)=>{const a=rpd[i].jumlah||0,nm='Baris '+(i+1)+' ('+rpd[i].uraian+')';if(x.jumlah>0&&(!x.tanggal||x.no_bukti.length<2))s.push(nm+': isi tanggal & nomor bukti.');if(x.jumlah>0&&!(x.volume>0))s.push(nm+': isi volume realisasi.');if(a!==x.jumlah&&x.keterangan.length<5)s.push(nm+': jelaskan selisih.');});
+    const h=lpjHitung();d.pelaksanaan_mulai=v('lpj-pm');d.pelaksanaan_selesai=v('lpj-ps');d.capaian=v('lpj-cap');d.jumlah_penerima=v('lpj-jp').replace(/\D/g,'');d.kendala=v('lpj-kend');
+    if(!(h.tot>0))s.push('Isi realisasi minimal satu baris.');if(!d.pelaksanaan_mulai||!d.pelaksanaan_selesai||d.pelaksanaan_selesai<d.pelaksanaan_mulai)s.push('Isi waktu pelaksanaan.');
+    if(d.capaian.length<10)s.push('Isi capaian hasil.');if(!(Number(d.jumlah_penerima)>0))s.push('Isi jumlah penerima manfaat.');
+    if(!d.berkas.naskah)s.push('Unggah naskah LPJ bertanda tangan.');if(h.sisa>0&&!d.berkas.sisa)s.push('Ada sisa dana '+prlRp(h.sisa)+' — unggah bukti pengembalian.');
+  }else{d.realisasi=v('lpj-realisasi');if(!(Number(d.realisasi)>0))s.push('Isi nilai realisasi.');}
+  if(d.uraian.length<20)s.push('Isi uraian (minimal 20 huruf).');if(!d.berkas.foto)s.push('Unggah foto kegiatan.');if(!d.berkas.kuitansi)s.push('Unggah kuitansi/nota.');
   if(s.length)return prlErr('lpj-err',s.map(esc).join('<br>'));
   prlErr('lpj-err','');const b=document.getElementById('btn-lpj');b.disabled=true;b.textContent='Mengirim…';
   let r;try{r=await api('prl_lpj',d);}catch(e){r={ok:false,pesan:'Gagal terhubung ke server. Coba lagi.'};}
@@ -1403,6 +1447,12 @@ async function lpjKirim(){
   if(!r||!r.ok)return prlErr('lpj-err',esc((r&&r.pesan)||'Gagal mengirim.'));
   alert(r.pesan);prlMode('s');prlCek();
 }
+// ── v117: tautan template tahan lokasi (templat/ atau templat/templat/) ──
+let PRL_TPL_DIR='templat/';
+function tplHref(n){return PRL_TPL_DIR+n+'.docx';}
+(async()=>{try{const r=await fetch('templat/01-Surat-Permohonan-Bantuan.docx',{method:'HEAD',cache:'no-store'});if(r.ok)return;
+  const r2=await fetch('templat/templat/01-Surat-Permohonan-Bantuan.docx',{method:'HEAD',cache:'no-store'});if(!r2.ok)return;PRL_TPL_DIR='templat/templat/';
+  document.querySelectorAll('a[href^="templat/"]').forEach(a=>a.setAttribute('href',a.getAttribute('href').replace(/^templat\//,'templat/templat/')));}catch(e){}})();
 
 aturKelas();isiKeluarga();
 laporPesan('tampilErr');laporPesan('lbErr');drafPasang('fpj');
