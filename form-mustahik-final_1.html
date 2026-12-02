@@ -6990,7 +6990,7 @@ async function rkMuat(tahun) {
   const th = [...new Set([...r.daftar_tahun, r.tahun])].sort().reverse();
   document.getElementById('rk-atas').innerHTML = `<label class="hint">Tahun anggaran <select id="rk-tahun" onchange="rkMuat(this.value)">${th.map(t => `<option${t === r.tahun ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
     <span class="hint">${r.versi ? 'Versi impor ke-' + r.versi : 'Belum ada RKAT untuk tahun ini'}</span><button class="btn btn-outline btn-sm" type="button" onclick="rkMuat()">↻ Muat ulang</button>`;
-  const tab = [['ringkas', 'Ringkasan'], ['pos', 'Pos Anggaran'], ['peta', 'Pemetaan Realisasi' + (r.belum_dipetakan.length ? ' (' + r.belum_dipetakan.length + ')' : '')]].concat(r.boleh_ubah ? [['impor', 'Impor RKAT']] : []);
+  const tab = [['ringkas', 'Ringkasan'], ['pos', 'Pos Anggaran'], ['peta', 'Pemetaan Realisasi' + (r.belum_dipetakan.length ? ' (' + r.belum_dipetakan.length + ')' : '')], ['pilar', 'Peta Pilar']].concat(r.boleh_ubah ? [['impor', 'Impor RKAT']] : []);
   if (!tab.some(t => t[0] === rkTab)) rkTab = 'ringkas';
   document.getElementById('rk-sub').innerHTML = tab.map(t => `<button type="button" class="${t[0] === rkTab ? 'on' : ''}" onclick="rkTab='${t[0]}';rkTampil()">${t[1]}</button>`).join('');
   rkTampil();
@@ -6999,6 +6999,7 @@ function rkTampil() {
   document.querySelectorAll('#rk-sub button').forEach(b => b.classList.toggle('on', b.getAttribute('onclick').includes("'" + rkTab + "'")));
   const isi = document.getElementById('rk-isi'), r = rkData; if (!r) return;
   if (rkTab === 'impor') return rkFormImpor();
+  if (rkTab === 'pilar') return rkPilarPeta();   // v120
   if (!r.pos.length) { isi.innerHTML = '<div class="hint">Belum ada RKAT tahun ' + rkE(r.tahun) + '.' + (r.boleh_ubah ? ' Buka tab <b>Impor RKAT</b> untuk mengunggah template SIMBA.' : ' Menunggu impor oleh Wakil Ketua III.') + '</div>'; return; }
   if (rkTab === 'pos') return rkPos();
   if (rkTab === 'peta') return rkPeta();
@@ -7025,7 +7026,9 @@ function rkRingkas() {
     <div><small>Target jiwa penyaluran</small><b>${Math.round(sum(lk2, 'volume')).toLocaleString('id-ID')}</b><span>${r.jiwa_unik.toLocaleString('id-ID')} jiwa unik (NIK) tersalur ${rkE(r.tahun)}</span></div>
     <div><small>Target pengumpulan (lk1)</small><b>${rkJt(pagu1)}</b><span>operasional (lk3) ${rkJt(pagu3)}</span></div>
     ${r.realisasi_total - terpeta > 0 ? `<div style="border:1px solid #f5c6c0"><small>Penyaluran belum dipetakan</small><b style="color:var(--red)">${rkJt(r.realisasi_total - terpeta)}</b><span><a href="#" onclick="rkTab='peta';rkTampil();return false">${r.belum_dipetakan.length} kode → petakan</a></span></div>` : ''}</div>`;
-  h += rkTabel('Per Pilar Linggau Juara', rkGrup(lk2, 'pilar'), r.pilar);
+  const pl2 = lk2.map(p => Object.assign({}, p, { pilar_lbl: p.pilar ? rkPilarLbl(p.pilar) : '', misi_lbl: rkMisiLbl(p.pilar) }));   // v120
+  h += rkTabel('Per Pilar Linggau Juara · Pilar BAZNAS', rkGrup(pl2, 'pilar_lbl'), r.pilar.map(rkPilarLbl));
+  h += rkTabel('Per Misi RPJMD Kota Lubuk Linggau 2025–2029', rkGrup(pl2, 'misi_lbl'), ((r.pilar_info || {}).misi_rpjmd || []).map((t, i) => 'Misi ' + (i + 1) + ' — ' + t));
   h += rkTabel('Per sumber dana', rkGrup(lk2, 'sumber_dana'));
   const zk = lk2.filter(p => p.asnaf);
   if (zk.length) h += rkTabel('Per asnaf (zakat)', rkGrup(zk, 'asnaf'), r.asnaf);
@@ -7049,7 +7052,7 @@ function rkPos() {
     <span class="hint">${pos.length} pos · ${rkRp(pos.reduce((s, p) => s + p.pagu, 0))}</span></div>
     <div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>Pos anggaran</th><th>Pilar · Sumber/Asnaf</th><th class="n">Pagu</th><th class="n">Realisasi</th><th class="n">Sisa</th><th class="n">Jiwa</th>${r.boleh_ubah ? '<th></th>' : ''}</tr></thead><tbody>
     ${pos.map(p => { const pc = rkPct(p.realisasi, p.pagu); return `<tr><td><b>${rkE(p.nama)}</b><div class="rk-k">${rkE(p.keterangan)}</div><div class="rk-k mono">${rkE(p.kode_pos)}${p.bidang ? ' · ' + rkE(p.kelompok + ' / ' + p.bidang) : ''}</div></td>
-      <td>${p.pilar ? rkE(p.pilar.replace('Linggau Juara ', '🏙 ')) : p.lembar === 'lk2' ? '<span class="badge b-gold">belum</span>' : '–'}<div class="rk-k">${rkE(p.sumber_dana)}${p.asnaf ? ' · ' + rkE(p.asnaf) : ''}${p.program_kode ? ' · prog ' + rkE(p.program_kode) : ''}</div></td>
+      <td>${p.pilar ? rkE(p.pilar.replace('Linggau Juara ', '🏙 ')) + '<div class="rk-k">' + rkE(rkPeta1(p.pilar).pilar_baznas || '') + '</div>' : p.lembar === 'lk2' ? '<span class="badge b-gold">belum</span>' : '–'}<div class="rk-k">${rkE(p.sumber_dana)}${p.asnaf ? ' · ' + rkE(p.asnaf) : ''}${p.program_kode ? ' · prog ' + rkE(p.program_kode) : ''}</div></td>
       <td class="n">${rkRp(p.pagu)}${p.volume ? `<div class="rk-k">${p.volume.toLocaleString('id-ID')} × ${p.frekuensi || 1} × ${rkRp(p.unit_cost)}</div>` : ''}</td>
       <td class="n">${rkRp(p.realisasi)}<div class="rk-bar"><i class="${pc > 100 ? 'lebih' : ''}" style="width:${Math.min(pc, 100)}%"></i></div><div class="rk-k">${pc}% · ${p.transaksi} trx</div></td>
       <td class="n" style="${p.pagu - p.realisasi - (p.cadangan || 0) < 0 ? 'color:var(--red);font-weight:700' : ''}">${rkRp(p.pagu - p.realisasi - (p.cadangan || 0))}${p.cadangan ? '<div class="rk-k">cadangan ' + rkRp(p.cadangan) + '</div>' : ''}</td>
@@ -7065,7 +7068,7 @@ function rkModal(judul, isi, tombol) {
 function rkAtur(kode) {
   const p = rkData.pos.find(x => x.kode_pos === kode); if (!p) return;
   rkModal('Atur pos anggaran', `<div style="margin-bottom:10px"><b>${rkE(p.nama)}</b><div class="rk-k">${rkE(p.keterangan)}</div><div class="rk-k mono">${rkE(p.kode_pos)} · ${rkE(p.sumber_dana)}</div></div>
-    <div class="field"><label>Pilar Linggau Juara *</label><select id="rk-f-pilar">${rkData.pilar.map(x => `<option${x === p.pilar ? ' selected' : ''}>${rkE(x)}</option>`).join('')}</select></div>
+    <div class="field"><label>Pilar Linggau Juara *</label><select id="rk-f-pilar">${rkData.pilar.map(x => `<option value="${rkE(x)}"${x === p.pilar ? ' selected' : ''}>${rkE(rkPilarLbl(x))}</option>`).join('')}</select></div>
     <div class="field"><label>Asnaf</label><select id="rk-f-asnaf"><option value="">— bukan zakat / tidak spesifik —</option>${rkData.asnaf.map(x => `<option${x === p.asnaf ? ' selected' : ''}>${rkE(x)}</option>`).join('')}</select></div>
     <div class="field"><label>Kode program (opsional, mis. 01–53 daftar program)</label><input id="rk-f-prog" maxlength="30" value="${rkE(p.program_kode)}"></div>
     <div id="rk-f-galat" class="hint" style="color:var(--red)"></div>`,
@@ -7188,6 +7191,31 @@ async function rkKirimImpor() {
   rkImpor = null; rkTab = 'ringkas'; rkData = null; await rkMuat(tahun); alert(r.pesan);
 }
 
+// ── v120: Peta 5 Pilar BAZNAS ↔ Pilar Linggau Juara ↔ Misi RPJMD Kota Lubuk Linggau 2025–2029 (ubah: Wakil Ketua III)
+const rkPeta1 = pl => (((rkData && rkData.pilar_info) || {}).peta_pilar || []).find(x => x.pilar === pl) || {};
+const rkPilarLbl = pl => { const m = rkPeta1(pl); return pl + (m.pilar_baznas ? ' · ' + m.pilar_baznas : ''); };
+const rkMisiLbl = pl => { const m = rkPeta1(pl); return m.misi ? 'Misi ' + m.misi + ' — ' + m.misi_teks : '(pilar belum dipetakan)'; };
+function rkPilarPeta() {
+  const r = rkData, I = r.pilar_info || {}, P = I.peta_pilar || [], ubah = r.boleh_ubah;
+  const pagu = {}; r.pos.filter(p => p.lembar === 'lk2').forEach(p => { pagu[p.pilar] = (pagu[p.pilar] || 0) + p.pagu; });
+  document.getElementById('rk-isi').innerHTML = `<div class="hint" style="margin-bottom:8px">Visi Wali Kota Lubuk Linggau 2025–2030: <b>${rkE(I.visi || '')}</b>. Lima Pilar Linggau Juara adalah program BAZNAS Kota Lubuklinggau untuk mendukung visi tersebut; tiap pilar dipetakan ke Pilar BAZNAS RI dan Misi RPJMD Kota Lubuk Linggau 2025–2029.</div>
+    <div class="rk-wrap"><table class="rk-tbl" id="rk-pp"><thead><tr><th>Pilar Linggau Juara (BAZNAS)</th><th>Pilar BAZNAS</th><th>Misi RPJMD Kota Lubuk Linggau</th><th class="n">Pagu ${rkE(r.tahun)}</th></tr></thead><tbody>
+    ${P.map(m => `<tr data-pilar="${rkE(m.pilar)}"><td><b>${rkE(m.pilar)}</b>${m.diubah ? '<div class="rk-k">diubah ' + rkE(m.diubah_oleh) + '</div>' : '<div class="rk-k">bawaan</div>'}</td>
+      <td>${ubah ? `<select class="pp-b">${(I.pilar_baznas || []).map(b => `<option${b === m.pilar_baznas ? ' selected' : ''}>${rkE(b)}</option>`).join('')}</select>` : rkE(m.pilar_baznas)}</td>
+      <td>${ubah ? `<select class="pp-m" style="max-width:420px">${(I.misi_rpjmd || []).map((t, i) => `<option value="${i + 1}"${i + 1 === m.misi ? ' selected' : ''}>Misi ${i + 1} — ${rkE(t)}</option>`).join('')}</select>` : 'Misi ' + m.misi + ' — ' + rkE(m.misi_teks)}</td>
+      <td class="n">${rkRp(pagu[m.pilar] || 0)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="rk-h">Misi RPJMD Kota Lubuk Linggau 2025–2029</div><ol style="margin:4px 0 8px 18px;font-size:13px">${(I.misi_rpjmd || []).map(t => '<li>' + rkE(t) + '</li>').join('')}</ol>
+    <div class="rk-k">Rumusan misi mengikuti Raperda RPJMD Kota Lubuk Linggau 2025–2029. Misi 2 (infrastruktur) dan Misi 4 (tata kelola) umumnya tidak menjadi sasaran penyaluran ZIS. Nilai pilar pada pos RKAT & Katalog tidak berubah; peta ini hanya untuk rekap dan laporan.</div>
+    ${ubah ? '<div style="margin-top:10px;display:flex;gap:8px;align-items:center"><button class="btn btn-primary btn-sm" type="button" id="pp-simpan" onclick="rkPilarSimpan(this)">Simpan peta pilar</button><span id="pp-pesan" class="hint"></span></div>' : ''}`;
+}
+async function rkPilarSimpan(btn) {
+  const peta = [...document.querySelectorAll('#rk-pp tbody tr')].map(tr => ({ pilar: tr.dataset.pilar, pilar_baznas: tr.querySelector('.pp-b').value, misi: Number(tr.querySelector('.pp-m').value) }));
+  btn.disabled = true; const ps = document.getElementById('pp-pesan');
+  const r = await dbApi('pilar_peta_simpan', { peta }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' }));
+  btn.disabled = false; ps.style.color = r.ok ? '' : 'var(--red)'; ps.textContent = r.pesan || '';
+  if (r.ok && r.peta_pilar) rkData.pilar_info.peta_pilar = r.peta_pilar;
+}
+
 // ════════════════════════════════════════════
 // v74 — PENGATURAN: Katalog Bantuan · Hari libur & batas berkas · Info kantor · Pengguna & kode akses.
 // Semua petugas boleh melihat; mengubah hanya Wakil Ketua III (dijaga juga di server).
@@ -7288,7 +7316,7 @@ function atFormKatalog() {
   return `<div class="at-kotak"><div class="rk-h">${k.kode ? 'Ubah ' + atE(k.kode) : 'Program baru'}</div>
   <div class="at-f"><label class="w6">Nama program *<input id="at-nama" maxlength="120" value="${atE(k.nama_program)}" placeholder="Kategori - Pilar - Sub-program"></label>
     <label>Kategori bantuan *<select id="at-kat"><option value="">— pilih —</option>${opsi(r.kategori, k.kategori)}</select></label>
-    <label>Pilar Linggau Juara<select id="at-pilar"><option value="">—</option>${opsi(r.pilar, k.pilar)}</select></label>
+    <label>Pilar Linggau Juara<select id="at-pilar"><option value="">—</option>${r.pilar.map(x => `<option value="${atE(x)}"${x === k.pilar ? ' selected' : ''}>${atE(atPilarLbl(x))}</option>`).join('')}</select></label>
     <label>Nilai standar (Rp)<input id="at-std" inputmode="numeric" value="${k.nilai_standar || ''}"></label>
     <label>Batas maksimal (Rp)<input id="at-maks" inputmode="numeric" value="${k.nilai_maks || ''}" placeholder="kosong = tanpa batas"></label>
     <label>Status<select id="at-aktif"><option value="1"${k.aktif ? ' selected' : ''}>Aktif</option><option value="0"${k.aktif ? '' : ' selected'}>Nonaktif</option></select></label></div>
@@ -7495,8 +7523,13 @@ function atIsiTemplat(p) {
   const tambah = (id, daftar) => { const el = document.getElementById(id); if (!el) return; const ada = el.value.split('\n').map(x => x.trim()).filter(Boolean); daftar.forEach(b => { if (!ada.some(a => a.toLowerCase() === b.toLowerCase())) ada.push(b); }); el.value = ada.join('\n'); };
   if (!document.getElementById('at-bw').value.trim()) tambah('at-bw', atData.berkas_umum_prioritas || []);
   tambah('at-bp', t.berkas || []);
+  const pe = document.getElementById('at-pilar'), cocok = ((atData.pilar_info || {}).peta_pilar || []).filter(m => m.pilar_baznas.replace(/\W/g, '') === String(t.pilar_baznas || '').replace(/\W/g, ''));   // v120
+  if (pe && !pe.value && cocok.length === 1) pe.value = cocok[0].pilar;
   if (ket) ket.innerHTML = '📋 Terisi dari templat: pilar BAZNAS <b>' + atE(t.pilar_baznas) + '</b>' + (t.catatan ? ' · ' + atE(t.catatan) : '') + '. Dasar: ' + atE(atData.dasar_templat || '') + '. Periksa lalu Simpan.';
 }
+
+// v120: label pilar Linggau Juara + Pilar BAZNAS (peta di RKAT › Peta Pilar)
+function atPilarLbl(pl) { const m = (((atData || {}).pilar_info || {}).peta_pilar || []).find(x => x.pilar === pl); return pl + (m && m.pilar_baznas ? ' · ' + m.pilar_baznas : ''); }
 
 // ════════════════════════════════════════════
 // v77 — DATA PEGAWAI (Tahap A, dasar menu Gaji & login). Isian mengacu pegawai.html.
@@ -12708,7 +12741,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='119 · 2 Des 2026';
+const APP_VERSI='120 · 3 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
