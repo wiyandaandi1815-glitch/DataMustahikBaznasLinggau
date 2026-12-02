@@ -9993,6 +9993,239 @@ async function kaEkspor() {
   a.download = `KDZ_${r.tahun}_${r.cakupan}_responden.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
 
+// ═════════ v109 — IZN Lembaga: Dimensi Mikro (Tata Kelola X21 · 0,4 + Dampak Zakat X22 · 0,6) ═════════
+// Isian = Kuesioner IZN BAZNAS 2026 bagian 06–14 (kode kuesioner) + beberapa isian bantu (huruf besar) untuk kriteria LIKERT
+// yang tidak ada di kuesioner (target, potensi, rasio, grade SIMBA, dampak). Skor Likert 1–5 per kriteria menurut LIKERT IZN 3.0 2026;
+// skor variabel = rata-rata kriteria; indikator = Σ bobot variabel; Mikro = 0,4 X21 + 0,6 X22; perkiraan indeks = skor ÷ 5 (resmi: SIGMA).
+let iznData = null, iznUbah = false;
+const IZN_O = (...a) => a.map((x, i) => Array.isArray(x) ? [String(i + 1), x[0], x[1]] : [String(i + 1), x, i + 1]);
+const IZN_135 = (...a) => a.map((t, i) => [String(i + 1), t, [1, 3, 5][i]]);
+const IZN_DEF = [
+  { id: 'X211', ind: 'X21', b: 0.1, n: 'Perencanaan dan Pengembangan', s: '06', it: [
+    { k: '601', l: 'Rencana Kegiatan dan Anggaran Tahunan (RKAT)', t: 'pilih', o: IZN_O('Tidak ada RKAT', 'RKAT tidak disahkan oleh BAZNAS pusat/provinsi', 'RKAT disahkan namun tidak sesuai ketentuan waktu pengesahan', 'RKAT disahkan sesuai hasil RAKORDA/RAKORNAS, tidak sesuai waktu pengesahan', 'RKAT disahkan sesuai hasil RAKORDA/RAKORNAS dan tepat waktu') },
+    { k: '603', l: 'Inovasi pengembangan', t: 'pilih', o: IZN_135('Tidak ada inovasi dan pengembangan', 'Inovasi dan pengembangan baru berupa konsep', 'Ada inovasi pengembangan berupa konsep dan diimplementasikan') }],
+    kr: [['RKAT', g => g.s('601')], ['Inovasi pengembangan', g => g.s('603')]] },
+  { id: 'X212', ind: 'X21', b: 0.1, n: 'Pengendalian dan Ketaatan Hukum (3 Aman)', s: '07', it: [
+    { k: '701', l: 'Unit kerja Satuan Audit Internal', t: 'pilih', o: IZN_135('Tidak ada unit kerja Satuan Audit Internal', 'Ada Satuan Audit Internal tapi tidak maksimal', 'Ada SAI dan menghasilkan kebijakan audit internal/berjalan maksimal') },
+    { k: '702', l: 'Manajemen risiko', t: 'pilih', o: IZN_135('Tidak melakukan proses manajemen risiko', 'Hanya pemetaan risiko tanpa tindak lanjut', 'Memetakan risiko dan melakukan proses manajemen risiko') },
+    { k: '703', l: 'Monitoring dan evaluasi', t: 'pilih', o: IZN_135('Tidak ada monev pengumpulan/pendistribusian', 'Ada monev, tidak rutin/tidak terjadwal', 'Ada monev, rutin/terjadwal') },
+    { k: 'K212D', l: 'Kepatuhan (bantu — kriteria LIKERT d)', t: 'pilih', o: [['1', 'Tidak sesuai dengan pertimbangan BAZNAS RI', 1], ['2', 'Sesuai dengan pertimbangan BAZNAS RI', 5]] }],
+    kr: [['Satuan Audit Internal', g => g.s('701')], ['Manajemen risiko', g => g.s('702')], ['Monitoring & evaluasi', g => g.s('703')], ['Kepatuhan', g => g.s('K212D')]] },
+  { id: 'X213', ind: 'X21', b: 0.2, n: 'Pengumpulan', s: '08', it: [
+    { k: '801', l: 'Jumlah pengumpulan ZIS DSKL 2024 (on balance sheet)', t: 'rp' }, { k: '802', l: 'Jumlah pengumpulan ZIS DSKL 2025 (on balance sheet)', t: 'rp' },
+    { k: 'T_KUMPUL', l: 'Target pengumpulan 2025 di RKAT (bantu)', t: 'rp' },
+    { k: '803', l: 'Ragam kanal pengumpulan', t: 'multi', o: ['Retail/perorangan', 'Digital', 'UPZ', 'Instansi/korporasi'] },
+    { k: '804', l: 'Ragam objek zakat', t: 'multi', o: ['Emas, perak & logam mulia', 'Uang & surat berharga', 'Perniagaan', 'Pertanian, perkebunan & kehutanan', 'Peternakan & perikanan', 'Pertambangan', 'Perindustrian', 'Pendapatan & jasa', 'Rikaz'] },
+    { k: '805', l: 'Pengelompokan rekening pengumpulan', t: 'multi', o: ['Rekening ZIS DSKL masyarakat/retail', 'Rekening dari UPZ/kantor perwakilan', 'Rekening dari Gerai', 'Rekening kerja sama'] },
+    { k: '806', l: 'Jumlah pengumpulan zakat ASN 2025', t: 'rp' }, { k: 'POTENSI', l: 'Potensi zakat wilayah (bantu, khusus BAZNAS)', t: 'rp' }],
+    kr: [['Pertumbuhan (YoY)', g => { const a = g.n('801'), b = g.n('802'); if (!a || b === null) return null; const x = (b - a) / a * 100; return x < 5 ? 1 : x < 10 ? 2 : x < 20 ? 3 : x <= 30 ? 4 : 5; }],
+      ['Klaster nilai pengumpulan (Kab/Kota)', g => { const b = g.n('802'); if (b === null) return null; return b < 1e8 ? 1 : b < 1e9 ? 2 : b < 1e10 ? 3 : b <= 2e10 ? 4 : 5; }],
+      ['Realisasi vs target', g => { const b = g.n('802'), t = g.n('T_KUMPUL'); if (b === null || !t) return null; const x = b / t * 100; return x < 5 ? 1 : x <= 20 ? 2 : x <= 50 ? 3 : x <= 80 ? 4 : 5; }],
+      ['Ragam kanal', g => g.ada('803') ? Math.min(5, g.c('803') + 1) : null], ['Ragam objek zakat', g => g.ada('804') ? Math.max(1, Math.min(5, g.c('804'))) : null],
+      ['Pengelompokan rekening', g => g.ada('805') ? Math.min(5, g.c('805') + 1) : null],
+      ['Rasio zakat ASN thd total', g => { const a = g.n('806'), b = g.n('802'); if (a === null || !b) return null; const x = a / b * 100; return x > 80 ? 1 : x >= 60 ? 2 : x >= 40 ? 3 : x >= 20 ? 4 : 5; }],
+      ['Rasio total thd potensi', g => { const b = g.n('802'), p = g.n('POTENSI'); if (b === null || !p) return null; const x = b / p * 100; return x < 2 ? 1 : x < 4 ? 2 : x < 7 ? 3 : x < 10 ? 4 : 5; }]] },
+  { id: 'X214', ind: 'X21', b: 0.1, n: 'Operasi', s: '09', it: [
+    { k: '901', l: 'Kepemilikan SOP', t: 'multi', o: ['SOP Pengumpulan', 'SOP Pendistribusian & Pendayagunaan', 'SOP SDM Amil', 'SOP Perencanaan & Pengembangan', 'SOP Administrasi Umum', 'SOP Kehumasan & Komunikasi Publik', 'SOP Pengendalian & Audit Internal', 'SOP Pengadaan Barang & Jasa', 'SOP lainnya'] },
+    { k: '902', l: 'Pelaksanaan SOP', t: 'pilih', o: [['1', 'Tidak memiliki dokumen SOP', 1], ['2', 'SOP yang ada tidak terlaksana', 1], ['3', 'SOP terlaksana sebagian', 3], ['4', 'SOP terlaksana sepenuhnya', 5]] },
+    { k: '903', l: 'Jumlah SDM pimpinan (orang)', t: 'angka' }, { k: '904', l: 'Jumlah SDM pimpinan tersertifikasi', t: 'angka' },
+    { k: '905', l: 'Kolektif kolegial/memenuhi kuorum dalam pengambilan kebijakan', t: 'ya' },
+    { k: '906', l: 'Jumlah SDM pelaksana (orang)', t: 'angka' }, { k: '907', l: 'Total kebutuhan SDM pelaksana', t: 'angka' },
+    { k: '908', l: 'SDM pelaksana tersebar merata pada setiap bidang', t: 'ya' }, { k: '909', l: 'Jumlah SDM pelaksana tersertifikasi', t: 'angka' },
+    { k: '910', l: 'Kualifikasi & kompetensi SDM pelaksana ideal dengan target lembaga', t: 'ya' },
+    { k: '911', l: 'Standar hak keuangan pimpinan (Kep. Ketua BAZNAS 24/2018)', t: 'pilih', o: [['1', 'Tidak ada hak keuangan pimpinan', 1], ['2', 'Hak keuangan di bawah 2,5 × UMP', 3], ['3', 'Hak keuangan 3–6 × UMP', 5], ['4', 'Hak keuangan di atas 6 × UMP', 5]] },
+    { k: '912', l: 'Infrastruktur fisik', t: 'pilih', o: [['1', 'Tidak memiliki kantor fisik/menumpang', 1], ['2', 'Kantor fisik (sewa) di lokasi tidak strategis', 2], ['3', 'Kantor fisik (SHM/HGB/Hibah) di lokasi tidak strategis', 4], ['4', 'Kantor fisik (sewa) di lokasi strategis', 3], ['5', 'Kantor fisik (SHM/HGB/Hibah) di lokasi strategis', 5]] },
+    { k: '913', l: 'Standar administrasi', t: 'pilih', o: IZN_135('Tidak ada dokumen mengikuti Standar Administrasi BAZNAS', 'Sebagian dokumen mengikuti standar', 'Seluruh dokumen mengikuti standar') },
+    { k: '914', l: 'Operasional layanan', t: 'pilih', o: IZN_135('Tidak memiliki konter pengumpulan/layanan mustahik', 'Konter aktif pada waktu tertentu saja', 'Konter aktif setiap hari di jam kerja') },
+    { k: '915', l: 'Rata-rata standar gaji SDM pelaksana', t: 'pilih', o: IZN_135('Di bawah UMR/UMK', 'Setara/sama dengan UMR/UMK', 'Di atas UMR/UMK') },
+    { k: '916', l: 'Membayarkan BPJS Kesehatan & Ketenagakerjaan', t: 'pilih', o: IZN_135('Tidak membayarkan', 'Sebagian amil', 'Seluruh amil') }],
+    kr: [['Kepemilikan SOP', g => g.ada('901') ? Math.min(5, g.c('901') + 1) : null], ['Pelaksanaan SOP', g => g.s('902')],
+      ['SDM pimpinan', g => { const p = g.n('903'); if (p === null) return null; return p < 5 ? 1 : g.v('905') === 'Ya' ? 5 : 3; }],
+      ['SDM pelaksana', g => { const a = g.n('906'), b = g.n('907'); if (a === null || b === null) return null; const c = a >= b, t = g.v('910') === 'Ya'; return c && t ? 5 : c || t ? 3 : 1; }],
+      ['Hak keuangan pimpinan', g => g.s('911')], ['Infrastruktur fisik', g => g.s('912')], ['Standar administrasi', g => g.s('913')],
+      ['Operasional layanan', g => g.s('914')], ['Standar gaji', g => g.s('915')], ['BPJS', g => g.s('916')]] },
+  { id: 'X215', ind: 'X21', b: 0.2, n: 'Pendistribusian dan Pendayagunaan', s: '10', it: [
+    { k: '1001', l: 'Nilai penyaluran ZIS DSKL 2024 (on balance sheet)', t: 'rp' }, { k: '1002', l: 'Nilai penyaluran ZIS DSKL 2025 (on balance sheet)', t: 'rp' },
+    { k: '1003', l: 'Jumlah mustahik pendayagunaan 2025 — program ekonomi (jiwa / KK)', t: 'teks' },
+    { k: '1004', l: 'Jumlah mustahik pemberdayaan 2025 — pendidikan, kesehatan, dakwah (jiwa / KK)', t: 'teks' },
+    { k: '1005', l: 'Jumlah mustahik pendistribusian/santunan 2025 — sosial-kemanusiaan (jiwa / KK)', t: 'teks' },
+    { k: '1006', l: 'Penerima manfaat di luar neraca 2025 (zakat fitrah, kurban, DSKL) — jiwa', t: 'angka' },
+    { k: '1007', l: 'Jumlah penerimaan kurban 2026 (setara doka) — ekor', t: 'angka' },
+    { k: '1008', l: 'Program prioritas nasional yang ada (1 tahun terakhir)', t: 'multi', o: ['BAZNAS Sigap Kemiskinan', 'BAZNAS Tanggap Bencana', 'Beasiswa Cendekia BAZNAS', 'Jaminan Sosial BAZNAS', 'Rumah Layak Huni BAZNAS', 'Permodalan Mikro BAZNAS (masjid & majelis taklim)', 'Rumah Terang BAZNAS', 'Balai Ternak BAZNAS', 'Lumbung Pangan BAZNAS', 'Mualaf Center BAZNAS', 'Madrasah & Pesantren Nyaman Belajar', 'Air Bersih BAZNAS', 'Bank Sampah BAZNAS'] },
+    { k: 'P_DAKWAH', l: 'Alokasi program dakwah (% anggaran) — bantu', t: 'persen' },
+    { k: 'R_SALUR', l: 'Rata-rata capaian target penyaluran (%) — bantu', t: 'persen' },
+    { k: 'R_DESIL1', l: 'Rasio mustahik fakir miskin by name by address thd desil 1 wilayah (%) — bantu', t: 'persen' }],
+    kr: [['Nilai penyaluran (Kab/Kota)', g => { const b = g.n('1002'); if (b === null) return null; return b < 5e7 ? 1 : b < 5e8 ? 2 : b < 5e9 ? 3 : b <= 1.5e10 ? 4 : 5; }],
+      ['Gross ACR', g => { const s = g.n('1002'), k = g.n('802'); if (s === null || !k) return null; const x = s / k * 100; return x < 20 ? 1 : x < 50 ? 2 : x < 70 ? 3 : x < 90 ? 4 : 5; }],
+      ['Alokasi program dakwah', g => { const x = g.n('P_DAKWAH'); if (x === null) return null; return x < 0.1 ? 1 : x < 2.5 ? 2 : x < 7.5 ? 3 : x < 10 ? 4 : 5; }],
+      ['Capaian target penyaluran', g => { const x = g.n('R_SALUR'); if (x === null) return null; return x < 20 ? 1 : x < 40 ? 2 : x < 60 ? 3 : x < 80 ? 4 : 5; }],
+      ['Rasio mustahik thd desil 1', g => { const x = g.n('R_DESIL1'); if (x === null) return null; return x < 10 ? 1 : x < 30 ? 2 : x < 50 ? 3 : x <= 70 ? 4 : 5; }]] },
+  { id: 'X216', ind: 'X21', b: 0.1, n: 'Kondisi Kesehatan Keuangan Lembaga Zakat', s: '11', it: [
+    { k: '1101', l: 'Total biaya operasional 2025 (penyaluran dana amil)', t: 'rp' }, { k: '1102', l: 'Total hak amil ZIS DSKL 2025 (penerimaan dana amil)', t: 'rp' },
+    { k: '1103', l: 'Penerimaan bagi hasil atas penempatan dana 2025', t: 'rp' }, { k: '1104', l: 'Jumlah kas/setara kas 2025', t: 'rp' },
+    { k: '1105', l: 'Saldo dana zakat + infak + sedekah 2025', t: 'rp' }, { k: '1106', l: 'Jumlah aset kelolaan 2025', t: 'rp' }],
+    kr: [['Rasio biaya operasional', g => { const a = g.n('1101'), b = g.n('1102'); if (a === null || !b) return null; const x = a / b * 100; return x > 100 ? 1 : x > 90 ? 2 : x > 80 ? 3 : x > 70 ? 4 : 5; }],
+      ['Rasio hak amil', g => { const a = g.n('1102'), b = g.n('802'); if (a === null || !b) return null; const x = a / b * 100; return x > 20 ? 1 : x >= 19 ? 2 : x >= 17 ? 3 : x >= 15 ? 4 : 5; }],
+      ['Cash to ZIS ratio', g => { const a = g.n('1104'), b = g.n('1105'); if (a === null || !b) return null; const x = a / b * 100; return x < 20 ? 1 : x < 30 ? 2 : x < 40 ? 3 : x < 50 ? 4 : 5; }]] },
+  { id: 'X217', ind: 'X21', b: 0.1, n: 'Pelaporan', s: '12', it: [
+    { k: '1201', l: 'Laporan keuangan', t: 'pilih', o: IZN_O('Tidak memiliki/melaporkan laporan keuangan', 'Tidak terstandar, tidak teraudit', 'Teraudit tidak Wajar', 'Teraudit Wajar tetapi tidak dipublikasikan', 'Teraudit Wajar dan dipublikasikan') },
+    { k: '1202', l: 'Ketepatan & kelengkapan pelaporan pengelolaan zakat', t: 'pilih', o: IZN_O('Tidak melakukan pelaporan', 'Tidak lengkap dan tidak tepat waktu', 'Tidak lengkap, tepat waktu, tidak diserahkan ke stakeholder', 'Lengkap tidak tepat waktu, diserahkan ke stakeholder', 'Lengkap dan tepat waktu, diserahkan ke stakeholder') },
+    { k: '1203', l: 'Laporan pengelolaan zakat', t: 'pilih', o: IZN_O('Tidak memiliki/melaporkan', 'Hanya laporan tahunan', 'Laporan semesteran', 'Laporan triwulanan', 'Laporan bulanan') },
+    { k: '1204', l: 'Laporan audit syariah', t: 'pilih', o: IZN_135('Tidak melakukan self assessment kepatuhan/audit syariah', 'Self assessment, tanpa laporan audit syariah', 'Memiliki laporan audit syariah') },
+    { k: '1205', l: 'Administrasi data pengelolaan zakat di luar neraca', t: 'pilih', o: IZN_O('Tidak melakukan', 'Salah satu (pengumpulan/penyaluran), tidak rutin lapor SIMBA', 'Keduanya, tidak rutin lapor SIMBA', 'Salah satu, rutin lapor SIMBA', 'Keduanya, rutin lapor SIMBA') }],
+    kr: [['Laporan keuangan', g => g.s('1201')], ['Ketepatan & kelengkapan', g => g.s('1202')], ['Laporan pengelola zakat', g => g.s('1203')], ['Audit syariah', g => g.s('1204')], ['Data di luar neraca', g => g.s('1205')]] },
+  { id: 'X218', ind: 'X21', b: 0.1, n: 'Teknologi', s: '13', it: [
+    { k: '1301', l: 'Kepemilikan komponen hardware', t: 'multi', o: ['Laptop/desktop PC', 'Smartphone/HP', 'Printer warna', 'Printer kartu NPWZ', 'Printer thermal bluetooth'] },
+    { k: '1302', l: 'Jaringan internet', t: 'pilih', o: [['1', 'Kurang dari 50 Mbps', 0], ['2', 'Sama dengan atau lebih dari 50 Mbps', 0]] },
+    { k: '1303', l: 'Kepemilikan e-mail', t: 'pilih', o: [['1', 'Akun e-mail domain (***@baznas.go.id)', 0], ['2', 'Akun e-mail belum domain', 0]] },
+    { k: 'SIMBA_GRADE', l: 'Profiling SIMBA (grade) — bantu', t: 'pilih', o: [['1', 'Grade E', 1], ['2', 'Grade D', 2], ['3', 'Grade C', 3], ['4', 'Grade B', 4], ['5', 'Grade A', 5]] }],
+    kr: [['Infrastruktur digital', g => { if (!g.ada('1301') && !g.v('1302') && !g.v('1303')) return null; const k = (g.c('1301') > 0 ? 1 : 0) + (g.v('1302') === '2' ? 1 : 0) + (g.v('1303') === '1' ? 1 : 0); return k === 0 ? 1 : k === 1 ? 3 : 5; }],
+      ['Aktivitas SIMBA', g => g.s('SIMBA_GRADE')]] },
+  { id: 'X221', ind: 'X22', b: 0.2, n: 'Mustahik Menjadi Muzaki', s: '14', it: [
+    { k: 'X221_UKUR', l: 'Ada pengukuran mustahik menjadi muzaki? (bantu)', t: 'ya' }, { k: 'X221_PCT', l: 'Mustahik menjadi muzaki (% dari mustahik yang dibantu) — bantu', t: 'persen' }],
+    kr: [['Mustahik → muzaki', g => { if (g.v('X221_UKUR') === 'Tidak') return 1; const x = g.n('X221_PCT'); if (x === null) return null; return x < 1 ? 2 : x < 2 ? 3 : x < 3 ? 4 : 5; }]] },
+  { id: 'X222', ind: 'X22', b: 0.2, n: 'Mustahik Dientaskan dari Kemiskinan', s: '14', it: [{ k: 'X222_PCT', l: 'Capaian pengentasan (%) — bantu (saran: terentaskan GK ÷ di bawah GK sebelum)', t: 'persen' }],
+    kr: [['Capaian pengentasan', g => { const x = g.n('X222_PCT'); if (x === null) return null; return x < 20 ? 1 : x < 40 ? 2 : x < 60 ? 3 : x < 80 ? 4 : 5; }]] },
+  { id: 'X223', ind: 'X22', b: 0.2, n: 'Perubahan Budaya Produktif', s: '14', it: [{ k: 'X223_ASPEK', l: 'Jumlah aspek IPZ yang membaik (0–4: sosial, ekonomi, lingkungan, budaya) — bantu', t: 'angka' }],
+    kr: [['Aspek membaik', g => { const x = g.n('X223_ASPEK'); if (x === null) return null; return x >= 4 ? 5 : x >= 2 ? 3 : 1; }]] },
+  { id: 'X224', ind: 'X22', b: 0.2, n: 'Indeks Kesejahteraan CIBEST', s: '14', it: [{ k: 'X224_IDX', l: 'Nilai indeks kesejahteraan CIBEST (0–1) — bantu (saran: proporsi kuadran I sesudah, standar GK)', t: 'desimal' }],
+    kr: [['Nilai indeks', g => { const x = g.n('X224_IDX'); if (x === null) return null; return x <= 0.2 ? 1 : x <= 0.4 ? 2 : x <= 0.6 ? 3 : x <= 0.8 ? 4 : 5; }]] },
+  { id: 'X225', ind: 'X22', b: 0.2, n: 'Program Showcase', s: '14', it: [
+    { k: '1401A', l: '1401a. Memiliki program showcase yang masih aktif', t: 'ya' }, { k: '1401B', l: '1401b. Nama program showcase', t: 'teks' },
+    { k: '1401C', l: '1401c. Bidang program', t: 'pilih', o: [['1', 'Ekonomi', 0], ['2', 'Pendidikan', 0], ['3', 'Kesehatan', 0], ['4', 'Kemanusiaan', 0], ['5', 'Dakwah dan advokasi', 0]] },
+    { k: '1401D', l: '1401d. Bentuk & kegiatan utama (maks. 100 kata)', t: 'panjang' },
+    { k: 'X225_LOKASI', l: 'Lokasi showcase — bantu', t: 'pilih', o: IZN_O('Terisolasi/pedalaman, sulit diakses, tanpa penanda', 'Dalam pemukiman/gang, akses terbatas, penanda minim', 'Jalan lingkungan, cukup mudah diakses, penanda memadai', 'Jalur utama/ruang publik, mudah diakses, penanda jelas', 'Pusat keramaian, semua moda, penanda sangat menonjol') },
+    { k: 'X225_BRAND', l: 'Branding lembaga zakat — bantu', t: 'pilih', o: IZN_135('Tidak ada branding', 'Ada branding, kurang terlihat', 'Ada branding dan terlihat jelas') },
+    { k: 'X225_PUBLIK', l: 'Cakupan publikasi langsung — bantu', t: 'pilih', o: IZN_O('Belum pernah dipublikasikan langsung', 'Tingkat kecamatan/lebih rendah', 'Tingkat kabupaten/kota', 'Tingkat provinsi', 'Tingkat nasional atau lebih') },
+    { k: 'X225_MEDIA', l: 'Jumlah media publikasi — bantu', t: 'angka' }],
+    kr: [['Program showcase aktif', g => g.v('1401A') ? (g.v('1401A') === 'Ya' ? 5 : 1) : null], ['Lokasi strategis', g => g.s('X225_LOKASI')], ['Branding', g => g.s('X225_BRAND')],
+      ['Cakupan publikasi', g => g.s('X225_PUBLIK')], ['Kanal publikasi', g => { const x = g.n('X225_MEDIA'); if (x === null) return null; return Math.min(5, Math.max(1, x + 1)); }]] }
+];
+const IZN_IND = { X21: { n: 'Tata Kelola', b: 0.4 }, X22: { n: 'Dampak Zakat', b: 0.6 } };
+const IZN_SEK = { '06': 'Perencanaan dan Pengembangan', '07': 'Pengendalian dan Ketaatan Hukum', '08': 'Pengumpulan', '09': 'Operasi', '10': 'Pendistribusian dan Pendayagunaan', '11': 'Kondisi Kesehatan Keuangan', '12': 'Pelaporan', '13': 'Teknologi', '14': 'Dampak Zakat & Showcase' };
+const iznKat = x => x === null ? '—' : x <= 0.2 ? 'Tidak Baik' : x <= 0.4 ? 'Kurang Baik' : x <= 0.6 ? 'Cukup Baik' : x <= 0.8 ? 'Baik' : 'Sangat Baik';
+(function () {
+  const css = document.createElement('style');
+  css.textContent = `.izn-var{background:#fff;border:1px solid var(--g200);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.izn-var h3{margin:0;font-size:14.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.izn-var h3 .izn-skor{margin-left:auto}
+.izn-skor{display:inline-block;border-radius:8px;padding:2px 9px;font-size:12px;font-weight:700;background:#f1f5f9;color:#334155}
+.izn-s1{background:#fee2e2;color:#991b1b}.izn-s2{background:#ffedd5;color:#9a3412}.izn-s3{background:#fef9c3;color:#854d0e}.izn-s4{background:#dcfce7;color:#166534}.izn-s5{background:#bbf7d0;color:#14532d}
+.izn-kr{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px;font-size:11.5px}.izn-kr span{background:#f8fafc;border:1px solid #e5e7eb;border-radius:7px;padding:2px 7px}
+.izn-multi{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 12px;font-size:12.5px;font-weight:400}.izn-multi label{display:flex!important;gap:6px;align-items:center;font-weight:400!important;font-size:12.5px!important}
+.izn-multi input{width:16px!important;height:16px;flex:none}.izn-saran{font-size:11px;color:#0b6b58;margin-top:3px}
+.izn-ring td,.izn-ring th{text-align:right}.izn-ring td:first-child,.izn-ring th:first-child,.izn-ring td.l{text-align:left}
+@media print{body.izn-cetak *{visibility:hidden}body.izn-cetak #izn-cetak,body.izn-cetak #izn-cetak *{visibility:visible}body.izn-cetak #izn-cetak{position:absolute;left:0;top:0;width:100%;display:block!important}
+#izn-cetak table{width:100%;border-collapse:collapse;font-size:10.5px}#izn-cetak td,#izn-cetak th{border:1px solid #999;padding:3px 5px;vertical-align:top}#izn-cetak h2{font-size:14px;margin:6px 0}#izn-cetak h3{font-size:12px;margin:10px 0 4px}}
+#izn-cetak{display:none}`;
+  document.head.appendChild(css);
+  const asli = ksGambar;
+  ksGambar = function () {
+    if (ksF.mode === 'izn') return iznGambar();
+    asli.apply(this, arguments);
+    const bar = document.querySelector('#ks-view .rw-sar');
+    if (bar && !bar.querySelector('.izn-btn')) bar.insertAdjacentHTML('afterbegin', '<button class="btn btn-primary btn-sm izn-btn" type="button" onclick="iznBuka()">🏛 IZN Lembaga</button>');
+  };
+})();
+function iznBuka() { if (iznUbah && !confirm('Ada isian IZN yang belum disimpan. Tinggalkan?')) return; ksF.mode = 'izn'; iznData = null; iznUbah = false; iznMuat(); }
+function iznTutup() { if (iznUbah && !confirm('Ada isian IZN yang belum disimpan. Tinggalkan?')) return; iznUbah = false; ksF.mode = ''; ksGambar(); }
+async function iznMuat() {
+  const v = document.getElementById('ks-view'); v.innerHTML = '<div class="hint">⏳ Memuat isian IZN Lembaga…</div>';
+  let r; try { r = await dbApi('izn_baca', { tahun: ksF.tahun }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  if (!r || !r.ok) { v.innerHTML = `<div class="hint" style="color:#c0392b">${ksE((r && r.pesan) || 'Gagal memuat.')} <button class="btn btn-outline btn-sm" type="button" onclick="iznTutup()">← Kembali</button></div>`; return; }
+  iznData = r; iznData.nilai = Object.assign({}, r.isian); iznData.cat = Object.assign({}, r.catatan); iznGambar();
+}
+function iznG(nil) {
+  const v = k => nil[k] == null ? '' : String(nil[k]);
+  return { v, ada: k => v(k) !== '', c: k => v(k) ? v(k).split(',').filter(Boolean).length : 0,
+    n: k => { const d = IZN_DEF.flatMap(x => x.it).find(f => f.k === k), bulat = !d || d.t === 'rp' || d.t === 'angka';
+      const s = (bulat ? v(k).replace(/\./g, '').replace(',', '.') : v(k).replace(',', '.')).replace(/[^\d.\-]/g, ''); return s === '' || isNaN(+s) ? null : +s; },
+    s: k => { const d = IZN_DEF.flatMap(x => x.it).find(f => f.k === k), o = d && d.o && d.o.find(z => z[0] === v(k)); return o && o[2] ? o[2] : null; } };
+}
+function iznHitung(nil) {
+  const g = iznG(nil), vr = {}, ind = {};
+  IZN_DEF.forEach(d => { const kr = d.kr.map(([l, f]) => [l, f(g)]), ok = kr.filter(x => x[1] !== null);
+    vr[d.id] = { kr, skor: ok.length ? ok.reduce((a, x) => a + x[1], 0) / ok.length : null, lengkap: ok.length === kr.length }; });
+  Object.keys(IZN_IND).forEach(i => { const ds = IZN_DEF.filter(d => d.ind === i), ada = ds.filter(d => vr[d.id].skor !== null), bb = ada.reduce((a, d) => a + d.b, 0);
+    ind[i] = { skor: bb ? ada.reduce((a, d) => a + d.b * vr[d.id].skor, 0) / bb : null, lengkap: ada.length === ds.length && ds.every(d => vr[d.id].lengkap) }; });
+  const m = ind.X21.skor !== null && ind.X22.skor !== null ? 0.4 * ind.X21.skor + 0.6 * ind.X22.skor : null;
+  return { vr, ind, mikro: m, lengkap: ind.X21.lengkap && ind.X22.lengkap };
+}
+const iznChip = s => s === null ? '<span class="izn-skor">belum</span>' : `<span class="izn-skor izn-s${Math.max(1, Math.min(5, Math.round(s)))}">${s.toLocaleString('id-ID', { maximumFractionDigits: 2 })}</span>`;
+function iznMedan(f, val, ro) {
+  const id = 'izn-' + f.k, dis = ro ? ' disabled' : '', on = ` data-k="${f.k}" onchange="iznSet(this)"${f.t === 'teks' || f.t === 'panjang' || f.t === 'rp' || f.t === 'angka' || f.t === 'persen' || f.t === 'desimal' ? ' oninput="iznSet(this)"' : ''}`;
+  let inp, s = iznData.saran || {}, sar = '';
+  if (f.t === 'pilih') inp = `<select id="${id}"${on}${dis}><option value="">— Pilih —</option>${f.o.map(([k, t, sk]) => `<option value="${k}"${k === val ? ' selected' : ''}>${ksE(t)}${sk ? ' (' + sk + ')' : ''}</option>`).join('')}</select>`;
+  else if (f.t === 'ya') inp = `<select id="${id}"${on}${dis}><option value="">— Pilih —</option>${['Ya', 'Tidak'].map(k => `<option${k === val ? ' selected' : ''}>${k}</option>`).join('')}</select>`;
+  else if (f.t === 'multi') { const set = String(val || '').split(','); inp = `<div class="izn-multi">${f.o.map((t, i) => `<label><input type="checkbox" data-k="${f.k}" value="${i + 1}"${set.includes(String(i + 1)) ? ' checked' : ''} onchange="iznSetMulti('${f.k}')"${dis}>${ksE(t)}</label>`).join('')}</div>`; }
+  else if (f.t === 'panjang') inp = `<textarea id="${id}" rows="3" maxlength="400"${on}${dis} style="width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid var(--g200);border-radius:8px;font:inherit">${ksE(val || '')}</textarea>`;
+  else inp = `<input id="${id}" type="${f.t === 'teks' ? 'text' : 'text'}" inputmode="${f.t === 'teks' ? 'text' : 'decimal'}" value="${ksE(val || '')}" placeholder="${f.t === 'rp' ? 'Rp' : f.t === 'persen' ? '%' : f.t === 'desimal' ? '0,00' : ''}"${on}${dis}>`;
+  const sv = { '903': s['903'], '906': s['906'], '916': s['916'], X221_PCT: s.kdz && s.kdz.muzaki_pct, X222_PCT: s.kdz && s.kdz.entas_pct, X223_ASPEK: s.kdz && s.kdz.ipz_positif, X224_IDX: s.kdz && s.kdz.cibest_k1, X221_UKUR: s.kdz ? 'Ya' : undefined }[f.k];
+  if (sv !== undefined && sv !== '' && sv !== null) sar = `<div class="izn-saran">Saran dari aplikasi: <b>${ksE(f.t === 'pilih' ? (f.o.find(o => o[0] === String(sv)) || ['', sv])[1] : sv)}</b>${f.k === '916' && s.bpjs ? ` (${s.bpjs.lengkap}/${s.bpjs.pelaksana} amil lengkap)` : ''}${/^X22/.test(f.k) && s.kdz ? ` · analisis KDZ ${s.kdz.n} responden (${s.kdz.cakupan})` : ''}</div>`;
+  if (['1003', '1004', '1005'].includes(f.k) && s.penerima && Object.keys(s.penerima).length) sar = `<div class="izn-saran">Penerima tercatat ${ksE(s.penerima_tahun)} per bidang: ${Object.entries(s.penerima).map(([b, n]) => ksE(b) + ' ' + n).join(' · ')}</div>`;
+  return `<div class="field"${f.t === 'multi' || f.t === 'panjang' ? ' style="grid-column:1/-1"' : ''}><label for="${id}">${/^\d/.test(f.k) ? '<b>' + f.k.replace(/[A-D]$/, '') + '</b> ' : ''}${ksE(f.l)}</label>${inp}${sar}</div>`;
+}
+function iznSet(el) { iznData.nilai[el.dataset.k] = el.value; iznUbah = true; iznSkorUlang(); }
+function iznSetMulti(k) { iznData.nilai[k] = [...document.querySelectorAll(`#ks-view input[type=checkbox][data-k="${k}"]:checked`)].map(e => e.value).join(','); iznUbah = true; iznSkorUlang(); }
+function iznSetCat(el) { iznData.cat[el.dataset.k] = el.value; iznUbah = true; }
+function iznSkorUlang() {
+  const h = iznHitung(iznData.nilai);
+  IZN_DEF.forEach(d => { const e = document.getElementById('izn-sk-' + d.id); if (e) e.innerHTML = iznChip(h.vr[d.id].skor); const k = document.getElementById('izn-kr-' + d.id); if (k) k.innerHTML = h.vr[d.id].kr.map(([l, s]) => `<span>${ksE(l)}: <b>${s === null ? '—' : s}</b></span>`).join(''); });
+  const r = document.getElementById('izn-ring'); if (r) r.innerHTML = iznRingkas(h);
+}
+function iznRingkas(h) {
+  const idx = s => s === null ? null : s / 5, f = (s, d = 2) => s === null ? '—' : s.toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const baris = (nm, b, s, cls) => `<tr${cls ? ` class="${cls}"` : ''}><td class="l">${nm}</td><td>${b}</td><td>${f(s)}</td><td>${f(idx(s), 3)}</td><td class="l">${iznKat(idx(s))}</td></tr>`;
+  return `<table class="rk-tbl izn-ring"><thead><tr><th>Komponen</th><th>Bobot</th><th>Skor (1–5)</th><th>Perkiraan indeks</th><th>Kategori</th></tr></thead><tbody>
+    ${Object.keys(IZN_IND).map(i => baris(`<b>${IZN_IND[i].n} (${i})</b>`, IZN_IND[i].b, h.ind[i].skor, 'ka-d') + IZN_DEF.filter(d => d.ind === i).map(d => baris('&nbsp;&nbsp;' + d.id + ' ' + ksE(d.n), d.b, h.vr[d.id].skor)).join('')).join('')}
+    ${baris('<b>Dimensi Mikro (X2) = 0,4 X21 + 0,6 X22</b>', '0,7 dari IZN', h.mikro, 'ka-d')}</tbody></table>
+    <div class="hint" style="margin:6px 0 0">${h.lengkap ? '✅ Semua kriteria terisi.' : '⚠️ Sebagian kriteria belum terisi — skor dihitung dari yang ada.'} Perkiraan indeks = skor ÷ 5; nilai resmi dihitung SIGMA dari jawaban kuesioner.</div>`;
+}
+function iznGambar() {
+  const r = iznData, v = document.getElementById('ks-view'); if (!r || !v) return;
+  const ro = !r.boleh_ubah, h = iznHitung(r.nilai), th = new Date().getFullYear();
+  v.innerHTML = `<div class="rw-sar"><button class="btn btn-outline btn-sm" type="button" onclick="iznTutup()">← KDZ</button>
+    <select onchange="ksF.tahun=this.value;iznBuka()">${[th, th - 1].map(t => `<option${String(t) === String(r.tahun) ? ' selected' : ''}>${t}</option>`).join('')}</select>
+    <span class="rw-kanan">${ro ? '' : '<button class="btn btn-outline btn-sm" type="button" onclick="iznIsiSaran()">✨ Isi dari data aplikasi</button>'}<button class="btn btn-outline btn-sm" type="button" onclick="iznCetak()">🖨 Cetak untuk SIGMA</button>${ro ? '' : '<button class="btn btn-primary btn-sm" type="button" id="izn-simpan" onclick="iznSimpan()">💾 Simpan</button>'}</span></div>
+  <div class="ka-sec"><h3>🏛 IZN Lembaga ${ksE(r.tahun)} — Dimensi Mikro</h3><div class="hint">Jawaban Kuesioner IZN BAZNAS ${ksE(r.tahun)} bagian 06–14 + isian bantu untuk kriteria LIKERT IZN 3.0. ${ro ? 'Hanya Wakil Ketua III yang dapat mengubah.' : 'Skor dihitung langsung saat diisi.'}${r.terakhir ? ' Terakhir disimpan: ' + ksE(r.terakhir.replace('T', ' ').replace(/:\d\d(\.\d+)?Z/, '')) : ''}</div>
+    <div id="izn-ring">${iznRingkas(h)}</div></div>
+  ${Object.keys(IZN_SEK).map(sk => `<h3 style="margin:18px 0 8px;font-size:15px">${sk}. ${ksE(IZN_SEK[sk]).toUpperCase()}</h3>` + IZN_DEF.filter(d => d.s === sk).map(d => `<div class="izn-var">
+    <h3>${d.id} · ${ksE(d.n)} <span class="hint" style="margin:0">bobot ${String(d.b).replace('.', ',')} · ${IZN_IND[d.ind].n}</span><span class="izn-skor" id="izn-sk-${d.id}">${iznChip(h.vr[d.id].skor)}</span></h3>
+    <div class="izn-kr" id="izn-kr-${d.id}">${h.vr[d.id].kr.map(([l, s]) => `<span>${ksE(l)}: <b>${s === null ? '—' : s}</b></span>`).join('')}</div>
+    <div class="ks-grid">${d.it.map(f => iznMedan(f, r.nilai[f.k], ro)).join('')}
+      <div class="field" style="grid-column:1/-1"><label for="izn-cat-${d.id}">Bukti / catatan pendukung</label><input id="izn-cat-${d.id}" data-k="${d.id}" type="text" maxlength="500" value="${ksE(r.cat[d.id] || '')}" oninput="iznSetCat(this)"${ro ? ' disabled' : ''} placeholder="mis. nomor SK, nama dokumen, tautan arsip"></div></div></div>`).join('')).join('')}
+  <div id="izn-cetak"></div>`;
+}
+function iznIsiSaran() {
+  const s = iznData.saran || {}, k = s.kdz || null, n = iznData.nilai, isi = { '903': s['903'], '906': s['906'], '916': s['916'] };
+  if (k) Object.assign(isi, { X221_UKUR: 'Ya', X221_PCT: k.muzaki_pct, X222_PCT: k.entas_pct, X223_ASPEK: k.ipz_positif, X224_IDX: k.cibest_k1 });
+  let c = 0; Object.entries(isi).forEach(([kk, vv]) => { if (vv !== undefined && vv !== '' && vv !== null && (n[kk] == null || n[kk] === '')) { n[kk] = String(vv).replace('.', ','); c++; } });
+  iznUbah = iznUbah || c > 0; iznGambar();
+  alert(c ? `✨ ${c} isian kosong diisi dari data aplikasi (SDM, BPJS${k ? ', analisis KDZ' : ''}). Periksa lalu Simpan.` : 'Tidak ada isian kosong yang dapat diisi otomatis.');
+}
+async function iznSimpan() {
+  const b = document.getElementById('izn-simpan'); b.disabled = true; b.textContent = '⏳ Menyimpan…';
+  let r; try { r = await dbApi('izn_simpan', { tahun: iznData.tahun, isian: iznData.nilai, catatan: iznData.cat }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  b.disabled = false; b.textContent = '💾 Simpan';
+  if (!r || !r.ok) return alert((r && r.pesan) || 'Gagal menyimpan.');
+  iznUbah = false; alert(`✅ Tersimpan (${r.diubah} isian berubah).`);
+}
+function iznTeks(f, val) {
+  if (val == null || val === '') return '—';
+  if (f.t === 'pilih') { const o = f.o.find(z => z[0] === String(val)); return o ? o[1] : val; }
+  if (f.t === 'multi') return String(val).split(',').filter(Boolean).map(i => f.o[+i - 1]).join('; ');
+  if (f.t === 'rp') { const n = +String(val).replace(/\./g, '').replace(',', '.').replace(/[^\d.\-]/g, ''); return String(val).trim() === '' || isNaN(n) ? val : ksRp(n); }
+  if (f.t === 'persen') return val + '%';
+  return val;
+}
+function iznCetak() {
+  const r = iznData, h = iznHitung(r.nilai), el = document.getElementById('izn-cetak');
+  el.innerHTML = `<h2>IZN ${ksE(r.tahun)} — Isian Dimensi Mikro BAZNAS Kota Lubuklinggau</h2><div style="font-size:10.5px">Disiapkan untuk pengisian SIGMA. Dicetak ${new Date().toLocaleString('id-ID')}.</div>
+  <h3>Ringkasan skor (perkiraan)</h3>${iznRingkas(h)}
+  ${Object.keys(IZN_SEK).map(sk => `<h3>${sk}. ${ksE(IZN_SEK[sk]).toUpperCase()}</h3><table><thead><tr><th style="width:9%">Kode</th><th style="width:42%">Pertanyaan</th><th>Jawaban</th><th style="width:9%">Skor var.</th></tr></thead><tbody>
+    ${IZN_DEF.filter(d => d.s === sk).map(d => d.it.map((f, i) => `<tr><td>${/^\d/.test(f.k) ? f.k : '(bantu)'}</td><td>${ksE(f.l)}</td><td>${ksE(iznTeks(f, r.nilai[f.k]))}</td>${i === 0 ? `<td rowspan="${d.it.length + (r.cat[d.id] ? 1 : 0)}">${d.id}<br><b>${h.vr[d.id].skor === null ? '—' : h.vr[d.id].skor.toFixed(2)}</b></td>` : ''}</tr>`).join('') + (r.cat[d.id] ? `<tr><td></td><td><i>Bukti/catatan ${d.id}</i></td><td>${ksE(r.cat[d.id])}</td></tr>` : '')).join('')}</tbody></table>`).join('')}`;
+  document.body.classList.add('izn-cetak'); setTimeout(() => { window.print(); document.body.classList.remove('izn-cetak'); }, 60);
+}
+
 // ════════════════════════════════════════════
 // v102 — Alamat berjenjang (Kepmendagri) di form lain halaman admin: Data Pegawai (alamat KTP & domisili). Master UPZ lama tidak diubah: simpan_upz sudah dialihkan ke Data UPZ (v33).
 // ════════════════════════════════════════════
@@ -11814,7 +12047,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='108 · 2 Des 2026';
+const APP_VERSI='109 · 2 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
