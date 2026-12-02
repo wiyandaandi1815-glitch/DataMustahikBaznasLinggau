@@ -8073,7 +8073,7 @@ async function akMuatKelola(pesan) {
     <div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>Nama</th><th>Email</th><th>Jabatan</th><th>Status</th><th>Password s.d.</th><th>Terakhir masuk</th><th></th></tr></thead><tbody>
     ${r.akun.map(a => `<tr class="${a.aktif ? '' : 'at-off'}"><td><b>${akE(a.nama)}</b></td><td>${akE(a.email)}</td><td>${akE(a.jabatan_label)}</td>
       <td>${!a.aktif ? 'Nonaktif' : a.terkunci ? '🔒 Terkunci' : a.wajib_ganti ? 'Menunggu ganti password' : 'Aktif'}</td><td>${tgl(a.pw_kedaluwarsa)}</td><td>${tgl(a.terakhir_masuk)}</td>
-      <td style="white-space:nowrap"><button class="btn btn-outline btn-sm" type="button" onclick="akKelola('reset','${akE(a.email)}')">Reset password</button>
+      <td style="white-space:nowrap">${a.aktif ? `<button class="btn btn-outline btn-sm" type="button" title="Kirim ulang info akun (tanpa password) ke email pegawai" onclick="akKirimEmail('${akE(a.email)}',this)">✉️</button>` : ''}<button class="btn btn-outline btn-sm" type="button" onclick="akKelola('reset','${akE(a.email)}')">Reset password</button>
       ${a.terkunci ? `<button class="btn btn-outline btn-sm" type="button" onclick="akKelola('buka','${akE(a.email)}')">Buka kunci</button>` : ''}
       <button class="btn btn-outline btn-sm" type="button" onclick="akKelola('${a.aktif ? 'nonaktif' : 'aktif'}','${akE(a.email)}')">${a.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button></td></tr>`).join('') || '<tr><td colspan="7">Belum ada akun.</td></tr>'}
     </tbody></table></div></div>
@@ -8100,8 +8100,33 @@ async function akKelola(aksi, kunci) {
   let r; try { r = await dbApi('akun_kelola', aksi === 'buat' ? { aksi, id_pegawai: kunci } : { aksi, email: kunci }); } catch (e) { tunggu.remove(); if (box) box.querySelectorAll('button').forEach(b => b.disabled = false); toast('Gagal terhubung ke server.', true); return; }
   tunggu.remove(); if (box) box.querySelectorAll('button').forEach(b => b.disabled = false);
   if (!r.ok) { toast(r.pesan, true); return; }
-  akMuatKelola(r.password_sementara ? `<div class="at-kotak"><b>🔑 Password sementara ${akE(r.email || kunci)}</b><div class="at-kode">${akE(r.password_sementara)}</div><div class="hint" style="margin:0">Catat dan serahkan langsung. Tidak ditampilkan lagi.</div></div>` : '');
+  if (r.password_sementara) akKirimData = { email: r.email || kunci, nama: r.nama || '', hp: r.hp || '', pw: r.password_sementara };   // v110
+  akMuatKelola(r.password_sementara ? `<div class="at-kotak"><b>🔑 Password sementara ${akE(r.email || kunci)}</b><div class="at-kode">${akE(r.password_sementara)}</div>
+    <div class="hint" style="margin:0 0 8px">Tidak ditampilkan lagi. Kirim info akun lewat email (tanpa password) dan password lewat WhatsApp:</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" type="button" onclick="akKirimEmail('${akE(r.email || kunci)}',this)">✉️ Kirim info akun via email</button>
+    <button class="btn btn-primary btn-sm" type="button" onclick="akKirimWa()" style="background:#16a34a;border-color:#16a34a">📱 Kirim password via WhatsApp${r.hp ? '' : ' (nomor HP belum ada)'}</button></div></div>` : '');
   toast('✓ ' + r.pesan);
+}
+// v110: kirim info akun (email resmi, tanpa password) & password lewat WhatsApp (pesan disalin, chat dibuka; password tidak masuk URL)
+let akKirimData = null;
+async function akKirimEmail(email, btn) {
+  if (!confirm('Kirim email info akun (tanpa password) ke ' + email + '?')) return;
+  if (btn) btn.disabled = true;
+  let r; try { r = await dbApi('akun_kirim_email', { email }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  if (btn) btn.disabled = false;
+  if (!r.ok) { toast(r.pesan || 'Gagal mengirim email.', true); return; }
+  if (r.cara === 'cadangan') alert('✉️ ' + r.pesan + '\n\nAgar pengirim tampil sebagai alamat resmi, tambahkan baznaskota.lubuklinggau@baznas.go.id di Gmail ' + r.pengirim + ' → Setelan → Akun → "Kirim email sebagai".');
+  else toast('✓ ' + r.pesan);
+}
+function akHpWa(hp) { let d = String(hp || '').replace(/\D/g, ''); if (d.startsWith('0')) d = '62' + d.slice(1); else if (d.startsWith('8')) d = '62' + d; return /^62\d{8,13}$/.test(d) ? d : ''; }
+async function akKirimWa() {
+  const k = akKirimData; if (!k) return;
+  const pesan = `Assalamu'alaikum, Bapak/Ibu ${k.nama}. Password sementara aplikasi Data Mustahik BAZNAS Kota Lubuklinggau: ${k.pw}\nMasuk di https://baznaskotallg.vercel.app dengan email ${k.email}; password wajib diganti saat masuk pertama. Mohon pesan ini dihapus setelah password diganti. – Wakil Ketua III BAZNAS Kota Lubuklinggau`;
+  let salin = false; try { await navigator.clipboard.writeText(pesan); salin = true; } catch (e) { }
+  if (!salin) { prompt('Salin pesan ini lalu tempel di WhatsApp:', pesan); }
+  const no = akHpWa(k.hp);
+  if (no) { window.open('https://wa.me/' + no, '_blank', 'noopener'); toast('✓ Pesan berisi password sudah disalin — tempel (Ctrl+V / tahan → Tempel) di chat WhatsApp yang terbuka, lalu kirim.'); }
+  else toast('Nomor HP pegawai belum ada/tidak sah di Data Pegawai. Pesan sudah disalin — kirim manual lewat WhatsApp.', true);
 }
 // keluar: hapus penanda sesi email
 (function () { if (typeof dbLogout !== 'function') return; const asli = dbLogout; window.dbLogout = dbLogout = function (p) { if (p === true) ssDel(AK_SESI); return asli(p); }; })();
@@ -12047,7 +12072,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='109 · 2 Des 2026';
+const APP_VERSI='110 · 2 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
