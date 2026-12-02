@@ -8107,7 +8107,7 @@ async function akKelola(aksi, kunci) {
     <button class="btn btn-primary btn-sm" type="button" onclick="akKirimWa()" style="background:#16a34a;border-color:#16a34a">📱 Kirim password via WhatsApp${r.hp ? '' : ' (nomor HP belum ada)'}</button></div></div>` : '');
   toast('✓ ' + r.pesan);
 }
-// v110: kirim info akun (email resmi, tanpa password) & password lewat WhatsApp (pesan disalin, chat dibuka; password tidak masuk URL)
+// v110: kirim info akun (email resmi, tanpa password) & password lewat WhatsApp (v112: pesan langsung terisi lewat wa.me?text=)
 let akKirimData = null;
 async function akKirimEmail(email, btn) {
   if (!confirm('Kirim email info akun (tanpa password) ke ' + email + '?')) return;
@@ -8121,11 +8121,12 @@ function akHpWa(hp) { let d = String(hp || '').replace(/\D/g, ''); if (d.startsW
 async function akKirimWa() {
   const k = akKirimData; if (!k) return;
   const pesan = `Assalamu'alaikum, Bapak/Ibu ${k.nama}. Password sementara aplikasi Data Mustahik BAZNAS Kota Lubuklinggau: ${k.pw}\nMasuk di https://baznaskotallg.vercel.app/admin dengan email ${k.email}; password wajib diganti saat masuk pertama. Mohon pesan ini dihapus setelah password diganti. – Wakil Ketua III BAZNAS Kota Lubuklinggau`;
-  let salin = false; try { await navigator.clipboard.writeText(pesan); salin = true; } catch (e) { }
-  if (!salin) { prompt('Salin pesan ini lalu tempel di WhatsApp:', pesan); }
+  try { await navigator.clipboard.writeText(pesan); } catch (e) { }   // cadangan bila pesan tidak terisi
+  // v112 (keputusan user): pesan langsung terisi di WhatsApp — password sementara ikut di tautan wa.me (tercatat di riwayat browser; wajib diganti saat masuk pertama)
   const no = akHpWa(k.hp);
-  if (no) { window.open('https://wa.me/' + no, '_blank', 'noopener'); toast('✓ Pesan berisi password sudah disalin — tempel (Ctrl+V / tahan → Tempel) di chat WhatsApp yang terbuka, lalu kirim.'); }
-  else toast('Nomor HP pegawai belum ada/tidak sah di Data Pegawai. Pesan sudah disalin — kirim manual lewat WhatsApp.', true);
+  window.open('https://wa.me/' + no + '?text=' + encodeURIComponent(pesan), '_blank', 'noopener');
+  if (no) toast('✓ WhatsApp dibuka dengan pesan berisi password — tinggal tekan Kirim.');
+  else toast('Nomor HP pegawai belum ada/tidak sah di Data Pegawai — pilih kontaknya di WhatsApp, pesan sudah terisi.', true);
 }
 // keluar: hapus penanda sesi email
 (function () { if (typeof dbLogout !== 'function') return; const asli = dbLogout; window.dbLogout = dbLogout = function (p) { if (p === true) ssDel(AK_SESI); return asli(p); }; })();
@@ -12071,7 +12072,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='111 · 2 Des 2026';
+const APP_VERSI='112 · 2 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
