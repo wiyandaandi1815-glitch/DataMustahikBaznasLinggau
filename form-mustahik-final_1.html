@@ -7660,7 +7660,7 @@ const PGW_JUDUL = { id_pegawai: 'ID Pegawai', nip: 'NIP', nama: 'Nama', email: '
   jenis_penerima: 'Jenis Penerima Penghasilan', bpjs_kes_no: 'No. BPJS Kesehatan', bpjs_kes_kelas: 'Kelas BPJS Kes', bpjs_kes_tanggungan: 'Tanggungan BPJS Kes', bpjs_tk_no: 'No. BPJS TK',
   bpjs_tk_program: 'Program BPJS TK', bpjs_tk_risiko: 'Risiko JKK', bank: 'Bank', no_rekening: 'No. Rekening', nama_rekening: 'Nama Rekening', gaji_pokok: 'Gaji Pokok', tunj_jabatan: 'Tunjangan Jabatan',
   tunj_lain: 'Tunjangan Lain', dibuat_oleh: 'Dibuat Oleh', dibuat_pada: 'Dibuat Pada', diubah_oleh: 'Diubah Oleh', diubah_pada: 'Diubah Pada', suami_tidak_berpenghasilan: 'Suami Tidak Berpenghasilan',
-  ptkp_potong: 'PTKP Dipakai', potong_sosial_persen: 'Potongan Zakat/Infak (%)', potong_sosial_jenis: 'Jenis Potongan Sosial', infak_tetap: 'Infak Tetap (Rp)', nia: 'NIA', jabatan_rangkap: 'Jabatan Rangkap',
+  ptkp_potong: 'PTKP Dipakai', potong_sosial_persen: 'Potongan Zakat/Infak (%)', potong_sosial_jenis: 'Jenis Potongan Sosial', infak_tetap: 'Infak Tetap (Rp)', nia: 'NIA - Nomor Induk Amil', jabatan_rangkap: 'Jabatan Rangkap',
   kode_wil_ktp: 'Kode Wilayah KTP', rt_ktp: 'RT KTP', rw_ktp: 'RW KTP', kode_wil_dom: 'Kode Wilayah Domisili', rt_dom: 'RT Domisili', rw_dom: 'RW Domisili' };
 const PGW_ANGKA = ['gaji_pokok', 'tunj_jabatan', 'tunj_lain', 'infak_tetap', 'potong_sosial_persen'];
 async function pgwEkspor(btn) {
@@ -7669,7 +7669,7 @@ async function pgwEkspor(btn) {
   try {
     let r; try { r = await dbApi('pegawai_ekspor', { filter: pgwF, cari: pgwCari }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
     if (!r || !r.ok) { alert((r && r.pesan) || 'Ekspor gagal.'); return; }
-    const kol = r.kolom.slice(), iJ = kol.indexOf('jabatan') + 1;
+    const kol = r.kolom.filter(k => k !== 'nia').map(k => k === 'nip' ? 'nia' : k), iJ = kol.indexOf('jabatan') + 1;   // v119: kolom B = NIA (NIP tidak dipakai lagi)
     const head = kol.map(k => PGW_JUDUL[k] || k); head.splice(iJ, 0, 'Jabatan');
     const baris = r.data.map(x => {
       const b = kol.map(k => { const v = x[k] == null ? '' : x[k]; if (PGW_ANGKA.includes(k) && v !== '' && !isNaN(Number(v))) return Number(v); return String(v); });
@@ -12708,7 +12708,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='118 · 2 Des 2026';
+const APP_VERSI='119 · 2 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
