@@ -9707,6 +9707,184 @@ function fbPasang(){
 function kdzMulai(){fbPasang();kdzPasang();if(!document.getElementById('kdz-kartu-j'))setTimeout(kdzPasang,300);}
 document.addEventListener('DOMContentLoaded',kdzMulai);setTimeout(kdzMulai,0);
 
+// ═════════ v106 — Survei SESUDAH Kaji Dampak Zakat (Daftar Mustahik › 📈 KDZ Sesudah) ═════════
+// Monitoring bulan ke-6 (semua penerima, jatuh tempo 6 bulan sejak penyaluran pertama tahun itu) & Kunjungan KDZ (mustahik sampel).
+// Isian "setelah" = isian J–K yang sama (daftar induk) + Blok 1–2 kuesioner KDZ; nilai "sebelum" (data awal v101) tampil di samping.
+// Sampel ditetapkan WK3 (impor CSV kolom "No" S1…/C1… & "ID Mustahik"); sampel yang tidak dapat dikunjungi ditandai gugur.
+let ksData = null, ksMemuat = false, ksF = { tahun: '', tampil: '', cari: '' }, ksForm = null;
+const ksE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ksRp = n => 'Rp' + Math.round(+n || 0).toLocaleString('id-ID');
+const ksTgl = t => t ? String(t).slice(8, 10) + '/' + String(t).slice(5, 7) + '/' + String(t).slice(0, 4) : '—';
+(function () {
+  const css = document.createElement('style');
+  css.textContent = `#t-daftar.ks-mode .main>*:not(.pg-title):not(.pg-sub):not(.kl-bar):not(#ks-view){display:none!important}
+#t-daftar:not(.ks-mode) #ks-view{display:none}
+#ks-view .ks-lbl{display:inline-block;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:600;white-space:nowrap}
+.ks-ok{background:#dcfce7;color:#166534}.ks-kur{background:#ffedd5;color:#9a3412}.ks-no{background:#f1f5f9;color:#64748b}.ks-tempo{background:#fee2e2;color:#991b1b}.ks-smp{background:#e0e7ff;color:#3730a3}.ks-gugur{background:#f1f5f9;color:#94a3b8;text-decoration:line-through}
+.ks-box{max-width:900px}.ks-box h4{margin:16px 0 8px;padding-top:10px;border-top:1px solid #eef0f3;font-size:13.5px;color:var(--teal-dark,#0b6b58)}
+.ks-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}.ks-grid .field{margin:0}.ks-grid label{font-size:12px;font-weight:600;display:block;margin-bottom:4px}
+.ks-grid select,.ks-grid input{width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid var(--g200);border-radius:8px;font:inherit;font-size:13px;background:#fff}
+.ks-seb{font-size:11px;color:#64748b;margin-top:3px}.ks-seb b{color:#334155}
+.ks-info{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px 14px;font-size:12.5px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:10px;padding:10px 12px}
+.ks-info b{display:block;font-size:11px;color:#64748b;font-weight:600}
+.ks-aksi{position:sticky;bottom:-16px;background:#fff;display:flex;gap:8px;justify-content:flex-end;align-items:center;padding:12px 0 4px;margin-top:14px;border-top:1px solid #eef0f3}
+.ks-aksi .hint{margin-right:auto}
+#ks-view .rw-sar select,#ks-view .rw-sar input{width:auto!important;max-width:260px}.ks-box .ks-grid select,.ks-box .ks-grid input{max-width:none!important;width:100%!important}
+@media(max-width:720px){.ks-grid{grid-template-columns:1fr}}`;
+  document.head.appendChild(css);
+  const pasang = () => {
+    const bar = document.getElementById('kl-bar'); if (!bar || bar.querySelector('[data-kl-mode="kdz"]')) return !!bar;
+    bar.insertAdjacentHTML('beforeend', '<button type="button" data-kl-mode="kdz" role="tab" aria-selected="false">📈 KDZ Sesudah</button>');
+    const v = document.createElement('div'); v.id = 'ks-view'; (document.getElementById('rw-view') || document.getElementById('kl-view') || bar).after(v);
+    return true;
+  };
+  if (!pasang()) document.addEventListener('DOMContentLoaded', pasang);
+  const asli = klMode;
+  klMode = function (m) {
+    const t = document.getElementById('t-daftar');
+    if (m !== 'kdz') { t.classList.remove('ks-mode'); return asli.apply(this, arguments); }
+    t.classList.remove('kl-mode', 'rw-mode'); t.classList.add('ks-mode');
+    document.querySelectorAll('[data-kl-mode]').forEach(b => { const on = b.dataset.klMode === 'kdz'; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    if (ksData) ksGambar(); ksMuat();
+  };
+})();
+async function ksMuat() {
+  if (ksMemuat) return; ksMemuat = true;
+  const v = document.getElementById('ks-view'); if (!ksData) v.innerHTML = '<div class="hint">⏳ Memuat daftar survei sesudah…</div>';
+  let r; try { r = await dbApi('kdz_sesudah_daftar', { tahun: ksF.tahun }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  ksMemuat = false;
+  if (!r || !r.ok) { v.innerHTML = `<div class="hint" style="color:#c0392b">${ksE((r && r.pesan) || 'Gagal memuat.')} <button class="btn btn-outline btn-sm" type="button" onclick="ksMuat()">Coba lagi</button></div>`; return; }
+  ksData = r; ksF.tahun = r.tahun; ksGambar();
+}
+function ksGambar() {
+  const r = ksData, v = document.getElementById('ks-view'); if (!r || !v) return;
+  const h = r.hitung, th = new Date().getFullYear(), q = ksF.cari.toLowerCase();
+  const rows = r.baris.filter(x => {
+    if (q && !(String(x.nama).toLowerCase().includes(q) || String(x.mustahikId).includes(q))) return false;
+    if (ksF.tampil === 'sampel') return !!x.sampel;
+    if (ksF.tampil === 'tempo') return x.jatuh_tempo && x.sesudah !== 'lengkap';
+    if (ksF.tampil === 'belum') return !x.jatuh_tempo && x.sesudah !== 'lengkap' && x.pertama;
+    if (ksF.tampil === 'selesai') return x.sesudah === 'lengkap';
+    return true;
+  });
+  const lbl = (c, t, title) => `<span class="ks-lbl ${c}"${title ? ` title="${ksE(title)}"` : ''}>${ksE(t)}</span>`;
+  const stSes = x => x.sesudah === 'lengkap' ? lbl('ks-ok', '✓ ' + (x.jenis === 'kunjungan' ? 'Kunjungan' : 'Monitoring'))
+    : x.sesudah ? lbl('ks-kur', 'Belum lengkap') : x.jatuh_tempo ? lbl('ks-tempo', 'Jatuh tempo') : lbl('ks-no', x.tempo ? 'Mulai ' + ksTgl(x.tempo) : '—');
+  const stAwal = x => x.awal === 'terkunci' ? lbl('ks-ok', '✓ Lengkap') : x.awal ? lbl('ks-kur', 'Belum lengkap') : lbl('ks-no', 'Belum ada');
+  const smp = x => !x.sampel ? '' : lbl(x.sampel_status === 'gugur' ? 'ks-gugur' : 'ks-smp', x.sampel, x.sampel_status === 'gugur' ? 'Gugur: ' + x.sampel_alasan : (x.sampel_peran === 'cadangan' ? 'Sampel cadangan' : 'Sampel utama'));
+  v.innerHTML = `<div class="rw-sar">
+    <select onchange="ksF.tahun=this.value;ksData=null;ksMuat()">${[th, th - 1, th - 2].map(t => `<option${String(t) === String(r.tahun) ? ' selected' : ''}>${t}</option>`).join('')}</select>
+    <select onchange="ksF.tampil=this.value;ksGambar()">${[['', 'Semua'], ['sampel', 'Sampel KDZ'], ['tempo', 'Jatuh tempo (belum disurvei)'], ['belum', 'Belum jatuh tempo'], ['selesai', 'Sudah lengkap']].map(([k, t]) => `<option value="${k}"${ksF.tampil === k ? ' selected' : ''}>${t}</option>`).join('')}</select>
+    <input type="search" placeholder="Cari nama / ID…" value="${ksE(ksF.cari)}" oninput="ksF.cari=this.value;clearTimeout(window.__ksT);window.__ksT=setTimeout(ksGambar,250)" style="padding:6px 9px;border:1px solid var(--g200);border-radius:8px;font:inherit;min-width:180px">
+    <span class="rw-kanan">${r.boleh_sampel ? `<label class="btn btn-outline btn-sm" style="cursor:pointer">📥 Impor sampel (CSV)<input type="file" accept=".csv,text/csv" hidden onchange="ksImporSampel(this)"></label>` : ''}<button class="btn btn-outline btn-sm" type="button" onclick="ksMuat()">↻ Muat ulang</button></span></div>
+  <div class="rw-kpi"><div>Penerima ${ksE(r.tahun)}<b>${h.penerima}</b></div><div>Jatuh tempo monitoring<b>${h.tempo}</b></div>
+    <div>Survei sesudah lengkap<b>${h.selesai}</b></div><div>Sampel KDZ dikunjungi<b>${h.sampel_selesai} / ${h.sampel}</b></div></div>
+  <div class="hint" style="margin:0 0 8px">Monitoring bulan ke-6 jatuh tempo ${r.hari_tempo} hari sejak penyaluran pertama tahun ${ksE(r.tahun)}. Kunjungan KDZ khusus mustahik sampel (kode S = utama, C = cadangan).</div>
+  <div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>Sampel</th><th>Mustahik</th><th>Bantuan ${ksE(r.tahun)}</th><th>Data sebelum</th><th>Survei sesudah</th><th></th></tr></thead><tbody>
+  ${rows.length ? rows.map(x => `<tr><td>${smp(x)}</td>
+    <td><b>${ksE(x.nama)}</b><div class="hint" style="margin:0">${ksE(x.mustahikId)} · ${ksE(x.kelurahan || '')}${x.kecamatan ? ', ' + ksE(x.kecamatan) : ''}</div></td>
+    <td>${x.pertama ? `${ksRp(x.nilai)} <span class="hint">(${x.kali}x)</span><div class="hint" style="margin:0">${ksE(x.program || x.kategori || '')} · sejak ${ksTgl(x.pertama)}</div>` : '<span class="hint">Belum menerima</span>'}</td>
+    <td>${stAwal(x)}</td><td>${stSes(x)}</td>
+    <td style="white-space:nowrap;text-align:right"><button class="btn btn-primary btn-sm" type="button" onclick="ksBuka('${ksE(x.mustahikId)}')">${x.sesudah === 'lengkap' ? 'Lihat' : 'Isi survei'}</button>
+    ${r.boleh_sampel && x.sampel ? `<button class="btn btn-outline btn-sm" type="button" title="${x.sampel_status === 'gugur' ? 'Aktifkan kembali' : 'Tandai tidak dapat dikunjungi'}" onclick="ksGugur('${ksE(x.mustahikId)}',${x.sampel_status === 'gugur' ? 0 : 1})">${x.sampel_status === 'gugur' ? '↺' : '✕'}</button>` : ''}</td></tr>`).join('')
+    : '<tr><td colspan="6" class="hint">Tidak ada data untuk saringan ini.</td></tr>'}</tbody></table></div>`;
+}
+async function ksGugur(mid, gugur) {
+  let alasan = '';
+  if (gugur) { alasan = prompt('Alasan sampel tidak dapat dikunjungi (mis. pindah alamat, menolak diwawancara):', ''); if (alasan === null) return; }
+  const r = await dbApi('kdz_sampel_simpan', { tahun: ksData.tahun, mustahikId: mid, status: gugur ? 'gugur' : 'aktif', alasan });
+  if (!r || !r.ok) return alert((r && r.pesan) || 'Gagal menyimpan.');
+  ksMuat();
+}
+function ksImporSampel(inp) {
+  const f = inp.files && inp.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = async () => {
+    inp.value = '';
+    const baris = String(rd.result).replace(/^﻿/, '').split(/\r?\n/).filter(s => s.trim());
+    if (baris.length < 2) return alert('Berkas kosong.');
+    const sep = baris[0].includes(';') ? ';' : ',', H = baris[0].split(sep).map(s => s.trim().toLowerCase());
+    const iId = H.findIndex(h => /id\s*mustahik|mustahikid/.test(h)), iNo = H.findIndex(h => h === 'no' || h === 'kode');
+    if (iId < 0) return alert('Kolom "ID Mustahik" tidak ditemukan pada baris judul.');
+    const daftar = baris.slice(1).map((s, k) => { const c = s.split(sep).map(x => x.trim().replace(/^"|"$/g, '')); return { kode: iNo >= 0 ? c[iNo] : 'S' + (k + 1), mustahikId: c[iId] }; }).filter(o => o.mustahikId);
+    const u = daftar.filter(o => !/^C/i.test(o.kode)).length;
+    if (!confirm(`Tetapkan ${daftar.length} mustahik sebagai sampel KDZ ${ksData.tahun} (${u} utama, ${daftar.length - u} cadangan)?`)) return;
+    const r = await dbApi('kdz_sampel_simpan', { tahun: ksData.tahun, daftar });
+    if (!r || !r.ok) return alert((r && r.pesan) || 'Gagal menyimpan.');
+    alert(`✅ ${r.disimpan} sampel disimpan.` + (r.tidak_dikenal.length ? `\n⚠️ ${r.tidak_dikenal.length} ID tidak dikenal: ${r.tidak_dikenal.slice(0, 10).join(', ')}` : ''));
+    ksF.tampil = 'sampel'; ksMuat();
+  };
+  rd.readAsText(f);
+}
+// ── formulir ──
+function ksMedan(f, pref, nilai, sebelum, kunci) {
+  const id = pref + f.k, v = nilai == null ? '' : String(nilai), dis = kunci ? ' disabled' : '';
+  const w = f.w ? ' <span class="req">*</span>' : f.wu ? ' <span class="hint">(wajib bila usaha)</span>' : '';
+  let inp;
+  if (f.t === 'pilih') inp = `<select id="${id}"${dis}><option value="">— Pilih —</option>${f.o.map(([k, t]) => `<option value="${ksE(k)}"${k === v ? ' selected' : ''}>${ksE(k)}. ${ksE(t)}</option>`).join('')}</select>`;
+  else if (f.t === 'ya') inp = `<select id="${id}"${dis}><option value="">— Pilih —</option>${['Ya', 'Tidak'].map(k => `<option${k === v ? ' selected' : ''}>${k}</option>`).join('')}</select>`;
+  else if (f.t === 'angka') inp = `<input id="${id}" type="number" min="0" value="${ksE(v)}"${dis}>`;
+  else inp = `<input id="${id}" type="text" maxlength="${f.max || 120}" value="${ksE(v)}"${dis}>`;
+  let seb = '';
+  if (sebelum !== undefined) { const o = (f.o || []).find(x => x[0] === String(sebelum)); seb = `<div class="ks-seb">Sebelum: <b>${sebelum === '' || sebelum == null ? '—' : ksE(f.t === 'angka' ? ksRp(sebelum) : sebelum)}</b>${o ? ' · ' + ksE(o[1].slice(0, 70)) + (o[1].length > 70 ? '…' : '') : ''}</div>`; }
+  return `<div class="field"><label for="${id}">${ksE(f.l)}${w}</label>${inp}${seb}</div>`;
+}
+const ksBagian = id => ((typeof KAMUS_ISIAN !== 'undefined' && KAMUS_ISIAN.bagian) || []).find(b => b.id === id) || { isian: [] };
+function ksSetelahDef() {
+  return ksBagian('kdz').isian.concat(ksBagian('kdz_usaha').isian).filter(f => f.k !== 'kdzUsaha')
+    .map(f => f.k === 'kdzLaba' ? Object.assign({}, f, { l: '105. Keuntungan/laba usaha per bulan saat ini (Rp)' }) : f);
+}
+async function ksBuka(mid) {
+  const ov = document.createElement('div'); ov.className = 'rw-ov'; ov.id = 'ks-ov';
+  ov.innerHTML = '<div class="rw-box ks-box"><div class="hint">⏳ Memuat…</div></div>'; document.body.appendChild(ov);
+  ov.addEventListener('click', e => { if (e.target === ov) ksTutup(); });
+  let r; try { r = await dbApi('kdz_sesudah_baca', { mustahikId: mid, tahun: ksData.tahun }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  if (!r || !r.ok) { ov.querySelector('.rw-box').innerHTML = `<div class="hint" style="color:#c0392b">${ksE((r && r.pesan) || 'Gagal memuat.')}</div><div class="ks-aksi"><button class="btn btn-outline btn-sm" type="button" onclick="ksTutup()">Tutup</button></div>`; return; }
+  ksForm = r; ksIsiForm();
+}
+function ksIsiForm() {
+  const r = ksForm, box = document.querySelector('#ks-ov .rw-box'); if (!box) return;
+  const m = r.mustahik, b = r.bantuan, aw = r.awal, se = r.sesudah, isS = (se && se.isian) || {}, isA = (aw && aw.isian) || {};
+  const kunci = !!(se && se.terkunci) && !r.boleh_buka_kunci, sampelAktif = r.sampel && r.sampel.status !== 'gugur';
+  const jenis = (se && se.jenis) || (sampelAktif ? 'kunjungan' : 'monitoring6');
+  const perluAwal = !aw || !aw.terkunci;
+  const ekstra = r.isian_def, blok1 = ekstra.filter(f => !/^kdz20/.test(f.k)), blok2 = ekstra.filter(f => /^kdz20/.test(f.k));
+  const setelah = ksSetelahDef(), dasar = setelah.filter(f => f.w), usaha = setelah.filter(f => !f.w);
+  const sebAngka = { kdzPendapatan: aw ? aw.penghasilan : '' };
+  box.innerHTML = `<h3>📈 Survei Sesudah KDZ — ${ksE(m.nama)}</h3><div class="hint" style="margin:0 0 10px">${ksE(m.mustahikId)} · ${ksE(m.kelurahan || '')}${m.kecamatan ? ', ' + ksE(m.kecamatan) : ''} · tahun ${ksE(r.tahun)}</div>
+  <div class="ks-info"><div><b>Bantuan diterima ${ksE(r.tahun)}</b>${b ? ksRp(b.nilai) + ' (' + b.kali + 'x)' : '—'}</div><div><b>Program</b>${ksE((b && b.program) || m.program || m.kategori || '—')}</div>
+    <div><b>Pertama / terakhir</b>${b ? ksTgl(b.pertama) + ' / ' + ksTgl(b.terakhir) : '—'}</div><div><b>Sampel KDZ</b>${r.sampel ? ksE(r.sampel.kode) + (r.sampel.status === 'gugur' ? ' (gugur)' : '') : 'Bukan sampel'}</div>
+    <div><b>Data sebelum</b>${aw ? (aw.terkunci ? '✓ Lengkap' : 'Belum lengkap') + (aw.jenis === 'retrospektif' ? ' · retrospektif' : '') : 'Belum ada'}</div>
+    <div><b>Pendapatan sebelum</b>${aw && aw.penghasilan ? ksRp(aw.penghasilan) : '—'}</div></div>
+  ${se && se.terkunci ? `<div class="hint" style="margin:10px 0 0;padding:8px 10px;background:#ecfdf5;border-radius:8px;color:#065f46">🔒 Survei sesudah sudah lengkap & terkunci${r.boleh_buka_kunci ? ' — Anda (WK3) tetap dapat mengoreksi.' : '. Perubahan hanya oleh Wakil Ketua III.'}</div>` : ''}
+  <h4>Jenis survei</h4><div class="ks-grid"><div class="field"><label for="ks-jenis">Jenis <span class="req">*</span></label><select id="ks-jenis"${kunci ? ' disabled' : ''}>
+    <option value="monitoring6"${jenis === 'monitoring6' ? ' selected' : ''}>Monitoring bulan ke-6</option>${sampelAktif || jenis === 'kunjungan' ? `<option value="kunjungan"${jenis === 'kunjungan' ? ' selected' : ''}>Kunjungan KDZ (sampel)</option>` : ''}</select></div></div>
+  <h4>Blok 1. Informasi program & keluarga</h4><div class="ks-grid">${blok1.map(f => ksMedan(f, 'ks-', isS[f.k], f.k in sebAngka ? sebAngka[f.k] : undefined, kunci)).join('')}</div>
+  <h4>Blok 2. Pembinaan & pendampingan</h4><div class="ks-grid">${blok2.map(f => ksMedan(f, 'ks-', isS[f.k], undefined, kunci)).join('')}</div>
+  <h4>Blok 3–6. Kondisi SETELAH menerima bantuan</h4><div class="ks-grid">${dasar.map(f => ksMedan(f, 'ks-', isS[f.k], aw ? (isA[f.k] ?? '') : undefined, kunci)).join('')}</div>
+  <h4>Usaha / program ekonomi (setelah)</h4><div class="hint" style="margin:-4px 0 8px">Wajib bila punya usaha, menerima bantuan produktif, atau usaha masih berjalan.</div>
+  <div class="ks-grid">${usaha.map(f => ksMedan(f, 'ks-', isS[f.k], aw ? (isA[f.k] ?? '') : undefined, kunci)).join('')}</div>
+  ${perluAwal && !kunci ? `<details style="margin-top:14px"${aw ? '' : ' open'}><summary style="cursor:pointer;font-weight:600;color:#9a3412">⚠️ Data SEBELUM menerima bantuan ${aw ? 'belum lengkap' : 'belum ada'} — lengkapi di sini (dicatat retrospektif)</summary>
+    <div class="ks-grid" style="margin-top:10px">${ksBagian('kdz').isian.concat(ksBagian('kdz_usaha').isian).map(f => ksMedan(f, 'ksa-', isA[f.k], undefined, false)).join('')}</div></details>` : ''}
+  <div class="ks-aksi"><span class="hint" id="ks-pesan"></span><button class="btn btn-outline btn-sm" type="button" onclick="ksTutup()">Tutup</button>${kunci ? '' : '<button class="btn btn-primary btn-sm" type="button" id="ks-simpan" onclick="ksSimpan()">💾 Simpan</button>'}</div>`;
+}
+function ksTutup() { const o = document.getElementById('ks-ov'); if (o) o.remove(); ksForm = null; }
+async function ksSimpan() {
+  const r = ksForm; if (!r) return;
+  const baca = (defs, pref) => { const o = {}; defs.forEach(f => { const e = document.getElementById(pref + f.k); if (e && e.value !== '') o[f.k] = e.value; }); return o; };
+  const isian = baca(r.isian_def.concat(ksSetelahDef()), 'ks-');
+  const awal = document.getElementById('ksa-kdz301') ? baca(ksBagian('kdz').isian.concat(ksBagian('kdz_usaha').isian), 'ksa-') : null;
+  const btn = document.getElementById('ks-simpan'), msg = document.getElementById('ks-pesan');
+  btn.disabled = true; msg.textContent = '⏳ Menyimpan…';
+  let h; try { h = await dbApi('kdz_sesudah_simpan', { mustahikId: r.mustahik.mustahikId, tahun: r.tahun, jenis: document.getElementById('ks-jenis').value, isian, awal: awal && Object.keys(awal).length ? awal : null }); } catch (e) { h = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  btn.disabled = false;
+  if (!h || !h.ok) { msg.style.color = '#c0392b'; msg.textContent = (h && h.pesan) || 'Gagal menyimpan.'; return; }
+  msg.style.color = '';
+  if (h.terkunci) { ksTutup(); alert('✅ Survei sesudah lengkap & terkunci.' + (h.awal ? '\nData sebelum: ' + h.awal + '.' : '')); }
+  else msg.textContent = `💾 Tersimpan (belum lengkap): ${h.kurang.length} isian lagi — ${h.kurang.slice(0, 3).join('; ')}${h.kurang.length > 3 ? '…' : ''}`;
+  ksMuat();
+}
+
 // ════════════════════════════════════════════
 // v102 — Alamat berjenjang (Kepmendagri) di form lain halaman admin: Data Pegawai (alamat KTP & domisili). Master UPZ lama tidak diubah: simpan_upz sudah dialihkan ke Data UPZ (v33).
 // ════════════════════════════════════════════
@@ -11528,7 +11706,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='105 · 1 Des 2026';
+const APP_VERSI='106 · 2 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
