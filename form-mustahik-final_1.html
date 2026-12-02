@@ -8068,12 +8068,12 @@ async function akMuatKelola(pesan) {
   if (!r.ok) { box.innerHTML = ''; return; }
   const tgl = t => t ? String(t).slice(0, 10).split('-').reverse().join('/') : '—';
   box.innerHTML = `${pesan || ''}<div class="at-kotak"><div class="rk-h">Akun email & password</div>
-    <div class="hint" style="margin:0 0 8px">Akun dibuat dari email di 👤 Data Pegawai. Password sementara tampil sekali — serahkan langsung; wajib diganti saat masuk pertama. ${r.kode_lama_sampai ? 'Kode akses lama di bawah berlaku s.d. <b>' + tgl(r.kode_lama_sampai) + '</b>.' : ''}</div>
+    <div class="hint" style="margin:0 0 8px">Akun dibuat dari email di 👤 Data Pegawai. Password sementara tampil sekali, bersama tombol ✉️ email & 📱 WhatsApp — klik <b>Reset password</b> bila perlu mengirim ulang password lewat WhatsApp; wajib diganti saat masuk pertama. ${r.kode_lama_sampai ? 'Kode akses lama di bawah berlaku s.d. <b>' + tgl(r.kode_lama_sampai) + '</b>.' : ''}</div>
     ${r.belum.length ? '<div style="margin-bottom:8px"><b>Belum punya akun:</b> ' + r.belum.map(b => `<button class="btn btn-outline btn-sm" type="button" style="margin:2px" onclick="akKelola('buat','${akE(b.id_pegawai)}')">+ ${akE(b.nama)} <span class="rk-k">${akE(b.email)}</span></button>`).join('') + '</div>' : ''}
     <div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>Nama</th><th>Email</th><th>Jabatan</th><th>Status</th><th>Password s.d.</th><th>Terakhir masuk</th><th></th></tr></thead><tbody>
     ${r.akun.map(a => `<tr class="${a.aktif ? '' : 'at-off'}"><td><b>${akE(a.nama)}</b></td><td>${akE(a.email)}</td><td>${akE(a.jabatan_label)}</td>
       <td>${!a.aktif ? 'Nonaktif' : a.terkunci ? '🔒 Terkunci' : a.wajib_ganti ? 'Menunggu ganti password' : 'Aktif'}</td><td>${tgl(a.pw_kedaluwarsa)}</td><td>${tgl(a.terakhir_masuk)}</td>
-      <td style="white-space:nowrap">${a.aktif ? `<button class="btn btn-outline btn-sm" type="button" title="Kirim ulang info akun (tanpa password) ke email pegawai" onclick="akKirimEmail('${akE(a.email)}',this)">✉️</button>` : ''}<button class="btn btn-outline btn-sm" type="button" onclick="akKelola('reset','${akE(a.email)}')">Reset password</button>
+      <td style="white-space:nowrap">${a.aktif ? `<button class="btn btn-outline btn-sm" type="button" title="Kirim ulang info akun (tanpa password) ke email pegawai. Untuk kirim password lewat WhatsApp: klik Reset password." onclick="akKirimEmail('${akE(a.email)}',this)">✉️</button>` : ''}<button class="btn btn-outline btn-sm" type="button" onclick="akKelola('reset','${akE(a.email)}')">Reset password</button>
       ${a.terkunci ? `<button class="btn btn-outline btn-sm" type="button" onclick="akKelola('buka','${akE(a.email)}')">Buka kunci</button>` : ''}
       <button class="btn btn-outline btn-sm" type="button" onclick="akKelola('${a.aktif ? 'nonaktif' : 'aktif'}','${akE(a.email)}')">${a.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button></td></tr>`).join('') || '<tr><td colspan="7">Belum ada akun.</td></tr>'}
     </tbody></table></div></div>
@@ -8115,13 +8115,12 @@ async function akKirimEmail(email, btn) {
   let r; try { r = await dbApi('akun_kirim_email', { email }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
   if (btn) btn.disabled = false;
   if (!r.ok) { toast(r.pesan || 'Gagal mengirim email.', true); return; }
-  if (r.cara === 'cadangan') alert('✉️ ' + r.pesan + '\n\nAgar pengirim tampil sebagai alamat resmi, tambahkan baznaskota.lubuklinggau@baznas.go.id di Gmail ' + r.pengirim + ' → Setelan → Akun → "Kirim email sebagai".');
-  else toast('✓ ' + r.pesan);
+  toast('✓ ' + r.pesan);   // v111: tanpa pengingat alias (diputuskan memakai pengirim cadangan)
 }
 function akHpWa(hp) { let d = String(hp || '').replace(/\D/g, ''); if (d.startsWith('0')) d = '62' + d.slice(1); else if (d.startsWith('8')) d = '62' + d; return /^62\d{8,13}$/.test(d) ? d : ''; }
 async function akKirimWa() {
   const k = akKirimData; if (!k) return;
-  const pesan = `Assalamu'alaikum, Bapak/Ibu ${k.nama}. Password sementara aplikasi Data Mustahik BAZNAS Kota Lubuklinggau: ${k.pw}\nMasuk di https://baznaskotallg.vercel.app dengan email ${k.email}; password wajib diganti saat masuk pertama. Mohon pesan ini dihapus setelah password diganti. – Wakil Ketua III BAZNAS Kota Lubuklinggau`;
+  const pesan = `Assalamu'alaikum, Bapak/Ibu ${k.nama}. Password sementara aplikasi Data Mustahik BAZNAS Kota Lubuklinggau: ${k.pw}\nMasuk di https://baznaskotallg.vercel.app/admin dengan email ${k.email}; password wajib diganti saat masuk pertama. Mohon pesan ini dihapus setelah password diganti. – Wakil Ketua III BAZNAS Kota Lubuklinggau`;
   let salin = false; try { await navigator.clipboard.writeText(pesan); salin = true; } catch (e) { }
   if (!salin) { prompt('Salin pesan ini lalu tempel di WhatsApp:', pesan); }
   const no = akHpWa(k.hp);
@@ -12072,7 +12071,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='110 · 2 Des 2026';
+const APP_VERSI='111 · 2 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
