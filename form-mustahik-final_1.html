@@ -9885,6 +9885,114 @@ async function ksSimpan() {
   ksMuat();
 }
 
+// ═════════ v108 — Analisis Kaji Dampak Zakat (Daftar Mustahik › 📈 KDZ Sesudah › 📊 Analisis) ═════════
+// Data dari aksi kdz_analisis (dihitung di server). Tabel mengikuti laporan IZN/KDZ nasional: Indeks Kemiskinan Umum (H, I, P1, Sen, FGT),
+// ATEP, CIBEST, IPZ, pengentasan per zona. WK3: ubah standar & ekspor CSV per responden (bahan isian SIGMA).
+let kaData = null, kaCakupan = 'sampel', kaMemuat = false;
+(function () {
+  const css = document.createElement('style');
+  css.textContent = `.ka-tbl th,.ka-tbl td{text-align:right;white-space:nowrap}.ka-tbl th:first-child,.ka-tbl td:first-child,.ka-tbl td.ka-l{text-align:left}
+.ka-tbl tr.ka-d td{font-weight:700;background:#f8fafc}.ka-tbl tr.ka-g td{border-top:2px solid #e5e7eb}.ka-turun{color:#15803d}.ka-naik{color:#b91c1c}
+.ka-sec{background:#fff;border:1px solid var(--g200);border-radius:12px;padding:12px 14px;margin-bottom:12px}.ka-sec h3{margin:0 0 4px;font-size:14.5px}.ka-sec .hint{margin:0 0 8px}
+.ka-cib{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.ka-cib table{width:100%}
+.ka-std{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:#475569}.ka-std b{color:#0f172a}
+@media print{body.ka-cetak *{visibility:hidden}body.ka-cetak #ks-view,body.ka-cetak #ks-view *{visibility:visible}body.ka-cetak #ks-view{position:absolute;left:0;top:0;width:100%}body.ka-cetak .rw-sar,body.ka-cetak .ka-noprint{display:none!important}.ka-sec{break-inside:avoid}}`;
+  document.head.appendChild(css);
+  const asli = ksGambar;
+  ksGambar = function () {
+    if (ksF.mode === 'analisis') return kaGambar();
+    asli.apply(this, arguments);
+    const bar = document.querySelector('#ks-view .rw-sar');
+    if (bar) bar.insertAdjacentHTML('afterbegin', '<button class="btn btn-primary btn-sm" type="button" onclick="kaBuka()">📊 Analisis</button>');
+  };
+})();
+function kaBuka() { ksF.mode = 'analisis'; kaData = null; kaMuat(); }
+function kaTutup() { ksF.mode = ''; ksGambar(); }
+async function kaMuat() {
+  if (kaMemuat) return; kaMemuat = true;
+  const v = document.getElementById('ks-view'); v.innerHTML = '<div class="hint">⏳ Menghitung analisis KDZ di server…</div>';
+  let r; try { r = await dbApi('kdz_analisis', { tahun: ksF.tahun, cakupan: kaCakupan }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  kaMemuat = false;
+  if (!r || !r.ok) { v.innerHTML = `<div class="hint" style="color:#c0392b">${ksE((r && r.pesan) || 'Gagal memuat.')} <button class="btn btn-outline btn-sm" type="button" onclick="kaMuat()">Coba lagi</button> <button class="btn btn-outline btn-sm" type="button" onclick="kaTutup()">← Daftar</button></div>`; return; }
+  kaData = r; kaGambar();
+}
+const kaA = (x, d = 2) => x === null || x === undefined ? '—' : (+x).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
+function kaDelta(a, b, rp, d = 2, naikBaik) {
+  if (a === null || b === null || a === undefined || b === undefined) return '—';
+  const x = b - a, baik = naikBaik ? x > 0 : x < 0, c = x === 0 ? '' : baik ? 'ka-turun' : 'ka-naik';
+  return `<span class="${c}">${x > 0 ? '+' : ''}${rp ? ksRp(x).replace('Rp-', '-Rp') : kaA(x, d)}</span>`;
+}
+function kaGambar() {
+  const r = kaData, v = document.getElementById('ks-view'); if (!r || !v) return;
+  const h = r.hasil, S = ['ME', 'GK', 'UMP', 'HK', 'NISAB'], L = r.label, st = r.standar, th = new Date().getFullYear();
+  const kepala = `<tr><th>Indikator</th><th></th>${S.map(k => `<th>${ksE(L[k])}</th>`).join('')}</tr>`;
+  const ikuBaris = (nama, k, rp, d) => `<tr class="ka-g"><td class="ka-l" rowspan="3"><b>${nama}</b></td><td>Sebelum</td>${S.map(s => `<td>${h.iku[s].sebelum ? (rp ? ksRp(h.iku[s].sebelum[k]) : kaA(h.iku[s].sebelum[k], d)) : '—'}</td>`).join('')}</tr>
+    <tr><td>Sesudah</td>${S.map(s => `<td>${h.iku[s].sesudah ? (rp ? ksRp(h.iku[s].sesudah[k]) : kaA(h.iku[s].sesudah[k], d)) : '—'}</td>`).join('')}</tr>
+    <tr class="ka-d"><td>Δ</td>${S.map(s => `<td>${h.iku[s].sebelum ? kaDelta(h.iku[s].sebelum[k], h.iku[s].sesudah[k], rp, d) : '—'}</td>`).join('')}</tr>`;
+  const kosong = !h.n;
+  const naikPct = h.pendapatan.sebelum ? ((h.pendapatan.sesudah - h.pendapatan.sebelum) / h.pendapatan.sebelum * 100) : 0;
+  v.innerHTML = `<div class="rw-sar">
+    <button class="btn btn-outline btn-sm" type="button" onclick="kaTutup()">← Daftar</button>
+    <select onchange="ksF.tahun=this.value;ksData=null;kaMuat()">${[th, th - 1, th - 2].map(t => `<option${String(t) === String(r.tahun) ? ' selected' : ''}>${t}</option>`).join('')}</select>
+    <select onchange="kaCakupan=this.value;kaMuat()"><option value="sampel"${r.cakupan === 'sampel' ? ' selected' : ''}>Sampel KDZ (kunjungan)</option><option value="semua"${r.cakupan === 'semua' ? ' selected' : ''}>Semua survei sesudah</option></select>
+    <span class="rw-kanan">${r.boleh_ubah ? '<button class="btn btn-outline btn-sm" type="button" onclick="kaStandar()">⚙️ Standar</button><button class="btn btn-outline btn-sm" type="button" onclick="kaEkspor()">⬇️ Ekspor CSV</button>' : ''}<button class="btn btn-outline btn-sm" type="button" onclick="kaCetak()">🖨 Cetak</button></span></div>
+  <div class="ka-sec"><h3>Analisis Kaji Dampak Zakat ${ksE(r.tahun)} — ${r.cakupan === 'sampel' ? 'Sampel KDZ' : 'Semua survei sesudah'}</h3>
+    <div class="ka-std">${S.map(k => `<span>${ksE(L[k])}: <b>${ksRp(st[k])}</b></span>`).join('')}<span>SV: <b>${kaA(st.SV, 0)}</b></span><span>g ATEP: <b>${kaA(h.g * 100, 1)}%</b> (${ksE(h.g_sumber)})</span></div>
+    <div class="hint" style="margin:4px 0 0">Standar per keluarga per bulan. Dasar: ${ksE(st.dasar || '')}${st.tersimpan ? ' · diubah ' + ksE(st.diubah_oleh || '') : ' (bawaan)'}</div></div>
+  ${kosong ? '<div class="ka-sec"><div class="hint">Belum ada responden: perlu survei sesudah yang <b>lengkap</b> dan data sebelum yang <b>terkunci</b> untuk tahun & cakupan ini.</div></div>' : `
+  <div class="rw-kpi"><div>Responden<b>${h.n}</b>${h.retrospektif ? `<span class="hint">${h.retrospektif} data sebelum retrospektif</span>` : ''}</div>
+    <div>Rata-rata pendapatan<b>${ksRp(h.pendapatan.sebelum)} → ${ksRp(h.pendapatan.sesudah)}</b><span class="hint">${naikPct >= 0 ? '+' : ''}${kaA(naikPct, 1)}% · naik ${h.pendapatan.naik}, turun ${h.pendapatan.turun}</span></div>
+    <div>Skor spiritual<b>${kaA(h.spiritual.sebelum)} → ${kaA(h.spiritual.sesudah)}</b></div>
+    <div>IPZ<b>${kaA(h.ipz.ipz.sebelum, 3)} → ${kaA(h.ipz.ipz.sesudah, 3)}</b></div>
+    <div>Terentaskan (GK)<b>${h.pengentasan.GK} keluarga</b><span class="hint">menjadi muzaki: ${h.menjadi_muzaki}</span></div></div>
+  <div class="ka-sec"><h3>1. Indeks Kemiskinan Umum</h3><div class="hint">H = proporsi keluarga di bawah standar · I = kesenjangan pendapatan · P1 = rata-rata kekurangan (Rp) · Sen (P2) & FGT (P3, α = 2) = keparahan. Δ hijau = membaik.</div>
+    <div class="rk-wrap"><table class="rk-tbl ka-tbl"><thead>${kepala}</thead><tbody>
+    ${ikuBaris('Headcount Index (H)', 'H')}${ikuBaris('Income Gap (I)', 'I')}${ikuBaris('Poverty Gap (P1)', 'P1', true)}${ikuBaris('Indeks Sen (P2)', 'P2')}${ikuBaris('Indeks FGT (P3)', 'P3', false, 4)}
+    <tr class="ka-g"><td class="ka-l"><b>Keluarga di bawah standar</b></td><td>Sebelum → sesudah</td>${S.map(s => `<td>${h.iku[s].sebelum.q} → ${h.iku[s].sesudah.q}</td>`).join('')}</tr></tbody></table></div></div>
+  <div class="ka-sec"><h3>2. Rata-rata Waktu Keluar dari Kemiskinan (ATEP, tahun)</h3><div class="hint">t = ln(standar ÷ pendapatan) ÷ g, rata-rata keluarga di bawah standar.</div>
+    <div class="rk-wrap"><table class="rk-tbl ka-tbl"><thead><tr><th></th>${S.map(k => `<th>${ksE(L[k])}</th>`).join('')}</tr></thead><tbody>
+    <tr><td>Tanpa zakat</td>${S.map(s => `<td>${kaA(h.atep[s].tanpa)}</td>`).join('')}</tr><tr><td>Dengan zakat</td>${S.map(s => `<td>${kaA(h.atep[s].dengan)}</td>`).join('')}</tr>
+    <tr class="ka-d"><td>Δ</td>${S.map(s => `<td>${kaDelta(h.atep[s].tanpa, h.atep[s].dengan)}</td>`).join('')}</tr></tbody></table></div></div>
+  <div class="ka-sec"><h3>3. Indeks Kesejahteraan CIBEST</h3><div class="hint">K1 sejahtera · K2 miskin material · K3 miskin spiritual · K4 miskin absolut (skor spiritual > SV ${kaA(st.SV, 0)}; pendapatan > standar).</div>
+    <div class="ka-cib">${S.map(s => `<table class="rk-tbl ka-tbl"><thead><tr><th>${ksE(L[s])}</th><th>Sebelum</th><th>Sesudah</th></tr></thead><tbody>
+      ${[0, 1, 2, 3].map(i => `<tr><td>Kuadran ${['I', 'II', 'III', 'IV'][i]}</td><td>${kaA(h.cibest[s].sebelum[i])}%</td><td>${kaA(h.cibest[s].sesudah[i])}%</td></tr>`).join('')}</tbody></table>`).join('')}</div></div>
+  <div class="ka-sec"><h3>4. Indeks Pendayagunaan Zakat (IPZ) Modifikasi</h3><div class="hint">IPZ = 0,25 × (Sosial + Ekonomi + Lingkungan + Budaya produktif); skor Likert 1–5 dinormalkan 0–1.</div>
+    <div class="rk-wrap"><table class="rk-tbl ka-tbl"><thead><tr><th>Dimensi</th><th>Sebelum</th><th>Sesudah</th><th>Δ</th></tr></thead><tbody>
+    ${[['sosial', 'Sosial (401–405)'], ['ekonomi', 'Ekonomi (501, 502, 504)'], ['lingkungan', 'Lingkungan (601–604)'], ['budaya', 'Budaya produktif (701–705)'], ['ipz', 'IPZ']].map(([k, t]) =>
+      `<tr${k === 'ipz' ? ' class="ka-d"' : ''}><td>${t}</td><td>${kaA(h.ipz[k].sebelum, 3)}</td><td>${kaA(h.ipz[k].sesudah, 3)}</td><td>${kaDelta(h.ipz[k].sebelum, h.ipz[k].sesudah, false, 3, true)}</td></tr>`).join('')}</tbody></table></div></div>
+  <div class="ka-sec"><h3>5. Pengentasan per Zona</h3><div class="hint">Keluarga yang sebelumnya di bawah standar dan sesudahnya mencapai/melampaui standar.</div>
+    <div class="rk-wrap"><table class="rk-tbl ka-tbl"><thead><tr><th>Standar</th><th>Di bawah sebelum</th><th>Terentaskan</th><th>%</th></tr></thead><tbody>
+    ${S.map(s => `<tr><td>${ksE(L[s])}</td><td>${h.iku[s].sebelum.q}</td><td>${h.pengentasan[s]}</td><td>${h.iku[s].sebelum.q ? kaA(h.pengentasan[s] / h.iku[s].sebelum.q * 100, 1) + '%' : '—'}</td></tr>`).join('')}
+    <tr class="ka-d"><td>Menjadi muzaki (≥ nisab)</td><td></td><td>${h.menjadi_muzaki}</td><td></td></tr></tbody></table></div></div>`}`;
+}
+function kaCetak() { document.body.classList.add('ka-cetak'); setTimeout(() => { window.print(); document.body.classList.remove('ka-cetak'); }, 50); }
+function kaStandar() {
+  const st = kaData.standar, L = kaData.label, ov = document.createElement('div'); ov.className = 'rw-ov'; ov.id = 'ka-ov';
+  ov.innerHTML = `<div class="rw-box ks-box" style="max-width:620px"><h3>⚙️ Standar KDZ ${ksE(kaData.tahun)}</h3><div class="hint" style="margin:0 0 10px">Rupiah per keluarga per bulan. Ubah bila BAZNAS RI menerbitkan angka baru.</div>
+    <div class="ks-grid">${['ME', 'GK', 'UMP', 'HK', 'NISAB'].map(k => `<div class="field"><label for="ka-${k}">${ksE(L[k])} (Rp)</label><input id="ka-${k}" type="number" min="1" value="${st[k]}"></div>`).join('')}
+    <div class="field"><label for="ka-SV">Garis spiritual SV (1–5)</label><input id="ka-SV" type="number" min="1" max="5" step="0.5" value="${st.SV}"></div>
+    <div class="field"><label for="ka-G">Pertumbuhan g ATEP (desimal, kosong = dari sampel)</label><input id="ka-G" type="text" placeholder="mis. 0.05" value="${st.G_ATEP === '' ? '' : st.G_ATEP}"></div></div>
+    <div class="field" style="margin-top:10px"><label for="ka-dasar" style="font-size:12px;font-weight:600">Dasar / sumber angka *</label><input id="ka-dasar" type="text" maxlength="300" value="${ksE(st.dasar || '')}" style="width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid var(--g200);border-radius:8px"></div>
+    <div class="ks-aksi"><span class="hint" id="ka-pesan"></span><button class="btn btn-outline btn-sm" type="button" onclick="document.getElementById('ka-ov').remove()">Batal</button><button class="btn btn-primary btn-sm" type="button" onclick="kaStandarSimpan()">💾 Simpan</button></div></div>`;
+  document.body.appendChild(ov);
+}
+async function kaStandarSimpan() {
+  const d = { tahun: kaData.tahun, SV: document.getElementById('ka-SV').value, G_ATEP: document.getElementById('ka-G').value, dasar: document.getElementById('ka-dasar').value };
+  ['ME', 'GK', 'UMP', 'HK', 'NISAB'].forEach(k => d[k] = document.getElementById('ka-' + k).value);
+  const r = await dbApi('kdz_standar_simpan', d);
+  if (!r || !r.ok) { document.getElementById('ka-pesan').textContent = (r && r.pesan) || 'Gagal menyimpan.'; return; }
+  document.getElementById('ka-ov').remove(); kaMuat();
+}
+async function kaEkspor() {
+  const r = await dbApi('kdz_analisis', { tahun: kaData.tahun, cakupan: kaData.cakupan, rinci: true });
+  if (!r || !r.ok || !r.rinci) return alert((r && r.pesan) || 'Gagal mengambil rincian.');
+  if (!r.rinci.length) return alert('Belum ada responden.');
+  const kol = Object.keys(r.rinci[0]), q = v => { const s = String(v == null ? '' : v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const csv = '﻿' + [kol.join(';')].concat(r.rinci.map(o => kol.map(k => q(o[k])).join(';'))).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `KDZ_${r.tahun}_${r.cakupan}_responden.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
 // ════════════════════════════════════════════
 // v102 — Alamat berjenjang (Kepmendagri) di form lain halaman admin: Data Pegawai (alamat KTP & domisili). Master UPZ lama tidak diubah: simpan_upz sudah dialihkan ke Data UPZ (v33).
 // ════════════════════════════════════════════
@@ -11706,7 +11814,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='106 · 2 Des 2026';
+const APP_VERSI='108 · 2 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
