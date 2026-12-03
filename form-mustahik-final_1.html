@@ -7592,6 +7592,11 @@ const pgwJab = j => ((pgwData && pgwData.pilihan.jabatan_label) || {})[j] || j |
 function pgwGambar() {
   const isi = document.getElementById('pgw-isi'); if (!isi || !pgwData) return;
   isi.innerHTML = pgwEdit ? pgwForm() : pgwDaftar();
+  if (pgwEdit && !pgwData.boleh_ubah) {   // v124: mode lihat (Wakil Ketua IV) — semua isian terkunci, tanpa Simpan
+    isi.querySelectorAll('input,select,textarea').forEach(el => { el.disabled = true; });
+    isi.querySelectorAll('button').forEach(b => { if (/pgwSimpan|pgwNia|Hapus/.test(b.getAttribute('onclick') || '') || /^Simpan/.test(b.textContent.trim())) b.remove(); });
+    isi.insertAdjacentHTML('afterbegin', '<div class="pgw-w" id="pgw-mode-lihat">👁 Mode lihat — data hanya dapat diubah Wakil Ketua III atau Kepala Bidang Administrasi, SDM & Umum.</div>');
+  }
 }
 function pgwDaftar() {
   const r = pgwData, P = r.pilihan, q = pgwCari.toLowerCase();
@@ -7608,11 +7613,11 @@ function pgwDaftar() {
     ${(r.nia_ganda || []).length ? '<div class="pgw-w" style="color:#c0392b">⚠️ Ada ' + r.nia_ganda.length + ' NIA yang sama dipakai lebih dari satu pegawai (ditandai merah). Buka Ubah, kosongkan NIA, lalu Simpan agar dibuat ulang otomatis.</div>' : ''}
     ${r.boleh_ubah && r.tanpa_nia ? '<div class="pgw-w">' + r.tanpa_nia + ' pegawai belum punya NIA. <button class="btn btn-primary btn-sm" type="button" onclick="pgwNiaIsi(this)">Bentuk NIA otomatis</button></div>' : ''}
     ${r.ringkas ? '<div class="hint">Tampilan ringkas: data pribadi, pajak, rekening, dan gaji tidak ditampilkan untuk jabatan Anda.</div>' : ''}
-    <div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>ID</th><th>Nama</th><th>NIA</th><th>Jabatan</th><th>Bidang/Unit</th><th>Status</th><th>Email</th>${r.boleh_ubah ? '<th></th>' : ''}</tr></thead><tbody>
+    <div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>ID</th><th>Nama</th><th>NIA</th><th>Jabatan</th><th>Bidang/Unit</th><th>Status</th><th>Email</th>${r.boleh_ubah || !r.ringkas ? '<th></th>' : ''}</tr></thead><tbody>
     ${d.map(x => `<tr class="${x.aktif === 'FALSE' ? 'at-off' : ''}"><td class="mono">${pgwE(x.id_pegawai)}</td><td><b>${pgwE(x.nama)}</b>${x.aktif === 'FALSE' ? ' <span class="at-tag">nonaktif</span>' : ''}</td>
       <td class="mono">${(r.nia_ganda || []).includes(x.nia) ? '<span style="color:#c0392b;font-weight:700" title="NIA sama dengan pegawai lain — buka Ubah, kosongkan NIA, lalu Simpan">⚠️ ' + pgwE(x.nia) + '</span>' : pgwE(x.nia || '—')}</td><td>${pgwE(pgwJab(x.jabatan))}${x.jabatan_rangkap ? '<div class="rk-k">+ ' + String(x.jabatan_rangkap).split(',').map(j => pgwE(pgwJab(j))).join(', ') + '</div>' : ''}</td><td>${pgwE(x.bidang || '—')}</td>
       <td>${pgwE(x.status_kepegawaian || '—')}${x.tgl_berakhir ? '<div class="rk-k">s.d. ' + pgwE(x.tgl_berakhir.split('-').reverse().join('/')) + '</div>' : ''}</td><td>${pgwE(x.email)}</td>
-      ${r.boleh_ubah ? `<td><button class="btn btn-outline btn-sm" type="button" onclick="pgwBuka('${pgwE(x.id_pegawai)}')">Ubah</button></td>` : ''}</tr>`).join('') || '<tr><td colspan="8">Belum ada data pegawai.</td></tr>'}
+      ${r.boleh_ubah || !r.ringkas ? `<td><button class="btn btn-outline btn-sm" type="button" onclick="pgwBuka('${pgwE(x.id_pegawai)}')">${r.boleh_ubah ? 'Ubah' : '👁 Lihat'}</button></td>` : ''}</tr>`).join('') || '<tr><td colspan="8">Belum ada data pegawai.</td></tr>'}
     </tbody></table></div><div class="hint">${d.length} dari ${r.data.length} pegawai.</div>`;
 }
 function pgwBuka(id) {
@@ -12845,7 +12850,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='123 · 3 Des 2026';
+const APP_VERSI='124 · 3 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
