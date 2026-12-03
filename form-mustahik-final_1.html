@@ -5866,12 +5866,13 @@ const US_LANGKAH = [
   { st: 'Menunggu WK II', nama: 'WK II', siapa: 'Wakil Ketua II', k: 'wk2' },
   { st: 'Menunggu Ketua', nama: 'Ketua', siapa: 'Ketua', k: 'ketua' },
   { st: 'Menunggu Anggaran', nama: 'Anggaran', siapa: 'Wakil Ketua III', k: 'anggaran' },
-  { st: 'Proses SPP', nama: 'SPP', siapa: 'Bendahara (WK III)', k: 'spp' },
-  { st: 'Menunggu Otorisasi', nama: 'Otorisasi', siapa: 'WK III & Ketua', k: 'otor' },
+  { st: 'Proses SPP', nama: 'SPP', siapa: 'Staf Pendistribusian', k: 'spp' },   // v133
+  { st: 'Menunggu SPM', nama: 'SPM', siapa: 'Wakil Ketua III', k: 'spm' },
+  { st: 'Menunggu Otorisasi', nama: 'Otorisasi', siapa: 'Ketua', k: 'otor' },
   { st: 'Siap Bayar', nama: 'Bayar', siapa: 'Bendahara (WK III)', k: 'bayar' },
   { st: 'Selesai', nama: 'Selesai', siapa: '', k: 'selesai' }];
 const US_BADGE = { 'Draf': 'b-gray', 'Selesai': 'b-green', 'Dibatalkan': 'b-red', 'Siap Bayar': 'b-gold' };
-const US_AKSI = { verifikasi: 'Verifikasi lengkap', kirim: 'Kirim usulan', setuju: 'Setujui', kembalikan: 'Kembalikan', batal: 'Batalkan', coret: 'Coret terpilih', anggaran: 'Setujui anggaran', spp: 'Catat SPP', otorisasi: 'Otorisasi', bayar: 'Catat pembayaran', ubah: 'Ubah draf' };
+const US_AKSI = { verifikasi: 'Verifikasi lengkap', kirim: 'Kirim usulan', setuju: 'Setujui', kembalikan: 'Kembalikan', batal: 'Batalkan', coret: 'Coret terpilih', anggaran: 'Setujui anggaran', spp: 'Ajukan SPP', spm: 'Terbitkan SPM', kembalikan_spp: 'Kembalikan ke SPP', kembalikan_angg: 'Kembalikan ke Anggaran', otorisasi: 'Otorisasi', bayar: 'Catat pembayaran', ubah: 'Ubah draf' };
 (function () {
   const pasang = () => {
     const bar = document.querySelector('.tab-bar'); if (!bar || document.getElementById('tab-us-btn')) return;
@@ -5892,7 +5893,7 @@ const US_AKSI = { verifikasi: 'Verifikasi lengkap', kirim: 'Kirim usulan', setuj
 .us-kartu .t{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap}
 .us-kartu .s{font-size:12.5px;color:var(--g500);margin-top:2px}
 .us-step{display:flex;gap:2px;margin-top:8px}.us-step i{flex:1;height:5px;border-radius:3px;background:var(--g100)}.us-step i.ok{background:var(--teal)}.us-step i.kini{background:var(--gold,#c9a227)}
-.us-lang{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;margin:10px 0 14px}
+.us-lang{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin:10px 0 14px}
 .us-lang div{text-align:center;font-size:11px;color:var(--g500);padding-top:22px;position:relative;line-height:1.25}
 .us-lang div::before{content:'';position:absolute;top:4px;left:50%;transform:translateX(-50%);width:14px;height:14px;border-radius:50%;background:var(--g200)}
 .us-lang div.ok{color:var(--teal-dark,var(--teal))}.us-lang div.ok::before{background:var(--teal)}
@@ -5982,9 +5983,10 @@ async function usMuat() {
   if (usBuka && usData.data.some(b => b.id === usBuka)) return usDetail(usBuka);
   usBuka = null; usDaftar();
 }
-function usPerlu(b) { const a = b.boleh.filter(x => x !== 'sk' && x !== 'serah'); return (a.length && (b.status !== 'Draf' || b.dibuat_oleh === usData.nama)) || usSkKurang(b) || usSerahKurang(b); }
+function usPerlu(b) { const a = b.boleh.filter(x => x !== 'sk' && x !== 'serah' && !x.startsWith('kembalikan_')); return (a.length && (b.status !== 'Draf' || b.dibuat_oleh === usData.nama)) || usSkKurang(b) || usSerahKurang(b); }
 // v55: SK Penetapan Penerima & dokumentasi Tersalurkan
 const usSkKurang = b => b.wajib_sk && !b.no_sk && b.boleh.includes('sk') && ['Menunggu Anggaran', 'Proses SPP'].includes(b.status);
+const usHari = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);   // v133
 const usSerahKurang = b => b.boleh.includes('serah') && b.dibayar > 0 && !b.tersalur;
 function usSerahTenggat(b) {
   if (!(b.dibayar > 0) || b.tersalur) return '';
@@ -6115,7 +6117,7 @@ function usDaftar() {
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
       ${r.boleh_buat ? '<button class="btn btn-primary" type="button" onclick="usEditor()">+ Usulan baru</button>' : ''}
       ${Object.keys(F).map(k => `<button type="button" class="us-chip${k === usFilter ? ' on' : ''}" onclick="usFilter='${k}';usDaftar()">${F[k][0]}${k === 'saya' && n ? ' (' + n + ')' : ''}</button>`).join('')}
-      <button class="btn btn-outline btn-sm" type="button" onclick="usMuat()">↻</button></div>
+      <button class="btn btn-outline btn-sm" type="button" onclick="usMuat()">↻</button>${r.jabatan === 'WK3' ? '<button class="btn btn-outline btn-sm" type="button" onclick="usNomorAwal()" title="Nomor SPP/SPM/Kwitansi">⚙ Nomor dokumen</button>' : ''}</div>
     ${usRekapHtml()}
     ${list.map(b => { const i = usIdx(b.status); return `<div class="us-kartu${usPerlu(b) ? ' aksi' : ''}" onclick="usDetail('${usE(b.id)}')">
       <div class="t"><div><b>${usE(b.judul)}</b> <span class="mono us-k">${usE(b.id)}</span><div class="s">${usE(b.program)} · ${usE(b.bidang)} · ${b.jumlah} mustahik · <b>${usRp(b.total)}</b></div></div>
@@ -6125,7 +6127,7 @@ function usDaftar() {
 function usLangkah(b) {
   const i = b.status === 'Dibatalkan' ? -1 : usIdx(b.status);
   const ket = { diusulkan: [b.diusulkan_oleh || b.dibuat_oleh, b.diusulkan_pada || b.dibuat_pada], verif: [b.verif_oleh || (b.diusulkan_pada && !b.verif_oleh && i > 1 ? 'dilewati' : ''), b.verif_pada], wk2: [b.wk2_oleh, b.wk2_pada], ketua: [b.ketua_oleh, b.ketua_pada], anggaran: [b.anggaran_oleh, b.anggaran_pada],
-    spp: [b.spp_oleh, b.spp_pada], otor: [[b.otor_wk3_oleh && 'WK III ✓', b.otor_ketua_oleh && 'Ketua ✓'].filter(Boolean).join(' · '), ''], bayar: [b.dibayar ? usRp(b.dibayar) + ' dibayar' : '', ''], selesai: ['', b.selesai_pada] };
+    spp: [b.spp_oleh, b.spp_pada], spm: [b.spm_oleh || (b.alur !== '2' && b.otor_wk3_oleh ? 'alur lama' : ''), b.spm_pada], otor: [[b.otor_wk3_oleh && 'WK III ✓', b.otor_ketua_oleh && 'Ketua ✓'].filter(Boolean).join(' · '), ''], bayar: [b.dibayar ? usRp(b.dibayar) + ' dibayar' : '', ''], selesai: ['', b.selesai_pada] };
   return '<div class="us-lang">' + US_LANGKAH.map((l, k) => `<div class="${b.status === 'Selesai' || k < i ? 'ok' : k === i ? 'kini' : ''}">${l.nama}<small>${usE(ket[l.k][0] || (k === i ? l.siapa : ''))}${ket[l.k][1] ? '<br>' + usTgl(ket[l.k][1]) : ''}</small></div>`).join('') + '</div>';
 }
 function usDetail(id) {
@@ -6140,7 +6142,7 @@ function usDetail(id) {
     ${b.catatan_terakhir ? '<div class="us-catat">📝 ' + usE(b.catatan_terakhir) + '</div>' : ''}
     <div class="us-info"><div>Mustahik<b>${b.jumlah}</b></div><div>Total usulan (bruto)<b>${usRp(b.total)}</b></div><div>Diterima mustahik<b>${usRp(usJumlah(aktif.concat(b.items.filter(i => i.status === 'dibayar')), 'terima'))}</b></div><div>Sudah dibayar<b>${usRp(b.dibayar)}</b></div>
       ${b.rek_sumber ? '<div>Dibayar dari<b style="font-size:12.5px">' + usE(b.rek_sumber) + '</b></div>' : ''}
-      <div>Pos RKAT<b style="font-size:12.5px">${usE(b.nama_pos || b.kode_pos || '— ditetapkan WK III —')}</b></div>${b.no_spp ? '<div>SPP<b style="font-size:12.5px">' + usE(b.no_spp) + ' · ' + usTgl(b.tgl_spp) + '</b></div>' : ''}</div>
+      <div>Pos RKAT<b style="font-size:12.5px">${usE(b.nama_pos || b.kode_pos || '— ditetapkan WK III —')}</b></div>${b.no_spp ? '<div>SPP<b style="font-size:12.5px">' + usE(b.no_spp) + ' · ' + usTgl(b.tgl_spp) + '</b></div>' : ''}${b.no_spm ? '<div>SPM<b style="font-size:12.5px">' + usE(b.no_spm) + ' · ' + usTgl(b.tgl_spm) + '</b></div>' : ''}</div>
     ${b.catatan ? '<div class="hint" style="margin-bottom:10px">Catatan penyusun: ' + usE(b.catatan) + '</div>' : ''}
     ${pilih && aktif.length ? '<div class="hint" style="margin-bottom:6px">Centang mustahik untuk ' + (b.boleh.includes('bayar') ? 'dicatat pembayarannya atau dicoret' : 'dicoret (tidak dilanjutkan)') + '.</div>' : ''}
     <div class="us-wrap"><table class="us-tbl"><thead><tr>${pilih ? '<th><input type="checkbox" id="us-semua"></th>' : ''}<th>#</th><th>Mustahik</th><th>Kelurahan</th><th class="n">Bruto</th><th class="n">BPJS TK</th><th class="n">Biaya trf</th><th class="n">Diterima</th><th>Bentuk</th><th>Status</th></tr></thead><tbody>
@@ -6151,7 +6153,7 @@ function usDetail(id) {
         : i.status === 'dicoret' ? '<span class="badge b-red">Dicoret</span><div class="us-k">' + usE(i.alasan_coret) + ' — ' + usE(i.dicoret_oleh) + '</div>' : '<span class="badge b-gray">Aktif</span>'}</td></tr>`).join('')}
     </tbody></table></div>
     ${usSkHtml(b)}${usSerahHtml(b)}
-    <div class="us-aksi">${b.boleh.filter(a => US_AKSI[a]).map(a => `<button type="button" class="btn ${['setuju', 'kirim', 'verifikasi', 'anggaran', 'spp', 'otorisasi', 'bayar'].includes(a) ? 'btn-primary' : 'btn-outline'}" onclick="usAksi('${a}')">${US_AKSI[a]}</button>`).join('')}
+    <div class="us-aksi">${b.boleh.filter(a => US_AKSI[a]).map(a => `<button type="button" class="btn ${['setuju', 'kirim', 'verifikasi', 'anggaran', 'spp', 'spm', 'otorisasi', 'bayar'].includes(a) ? 'btn-primary' : 'btn-outline'}" onclick="usAksi('${a}')">${US_AKSI[a]}</button>`).join('')}
       <button type="button" class="btn btn-outline" onclick="usDokPilih('${usE(b.id)}')">🖨 Dokumen (bertahap sesuai status)</button>
       ${b.status === 'Selesai' && usData.boleh_buat ? `<button type="button" class="btn btn-outline" onclick="usEditor(null,'${usE(b.id)}')">Buat usulan koreksi</button>` : ''}</div>
     <div class="rk-h" style="font-weight:700;margin:6px 0">Riwayat</div>
@@ -6199,11 +6201,20 @@ async function usAksi(a) {
       <div class="field" style="margin-top:8px"><label>Catatan (opsional)</label><textarea id="us-cat" rows="2"></textarea></div>`,
       `<button class="btn btn-primary" type="button" onclick="usKirim('usulan_proses',{id:'${b.id}',aksi:'anggaran',kode_pos:document.getElementById('us-pos').value,catatan:document.getElementById('us-cat').value},this)">Setujui &amp; cadangkan</button>`);
   }
-  if (a === 'spp') return usModal('Catat SPP', `<div class="us-form"><div class="field"><label>Nomor SPP *</label><input id="us-spp" maxlength="60"></div><div class="field"><label>Tanggal SPP *</label><input id="us-tspp" type="date" value="${new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10)}"></div></div>
-    <p class="hint">Cetak daftar nominatif lewat tombol Cetak sebagai lampiran SPP. Setelah ini usulan menunggu otorisasi WK III dan Ketua.</p>`,
-    `<button class="btn btn-primary" type="button" onclick="usKirim('usulan_proses',{id:'${b.id}',aksi:'spp',no_spp:document.getElementById('us-spp').value,tgl_spp:document.getElementById('us-tspp').value},this)">Simpan SPP</button>`);
-  if (a === 'otorisasi') return usModal('Otorisasi pembayaran', `<p>Otorisasi pembayaran <b>${usE(b.id)}</b>: ${b.jumlah} mustahik, <b>${usRp(b.total)}</b>, SPP ${usE(b.no_spp)}.</p><p class="hint">Pembayaran dapat dicatat setelah Wakil Ketua III dan Ketua sama-sama mengotorisasi.</p>`,
-    `<button class="btn btn-primary" type="button" onclick="usKirim('usulan_proses',{id:'${b.id}',aksi:'otorisasi'},this)">Otorisasi</button>`);
+  if (a === 'spp') return usModal('Ajukan SPP', `<p>SPP diajukan untuk <b>${usE(b.id)}</b>: ${b.jumlah} mustahik, <b>${usRp(b.total)}</b>. <b>Nomor SPP diberikan otomatis</b> oleh sistem${b.no_spp && b.alur === '2' ? ' (tetap ' + usE(b.no_spp) + ')' : ''}.</p>
+    <div class="us-form"><div class="field"><label>Tanggal SPP *</label><input id="us-tspp" type="date" max="${usHari()}" value="${b.tgl_spp && b.alur === '2' ? b.tgl_spp : usHari()}"></div></div>
+    <div class="field" style="margin-top:8px"><label>Catatan (opsional)</label><textarea id="us-cat" rows="2"></textarea></div>
+    <p class="hint">Setelah diajukan, cetak <b>SPP</b> lewat tombol 🖨 Dokumen (tahap Proses SPP), mintakan tanda tangan WK II (mengetahui), lalu serahkan ke WK III untuk diterbitkan SPM.</p>`,
+    `<button class="btn btn-primary" type="button" onclick="usKirim('usulan_proses',{id:'${b.id}',aksi:'spp',tgl_spp:document.getElementById('us-tspp').value,catatan:document.getElementById('us-cat').value},this)">Ajukan SPP</button>`);
+  if (a === 'spm') return usModal('Terbitkan SPM', `<p>SPP <b>${usE(b.no_spp)}</b> (${usTgl(b.tgl_spp)}) untuk <b>${usE(b.id)}</b>: ${b.jumlah} mustahik, <b>${usRp(b.total)}</b>, pos ${usE(b.nama_pos || b.kode_pos)}.</p>
+    <div class="us-form"><div class="field"><label>Tanggal SPM *</label><input id="us-tspm" type="date" min="${usE(b.tgl_spp)}" max="${usHari()}" value="${usHari()}"></div></div>
+    <div class="field" style="margin-top:8px"><label>Catatan (opsional)</label><textarea id="us-cat" rows="2"></textarea></div>
+    <p class="hint">Nomor SPM diberikan otomatis. Penerbitan SPM sekaligus otorisasi Wakil Ketua III; selanjutnya menunggu persetujuan Ketua. Bila SPP keliru, pakai "Kembalikan ke SPP".</p>`,
+    `<button class="btn btn-primary" type="button" onclick="usKirim('usulan_proses',{id:'${b.id}',aksi:'spm',tgl_spm:document.getElementById('us-tspm').value,catatan:document.getElementById('us-cat').value},this)">Terbitkan SPM</button>`);
+  if (a === 'kembalikan_spp' || a === 'kembalikan_angg') return usModal(US_AKSI[a], `<p>${a === 'kembalikan_spp' ? 'Usulan kembali ke tahap <b>Proses SPP</b> untuk diperbaiki Staf Pendistribusian. Nomor SPP/SPM yang sudah diberikan tetap dipakai.' : 'Usulan kembali ke tahap <b>Anggaran WK III</b> (mis. pos anggaran perlu diganti).'}</p><div class="field"><label>Catatan / alasan *</label><textarea id="us-cat" rows="3"></textarea></div>`,
+    `<button class="btn btn-outline" type="button" onclick="usKirim('usulan_proses',{id:'${b.id}',aksi:'${a}',catatan:document.getElementById('us-cat').value},this)">${US_AKSI[a]}</button>`);
+  if (a === 'otorisasi') return usModal('Otorisasi pembayaran', `<p>Otorisasi pembayaran <b>${usE(b.id)}</b>: ${b.jumlah} mustahik, <b>${usRp(b.total)}</b>${b.no_spm ? ', SPM ' + usE(b.no_spm) : ', SPP ' + usE(b.no_spp)}.</p><p class="hint">${b.alur === '2' ? 'SPM sudah diterbitkan Wakil Ketua III. Setelah Ketua menyetujui, Bendahara dapat mencatat pembayaran.' : 'Pembayaran dapat dicatat setelah Wakil Ketua III dan Ketua sama-sama mengotorisasi.'}</p>`,
+    `<button class="btn btn-primary" type="button" onclick="usKirim('usulan_proses',{id:'${b.id}',aksi:'otorisasi'},this)">${b.alur === '2' ? 'Setujui SPM' : 'Otorisasi'}</button>`);
   if (a === 'bayar') { if (!pil.length) return alert('Centang mustahik yang sudah dibayar.');
     const nilai = b.items.filter(i => pil.includes(i.mustahikId)).reduce((s, i) => s + i.nilai, 0);
     return usModal('Catat pembayaran', `<p><b>${pil.length} mustahik · bruto ${usRp(nilai)} · ditransfer ke penerima ${usRp(usJumlah(b.items.filter(i => pil.includes(i.mustahikId)), 'terima'))}</b></p><div class="us-form">
@@ -6400,7 +6411,7 @@ function usCetak(id) {
     <div class="kop">${logo}<div><b>BADAN AMIL ZAKAT NASIONAL KOTA LUBUK LINGGAU</b><div>Daftar Nominatif Usulan Penyaluran</div></div></div>
     <table style="width:auto;border:0"><tr><td style="border:0">Nomor usulan</td><td style="border:0">: <b>${usE(b.id)}</b></td></tr><tr><td style="border:0">Judul / program</td><td style="border:0">: ${usE(b.judul)} — ${usE(b.program)}</td></tr>
     <tr><td style="border:0">Bidang / tahun</td><td style="border:0">: ${usE(b.bidang)} / ${usE(b.tahun)}</td></tr><tr><td style="border:0">Pos RKAT</td><td style="border:0">: ${usE(b.nama_pos || b.kode_pos || '-')}</td></tr>
-    <tr><td style="border:0">SPP</td><td style="border:0">: ${usE(b.no_spp || '-')} ${b.tgl_spp ? '(' + usTgl(b.tgl_spp) + ')' : ''}</td></tr><tr><td style="border:0">Status</td><td style="border:0">: ${usE(b.status)}</td></tr></table>
+    <tr><td style="border:0">SPP</td><td style="border:0">: ${usE(b.no_spp || '-')} ${b.tgl_spp ? '(' + usTgl(b.tgl_spp) + ')' : ''}</td></tr>${b.no_spm ? `<tr><td style="border:0">SPM</td><td style="border:0">: ${usE(b.no_spm)} (${usTgl(b.tgl_spm)})</td></tr>` : ''}<tr><td style="border:0">Status</td><td style="border:0">: ${usE(b.status)}</td></tr></table>
     <table><thead><tr><th>No</th><th>Nama</th><th>ID Mustahik</th><th>Kelurahan</th><th>Bentuk</th><th class="n">Bruto (Rp)</th><th class="n">BPJS TK</th><th class="n">Biaya trf</th><th class="n">Diterima (Rp)</th><th>Dibayar</th><th style="width:90px">Tanda tangan</th></tr></thead><tbody>
     ${it.map((i, k) => `<tr><td>${k + 1}</td><td>${usE(i.nama)}</td><td>${usE(i.mustahikId)}</td><td>${usE(i.kelurahan)}</td><td>${usE(i.bentuk)}</td><td class="n">${Math.round(i.nilai).toLocaleString('id-ID')}</td>
       <td class="n">${i.potongan_bpjs ? Math.round(i.potongan_bpjs).toLocaleString('id-ID') : '-'}</td><td class="n">${i.biaya_transfer ? Math.round(i.biaya_transfer).toLocaleString('id-ID') + (i.biaya_ditanggung === 'Penerima' ? '' : '*') : '-'}</td><td class="n">${Math.round(usTerima(i)).toLocaleString('id-ID')}</td><td>${i.status === 'dibayar' ? usTgl(i.tgl_bayar) : ''}</td><td></td></tr>`).join('')}
@@ -6410,6 +6421,23 @@ function usCetak(id) {
     <p style="font-size:10px;color:#666;margin-top:12px">Dicetak dari aplikasi Data Mustahik BAZNAS Kota Lubuklinggau, ${new Date().toLocaleString('id-ID')}.</p>
     <button onclick="print()">Cetak</button></body></html>`);
   w.document.close();
+}
+
+// ── v133: WK III — nomor SPP/SPM/Kwitansi terakhir yang sudah terpakai (agar nomor otomatis melanjutkan) ──
+async function usNomorAwal(th) {
+  th = th || String(new Date(Date.now() + 7 * 36e5).getFullYear());
+  let r; try { r = await dbApi('usulan_nomor_awal', { tahun: th, lihat: true }); } catch (e) { return toast('Gagal terhubung ke server.', true); }
+  if (!r.ok) return toast(r.pesan, true);
+  const t = r.terakhir, f = (k, nm, pola) => `<div class="field"><label>${nm} terakhir terpakai</label><input class="us-num" id="usn-${k}" type="number" min="${t[k]}" value="${t[k]}"><div class="hint">berikutnya: ${String(t[k] + 1).padStart(3, '0')}/${pola}/…/${th}</div></div>`;
+  usModal('Nomor dokumen ' + th, `<p class="hint">Nomor diberikan otomatis & berurut per tahun. Bila sebelumnya sudah ada nomor yang dipakai manual, isi nomor terakhirnya di sini (tidak bisa mundur).</p>
+    <div class="field"><label>Tahun</label><input id="usn-th" type="number" value="${th}" onchange="usNomorAwal(this.value)"></div>
+    <div class="us-form">${f('SPP', 'SPP', 'SPP-PEND-LLG')}${f('SPM', 'SPM', 'SPM-KEU-LLG')}${f('KW', 'Kwitansi', 'KW')}</div>`,
+    `<button class="btn btn-primary" type="button" onclick="usKirimNomor(this)">Simpan</button>`);
+}
+async function usKirimNomor(btn) {
+  const v = k => document.getElementById('usn-' + k).value; btn.disabled = true;
+  try { const r = await dbApi('usulan_nomor_awal', { tahun: v('th'), SPP: v('SPP'), SPM: v('SPM'), KW: v('KW') }); toast(r.pesan, !r.ok); if (r.ok) closeModal('modal-us'); }
+  catch (e) { toast('Gagal terhubung ke server.', true); } finally { btn.disabled = false; }
 }
 
 // ════════════════════════════════════════════
@@ -6441,11 +6469,12 @@ const USD_TAHAP = [
   { st: 'Menunggu WK II', nama: 'Persetujuan WK II', dok: ['nd2'], siapa: 'Wakil Ketua II' },
   { st: 'Menunggu Ketua', nama: 'Persetujuan Ketua', dok: ['sk'], siapa: 'Ketua' },
   { st: 'Menunggu Anggaran', nama: 'Anggaran WK III', dok: ['konfang', 'nd3'], siapa: 'Wakil Ketua III' },
-  { st: 'Proses SPP', nama: 'Proses SPP', dok: ['sppm'], siapa: 'Bendahara' },
-  { st: 'Menunggu Otorisasi', nama: 'Otorisasi SPM', dok: ['spp'], siapa: 'WK III & Ketua' },
+  { st: 'Proses SPP', nama: 'Pengajuan SPP', dok: ['sppm'], siapa: 'Staf Pendistribusian' },   // v133
+  { st: 'Menunggu SPM', nama: 'Penerbitan SPM', dok: ['spp'], siapa: 'Wakil Ketua III' },
+  { st: 'Menunggu Otorisasi', nama: 'Persetujuan Ketua', dok: [], siapa: 'Ketua' },
   { st: 'Siap Bayar', nama: 'Pembayaran', dok: ['absen', 'nomi', 'kw1', 'kwk', 'bast'], siapa: 'Bendahara · Staf Penyaluran' },
   { st: 'Selesai', nama: 'Arsip', dok: ['nominatif', 'ndall'], siapa: 'Semua' }];
-const USD_BUKA_AWAL = { sk: 2, absen: 6 };   // absen (v129) disiapkan sejak tahap Otorisasi SPM (indeks 6)   // draf SK boleh disiapkan sejak tahap Persetujuan WK II (indeks 2)
+const USD_BUKA_AWAL = { sk: 2, absen: 7 };   // v133: indeks bergeser karena tahap Penerbitan SPM   // absen (v129) disiapkan sejak tahap Otorisasi SPM (indeks 6)   // draf SK boleh disiapkan sejak tahap Persetujuan WK II (indeks 2)
 const USD_ISIAN = { tempat: ['absen'], jam: ['absen'], keg: ['absen'], urut: ['absen'], tgl: ['absen', 'nd1', 'nd2', 'nd3', 'ndall', 'sk', 'sppm', 'spp', 'nomi', 'kw1', 'kwk', 'bast', 'nominatif', 'konfang'], sumber: ['sk', 'sppm', 'spp', 'nomi', 'kw1', 'kwk', 'bast'],
   nospp: ['sppm'], nospm: ['spp'], nokw: ['kw1', 'kwk'], wakil: ['kwk', 'bast'] };
 function usdTahapKe(b) {   // indeks tahap terjauh yang sudah dicapai usulan
@@ -6485,9 +6514,9 @@ function usDokPilih(id, pilih) {
     ${f('tempat', `<label>Tempat penyerahan</label><input id="usd-tempat" placeholder="mis. Aula Kantor BAZNAS Kota Lubuklinggau (kosong = ditulis tangan)">`)}
     ${f('jam', `<label>Jam acara</label><input id="usd-jam" placeholder="mis. 09.00 WIB – selesai (kosong = ditulis tangan)">`)}
     ${f('urut', `<label>Urutan nama</label><select id="usd-urut"><option value="kec">Per kecamatan, lalu nama</option><option value="nama">Abjad nama</option><option value="usul">Sesuai urutan usulan</option></select>`)}
-    ${f('nospp', `<label>Nomor SPP (permintaan)</label><input id="usd-nospp" value="${usE(usdNoSaran('spp', t))}" placeholder="kosong = ditulis tangan">`)}
-    ${f('nospm', `<label>Nomor SPM (perintah membayar)</label><input id="usd-nospm" value="${usE(b.no_spp || usdNoSaran('spm', t))}" placeholder="kosong = ditulis tangan">`)}
-    ${f('nokw', `<label>Nomor kwitansi awal</label><input id="usd-nokw" value="${usE(usdNoSaran('kw', t))}" placeholder="kosong = ditulis tangan">`)}
+    ${f('nospp', b.alur === '2' && b.no_spp ? `<label>Nomor SPP (dari sistem)</label><input id="usd-nospp" value="${usE(b.no_spp)}" readonly>` : `<label>Nomor SPP (permintaan)</label><input id="usd-nospp" value="${usE(usdNoSaran('spp', t))}" placeholder="kosong = ditulis tangan">`)}
+    ${f('nospm', b.no_spm ? `<label>Nomor SPM (dari sistem)</label><input id="usd-nospm" value="${usE(b.no_spm)}" readonly>` : b.alur === '2' ? `<label>Nomor SPM</label><input id="usd-nospm" value="" readonly placeholder="diberikan saat WK III menerbitkan SPM">` : `<label>Nomor SPM (perintah membayar)</label><input id="usd-nospm" value="${usE(b.no_spp || usdNoSaran('spm', t))}" placeholder="kosong = ditulis tangan">`)}
+    ${f('nokw', `<label>Nomor kwitansi</label><input id="usd-nokw" value="" readonly placeholder="otomatis dari sistem saat dicetak (cetak ulang = nomor sama)">`)}
     ${f('wakil', `<label>Perwakilan penerima (kwitansi kolektif & BAST)</label><select id="usd-wakil">${b.items.filter(i => i.status !== 'dicoret').map(i => `<option value="${usE(i.mustahikId)}">${usE(i.nama)}</option>`).join('')}<option value="">— dikosongkan (ditulis tangan) —</option></select>`)}</div>`,
     `<button class="btn btn-primary" type="button" id="usd-cetak" onclick="usDokCetak('${usE(b.id)}')">🖨 Cetak</button>`);
   usdTahapBuka(awal, pilih);
@@ -6792,7 +6821,7 @@ function usDokHtml(b, jenis, tgl, wakil) {
   else if (jenis === 'sppm') isi = usdSppMinta(b, list, tgl, window._usdO || {});
   else if (jenis === 'spp') isi = usdSpm(b, list, tgl, window._usdO || {}) + usdNominatif(b, list, tgl, window._usdO || {});
   else if (jenis === 'nomi') isi = usdNominatif(b, list, tgl, window._usdO || {});
-  else if (jenis === 'kw1') { const o = window._usdO || {}, kw = list.map((d, i) => usdKwKantor(b, { nilai: +d.nilaiModal, penerima: d.nama, no: usdKwNo(o.nokw, i), tgl, untuk: usdProg(b) + ' — ' + b.judul + ', a.n. ' + d.nama + ' (ID ' + d.mustahikId + ')' + (d._item.sumber_dana ? ', dari Dana ' + d._item.sumber_dana : '') + usdRinciPolos(d) }));
+  else if (jenis === 'kw1') { const o = window._usdO || {}, kw = list.map((d, i) => usdKwKantor(b, { nilai: +d.nilaiModal, penerima: d.nama, no: (o.kwMap && o.kwMap[d.mustahikId]) || usdKwNo(o.nokw, i), tgl, untuk: usdProg(b) + ' — ' + b.judul + ', a.n. ' + d.nama + ' (ID ' + d.mustahikId + ')' + (d._item.sumber_dana ? ', dari Dana ' + d._item.sumber_dana : '') + usdRinciPolos(d) }));
     for (let i = 0; i < kw.length; i += 2) isi += usdHal(kw.slice(i, i + 2).join('<div class="kk-pisah"></div>'), 'kk2');
   } else if (jenis === 'kwk') { const o = window._usdO || {}, w = list.find(d => d.mustahikId === wakil), tot = list.reduce((s, d) => s + (+d.nilaiModal || 0), 0);
     isi = usdHal(usdKwKantor(b, { nilai: tot, penerima: w ? w.nama : '', no: o.nokw, tgl, untuk: usdProg(b) + ' — ' + b.judul + ', untuk ' + list.length + ' penerima (rincian & tanda tangan terlampir)' })) + usdLampTtd(b, list, 'Kwitansi');
@@ -6806,7 +6835,7 @@ function usDokHtml(b, jenis, tgl, wakil) {
   else if (jenis === 'absen') isi = usdAbsen(b, list, tgl, window._usdO || {});
   return `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>${usE(b.id)} — ${usE((USD_JENIS.find(j => j[0] === jenis) || [])[1] || '')}</title><style>${DOK_CSS}${typeof ND_CSS !== 'undefined' ? ND_CSS : ''}${USD_CSS}</style></head><body>${isi}</body></html>`;
 }
-function usDokCetak(id) {
+async function usDokCetak(id) {
   const b = usData.data.find(x => x.id === id); if (!b) return;
   const jenis = (document.querySelector('input[name=usd-j]:checked') || {}).value; if (!jenis) return;
   const b0 = b; if (!usdTerbuka(b0, jenis)) { alert('Dokumen ini terbuka setelah usulan sampai tahapnya.'); return; }
@@ -6820,14 +6849,26 @@ function usDokCetak(id) {
   closeModal('modal-us');
   if (jenis === 'sppm') usdNoSimpan('spp', o.nospp, tgl);
   if (jenis === 'spp') usdNoSimpan('spm', o.nospm, tgl);
-  if (jenis === 'kw1' || jenis === 'kwk') usdNoSimpan('kw', jenis === 'kw1' ? usdKwNo(o.nokw, usdList(b).length - 1) : o.nokw, tgl);
+  if (b.alur === '2' || b.status === 'Proses SPP') {   // v133: nomor dari sistem — ingatkan bila belum diberikan
+    if (jenis === 'sppm' && !(b.alur === '2' && b.no_spp) && !confirm('Nomor SPP belum diberikan sistem (klik "Ajukan SPP" dulu). Cetak sebagai draf tanpa nomor?')) return;
+    if (jenis === 'spp' && !b.no_spm && !confirm('Nomor SPM belum diterbitkan (WK III klik "Terbitkan SPM" dulu). Cetak sebagai draf tanpa nomor?')) return;
+  }
+  let wKw = null;
+  if (jenis === 'kw1' || jenis === 'kwk') {   // v133: nomor kwitansi dari server (tersimpan; cetak ulang = nomor sama)
+    wKw = window.open('', '_blank'); if (!wKw) return alert('Izinkan pop-up untuk mencetak.');
+    wKw.document.write('<p style="font-family:sans-serif">Mengambil nomor kwitansi…</p>');
+    try { const r = await dbApi('usulan_nomor_kw', { id, jenis, tgl }); if (!r.ok) { wKw.close(); return alert(r.pesan || 'Nomor kwitansi gagal diambil.'); }
+      if (jenis === 'kwk') o.nokw = r.kolektif; else o.kwMap = r.nomor; }
+    catch (e) { wKw.close(); return alert('Gagal terhubung ke server untuk nomor kwitansi.'); }
+  }
+  if (['spp', 'nomi'].includes(jenis) && usdBolehLengkap()) { try { dbApi('usulan_log_cetak', { id, jenis, jumlah: usdList(b).length }); } catch (e) { } }   // v133: jejak cetak NIK/rekening lengkap
   if (jenis === 'absen') { o.tempat = document.getElementById('usd-tempat').value.trim(); o.jam = document.getElementById('usd-jam').value.trim(); o.keg = document.getElementById('usd-keg').value.trim(); o.urut = document.getElementById('usd-urut').value; }
   window._usdO = o;
   if (jenis === 'nominatif') return usCetak(id);
   if (jenis === 'sk') return usDokCetakJenis(id, 'sk', usdSumberKalimat(usdGrup(b, usdList(b), o)));
   if (jenis === 'konfang') return usdKonfCetak(b);
-  const html = usDokHtml(b, jenis, tgl, wakil); if (!html) return alert('Tidak ada penerima aktif pada usulan ini.');
-  const w = window.open('', '_blank'); if (!w) return alert('Izinkan pop-up untuk mencetak.');
+  const html = usDokHtml(b, jenis, tgl, wakil); if (!html) { if (wKw) wKw.close(); return alert('Tidak ada penerima aktif pada usulan ini.'); }
+  const w = wKw || window.open('', '_blank'); if (!w) return alert('Izinkan pop-up untuk mencetak.');
   w.document.open(); w.document.write(html); w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 700);
 }
 
@@ -12976,7 +13017,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='132 · 3 Des 2026';
+const APP_VERSI='133 · 3 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
