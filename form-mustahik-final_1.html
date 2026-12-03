@@ -8393,7 +8393,7 @@ const HK_DOM = {
   survei: ['a.tab-btn[href="survei.html"]', ''], monitoring: ['a.tab-btn[href="survei.html#monitoring"]', ''],
   mustahik_daftar: ['[onclick^="switchTab(\'t-daftar\'"]', 't-daftar'], mustahik_input: ['[onclick^="switchTab(\'t-form\'"]', 't-form'],
   beasiswa: ['#tab-lb-btn', 't-beasiswa'], rkat: ['#tab-rkat-btn', 't-rkat'], ppid: ['#tab-ppid-btn', 't-ppid'], pegawai: ['#tab-pegawai-btn', 't-pegawai'],
-  gaji: ['#tab-gaji-btn', 't-gaji'], kasbon: ['#tab-kasbon-btn', 't-kasbon'], import: ['#tab-import-btn', 't-import'], pengaturan: ['#tab-atur-btn', 't-atur'], bkk: ['#tab-bkk-btn', 't-bkk'], lembaga: ['#tab-lmb-btn', 't-lembaga']
+  gaji: ['#tab-gaji-btn', 't-gaji'], kasbon: ['#tab-kasbon-btn', 't-kasbon'], import: ['#tab-import-btn', 't-import'], pengaturan: ['#tab-atur-btn', 't-atur'], bkk: ['#tab-bkk-btn', 't-bkk'], coa: ['#tab-coa-btn', 't-coa'], lembaga: ['#tab-lmb-btn', 't-lembaga']
 };
 let HK = null;   // {menu:[...], semua:[...]}
 const hkE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -9236,7 +9236,7 @@ const BK_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli'
 .bk-kartu>div{background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:10px 14px}.bk-kartu small{color:var(--g500);font-size:11.5px;display:block}.bk-kartu b{font-size:17px;display:block;margin-top:2px}
 .bk-tbl{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:var(--shadow);font-size:12.5px}
 .bk-tbl th{background:var(--g50)!important;text-align:left;padding:8px;font-size:11px;text-transform:uppercase;color:var(--g500)!important;border:0!important;white-space:nowrap}
-.bk-tbl td{padding:7px 8px;border-top:1px solid var(--g100);vertical-align:top;white-space:normal;border-left:0!important;border-right:0!important}.bk-tbl td.ur{min-width:200px;max-width:300px}.bk-tbl td.pn{max-width:150px}.bk-tbl{table-layout:auto;min-width:0!important}.bk-tbl td,.bk-tbl th{min-width:0!important}.bk-tbl td.ur{min-width:200px!important}.bk-tbl td:first-child{min-width:130px!important}.bk-tbl td,.bk-tbl th{box-shadow:none!important}.bk-tbl td.n{text-align:right;white-space:nowrap}.bk-tbl tr.batal td{opacity:.45;text-decoration:line-through}
+.bk-tbl td{text-align:left;padding:7px 8px;border-top:1px solid var(--g100);vertical-align:top;white-space:normal;border-left:0!important;border-right:0!important}.bk-tbl td.ur{min-width:200px;max-width:300px}.bk-tbl td.pn{max-width:150px}.bk-tbl{table-layout:auto;min-width:0!important}.bk-tbl td,.bk-tbl th{min-width:0!important}.bk-tbl td.ur{min-width:200px!important}.bk-tbl td:first-child{min-width:130px!important}.bk-tbl td,.bk-tbl th{box-shadow:none!important}.bk-tbl td.n{text-align:right;white-space:nowrap}.bk-tbl tr.batal td{opacity:.45;text-decoration:line-through}
 .bk-tbl tr.batal td:last-child{text-decoration:none;opacity:1}.bk-no{font-family:'IBM Plex Mono',monospace;font-weight:700;white-space:nowrap;font-size:12px}
 .bk-sb{display:inline-block;font-size:10.5px;font-weight:700;border-radius:8px;padding:1px 7px;background:var(--g100)}.bk-sb.Usulan{background:#e6f4f1;color:#0f6e56}.bk-sb.Lembaga{background:#eef2ff;color:#3730a3}
 .bk-sb.Gaji{background:#fef3c7;color:#92400e}.bk-sb.Kasbon{background:#fce7f3;color:#9d174d}.bk-sb.Manual{background:#f1f5f9;color:#334155}
@@ -9251,7 +9251,7 @@ async function bkMuat() {
     bkData = r; bkTh = r.tahun; bkGambar(); }
   catch (e) { document.getElementById('bk-isi').innerHTML = '<div class="hint">Gagal terhubung ke server.</div>'; }
 }
-const bkKurang = x => x.status !== 'batal' && (!x.cara || !x.rek_sumber);
+const bkKurang = x => x.status !== 'batal' && (!x.cara || !x.rek_sumber || (bkData && bkData.coa_ada && (!x.akun_debit || !x.akun_kredit)));   // v135: + akun D/K
 function bkTampil() {
   const q = bkCari.trim().toLowerCase();
   return bkData.data.filter(x => (!bkSumber || x.sumber === bkSumber) && (!q || [x.no_bkk, x.penerima, x.uraian, x.ref, x.no_spm, x.no_kwitansi].join(' ').toLowerCase().includes(q)));
@@ -9272,11 +9272,11 @@ function bkGambar() {
   document.getElementById('bk-isi').innerHTML = `<div class="bk-kartu"><div><small>BKK aktif</small><b>${aktif.length}</b><small>nomor terakhir ${r.terakhir ? String(r.terakhir).padStart(3, '0') + '/BKK/…/' + r.tahun : '—'}</small></div>
       <div><small>Total kas keluar</small><b>${bkRp(tot)}</b><small>${bkBl ? BK_BULAN[bkBl - 1] + ' ' : ''}${r.tahun}</small></div>
       ${Object.keys(perS).map(s => `<div><small>${bkE(s)}</small><b>${bkRp(perS[s])}</b></div>`).join('')}
-      ${kurang ? `<div style="border:1px solid #f59e0b"><small>Perlu dilengkapi</small><b class="bk-kurang">${kurang} BKK</b><small>cara bayar / rekening sumber kosong</small></div>` : ''}</div>
+      ${kurang ? `<div style="border:1px solid #f59e0b"><small>Perlu dilengkapi</small><b class="bk-kurang">${kurang} BKK</b><small>cara bayar / rekening / akun D-K kosong</small></div>` : ''}</div>
     ${L.length ? `<div style="overflow:auto"><table class="bk-tbl"><thead><tr><th>No. BKK</th><th>Tanggal</th><th>Sumber</th><th>Penerima</th><th>Uraian</th><th style="text-align:right">Nilai</th><th>Cara · Rekening</th><th>Aksi</th></tr></thead><tbody>
       ${L.map(x => `<tr class="${x.status === 'batal' ? 'batal' : ''}"><td><span class="bk-no">${bkE(x.no_bkk)}</span></td><td>${bkTgl(x.tanggal)}</td><td><span class="bk-sb ${bkE(x.sumber)}">${bkE(x.sumber)}</span><div class="hint mono" style="font-size:10.5px">${bkE(x.ref)}</div></td>
         <td class="pn"><b>${bkE(x.penerima)}</b></td><td class="ur">${bkE(x.uraian)}${x.sumber_dana ? `<div class="hint">Dana ${bkE(x.sumber_dana)}${x.no_spm ? ' · SPM ' + bkE(x.no_spm) : ''}${x.no_kwitansi ? ' · KW ' + bkE(x.no_kwitansi) : ''}</div>` : ''}${x.status === 'batal' ? `<div class="hint" style="color:var(--red)">Batal: ${bkE(x.alasan_batal)}</div>` : ''}</td>
-        <td class="n"><b>${bkRp(x.nilai)}</b></td><td>${bkKurang(x) ? '<span class="bk-kurang">⚠ belum lengkap</span>' : bkE(x.cara + ' · ' + x.rek_sumber)}</td>
+        <td class="n"><b>${bkRp(x.nilai)}</b></td><td>${bkKurang(x) ? '<span class="bk-kurang">⚠ belum lengkap</span>' : bkE(x.cara + ' · ' + x.rek_sumber)}${bkData.coa_ada ? `<div class="hint mono" style="font-size:10.5px">D ${bkE(x.akun_debit || '—')} · K ${bkE(x.akun_kredit || '—')}</div>` : ''}</td>
         <td><div class="bk-aksi">${x.status !== 'batal' ? `<button class="btn btn-outline" type="button" onclick="bkCetak(['${bkE(x.no_bkk)}'])">🖨</button>` : ''}
           ${r.boleh_kelola && x.status !== 'batal' && bkKurang(x) ? `<button class="btn btn-outline" type="button" onclick="bkLengkapi('${bkE(x.no_bkk)}')">Lengkapi</button>` : ''}
           ${r.boleh_batal && x.status !== 'batal' && x.sumber === 'Manual' ? `<button class="btn btn-outline" type="button" onclick="bkBatal('${bkE(x.no_bkk)}')">Batal</button>` : ''}</div></td></tr>`).join('')}
@@ -9299,7 +9299,8 @@ async function bkKirim(aksi, data, btn) {
   catch (e) { bkGalat('Gagal terhubung ke server.'); } finally { btn.disabled = false; }
 }
 const bkOpt = (arr, kosong) => (kosong ? `<option value="">${kosong}</option>` : '') + arr.map(a => `<option>${bkE(a)}</option>`).join('');
-function bkCaraUbah() { const t = document.getElementById('bk-cara').value === 'Transfer'; document.getElementById('bk-rek-w').style.display = t ? '' : 'none'; }
+function bkCaraUbah() { const t = document.getElementById('bk-cara').value === 'Transfer', w = document.getElementById('bk-rek-w'); if (w) w.style.display = t ? '' : 'none'; }
+const bkAkunOpt = (L, pilih) => '<option value="">— pilih —</option>' + L.map(a => `<option value="${bkE(a.kode)}" ${a.kode === pilih ? 'selected' : ''}>${bkE(a.kode + ' · ' + a.nama)}</option>`).join('');   // v135
 function bkManual() {
   const r = bkData, hari = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
   bkModal('BKK manual (pengeluaran operasional)', `<div class="us-form" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
@@ -9310,17 +9311,21 @@ function bkManual() {
     <div class="field"><label>Sumber dana *</label><select id="bk-dana">${bkOpt(r.dana.filter(d => d !== 'Zakat'), '— pilih —')}</select></div>
     <div class="field"><label>Pos anggaran RKAT</label><select id="bk-pos"><option value="">— tanpa pos —</option>${r.pos.map(p => `<option value="${bkE(p.kode)}">${bkE(p.nama)}</option>`).join('')}</select></div>
     <div class="field"><label>Cara bayar *</label><select id="bk-cara" onchange="bkCaraUbah()">${bkOpt(r.cara)}</select></div>
-    <div class="field" id="bk-rek-w" style="display:none"><label>Rekening sumber *</label><select id="bk-rek">${bkOpt(['BSI', 'Bank Sumsel Babel Syariah'], '— pilih —')}</select></div>
+    ${r.coa_ada ? `<div class="field"><label>Dibayar dari akun kas/bank *</label><select id="bk-kas">${bkAkunOpt(r.akun_kas)}</select></div>
+    <div class="field" style="grid-column:1/-1"><label>Akun beban / debet *</label><input id="bk-deb" list="bk-dl-deb" placeholder="ketik kode atau nama akun, mis. 5304 / Alat Tulis"><datalist id="bk-dl-deb">${r.akun_debet.map(a => `<option value="${bkE(a.kode)}">${bkE(a.nama)}</option>`).join('')}</datalist></div><input type="hidden" id="bk-rek" value="">`
+    : `<div class="field" id="bk-rek-w" style="display:none"><label>Rekening sumber *</label><select id="bk-rek">${bkOpt(['BSI', 'Bank Sumsel Babel Syariah'], '— pilih —')}</select></div>`}
     <div class="field" style="grid-column:1/-1"><label>Bukti pendukung (no. nota/faktur/kuitansi)</label><input id="bk-bukti" maxlength="120"></div></div>
     <p class="hint">Penyaluran dana Zakat ke mustahik/lembaga tidak lewat sini — gunakan Usulan atau Penerima Lembaga (BKK-nya terbit otomatis).</p>`,
-    `<button class="btn btn-primary" type="button" onclick="bkKirim('bkk_manual',{tanggal:document.getElementById('bk-tg').value,nilai:document.getElementById('bk-nilai').value,penerima:document.getElementById('bk-penerima').value,uraian:document.getElementById('bk-uraian').value,sumber_dana:document.getElementById('bk-dana').value,kode_pos:document.getElementById('bk-pos').value,cara:document.getElementById('bk-cara').value,rek_sumber:document.getElementById('bk-rek').value,bukti_pendukung:document.getElementById('bk-bukti').value},this)">Simpan BKK</button>`);
+    `<button class="btn btn-primary" type="button" onclick="bkKirim('bkk_manual',{tanggal:document.getElementById('bk-tg').value,nilai:document.getElementById('bk-nilai').value,penerima:document.getElementById('bk-penerima').value,uraian:document.getElementById('bk-uraian').value,sumber_dana:document.getElementById('bk-dana').value,kode_pos:document.getElementById('bk-pos').value,cara:document.getElementById('bk-cara').value,rek_sumber:document.getElementById('bk-rek').value,bukti_pendukung:document.getElementById('bk-bukti').value,akun_kredit:(document.getElementById('bk-kas')||{}).value,akun_debit:(document.getElementById('bk-deb')||{}).value},this)">Simpan BKK</button>`);
 }
 function bkLengkapi(no) {
   const x = bkData.data.find(b => b.no_bkk === no); if (!x) return;
   bkModal('Lengkapi ' + no, `<p><b>${bkE(x.penerima)}</b> · ${bkRp(x.nilai)}<br><span class="hint">${bkE(x.uraian)}</span></p>
     <div class="us-form" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="field"><label>Cara bayar *</label><select id="bk-cara" onchange="bkCaraUbah()">${bkOpt(bkData.cara.map(c => c), '— pilih —').replace(`<option>${bkE(x.cara)}</option>`, `<option selected>${bkE(x.cara)}</option>`)}</select></div>
-    <div class="field" id="bk-rek-w" style="display:${x.cara === 'Transfer' ? '' : 'none'}"><label>Rekening sumber *</label><select id="bk-rek">${bkOpt(['BSI', 'Bank Sumsel Babel Syariah'], '— pilih —')}</select></div></div>`,
-    `<button class="btn btn-primary" type="button" onclick="bkKirim('bkk_lengkapi',{no_bkk:'${bkE(no)}',cara:document.getElementById('bk-cara').value,rek_sumber:document.getElementById('bk-rek').value},this)">Simpan</button>`);
+    ${bkData.coa_ada ? `<div class="field"><label>Dibayar dari akun kas/bank *</label><select id="bk-kas">${bkAkunOpt(bkData.akun_kas, x.akun_kredit)}</select></div>
+      <div class="field" style="grid-column:1/-1"><label>Akun debet ${x.akun_debit ? '' : '*'}</label><input id="bk-deb" list="bk-dl-deb" value="${bkE(x.akun_debit)}" placeholder="kode akun 8 digit"><datalist id="bk-dl-deb">${bkData.akun_debet.map(a => `<option value="${bkE(a.kode)}">${bkE(a.nama)}</option>`).join('')}</datalist></div><input type="hidden" id="bk-rek" value="">`
+    : `<div class="field" id="bk-rek-w" style="display:${x.cara === 'Transfer' ? '' : 'none'}"><label>Rekening sumber *</label><select id="bk-rek">${bkOpt(['BSI', 'Bank Sumsel Babel Syariah'], '— pilih —')}</select></div>`}</div>`,
+    `<button class="btn btn-primary" type="button" onclick="bkKirim('bkk_lengkapi',{no_bkk:'${bkE(no)}',cara:document.getElementById('bk-cara').value,rek_sumber:document.getElementById('bk-rek').value,akun_kredit:(document.getElementById('bk-kas')||{}).value,akun_debit:(document.getElementById('bk-deb')||{}).value},this)">Simpan</button>`);
 }
 function bkBatal(no) {
   bkModal('Batalkan ' + no, `<p>BKK manual dibatalkan (tetap tercatat, nomor tidak dipakai ulang).</p><div class="field"><label>Alasan *</label><textarea id="bk-alasan" rows="3"></textarea></div>`,
@@ -9345,6 +9350,7 @@ function bkLembar(x) {
       <tr><td>Uang sejumlah</td><td>:</td><td><i>${bkE(tb)}</i></td></tr>
       <tr><td>Untuk keperluan</td><td>:</td><td>${bkE(x.uraian)}</td></tr>
       <tr><td>Sumber dana / pos</td><td>:</td><td>${bkE(x.sumber_dana || '-')}${x.kode_pos ? ' · ' + bkE(x.kode_pos) : ''}</td></tr>
+      ${x.akun_debit || x.akun_kredit ? `<tr><td>Akun</td><td>:</td><td>Debet ${bkE(x.akun_debit || '……')} ${bkE((bkData.akun_nama || {})[x.akun_debit] || '')} · Kredit ${bkE(x.akun_kredit || '……')} ${bkE((bkData.akun_nama || {})[x.akun_kredit] || '')}</td></tr>` : ''}
       <tr><td>Cara · rekening</td><td>:</td><td>${bkE((x.cara || '……') + ' · ' + (x.rek_sumber || '……'))}${x.no_spm ? ' · SPM ' + bkE(x.no_spm) : ''}${x.no_kwitansi ? ' · KW ' + bkE(x.no_kwitansi) : ''}${x.bukti_pendukung ? ' · ' + bkE(x.bukti_pendukung) : ''}</td></tr></table>
     <div class="bk-rp">Rp ${Math.round(x.nilai).toLocaleString('id-ID')},-</div>
     <table class="bk-t"><tr><td>Mengetahui,<br>${bkE(w3.jabatan)}<div class="r"></div><b><u>${bkE(w3.nama)}</u></b></td>
@@ -9368,6 +9374,111 @@ function bkEkspor() {
 }
 
 // ════════════════════════════════════════════
+// v135 — CoA & PETA AKUN (Akuntansi tahap 1): daftar akun 8 digit Klasifikasi Akun BAZNAS + peta jenis transaksi → akun debet/kredit.
+// Impor dari sheet MASTER Buku Bukti Kas (diurai di peramban). Dikelola WK III; lainnya melihat.
+// ════════════════════════════════════════════
+let caData = null, caTab = 'akun', caKel = '', caCari = '', caNon = false;
+const caE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+(function () {
+  if (typeof document === 'undefined') return;
+  const pasang = () => {
+    const bar = document.querySelector('.tab-bar'); if (!bar || document.getElementById('tab-coa-btn')) return;
+    const b = document.createElement('button'); b.className = 'tab-btn'; b.id = 'tab-coa-btn'; b.type = 'button'; b.innerHTML = '🗂 CoA & Peta Akun';
+    b.onclick = function () { switchTab('t-coa', this); caMuat(); };
+    const bk = document.getElementById('tab-bkk-btn'); bk && bk.parentNode === bar ? bk.after(b) : bar.appendChild(b);
+    const p = document.createElement('div'); p.id = 't-coa'; p.className = 'tab-pane';
+    p.innerHTML = `<div class="main"><div class="pg-title">CoA & Peta Akun</div>
+      <div class="pg-sub">Bagan akun 8 digit Klasifikasi Akun BAZNAS (PSAK 109) dan aturan jurnal setiap jenis transaksi. Kode akun = kode KKeu RKAT (5.1.03.02.01 = 51030201). Akun tidak pernah dihapus, hanya dinonaktifkan.</div>
+      <div id="ca-atas" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:10px"></div><div id="ca-isi"><div class="hint">Memuat…</div></div></div>`;
+    const imp = document.getElementById('t-import'); (imp ? imp.parentNode : document.body).insertBefore(p, imp || null);
+    const st = document.createElement('style'); st.textContent = `.ca-tbl{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:var(--shadow);font-size:12.5px;min-width:0!important}
+.ca-tbl th{background:var(--g50)!important;color:var(--g500)!important;text-align:left!important;padding:7px 8px;font-size:11px;text-transform:uppercase;border:0!important;white-space:nowrap}
+.ca-tbl td{text-align:left!important;padding:5px 8px;border-top:1px solid var(--g100);vertical-align:top;min-width:0!important;white-space:normal;border-left:0!important;border-right:0!important}
+.ca-kd{font-family:'IBM Plex Mono',monospace;font-weight:700;white-space:nowrap}.ca-jl{color:var(--g500);font-size:11.5px}.ca-non td{opacity:.45}
+.ca-l1 td{background:#f0fdf9;font-weight:700}.ca-chip{display:inline-block;font-size:10.5px;border-radius:8px;padding:1px 7px;background:var(--g100);margin-right:3px}
+.ca-tab{display:flex;gap:6px;margin-bottom:10px}.ca-tab button.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+.ca-in{font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--g200);border-radius:6px;width:110px;font-family:'IBM Plex Mono',monospace}`;
+    document.head.appendChild(st);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang); else pasang();
+})();
+async function caMuat() {
+  try { const r = await dbApi('coa_daftar', {}); if (!r.ok) { document.getElementById('ca-isi').innerHTML = `<div class="hint">${caE(r.pesan)}</div>`; return; }
+    caData = r; caGambar(); }
+  catch (e) { document.getElementById('ca-isi').innerHTML = '<div class="hint">Gagal terhubung ke server.</div>'; }
+}
+const caNama = k => { const a = caData && caData.akun.find(x => x.kode === k); return a ? a.nama_pendek || a.nama : (['RKAT', 'REK', 'BEBAN'].includes(k) ? ({ RKAT: 'akun KKeu pos RKAT', REK: 'kas/bank sesuai cara·bank·dana', BEBAN: 'dipilih saat input' })[k] : k ? '⚠ tidak ada di CoA' : ''); };
+function caGambar() {
+  const r = caData, kel = r.kelompok;
+  document.getElementById('ca-atas').innerHTML = `<div class="ca-tab"><button class="btn btn-outline btn-sm ${caTab === 'akun' ? 'on' : ''}" type="button" onclick="caTab='akun';caGambar()">Daftar akun (${r.akun.length})</button>
+    <button class="btn btn-outline btn-sm ${caTab === 'peta' ? 'on' : ''}" type="button" onclick="caTab='peta';caGambar()">Peta transaksi (${r.peta.length})</button></div>
+    ${r.boleh_kelola ? `<label class="btn btn-primary" style="cursor:pointer">⬆ Impor dari Buku Bukti Kas<input type="file" accept=".xlsm,.xlsx" style="display:none" onchange="caImpor(this)"></label>
+      ${r.akun.length ? '<button class="btn btn-outline" type="button" onclick="caAkunForm()">+ Akun</button>' : ''}` : ''}
+    <button class="btn btn-outline btn-sm" type="button" onclick="caMuat()">↻</button>`;
+  const isi = document.getElementById('ca-isi');
+  if (!r.akun.length) { isi.innerHTML = `<div class="hint" style="background:#fff;padding:16px;border-radius:12px;box-shadow:var(--shadow)">CoA belum diimpor. ${r.boleh_kelola ? 'Klik <b>⬆ Impor dari Buku Bukti Kas</b> lalu pilih file <b>Buku_Bukti_Kas_BAZNAS_Lubuklinggau.xlsm</b> — sistem membaca sheet MASTER (akun 8 digit & jenis transaksi).' : 'Menunggu Wakil Ketua III mengimpor CoA.'}</div>`; return; }
+  if (caTab === 'peta') {
+    isi.innerHTML = `<div class="hint" style="margin-bottom:8px">Token: <b>RKAT</b> = akun dari kode KKeu pos RKAT · <b>REK</b> = akun kas/bank sesuai cara, bank & sumber dana · <b>BEBAN</b> = dipilih saat input. Baris <span class="ca-chip">web</span> dipakai otomatis oleh BKK aplikasi.</div>
+      <div style="overflow:auto"><table class="ca-tbl"><thead><tr><th>Kode</th><th>Jenis transaksi</th><th>Bukti</th><th>Debet</th><th>Kredit</th><th>Sumber</th>${r.boleh_kelola ? '<th></th>' : ''}</tr></thead><tbody>
+      ${r.peta.map(p => `<tr class="${p.aktif === 'FALSE' ? 'ca-non' : ''}"><td class="ca-kd">${caE(p.kode)}</td><td><b>${caE(p.nama)}</b>${p.catatan ? `<div class="ca-jl">${caE(p.catatan)}</div>` : ''}</td><td>${caE(p.bukti)}</td>
+        <td>${r.boleh_kelola ? `<input class="ca-in" id="cp-d-${caE(p.kode)}" value="${caE(p.debet)}" list="ca-dl">` : `<span class="ca-kd">${caE(p.debet)}</span>`}<div class="ca-jl">${caE(caNama(p.debet))}</div></td>
+        <td>${r.boleh_kelola ? `<input class="ca-in" id="cp-k-${caE(p.kode)}" value="${caE(p.kredit)}" list="ca-dl">` : `<span class="ca-kd">${caE(p.kredit)}</span>`}<div class="ca-jl">${caE(caNama(p.kredit))}</div></td>
+        <td>${/^WEB-/.test(p.kode) ? '<span class="ca-chip">web</span>' : ''}${caE(p.sumber)}</td>
+        ${r.boleh_kelola ? `<td><button class="btn btn-outline btn-sm" type="button" onclick="caPetaSimpan('${caE(p.kode)}',this)">Simpan</button></td>` : ''}</tr>`).join('')}</tbody></table></div>
+      <datalist id="ca-dl"><option value="RKAT"><option value="REK"><option value="BEBAN">${r.akun.filter(a => a.aktif !== 'FALSE').map(a => `<option value="${caE(a.kode)}">${caE(a.nama_pendek)}</option>`).join('')}</datalist>`;
+    return;
+  }
+  const q = caCari.trim().toLowerCase();
+  const L = r.akun.filter(a => (!caKel || a.kode.charAt(0) === caKel) && (caNon || a.aktif !== 'FALSE') && (!q || (a.kode + ' ' + a.nama).toLowerCase().includes(q)));
+  let lalu = '';
+  isi.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;align-items:flex-end">
+      <div class="field" style="margin:0"><label>Kelompok</label><select onchange="caKel=this.value;caGambar()"><option value="">Semua</option>${Object.keys(kel).map(k => `<option value="${k}" ${caKel === k ? 'selected' : ''}>${k} · ${caE(kel[k])}</option>`).join('')}</select></div>
+      <div class="field" style="margin:0;flex:1;min-width:200px"><label>Cari kode / nama</label><input id="ca-cari" value="${caE(caCari)}" placeholder="mis. 5103 / Miskin / Operasional" oninput="caCari=this.value;clearTimeout(window._caT);window._caT=setTimeout(()=>{caGambar();const i=document.getElementById('ca-cari');i.focus();i.setSelectionRange(i.value.length,i.value.length)},250)"></div>
+      <label style="font-size:12.5px;display:flex;gap:4px;align-items:center"><input type="checkbox" ${caNon ? 'checked' : ''} onchange="caNon=this.checked;caGambar()"> tampilkan nonaktif</label>
+      <span class="hint">${L.length} akun</span></div>
+    <div style="overflow:auto;max-height:68vh"><table class="ca-tbl"><thead><tr><th>Kode</th><th>Nama akun</th><th>Saldo normal</th><th>Dana</th><th></th></tr></thead><tbody>
+    ${L.map(a => { const g = a.kode.slice(0, 2), h = g !== lalu ? (lalu = g, `<tr class="ca-l1"><td class="ca-kd">${g}</td><td colspan="4">${caE(a.nama.split(/\s*[›>]\s*/).slice(0, 2).join(' › '))}</td></tr>`) : '';
+      return h + `<tr class="${a.aktif === 'FALSE' ? 'ca-non' : ''}"><td class="ca-kd">${caE(a.kode)}</td><td>${caE(a.nama_pendek)}<div class="ca-jl">${caE(a.nama)}</div></td>
+        <td>${a.normal === 'D' ? 'Debet' : 'Kredit'}</td><td>${a.kas_bank === 'TRUE' ? '<span class="ca-chip">kas/bank</span>' : ''}${caE(a.dana)}${a.dipakai ? ' <span class="ca-chip">dipakai</span>' : ''}</td>
+        <td>${r.boleh_kelola ? `<button class="btn btn-outline btn-sm" type="button" onclick="caAkunForm('${caE(a.kode)}')">Ubah</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
+}
+async function caImpor(inp) {
+  const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+  if (typeof XLSX === 'undefined') return toast('Pustaka Excel belum termuat, coba lagi.', true);
+  toast('Membaca ' + f.name + '…');
+  try {
+    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', sheets: ['MASTER'] }), ws = wb.Sheets.MASTER;
+    if (!ws) return toast('Sheet MASTER tidak ditemukan di file ini.', true);
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' }), akun = [], peta = [];
+    rows.forEach(r => {
+      const k = String(r[0]).trim(); if (/^\d{8}$/.test(k) && String(r[1]).trim()) akun.push({ kode: k, nama: String(r[1]).trim() });
+      if (r[8] && /^(BKK|BKM|BM)$/.test(String(r[9]).trim())) peta.push({ nama: String(r[8]).trim(), bukti: String(r[9]).trim(), efek: r[10], debet: String(r[11]).trim(), kredit: String(r[12]).trim() });
+    });
+    if (!confirm(`Ditemukan ${akun.length} akun dan ${peta.length} jenis transaksi di sheet MASTER.\n\nImpor ke aplikasi? (akun yang sudah ada hanya diperbarui namanya; tidak ada yang dihapus)`)) return;
+    const r = await dbApi('coa_impor', { akun, peta }); toast(r.pesan, !r.ok); if (r.ok) caMuat();
+  } catch (e) { toast('File tidak dapat dibaca: ' + e.message, true); }
+}
+async function caPetaSimpan(kode, btn) {
+  btn.disabled = true;
+  try { const r = await dbApi('coa_peta_simpan', { kode, debet: document.getElementById('cp-d-' + kode).value.trim(), kredit: document.getElementById('cp-k-' + kode).value.trim() }); toast(r.pesan, !r.ok); if (r.ok) caMuat(); }
+  catch (e) { toast('Gagal terhubung ke server.', true); } finally { btn.disabled = false; }
+}
+function caAkunForm(kode) {
+  const a = kode ? caData.akun.find(x => x.kode === kode) : null;
+  bkModal(a ? 'Ubah akun ' + a.kode : 'Tambah akun', `<div class="field"><label>Kode (8 digit) *</label><input id="ca-k" maxlength="8" inputmode="numeric" value="${caE(a ? a.kode : '')}" ${a ? 'readonly' : ''} placeholder="mis. 53040210"></div>
+    <div class="field"><label>Nama berjenjang *</label><textarea id="ca-n" rows="2" placeholder="Penyaluran/Beban > Amil > Belanja Administrasi Umum > Barang Habis Pakai > …">${caE(a ? a.nama : '')}</textarea></div>
+    ${a ? `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ca-a" ${a.aktif !== 'FALSE' ? 'checked' : ''}> Aktif (bisa dipilih untuk transaksi baru)</label>${a.dipakai ? '<p class="hint">Akun ini sudah dipakai transaksi — menonaktifkan tidak mengubah transaksi lama.</p>' : ''}` : '<p class="hint">Saldo normal & dana ditentukan otomatis dari kode.</p>'}`,
+    `<button class="btn btn-primary" type="button" onclick="caAkunSimpan(${a ? 'false' : 'true'},this)">Simpan</button>`);
+}
+async function caAkunSimpan(baru, btn) {
+  btn.disabled = true; bkGalat('');
+  try { const a = document.getElementById('ca-a');
+    const r = await dbApi('coa_simpan', { kode: document.getElementById('ca-k').value, nama: document.getElementById('ca-n').value, baru, aktif: a ? a.checked : undefined });
+    if (!r.ok) return bkGalat(r.pesan); toast(r.pesan); closeModal('modal-bk'); caMuat(); }
+  catch (e) { bkGalat('Gagal terhubung ke server.'); } finally { btn.disabled = false; }
+}
+
+// ════════════════════════════════════════════
 // v39 — TATA LETAK: menu samping kiri per bidang (Pengumpulan · Pendistribusian & Pendayagunaan · Keuangan, Pelaporan & Akuntansi ·
 // Administrasi, SDM, Umum & Komunikasi). Tombol tab lama dipindah (bukan dibuat ulang) → onclick, badge, & aturan peran tetap.
 // Tabel Pengajuan Masuk diringkas: 5 kolom tanpa geser samping, judul kolom tetap terlihat saat digulir, di HP jadi kartu.
@@ -9376,7 +9487,7 @@ function bkEkspor() {
   const SB_GRUP=[
     {ik:'💰',nama:'Pengumpulan',isi:['#tab-mz-btn','#tab-ol-btn','#tab-pg-btn','#tab-kt-btn','#tab-hl-btn']},
     {ik:'🤲',nama:'Pendistribusian & Pendayagunaan',isi:['#tab-pj-btn','#tab-us-btn','@survei','@monitoring','[onclick^="switchTab(\'t-daftar\'"]','[onclick^="switchTab(\'t-form\'"]','#tab-lb-btn','#tab-lmb-btn']},
-    {ik:'📊',nama:'Keuangan, Pelaporan & Akuntansi',isi:['#tab-rkat-btn','#tab-bkk-btn','~Laporan & rekap keuangan']},
+    {ik:'📊',nama:'Keuangan, Pelaporan & Akuntansi',isi:['#tab-rkat-btn','#tab-bkk-btn','#tab-coa-btn','~Laporan & rekap keuangan']},
     {ik:'🗂',nama:'Administrasi, SDM, Umum & Komunikasi',isi:['#tab-ppid-btn','#tab-pegawai-btn','#tab-gaji-btn','#tab-kasbon-btn','#tab-import-btn','#tab-atur-btn']}
   ];
   const LABEL={'#tab-pg-btn':'Penggalang & UPZ'};
@@ -13174,7 +13285,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='134 · 3 Des 2026';
+const APP_VERSI='135 · 4 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
