@@ -8253,8 +8253,20 @@ const hkE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 .hk-tbl th.hk-v{writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;white-space:nowrap;padding:6px 2px}
 .hk-tbl td.hk-c{text-align:center;padding:4px 2px}.hk-tbl th.hk-baru{background:#fff4d6}
 .hk-tbl td:first-child{white-space:nowrap;position:sticky;left:0;background:#fff;z-index:1}
-.hk-or{display:grid;grid-template-columns:minmax(180px,1.2fr) 1fr 1fr auto;gap:8px;align-items:start;border:1px solid var(--g200);border-radius:10px;padding:8px;margin:6px 0}
-.hk-or select[multiple]{min-height:110px;width:100%}`;
+.hk-or{border:1px solid var(--g200);border-radius:10px;padding:10px;margin:8px 0}
+.hk-or-atas{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:8px}.hk-or-atas label{flex:1;min-width:240px}
+.hk-dual{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center}
+.hk-kol .hk-jdl{font-size:12px;font-weight:700;color:var(--g700);margin-bottom:4px}
+.hk-list{border:1px solid var(--g300);border-radius:8px;height:210px;overflow:auto;background:#fff;padding:2px;outline:none}
+.hk-list:focus-within{border-color:var(--teal)}
+.hk-it{display:flex;justify-content:space-between;gap:6px;width:100%;text-align:left;border:0;background:none;padding:5px 8px;border-radius:5px;font-size:13px;cursor:pointer;color:inherit}
+.hk-it:hover{background:var(--g100)}.hk-it[aria-selected=true]{background:#0f6e56;color:#fff}
+.hk-it .hk-tag{font-size:10.5px;font-weight:700;border-radius:9px;padding:1px 7px;white-space:nowrap}
+.hk-tag.tb{background:#dcfce7;color:#166534}.hk-tag.cb{background:#fee2e2;color:#991b1b}
+.hk-it[aria-selected=true] .hk-tag{background:rgba(255,255,255,.25);color:#fff}
+.hk-tombol{display:flex;flex-direction:column;gap:6px}.hk-tombol .btn{min-width:110px}
+.hk-ring{font-size:12px;color:var(--g600);margin-top:6px}
+@media(max-width:700px){.hk-dual{grid-template-columns:1fr}.hk-tombol{flex-direction:row;justify-content:center}}`;
   document.head.appendChild(css);
   const t = document.createElement('div'); t.id = 'hk-tolak'; t.setAttribute('role', 'alert'); t.innerHTML = '⛔ Not Authorized<small>Menu ini di luar hak akses Anda. Hubungi Wakil Ketua III bila perlu.</small>';
   document.body.appendChild(t);
@@ -8335,7 +8347,6 @@ async function hkMatriksMuat() {
 }
 function hkMatriksGambar() {
   const r = hkM, isi = document.getElementById('at-isi');
-  const opsi = sel => r.menu.map(m => `<option value="${m.id}"${sel.includes(m.id) ? ' selected' : ''}>${hkE(m.label)}</option>`).join('');
   isi.innerHTML = `<div class="at-kotak"><div class="rk-h">Hak buka menu per jabatan</div>
     <div class="hint" style="margin:0 0 8px">Centang menu yang boleh dibuka. Wakil Ketua III selalu bisa membuka semua menu. Hak pegawai berjabatan rangkap (diisi di 👤 Data Pegawai) = gabungan semua jabatannya.
     ${r.tersimpan ? '' : '<br><b>Belum pernah disimpan</b> — yang tampil adalah usulan bawaan.'}</div>
@@ -8344,28 +8355,69 @@ function hkMatriksGambar() {
     ${r.jabatan.map(j => `<tr><td><b>${hkE(j.label)}</b></td>${r.menu.map(m => `<td class="hk-c"><input type="checkbox" data-j="${j.kode}" data-m="${m.id}"${(r.matriks[j.kode] || []).includes(m.id) ? ' checked' : ''} aria-label="${hkE(j.label + ' – ' + m.label)}"></td>`).join('')}</tr>`).join('')}
     </tbody></table></div></div>
     <div class="at-kotak"><div class="rk-h">Pengecualian per orang</div>
-    <div class="hint" style="margin:0 0 8px">Tambah atau cabut menu tertentu untuk satu akun, di luar hak jabatannya. Tahan Ctrl/⌘ untuk memilih beberapa menu.</div>
-    <div id="hk-orang">${r.orang.map((o, i) => hkBarisOrang(o, i, opsi)).join('')}</div>
+    <div class="hint" style="margin:0 0 8px">Tambah atau cabut menu untuk satu akun, di luar hak jabatannya. Klik menu untuk memilih (klik lagi untuk batal; boleh beberapa), lalu tekan <b>Tambah ›</b> atau <b>‹ Cabut</b>. Klik dua kali = pindah langsung.</div>
+    <div id="hk-orang">${r.orang.map((o, i) => hkBarisOrang(o, i)).join('')}</div>
     <button class="btn btn-outline btn-sm" type="button" onclick="hkTambahOrang()">+ Tambah pengecualian</button></div>
     <div style="display:flex;gap:8px;align-items:center"><button class="btn btn-primary btn-sm" type="button" id="hk-simpan" onclick="hkSimpan()">💾 Simpan hak akses</button><span id="hk-pesan" class="hint" style="margin:0"></span></div>`;
+  document.querySelectorAll('#hk-orang .hk-or').forEach(hkGambarOrang);
+  isi.querySelector('.hk-tbl').addEventListener('change', () => document.querySelectorAll('#hk-orang .hk-or').forEach(hkGambarOrang));
 }
-function hkBarisOrang(o, i, opsi) {
-  const akun = hkM.akun;
-  return `<div class="hk-or" data-i="${i}"><label>Akun<select class="hk-email"><option value="">— pilih akun —</option>${akun.map(a => `<option value="${hkE(a.email)}"${a.email === o.email ? ' selected' : ''}>${hkE(a.nama)} · ${hkE(a.email)}</option>`).join('')}
+// v123: daftar ganda ala Word (kiri: di luar hak → Tambah ›; kanan: hak akun → ‹ Cabut). Tanpa Ctrl/⌘.
+function hkBarisOrang(o, i) {
+  const akun = hkM.akun, st = { email: o.email || '', tambah: [...(o.tambah || [])], cabut: [...(o.cabut || [])] };
+  return `<div class="hk-or" data-i="${i}" data-st="${hkE(JSON.stringify(st))}"><div class="hk-or-atas"><label>Akun<select class="hk-email" onchange="hkAkunGanti(this)"><option value="">— pilih akun —</option>${akun.map(a => `<option value="${hkE(a.email)}"${a.email === o.email ? ' selected' : ''}>${hkE(a.nama)} · ${hkE(a.email)}</option>`).join('')}
     ${o.email && !akun.some(a => a.email === o.email) ? `<option value="${hkE(o.email)}" selected>${hkE(o.email)} (akun tidak ditemukan)</option>` : ''}</select></label>
-    <label>➕ Tambah menu<select class="hk-tambah" multiple>${opsi(o.tambah || [])}</select></label>
-    <label>➖ Cabut menu<select class="hk-cabut" multiple>${opsi(o.cabut || [])}</select></label>
-    <button class="btn btn-outline btn-sm" type="button" title="Hapus pengecualian" onclick="this.closest('.hk-or').remove()">✕</button></div>`;
+    <span class="hk-jab hint" style="margin:0 0 6px"></span>
+    <button class="btn btn-outline btn-sm" type="button" title="Hapus pengecualian akun ini" onclick="this.closest('.hk-or').remove()">✕ Hapus</button></div>
+    <div class="hk-dual"><div class="hk-kol"><div class="hk-jdl">Menu di luar hak akun ini</div><div class="hk-list hk-kiri" role="listbox" aria-multiselectable="true" aria-label="Menu di luar hak akun"></div></div>
+    <div class="hk-tombol"><button class="btn btn-outline btn-sm hk-btn-tambah" type="button" onclick="hkPindah(this,'tambah')">Tambah ›</button><button class="btn btn-outline btn-sm hk-btn-cabut" type="button" onclick="hkPindah(this,'cabut')">‹ Cabut</button>
+      <button class="btn btn-outline btn-sm" type="button" title="Kembalikan ke hak jabatan" onclick="hkReset(this)">↺ Sesuai jabatan</button></div>
+    <div class="hk-kol"><div class="hk-jdl">Menu yang bisa dibuka akun ini</div><div class="hk-list hk-kanan" role="listbox" aria-multiselectable="true" aria-label="Menu yang bisa dibuka akun"></div></div></div>
+    <div class="hk-ring"></div></div>`;
+}
+const hkSt = el => JSON.parse(el.dataset.st || '{}');
+function hkJabMenu(email) {   // menu bawaan jabatan akun (dari centang matriks di layar saat ini)
+  const a = hkM.akun.find(x => x.email === email); if (!a) return { jab: '', menu: new Set() };
+  if (a.jabatan === 'WK3') return { jab: 'WK3', menu: new Set(hkM.menu.map(m => m.id)) };
+  const m = new Set([...document.querySelectorAll(`.hk-tbl input[data-j="${CSS.escape(a.jabatan)}"]:checked`)].map(c => c.dataset.m));
+  return { jab: a.jabatan, menu: m };
+}
+function hkGambarOrang(el) {
+  const st = hkSt(el), J = hkJabMenu(st.email), tb = new Set(st.tambah.filter(id => !J.menu.has(id))), cb = new Set(st.cabut.filter(id => J.menu.has(id)));
+  const lbl = (hkM.jabatan.find(j => j.kode === J.jab) || {}).label || J.jab;
+  el.querySelector('.hk-jab').textContent = st.email ? 'Jabatan: ' + (lbl || '—') + (J.jab === 'WK3' ? ' (selalu semua menu)' : '') : '';
+  const punya = id => (J.menu.has(id) || tb.has(id)) && !cb.has(id);
+  const it = (m, tag) => `<button type="button" class="hk-it" role="option" aria-selected="false" data-m="${m.id}" onclick="hkPilih(this)" ondblclick="hkPindah(this,this.closest('.hk-kiri')?'tambah':'cabut',this)"><span>${hkE(m.label)}</span>${tag}</button>`;
+  el.querySelector('.hk-kiri').innerHTML = st.email ? hkM.menu.filter(m => !punya(m.id)).map(m => it(m, cb.has(m.id) ? '<span class="hk-tag cb">− dicabut</span>' : '')).join('') || '<div class="hint" style="padding:8px">Semua menu sudah bisa dibuka.</div>' : '<div class="hint" style="padding:8px">Pilih akun dulu.</div>';
+  el.querySelector('.hk-kanan').innerHTML = st.email ? hkM.menu.filter(m => punya(m.id)).map(m => it(m, tb.has(m.id) ? '<span class="hk-tag tb">+ tambahan</span>' : '')).join('') || '<div class="hint" style="padding:8px">Belum ada menu.</div>' : '';
+  el.querySelector('.hk-ring').innerHTML = st.email ? `<span class="hk-tag tb">+${tb.size} tambahan</span> <span class="hk-tag cb">−${cb.size} dicabut</span> di luar hak jabatan` : '';
+}
+function hkPilih(b) { b.setAttribute('aria-selected', b.getAttribute('aria-selected') === 'true' ? 'false' : 'true'); }
+function hkPindah(src, arah, satu) {
+  const el = src.closest('.hk-or'), st = hkSt(el); if (!st.email) { toast('Pilih akun dulu.', true); return; }
+  const J = hkJabMenu(st.email), kol = el.querySelector(arah === 'tambah' ? '.hk-kiri' : '.hk-kanan');
+  const ids = satu ? [satu.dataset.m] : [...kol.querySelectorAll('.hk-it[aria-selected=true]')].map(b => b.dataset.m);
+  if (!ids.length) { toast(arah === 'tambah' ? 'Klik menu di kotak kiri dulu.' : 'Klik menu di kotak kanan dulu.', true); return; }
+  if (arah === 'cabut' && J.jab === 'WK3') { toast('Wakil Ketua III selalu bisa membuka semua menu.', true); return; }
+  const tb = new Set(st.tambah), cb = new Set(st.cabut);
+  ids.forEach(id => { if (arah === 'tambah') { if (cb.has(id)) cb.delete(id); else tb.add(id); } else { if (tb.has(id)) tb.delete(id); else if (J.menu.has(id)) cb.add(id); } });
+  st.tambah = [...tb].filter(id => !J.menu.has(id)); st.cabut = [...cb].filter(id => J.menu.has(id));
+  el.dataset.st = JSON.stringify(st); hkGambarOrang(el);
+}
+function hkReset(b) { const el = b.closest('.hk-or'), st = hkSt(el); st.tambah = []; st.cabut = []; el.dataset.st = JSON.stringify(st); hkGambarOrang(el); }
+function hkAkunGanti(sel) {
+  const el = sel.closest('.hk-or'), st = hkSt(el); st.email = sel.value;
+  const J = hkJabMenu(st.email); st.tambah = st.tambah.filter(id => !J.menu.has(id)); st.cabut = st.cabut.filter(id => J.menu.has(id));
+  el.dataset.st = JSON.stringify(st); hkGambarOrang(el);
 }
 function hkTambahOrang() {
-  const opsi = sel => hkM.menu.map(m => `<option value="${m.id}"${sel.includes(m.id) ? ' selected' : ''}>${hkE(m.label)}</option>`).join('');
-  document.getElementById('hk-orang').insertAdjacentHTML('beforeend', hkBarisOrang({ email: '', tambah: [], cabut: [] }, Date.now(), opsi));
+  document.getElementById('hk-orang').insertAdjacentHTML('beforeend', hkBarisOrang({ email: '', tambah: [], cabut: [] }, Date.now()));
+  hkGambarOrang(document.querySelector('#hk-orang .hk-or:last-child'));
 }
 async function hkSimpan() {
   const matriks = {}; hkM.jabatan.forEach(j => { matriks[j.kode] = []; });
   document.querySelectorAll('.hk-tbl input[type=checkbox]:checked').forEach(c => matriks[c.dataset.j].push(c.dataset.m));
-  const ambil = (el, kls) => [...el.querySelector(kls).selectedOptions].map(o => o.value);
-  const orang = [...document.querySelectorAll('#hk-orang .hk-or')].map(el => ({ email: el.querySelector('.hk-email').value, tambah: ambil(el, '.hk-tambah'), cabut: ambil(el, '.hk-cabut') })).filter(o => o.email);
+  const orang = [...document.querySelectorAll('#hk-orang .hk-or')].map(el => { const st = hkSt(el); const J = hkJabMenu(st.email); return { email: el.querySelector('.hk-email').value, tambah: (st.tambah || []).filter(id => !J.menu.has(id)), cabut: (st.cabut || []).filter(id => J.menu.has(id)) }; }).filter(o => o.email);
   const btn = document.getElementById('hk-simpan'), ps = document.getElementById('hk-pesan');
   btn.disabled = true; ps.textContent = '⏳ Menyimpan…';
   let r; try { r = await dbApi('hak_simpan', { matriks, orang }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
@@ -12793,7 +12845,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='122 · 3 Des 2026';
+const APP_VERSI='123 · 3 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
