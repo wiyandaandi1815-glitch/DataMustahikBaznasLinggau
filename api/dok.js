@@ -8,7 +8,7 @@ module.exports = async (req, res) => {
     if (!r.ok) { res.setHeader('Cache-Control', 'public, s-maxage=60'); res.status(404).send(r.pesan || 'Dokumen tidak tersedia'); return; }
     const nama = String(r.nama || id + '.pdf').replace(/[^\w.\- ]/g, '');
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', 'inline; filename="' + nama + '"');
+    res.setHeader('Content-Disposition', (req.query.unduh ? 'attachment' : 'inline') + '; filename="' + nama + '"');
     res.setHeader('Cache-Control', 'public, max-age=600, s-maxage=3600, stale-while-revalidate=86400');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.status(200).send(Buffer.from(r.base64, 'base64'));
