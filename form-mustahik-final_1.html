@@ -8255,7 +8255,8 @@ const hkE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
   const css = document.createElement('style');
   css.textContent = `.tab-bar .hk-kunci{opacity:.45;filter:grayscale(1);cursor:not-allowed!important}
 .tab-bar .hk-kunci .hk-gembok{margin-left:auto;font-size:11px}
-#hk-tolak{position:fixed;left:50%;top:90px;transform:translateX(-50%);z-index:9999;background:#fff;border:2px solid #c0392b;color:#c0392b;font-weight:800;font-size:18px;padding:14px 26px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.18);text-align:center;display:none}
+#hk-tolak{position:fixed;left:50%;top:90px;transform:translateX(-50%);z-index:9999;background:#fff;border:2px solid #c0392b;color:#c0392b;font-weight:800;font-size:18px;padding:14px 26px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.18);text-align:center;display:none;cursor:pointer;animation:hkMasuk .15s ease-out}
+@keyframes hkMasuk{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translateX(-50%)}}
 #hk-tolak small{display:block;font-size:12px;font-weight:500;color:#7f1d1d;margin-top:4px}
 .hk-tbl th.hk-v{writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;white-space:nowrap;padding:6px 2px}
 .hk-tbl td.hk-c{text-align:center;padding:4px 2px}.hk-tbl th.hk-baru{background:#fff4d6}
@@ -8277,9 +8278,13 @@ const hkE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
   document.head.appendChild(css);
   const t = document.createElement('div'); t.id = 'hk-tolak'; t.setAttribute('role', 'alert'); t.innerHTML = '⛔ Not Authorized<small>Menu ini di luar hak akses Anda. Hubungi Wakil Ketua III bila perlu.</small>';
   document.body.appendChild(t);
+  t.addEventListener('click', () => { clearTimeout(hkTimer); t.style.display = 'none'; });
 })();
-let hkTimer = null;
-function hkTolak() { const t = document.getElementById('hk-tolak'); t.style.display = 'block'; clearTimeout(hkTimer); hkTimer = setTimeout(() => { t.style.display = 'none'; }, 3500); }
+let hkTimer = null, hkKlikTerakhir = 0, hkSiapPada = Infinity;
+// v126: peringatan singkat (1,8 dtk), klik untuk tutup; hanya karena tindakan pengguna — penolakan server dari muat data latar tidak memunculkan peringatan.
+function hkTolak() { const t = document.getElementById('hk-tolak'); t.style.display = 'block'; clearTimeout(hkTimer); hkTimer = setTimeout(() => { t.style.display = 'none'; }, 1800); }
+document.addEventListener('pointerdown', () => { hkKlikTerakhir = Date.now(); }, true);
+document.addEventListener('keydown', () => { hkKlikTerakhir = Date.now(); }, true);
 function hkBoleh(id) { return !HK || HK.menu.includes(id); }
 function hkMenuTab(tab) { return Object.keys(HK_DOM).find(k => HK_DOM[k][1] === tab); }
 function hkTerap() {
@@ -8304,7 +8309,7 @@ function hkTerap() {
 }
 async function hkMuat(ulang) {
   let r = null; try { r = await dbApi('hak_saya', {}); } catch (e) { }
-  if (r && r.ok) { HK = r; hkTerap(); hkHalamanAwal(); return; }
+  if (r && r.ok) { HK = r; hkTerap(); hkHalamanAwal(); hkSiapPada = Date.now() + 1500; return; }
   if ((ulang || 0) < 5) setTimeout(() => { if (!HK) hkMuat((ulang || 0) + 1); }, 2000);   // sesi belum siap / jaringan → coba lagi
 }
 // klik menu terkunci → tolak (fase tangkap, sebelum onclick menu berjalan)
@@ -8320,11 +8325,11 @@ document.addEventListener('click', ev => {
   }
   if (typeof dbApi === 'function') {
     const asliApi = dbApi;
-    window.dbApi = dbApi = async function (aksi, data, tok) { const r = await asliApi(aksi, data, tok); if (r && r.kode === 'NOT_AUTH') hkTolak(); return r; };
+    window.dbApi = dbApi = async function (aksi, data, tok) { const r = await asliApi(aksi, data, tok); if (r && r.kode === 'NOT_AUTH' && hkKlikTerakhir > hkSiapPada && Date.now() - hkKlikTerakhir < 3000) hkTolak(); return r; };
   }
   // muat hak setiap kali layar login tertutup (masuk / ganti akun) dan menu samping selesai disusun
   const ov = document.getElementById('login-overlay');
-  const cek = () => { const tutup = !ov || getComputedStyle(ov).display === 'none' || ov.hidden; if (tutup) { if (!HK) hkMuat(); } else HK = null; };
+  const cek = () => { const tutup = !ov || getComputedStyle(ov).display === 'none' || ov.hidden; if (tutup) { if (!HK) hkMuat(); } else { HK = null; hkSiapPada = Infinity; } };
   if (ov && window.MutationObserver) new MutationObserver(cek).observe(ov, { attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
   const bar = document.querySelector('.tab-bar');
   if (bar && window.MutationObserver) new MutationObserver(() => { if (HK) hkTerap(); }).observe(bar, { childList: true });
@@ -12866,7 +12871,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='125 · 3 Des 2026';
+const APP_VERSI='126 · 3 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
