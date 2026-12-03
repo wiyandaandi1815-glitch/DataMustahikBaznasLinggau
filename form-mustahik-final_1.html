@@ -1262,7 +1262,8 @@ table.pj-tbl tr:hover td{background:var(--teal-light)!important;}
       <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px;cursor:pointer"><input type="radio" name="dok-jenis" value="pernyataan" style="width:auto"> Surat Pernyataan Hubungan Pemilik Rekening</label>
       <label style="display:flex;gap:8px;align-items:center;margin-bottom:6px;cursor:pointer"><input type="radio" name="dok-jenis" value="sanggup" style="width:auto"> Surat Pernyataan Mustahik <span style="color:var(--g500);font-size:12px">(kebenaran data &amp; kesanggupan)</span></label>
       <label style="display:flex;gap:8px;align-items:center;margin-bottom:6px;cursor:pointer"><input type="radio" name="dok-jenis" value="serah" style="width:auto"> Berita Acara Serah Terima Bantuan <span style="color:var(--g500);font-size:12px">(+ tanda terima, rincian RPD)</span></label>
-      <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px;cursor:pointer"><input type="radio" name="dok-jenis" value="publikasi" style="width:auto"> Surat Persetujuan Publikasi Foto &amp; Cerita</label>
+      <label style="display:flex;gap:8px;align-items:center;margin-bottom:6px;cursor:pointer"><input type="radio" name="dok-jenis" value="publikasi" style="width:auto"> Surat Persetujuan Publikasi Foto &amp; Cerita</label>
+      <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px;cursor:pointer"><input type="radio" name="dok-jenis" value="survei" style="width:auto"> Surat Kesediaan Disurvei Setelah Menerima Bantuan <span style="color:var(--g500);font-size:12px">(monitoring bulan ke-6)</span></label>
       <div style="font-weight:700;margin:4px 0 6px;color:var(--teal-dark)">Nota Dinas penyaluran <span style="font-weight:400;font-size:12px;color:var(--g500)">(kolektif + lampiran + lembar disposisi)</span></div>
       <label style="display:flex;gap:8px;align-items:center;margin-bottom:6px;cursor:pointer"><input type="radio" name="dok-jenis" value="nd1" style="width:auto"> ND-1 · Petugas Survei → Wakil Ketua II <span style="color:var(--g500);font-size:12px">(laporan survei &amp; usulan)</span></label>
       <label style="display:flex;gap:8px;align-items:center;margin-bottom:6px;cursor:pointer"><input type="radio" name="dok-jenis" value="nd2" style="width:auto"> ND-2 · Wakil Ketua II → Wakil Ketua III <span style="color:var(--g500);font-size:12px">(usulan penyaluran)</span></label>
@@ -4004,7 +4005,7 @@ const DOK_PIMPINAN={
 };
 const DOK_ASNAF=['Fakir','Miskin','Amil','Muallaf','Riqab','Gharim','Fisabilillah','Ibnu Sabil'];
 const DOK_BANTUAN=['Zakat Konsumtif','Zakat Produktif','Infak/Sedekah','Bantuan Pendidikan','Bantuan Kesehatan','Bantuan Rumah Layak Huni','Bantuan Modal Usaha','Bantuan Dakwah'];
-const DOK_NAMA={formulir:'Formulir Pendaftaran Mustahik',permohonan:'Surat Permohonan Bantuan',transfer:'Surat Permohonan Transfer',pernyataan:'Surat Pernyataan Hubungan Pemilik Rekening',sanggup:'Surat Pernyataan Mustahik',serah:'Berita Acara Serah Terima Bantuan',publikasi:'Surat Persetujuan Publikasi Foto & Cerita'};
+const DOK_NAMA={formulir:'Formulir Pendaftaran Mustahik',permohonan:'Surat Permohonan Bantuan',transfer:'Surat Permohonan Transfer',pernyataan:'Surat Pernyataan Hubungan Pemilik Rekening',sanggup:'Surat Pernyataan Mustahik',serah:'Berita Acara Serah Terima Bantuan',publikasi:'Surat Persetujuan Publikasi Foto & Cerita',survei:'Surat Kesediaan Disurvei Setelah Menerima Bantuan'};
 let _dokTarget=null; // id mustahik bila dibuka dari Detail
 // v29: TTD digital dari survei (mustahikId → {mustahik, surveyor, nama_surveyor}); kosong → kolom untuk TTD basah
 let _dokTtd={};
@@ -4223,6 +4224,30 @@ function dokSanggup(d){
     ${dTtd([{spacer:true},{atas:'Mengetahui,',jabatan:'Ketua RT / Lurah'}])}
   </div>`;
 }
+// ── v122: Surat Kesediaan Disurvei Setelah Menerima Bantuan (Monitoring bulan ke-6 wajib; Kunjungan KDZ & foto boleh ditolak) ──
+function dokSurvei(d){
+  const b=!d; d=d||{};
+  const r=(l,v)=>`<tr><td class="lbl">${l}</td><td class="sep">:</td><td>${v}</td></tr>`;
+  const pg=String(d.program||'').trim(),kb=String(d.kategoriBantuan||'').trim(),prog=kb&&!pg.toLowerCase().includes(kb.toLowerCase())?[pg,kb].filter(Boolean).join(' — '):pg||kb;
+  return `<div class="hal">${dKop()}
+    <div class="judul">SURAT KESEDIAAN DISURVEI SETELAH MENERIMA BANTUAN</div>
+    <p class="isi-surat">Yang bertanda tangan di bawah ini:</p>
+    ${dokIdentitas(d,b)}
+    <p class="isi-surat">selaku penerima bantuan BAZNAS Kota Lubuklinggau:</p>
+    <table class="data ind">${r('Program / jenis bantuan',dVi(b?'':prog))}${r('Nilai bantuan',dVi(b?'':dRp(d.nilaiModal)))}${r('Tanggal diterima','<span class="isi in"></span>')}</table>
+    <p class="isi-surat">dengan ini menyatakan <b>bersedia</b>:</p>
+    <ol class="poin">
+      <li>Didatangi dan/atau dihubungi petugas BAZNAS Kota Lubuklinggau untuk <b>monitoring sekitar bulan ke-6</b> setelah bantuan diterima. Monitoring ini merupakan <b>bagian dari syarat penerimaan bantuan</b>.</li>
+      <li>Menjawab dengan jujur pertanyaan petugas mengenai pendapatan dan pengeluaran keluarga, usaha/pekerjaan, pendidikan, kesehatan, serta ibadah dan pembinaan keluarga, dan menunjukkan bukti penggunaan bantuan bila diminta.</li>
+      <li>Memberi tahu BAZNAS Kota Lubuklinggau apabila pindah alamat atau berganti nomor HP selama masa monitoring.</li>
+      <li>Apabila terpilih sebagai sampel, mengikuti <b>Kunjungan Kaji Dampak Zakat (KDZ)</b>, dan mengizinkan <b>foto rumah/usaha</b> untuk dokumentasi internal: ${'<span style="display:inline-block;margin:0 6px"><b class="kotak"></b> Bersedia</span><span style="display:inline-block"><b class="kotak"></b> Tidak bersedia</span>'}. Menolak Kunjungan KDZ atau foto <b>tidak mengurangi hak saya</b> atas bantuan.</li>
+    </ol>
+    <p class="isi-surat">BAZNAS Kota Lubuklinggau menggunakan data hasil survei hanya untuk evaluasi program serta pelaporan kepada BAZNAS RI dan BAZNAS Provinsi (Indeks Zakat Nasional/Kaji Dampak Zakat). <b>NIK, nomor KK, alamat lengkap, dan nomor HP tidak dipublikasikan.</b></p>
+    <p class="isi-surat">Demikian surat kesediaan ini saya buat dalam keadaan sadar dan tanpa paksaan dari pihak mana pun.</p>
+    <div class="tgl-ttd">${dTempatTgl(b?null:d)}</div>
+    ${dTtd([{atas:'Petugas,',jabatan:'BAZNAS Kota Lubuklinggau',nama:dSurveyor(b?null:d),img:dTtdGbr(d,'surveyor')},{atas:'Yang Menyatakan,',jabatan:'Mustahik',nama:b?'':d.nama,img:dTtdGbr(d,'mustahik')}])}
+  </div>`;
+}
 // ── 5. Surat Persetujuan Publikasi Foto & Cerita (v18) ──
 function dokPublikasi(d){
   const b=!d; d=d||{};
@@ -4358,7 +4383,7 @@ const DOK_CSS=`.nk{display:inline-block;width:22mm;border-bottom:1px solid #000}
 `;
 
 function dokDokumenHtml(jenis,list){
-  const gen={formulir:dokFormulir,permohonan:dokPermohonan,transfer:dokTransfer,pernyataan:dokPernyataan,sanggup:dokSanggup,serah:dokSerah,publikasi:dokPublikasi}[jenis];
+  const gen={formulir:dokFormulir,permohonan:dokPermohonan,transfer:dokTransfer,pernyataan:dokPernyataan,sanggup:dokSanggup,serah:dokSerah,publikasi:dokPublikasi,survei:dokSurvei}[jenis];
   const halaman=list.map(d=>gen(d)).join('');
   return `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>${DOK_NAMA[jenis]} — BAZNAS Kota Lubuklinggau</title>
   <style>${DOK_CSS}</style></head><body>${halaman}</body></html>`;
@@ -4407,7 +4432,7 @@ function cetakDokumen(){
   if(lamp&&!list[0].mustahikId){toast('Mustahik ini belum punya ID Mustahik dari server — berkas belum bisa dilampirkan.',true);return;}
   const win=window.open('','_blank','width=900,height=750,scrollbars=yes');
   if(!win){toast('Popup diblokir browser. Izinkan popup untuk halaman ini.',true);return;}
-  if(sumber!=='kosong'&&['formulir','permohonan','transfer','sanggup','publikasi','pernyataan','serah'].includes(jenis)){
+  if(sumber!=='kosong'&&['formulir','permohonan','transfer','sanggup','publikasi','pernyataan','serah','survei'].includes(jenis)){
     closeModal('modal-dok');win.document.write('<p style="font-family:sans-serif;padding:20px">⏳ Mengambil tanda tangan dari survei…</p>');
     window._dokFoto=jenis==='formulir';dokMuatTtd(list).then(n=>{const sisa=list.filter(d=>d&&d.mustahikId&&!_dokTtd[d.mustahikId]).length;dokLanjut(win,jenis,list,lamp);
       if(document.getElementById('dok-ttd')&&document.getElementById('dok-ttd').checked)toast('✍ TTD digital dari survei: '+n+' mustahik'+(sisa?' · '+sisa+' tanpa survei bertanda tangan (kolom kosong untuk TTD basah)':''));});
@@ -12768,7 +12793,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='121 · 3 Des 2026';
+const APP_VERSI='122 · 3 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
