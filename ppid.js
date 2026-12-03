@@ -26,9 +26,13 @@
       <b style="color:var(--kb-teks)">Jam layanan:</b> ${esc(p.jam)}</p>`;
   }
   function tombolAkses(d) {
-    if (d.status !== 'Terbuka') return '<small>Tidak dibuka untuk umum</small>';
-    if (d.ada_file) return `<a class="pp-unduh" href="${esc(C.dok)}?id=${encodeURIComponent(d.id)}" target="_blank" rel="noopener noreferrer" data-dok="${esc(d.id)}">⬇ Unduh PDF${d.ukuran ? ' · ' + ukuran(d.ukuran) : ''}</a>`;
-    if (d.tautan) return `<a class="pp-unduh" href="${esc(d.tautan)}" target="_blank" rel="noopener noreferrer" data-dok="${esc(d.id)}">Buka tautan ↗</a>`;
+    if (d.status !== 'Terbuka') return '<small class="pp-tutup">🔒 Tidak dibuka untuk umum</small>';
+    if (d.ada_file) {
+      const u = `${esc(C.dok)}?id=${encodeURIComponent(d.id)}`;
+      return `<div class="pp-aksi"><a class="pp-unduh pp-lihat" href="${u}" target="_blank" rel="noopener noreferrer" data-dok="${esc(d.id)}" data-cara="lihat">👁 Lihat</a>`
+        + `<a class="pp-unduh" href="${u}&unduh=1" download rel="noopener" data-dok="${esc(d.id)}" data-cara="unduh">⬇ Unduh${d.ukuran ? ' · ' + ukuran(d.ukuran) : ''}</a></div>`;
+    }
+    if (d.tautan) return `<div class="pp-aksi"><a class="pp-unduh pp-lihat" href="${esc(d.tautan)}" target="_blank" rel="noopener noreferrer" data-dok="${esc(d.id)}" data-cara="lihat">👁 Lihat ↗</a></div>`;
     return '<small>Hubungi desk PPID</small>';
   }
   const item = d => `<div class="pp-item"><div><b>${esc(d.judul)}</b><small>${[d.kelompok, d.periode ? 'Periode ' + d.periode : '', d.diperbarui ? 'Diperbarui ' + tgl(d.diperbarui) : ''].filter(Boolean).map(esc).join(' · ')}</small>
@@ -43,18 +47,23 @@
     $('pp-berkala').innerHTML = ys.length ? ys.map(item).join('') : kosong('Dokumen informasi berkala sedang disiapkan. Untuk kebutuhan mendesak, ajukan <a href="#permohonan">permohonan informasi</a>.');
   }
   function setiap() {
-    const xs = data.dokumen.filter(d => d.kategori !== 'Berkala' && d.status === 'Terbuka');
+    const xs = data.dokumen.filter(d => d.kategori !== 'Berkala' && d.kategori !== 'Dikecualikan' && d.status === 'Terbuka');
     $('pp-setiap').innerHTML = xs.length ? xs.map(d => item(Object.assign({}, d, { kelompok: [d.kategori === 'Serta Merta' ? 'Serta Merta' : '', d.kelompok].filter(Boolean).join(' · ') }))).join('')
       : kosong('Dokumen sedang disiapkan. Untuk kebutuhan mendesak, ajukan <a href="#permohonan">permohonan informasi</a>.');
   }
   function dip() {
-    const q = ($('pp-cari').value || '').trim().toLowerCase();
-    const xs = data.dokumen.filter(d => !q || [d.judul, d.kategori, d.kelompok, d.periode, d.status].join(' ').toLowerCase().includes(q));
-    $('pp-dip').innerHTML = xs.length ? xs.map((d, i) => `<tr><td>${i + 1}</td><td><b>${esc(d.judul)}</b>${d.status === 'Dikecualikan' && d.alasan_kecuali ? `<div style="font-size:12px;color:var(--kb-redup);margin-top:2px">Dasar pengecualian: ${esc(d.alasan_kecuali)}</div>` : ''}</td>
-      <td>${esc(d.kategori)}${d.periode ? '<br><small>' + esc(d.periode) + '</small>' : ''}</td><td><span class="pp-st ${d.status === 'Terbuka' ? 'buka' : 'kecuali'}">${esc(d.status)}</span></td><td>${tombolAkses(d)}</td></tr>`).join('')
-      : `<tr><td colspan="5">${kosong(q ? 'Tidak ada dokumen yang cocok.' : 'Daftar Informasi Publik sedang disusun.')}</td></tr>`;
+    const q = ($('pp-cari').value || '').trim().toLowerCase(), kel = $('pp-kel') ? $('pp-kel').value : '';
+    const xs = data.dokumen.filter(d => (!kel || d.kelompok === kel) && (!q || [d.judul, d.kategori, d.kelompok, d.periode, d.status, d.status_label].join(' ').toLowerCase().includes(q)));
+    const kat = d => d.status === 'Dikecualikan' ? 'Dikecualikan' : d.kategori;
+    $('pp-dip').innerHTML = xs.length ? xs.map((d, i) => `<tr><td data-l="No">${i + 1}</td>
+      <td data-l="Informasi"><b>${esc(d.judul)}</b>${d.kelompok ? `<small class="pp-kel">${esc(d.kelompok)}</small>` : ''}${d.status === 'Dikecualikan' && d.alasan_kecuali ? `<small class="pp-kel">Dasar pengecualian: ${esc(d.alasan_kecuali)}</small>` : ''}</td>
+      <td data-l="Kategori"><div>Informasi ${esc(kat(d))}${d.periode ? '<small class="pp-kel">Periode ' + esc(d.periode) + '</small>' : ''}</div></td>
+      <td data-l="Status"><div><span class="pp-st ${d.status === 'Terbuka' ? 'buka' : 'kecuali'}">${esc(d.status_label || d.status)}</span><small class="pp-kel">Akses: ${esc(d.akses || '')}</small></div></td>
+      <td data-l="Akses">${tombolAkses(d)}</td></tr>`).join('')
+      : `<tr class="pp-kosong-tr"><td colspan="5">${kosong(q || kel ? 'Tidak ada dokumen yang cocok.' : 'Daftar Informasi Publik sedang disusun.')}</td></tr>`;
   }
   function render() {
+    const kel = $('pp-kel'); if (kel && data.kelompok) kel.innerHTML = '<option value="">Semua kelompok</option>' + data.kelompok.map(k => `<option>${esc(k)}</option>`).join('');
     profil(); berkala(); setiap(); dip();
     const sel = $('kb-alasan'); sel.innerHTML = '<option value="">— pilih —</option>' + data.alasan_keberatan.map(a => `<option>${esc(a)}</option>`).join('');
   }
@@ -136,10 +145,11 @@
   });
   document.addEventListener('click', e => {
     const p = e.target.closest('[data-periode]'); if (p) { periode = p.dataset.periode; berkala(); return; }
-    const d = e.target.closest('[data-dok]'); if (d) lacak('ppid_unduh', { dok_id: d.dataset.dok });
+    const d = e.target.closest('[data-dok]'); if (d) lacak(d.dataset.cara === 'lihat' ? 'ppid_lihat' : 'ppid_unduh', { dok_id: d.dataset.dok });
     const s = e.target.closest('[data-salin]'); if (s && navigator.clipboard) navigator.clipboard.writeText(s.dataset.salin).then(() => { s.textContent = '✓ Nomor disalin'; });
   });
   $('pp-cari').addEventListener('input', () => { if (data) dip(); });
+  if ($('pp-kel')) $('pp-kel').addEventListener('change', () => { if (data) dip(); });
   // menu HP & dropdown PPID (sama dengan kabar.html)
   (function () {
     const bg = $('kb-burger'), mn = $('kb-menu'), dd = $('kb-dd');

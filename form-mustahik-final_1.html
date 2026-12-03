@@ -5718,6 +5718,7 @@ const ppTgl=s=>{if(!s)return '—';const d=new Date(String(s).slice(0,10)+'T00:0
     const t=document.getElementById('t-import');(t?t.parentNode:document.body).insertBefore(p,t||null);
     const st=document.createElement('style');st.textContent=`.pp-sub button{border:1px solid var(--g200);background:#fff;border-radius:99px;padding:7px 14px;font:inherit;font-weight:700;font-size:12.5px;cursor:pointer;color:var(--g700)}
 .pp-sub button.on{background:var(--teal);border-color:var(--teal);color:#fff}.pp-lewat{color:var(--red);font-weight:700}
+.pp-ket{margin-top:6px;background:var(--g50);border-left:3px solid var(--teal);border-radius:6px;padding:8px 10px;font-size:12.5px;line-height:1.45}.pp-ket div{margin-top:3px}.pp-ket-kat{font-weight:700;color:var(--teal)}
 #t-ppid table.pj-tbl{min-width:0!important;width:100%}#t-ppid .card{overflow:visible}#t-ppid td{vertical-align:top}`;document.head.appendChild(st);
     setTimeout(ppHitung,4000);
   };
@@ -5757,7 +5758,7 @@ function ppRender(){
     box.innerHTML=(r.boleh_ubah?'<div style="margin-bottom:10px"><button class="btn btn-primary" onclick="ppDokForm()">+ Dokumen baru</button> <span class="hint">PDF maks. 4 MB, atau tautan https. Dokumen Dikecualikan wajib alasan uji konsekuensi.</span></div>':'')+
       `<div class="card"><div class="tbl-scroll"><table class="pj-tbl"><thead><tr><th>Kode</th><th>Judul</th><th>Kategori</th><th>Status</th><th>Berkas</th><th></th></tr></thead><tbody>${
       r.dokumen.length?r.dokumen.map(d=>`<tr${d.aktif==='TRUE'?'':' style="opacity:.55"'}><td class="mono">${ppE(d.id)}</td><td><b>${ppE(d.judul)}</b><div class="hint">${[d.kelompok,d.periode].filter(Boolean).map(ppE).join(' · ')}${d.aktif==='TRUE'?'':' · NONAKTIF'}</div></td>
-        <td>${ppE(d.kategori)}</td><td>${stB(d.status)}</td><td>${d.file_id?`<button class="btn btn-outline btn-sm" onclick="ppLihat('dok','${ppE(d.id)}')">PDF</button>`:''}${d.tautan?` <a href="${ppE(d.tautan)}" target="_blank" rel="noopener noreferrer">tautan ↗</a>`:''}</td>
+        <td>${ppE(d.status==='Dikecualikan'?'Dikecualikan':d.kategori)}</td><td>${stB(d.status)}</td><td>${d.file_id?`<button class="btn btn-outline btn-sm" onclick="ppLihat('dok','${ppE(d.id)}')">PDF</button>`:''}${d.tautan?` <a href="${ppE(d.tautan)}" target="_blank" rel="noopener noreferrer">tautan ↗</a>`:''}</td>
         <td>${r.boleh_ubah?`<button class="btn btn-outline btn-sm" onclick="ppDokForm('${ppE(d.id)}')">Ubah</button>`:''}</td></tr>`).join('')
       :'<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--g500)">Belum ada dokumen. Mulai dari laporan keuangan & laporan kinerja (Informasi Berkala).</td></tr>'}</tbody></table></div></div>`;
   }else{
@@ -5813,23 +5814,37 @@ async function ppKebSimpan(no){const b=document.getElementById('pp-m-ok');b.disa
     if(!r.ok){ppTampilGalat(r.pesan);return;}toast(r.pesan);closeModal('modal-pp');ppMuat();}catch(e){toast('Gagal terhubung ke server.',true);}finally{b.disabled=false;}}
 function ppDokForm(id){
   const d=id?ppData.dokumen.find(x=>x.id===id):null;if(id&&!d)return;ppPdf=null;const v=k=>ppE(d?d[k]:'');
+  const katAwal=d?(d.status==='Dikecualikan'?'Dikecualikan':d.kategori):'Berkala';
   ppModal(d?'Ubah '+d.id:'Dokumen PPID baru',ppGalat+`<div class="grid g2">
     <div class="field c2"><label>Judul dokumen *</label><input id="pp-d-judul" maxlength="160" value="${v('judul')}" placeholder="mis. Laporan Keuangan Audited Tahun Buku 2025"/></div>
-    <div class="field"><label>Kategori *</label><select id="pp-d-kat">${ppData.kategori.map(k=>`<option ${d&&d.kategori===k?'selected':''}>${k}</option>`).join('')}</select></div>
-    <div class="field"><label>Kelompok</label><input id="pp-d-kel" maxlength="60" value="${v('kelompok')}" placeholder="Laporan Keuangan · RKAT · SOP · Regulasi …"/></div>
+    <div class="field c2"><label>Kelompok dokumen *</label><select id="pp-d-kel" onchange="ppKelAtur()"><option value="">— pilih kelompok —</option>${(ppData.kelompok||[]).map((k,i)=>`<option value="${ppE(k.nama)}" ${d&&d.kelompok===k.nama?'selected':''}>${i+1}. ${ppE(k.nama)}</option>`).join('')}${d&&d.kelompok&&!(ppData.kelompok||[]).some(k=>k.nama===d.kelompok)?`<option value="${v('kelompok')}" selected>(lama) ${v('kelompok')}</option>`:''}</select>
+      <div id="pp-d-kel-ket" class="pp-ket"></div></div>
+    <div class="field c2"><label>Kategori informasi *</label><select id="pp-d-kat" onchange="ppKatAtur()">${ppData.kategori.map(k=>`<option value="${k}" ${katAwal===k?'selected':''}>${ppE((ppData.kat_info||{})[k]?ppData.kat_info[k].label:k)}</option>`).join('')}</select>
+      <div class="grid g2" style="margin-top:6px"><div><label class="hint">Status (otomatis)</label><input id="pp-d-stl" disabled/></div><div><label class="hint">Akses (otomatis)</label><input id="pp-d-aks" disabled/></div></div>
+      <div id="pp-d-kat-cek" class="hint"></div><input type="hidden" id="pp-d-st"/></div>
     <div class="field"><label>Periode / tahun</label><input id="pp-d-per" maxlength="20" value="${v('periode')}" placeholder="2025"/></div>
-    <div class="field"><label>Status *</label><select id="pp-d-st" onchange="document.getElementById('pp-d-kw').style.display=this.value==='Dikecualikan'?'':'none'">${ppData.status_dok.map(k=>`<option ${d&&d.status===k?'selected':''}>${k}</option>`).join('')}</select></div>
     <div class="field c2" id="pp-d-kw" style="${d&&d.status==='Dikecualikan'?'':'display:none'}"><label>Alasan pengecualian (uji konsekuensi, pasal UU KIP) *</label><textarea id="pp-d-kecuali" rows="2" maxlength="400">${v('alasan_kecuali')}</textarea></div>
     <div class="field c2"><label>Ringkasan</label><textarea id="pp-d-ring" rows="2" maxlength="400">${v('ringkasan')}</textarea></div>
     <div class="field"><label>File PDF (maks. 4 MB) ${d&&d.file_id?'— kosongkan bila tidak diganti':''}</label><input id="pp-d-file" type="file" accept="application/pdf" onchange="ppPilihPdf(this)"/>${d&&d.file_nama?`<div class="hint">Saat ini: ${ppE(d.file_nama)}</div>`:''}</div>
     <div class="field"><label>atau tautan https</label><input id="pp-d-url" maxlength="400" value="${v('tautan')}" placeholder="https://…"/></div>
     <div class="field c2"><label><input type="checkbox" id="pp-d-aktif" ${!d||d.aktif==='TRUE'?'checked':''}/> Aktif (tampil di ppid.html; hilangkan centang untuk menurunkan, data tidak dihapus)</label></div></div>`,
     `<button class="btn btn-outline" onclick="closeModal('modal-pp')">Batal</button><button class="btn btn-primary" id="pp-m-ok" onclick="ppDokSimpan(${d?`'${ppE(d.id)}'`:'null'})">Simpan</button>`);
+  ppKelAtur(1);ppKatAtur();
 }
+// v132 — kategori mengisi status & akses; kelompok menampilkan keterangan + kategori yang sesuai
+function ppKatAtur(){const k=document.getElementById('pp-d-kat').value,i=(ppData.kat_info||{})[k]||{};
+  document.getElementById('pp-d-stl').value=i.status_label||'';document.getElementById('pp-d-aks').value=i.akses||'';document.getElementById('pp-d-st').value=i.status||'Terbuka';
+  document.getElementById('pp-d-kw').style.display=i.status==='Dikecualikan'?'':'none';ppKelCek();}
+function ppKelAtur(awal){const n=document.getElementById('pp-d-kel').value,g=(ppData.kelompok||[]).find(x=>x.nama===n),el=document.getElementById('pp-d-kel-ket');
+  el.innerHTML=g?`<b>${ppE(g.ket)}</b><div>Isi: ${ppE(g.isi)}</div><div class="pp-ket-kat">Kategori DIP: ${ppE(g.kat_ket)}</div>`:'';el.style.display=g?'':'none';
+  if(!awal&&g&&!g.kat.includes(document.getElementById('pp-d-kat').value)){document.getElementById('pp-d-kat').value=g.kat[0];ppKatAtur();}else ppKelCek();}
+function ppKelCek(){const n=document.getElementById('pp-d-kel').value,g=(ppData.kelompok||[]).find(x=>x.nama===n),k=document.getElementById('pp-d-kat').value,el=document.getElementById('pp-d-kat-cek');
+  el.innerHTML=g&&!g.kat.includes(k)?'<span style="color:#b45309">⚠ Kategori ini tidak lazim untuk kelompok terpilih — periksa kembali.</span>':'';}
 function ppPilihPdf(inp){const f=inp.files&&inp.files[0];ppPdf=null;if(!f)return;
   if(f.type!=='application/pdf'){toast('File harus PDF.',true);inp.value='';return;}if(f.size>4*1048576){toast('Ukuran PDF maksimal 4 MB.',true);inp.value='';return;}
   const r=new FileReader();r.onload=()=>{ppPdf={mime:'application/pdf',nama:f.name,base64:String(r.result).split(',')[1]};};r.readAsDataURL(f);}
-async function ppDokSimpan(id){const b=document.getElementById('pp-m-ok'),v=k=>document.getElementById('pp-d-'+k).value;b.disabled=true;ppTampilGalat('');
+async function ppDokSimpan(id){const b=document.getElementById('pp-m-ok'),v=k=>document.getElementById('pp-d-'+k).value;ppTampilGalat('');
+  if(!v('kel')){ppTampilGalat('Pilih kelompok dokumen.');return;}b.disabled=true;
   const d={id:id||'',judul:v('judul'),kategori:v('kat'),kelompok:v('kel'),periode:v('per'),status:v('st'),alasan_kecuali:v('kecuali'),ringkasan:v('ring'),tautan:v('url').trim(),aktif:document.getElementById('pp-d-aktif').checked};
   if(ppPdf)d.file=ppPdf;
   try{const r=await dbApi('ppid_dok_simpan',d);if(!r.ok){ppTampilGalat(r.pesan);return;}toast(r.pesan);closeModal('modal-pp');ppTab='dok';ppMuat();}catch(e){toast('Gagal terhubung ke server.',true);}finally{b.disabled=false;}}
@@ -12961,7 +12976,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='130 · 3 Des 2026';
+const APP_VERSI='132 · 3 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){

@@ -74,3 +74,36 @@ html{scroll-behavior:smooth;scroll-padding-top:84px}
 .pp-faq summary::after{content:"+";color:var(--kb-hijau);font-size:18px;line-height:1}.pp-faq[open] summary::after{content:"−"}
 .pp-faq p{margin:0;padding:12px 16px;font-size:14px;color:var(--kb-redup);border-top:1px solid var(--kb-garis)}
 body.pp .kb-kaki{margin-top:24px}
+
+/* v132 — tombol Lihat/Unduh, mode gelap, DIP bentuk kartu di HP */
+.pp-aksi{display:flex;gap:8px;flex-wrap:wrap;flex:none}
+.pp-unduh{min-height:40px;border:1px solid transparent}
+.pp-lihat{background:var(--kb-kartu);border-color:var(--kb-hijau);color:var(--kb-hijau)!important}
+.pp-tutup{color:var(--kb-redup);white-space:nowrap}
+.pp-kel{display:block;font-size:12px;color:var(--kb-redup);margin-top:3px;font-weight:400}
+.pp-saring{display:grid;gap:10px;margin-bottom:12px}.pp-saring .pp-cari{margin:0;max-width:none}
+@media(min-width:700px){.pp-saring{grid-template-columns:1.4fr 1fr}}
+.pp-cari select{font:inherit;font-size:15px;padding:10px 12px;border:1px solid var(--kb-garis);border-radius:10px;background:var(--kb-kartu);color:var(--kb-teks);min-height:44px;width:100%}
+.pp-tabel th{background:var(--kb-latar)!important;color:var(--kb-redup)!important}
+.pp-tabel td{color:var(--kb-teks)}
+@media (prefers-color-scheme:dark){
+  .pp-unduh{background:#1f4d40;color:#e6f7f0!important;border-color:#2f6b59}
+  .pp-unduh:hover{background:#2a6352}
+  .pp-lihat{background:transparent;color:#9fe3c2!important;border-color:#9fe3c2}
+  .pp-item:hover{border-color:#2f6b59}
+}
+@media(max-width:600px){
+  .pp-item .pp-aksi{width:100%}.pp-item .pp-aksi .pp-unduh{flex:1;justify-content:center}
+  .pp-tabel{border:0;overflow:visible}
+  .pp-tabel table{min-width:0}
+  .pp-tabel thead{display:none}
+  .pp-tabel tr{display:block;border:1px solid var(--kb-garis);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:var(--kb-kartu)}
+  .pp-tabel td{display:grid;grid-template-columns:78px 1fr;gap:8px;border:0;padding:4px 0}
+  .pp-tabel td::before{content:attr(data-l);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;color:var(--kb-redup);padding-top:2px}
+  .pp-tabel td[data-l="No"]{display:none}
+  .pp-tabel td[data-l="Informasi"]{display:block;padding-bottom:8px;margin-bottom:4px;border-bottom:1px solid var(--kb-garis)}
+  .pp-tabel td[data-l="Informasi"]::before{content:none}
+  .pp-tabel td[data-l="Akses"]{display:block;padding-top:8px}.pp-tabel td[data-l="Akses"]::before{content:none}
+  .pp-tabel td[data-l="Akses"] .pp-aksi{flex-wrap:nowrap}.pp-tabel td[data-l="Akses"] .pp-unduh{flex:1;justify-content:center}
+  .pp-tabel .pp-kosong-tr td{display:block}.pp-tabel .pp-kosong-tr td::before{content:none}
+}
