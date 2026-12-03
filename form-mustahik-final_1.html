@@ -6431,12 +6431,12 @@ async function usNomorAwal(th) {
   const t = r.terakhir, f = (k, nm, pola) => `<div class="field"><label>${nm} terakhir terpakai</label><input class="us-num" id="usn-${k}" type="number" min="${t[k]}" value="${t[k]}"><div class="hint">berikutnya: ${String(t[k] + 1).padStart(3, '0')}/${pola}/…/${th}</div></div>`;
   usModal('Nomor dokumen ' + th, `<p class="hint">Nomor diberikan otomatis & berurut per tahun. Bila sebelumnya sudah ada nomor yang dipakai manual, isi nomor terakhirnya di sini (tidak bisa mundur).</p>
     <div class="field"><label>Tahun</label><input id="usn-th" type="number" value="${th}" onchange="usNomorAwal(this.value)"></div>
-    <div class="us-form">${f('SPP', 'SPP', 'SPP-PEND-LLG')}${f('SPM', 'SPM', 'SPM-KEU-LLG')}${f('KW', 'Kwitansi', 'KW')}</div>`,
+    <div class="us-form">${f('SPP', 'SPP', 'SPP-PEND-LLG')}${f('SPM', 'SPM', 'SPM-KEU-LLG')}${f('KW', 'Kwitansi', 'KW')}${f('BKK', 'BKK (Bukti Kas Keluar)', 'BKK')}</div>`,
     `<button class="btn btn-primary" type="button" onclick="usKirimNomor(this)">Simpan</button>`);
 }
 async function usKirimNomor(btn) {
   const v = k => document.getElementById('usn-' + k).value; btn.disabled = true;
-  try { const r = await dbApi('usulan_nomor_awal', { tahun: v('th'), SPP: v('SPP'), SPM: v('SPM'), KW: v('KW') }); toast(r.pesan, !r.ok); if (r.ok) closeModal('modal-us'); }
+  try { const r = await dbApi('usulan_nomor_awal', { tahun: v('th'), SPP: v('SPP'), SPM: v('SPM'), KW: v('KW'), BKK: v('BKK') }); toast(r.pesan, !r.ok); if (r.ok) { closeModal('modal-us'); if (typeof bkMuat === 'function' && document.getElementById('t-bkk') && document.getElementById('t-bkk').classList.contains('active')) bkMuat(); } }
   catch (e) { toast('Gagal terhubung ke server.', true); } finally { btn.disabled = false; }
 }
 
@@ -8393,7 +8393,7 @@ const HK_DOM = {
   survei: ['a.tab-btn[href="survei.html"]', ''], monitoring: ['a.tab-btn[href="survei.html#monitoring"]', ''],
   mustahik_daftar: ['[onclick^="switchTab(\'t-daftar\'"]', 't-daftar'], mustahik_input: ['[onclick^="switchTab(\'t-form\'"]', 't-form'],
   beasiswa: ['#tab-lb-btn', 't-beasiswa'], rkat: ['#tab-rkat-btn', 't-rkat'], ppid: ['#tab-ppid-btn', 't-ppid'], pegawai: ['#tab-pegawai-btn', 't-pegawai'],
-  gaji: ['#tab-gaji-btn', 't-gaji'], kasbon: ['#tab-kasbon-btn', 't-kasbon'], import: ['#tab-import-btn', 't-import'], pengaturan: ['#tab-atur-btn', 't-atur'], lembaga: ['#tab-lmb-btn', 't-lembaga']
+  gaji: ['#tab-gaji-btn', 't-gaji'], kasbon: ['#tab-kasbon-btn', 't-kasbon'], import: ['#tab-import-btn', 't-import'], pengaturan: ['#tab-atur-btn', 't-atur'], bkk: ['#tab-bkk-btn', 't-bkk'], lembaga: ['#tab-lmb-btn', 't-lembaga']
 };
 let HK = null;   // {menu:[...], semua:[...]}
 const hkE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -9211,6 +9211,163 @@ function prCetak(tk, jenis) {
 }
 
 // ════════════════════════════════════════════
+// v134 — BUKU KAS KELUAR (Fase 2): register BKK otomatis (Usulan, Lembaga/RPD, Gaji, Kasbon) + BKK manual.
+// 1 BKK per penerima · nomor NNN/BKK/ROM/TAHUN dari server · cetak lembar BKK (2 per A4) · lengkapi rekening · batal (WK III, BKK manual) · ekspor Excel untuk BBK.
+// ════════════════════════════════════════════
+let bkData = null, bkTh = '', bkBl = '', bkSumber = '', bkCari = '';
+const bkE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const bkRp = n => 'Rp' + Math.round(Number(n) || 0).toLocaleString('id-ID');
+const bkTgl = s => { const d = new Date(String(s).slice(0, 10) + 'T12:00:00'); return isNaN(d) ? bkE(s) : d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }); };
+const BK_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+(function () {
+  if (typeof document === 'undefined') return;
+  const pasang = () => {
+    const bar = document.querySelector('.tab-bar'); if (!bar || document.getElementById('tab-bkk-btn')) return;
+    const b = document.createElement('button'); b.className = 'tab-btn'; b.id = 'tab-bkk-btn'; b.type = 'button';
+    b.innerHTML = '🧾 Buku Kas Keluar <span id="bk-count" class="badge b-gold" style="display:none;margin-left:4px">0</span>';
+    b.onclick = function () { switchTab('t-bkk', this); bkMuat(); };
+    const rk = document.getElementById('tab-rkat-btn'); rk && rk.parentNode === bar ? rk.after(b) : bar.appendChild(b);
+    const p = document.createElement('div'); p.id = 't-bkk'; p.className = 'tab-pane';
+    p.innerHTML = `<div class="main"><div class="pg-title">Buku Kas Keluar</div>
+      <div class="pg-sub">Bukti Kas Keluar terbit otomatis saat pembayaran dicatat (Usulan, Penerima Lembaga, Gaji disetujui, pencairan Kasbon) — 1 BKK per penerima, nomor berurut dari sistem. Pengeluaran lain dicatat sebagai BKK manual. Excel BBK menarik data dari sini.</div>
+      <div id="bk-atas" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:10px"></div><div id="bk-isi"><div class="hint">Memuat…</div></div></div>`;
+    const imp = document.getElementById('t-import'); (imp ? imp.parentNode : document.body).insertBefore(p, imp || null);
+    const st = document.createElement('style'); st.textContent = `.bk-kartu{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:12px}
+.bk-kartu>div{background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:10px 14px}.bk-kartu small{color:var(--g500);font-size:11.5px;display:block}.bk-kartu b{font-size:17px;display:block;margin-top:2px}
+.bk-tbl{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:var(--shadow);font-size:12.5px}
+.bk-tbl th{background:var(--g50)!important;text-align:left;padding:8px;font-size:11px;text-transform:uppercase;color:var(--g500)!important;border:0!important;white-space:nowrap}
+.bk-tbl td{padding:7px 8px;border-top:1px solid var(--g100);vertical-align:top;white-space:normal;border-left:0!important;border-right:0!important}.bk-tbl td.ur{min-width:200px;max-width:300px}.bk-tbl td.pn{max-width:150px}.bk-tbl{table-layout:auto;min-width:0!important}.bk-tbl td,.bk-tbl th{min-width:0!important}.bk-tbl td.ur{min-width:200px!important}.bk-tbl td:first-child{min-width:130px!important}.bk-tbl td,.bk-tbl th{box-shadow:none!important}.bk-tbl td.n{text-align:right;white-space:nowrap}.bk-tbl tr.batal td{opacity:.45;text-decoration:line-through}
+.bk-tbl tr.batal td:last-child{text-decoration:none;opacity:1}.bk-no{font-family:'IBM Plex Mono',monospace;font-weight:700;white-space:nowrap;font-size:12px}
+.bk-sb{display:inline-block;font-size:10.5px;font-weight:700;border-radius:8px;padding:1px 7px;background:var(--g100)}.bk-sb.Usulan{background:#e6f4f1;color:#0f6e56}.bk-sb.Lembaga{background:#eef2ff;color:#3730a3}
+.bk-sb.Gaji{background:#fef3c7;color:#92400e}.bk-sb.Kasbon{background:#fce7f3;color:#9d174d}.bk-sb.Manual{background:#f1f5f9;color:#334155}
+.bk-aksi{display:flex;gap:4px;flex-wrap:wrap}.bk-aksi .btn{height:28px;padding:0 8px;font-size:12px}.bk-kurang{color:#b45309;font-weight:700;font-size:11.5px}
+@media(max-width:800px){.bk-tbl thead{display:none}.bk-tbl tr{display:block;border-top:1px solid var(--g200);padding:6px 0}.bk-tbl td{display:block;border:0;padding:2px 10px}.bk-tbl td.n{text-align:left}}`;
+    document.head.appendChild(st);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang); else pasang();
+})();
+async function bkMuat() {
+  try { const r = await dbApi('bkk_daftar', { tahun: bkTh, bulan: bkBl }); if (!r.ok) { document.getElementById('bk-isi').innerHTML = `<div class="hint">${bkE(r.pesan)}</div>`; return; }
+    bkData = r; bkTh = r.tahun; bkGambar(); }
+  catch (e) { document.getElementById('bk-isi').innerHTML = '<div class="hint">Gagal terhubung ke server.</div>'; }
+}
+const bkKurang = x => x.status !== 'batal' && (!x.cara || !x.rek_sumber);
+function bkTampil() {
+  const q = bkCari.trim().toLowerCase();
+  return bkData.data.filter(x => (!bkSumber || x.sumber === bkSumber) && (!q || [x.no_bkk, x.penerima, x.uraian, x.ref, x.no_spm, x.no_kwitansi].join(' ').toLowerCase().includes(q)));
+}
+function bkGambar() {
+  const r = bkData, L = bkTampil(), aktif = L.filter(x => x.status !== 'batal'), tot = aktif.reduce((s, x) => s + x.nilai, 0), kurang = r.data.filter(bkKurang).length;
+  const c = document.getElementById('bk-count'); if (c) { c.textContent = kurang; c.style.display = kurang && r.boleh_kelola ? '' : 'none'; }
+  const opt = (arr, v, semua) => (semua ? `<option value="">${semua}</option>` : '') + arr.map(a => `<option value="${bkE(a[0])}"${String(a[0]) === String(v) ? ' selected' : ''}>${bkE(a[1])}</option>`).join('');
+  document.getElementById('bk-atas').innerHTML = `<div class="field" style="margin:0"><label>Tahun</label><select onchange="bkTh=this.value;bkMuat()">${opt(r.tahun_ada.map(t => [t, t]), r.tahun)}</select></div>
+    <div class="field" style="margin:0"><label>Bulan</label><select onchange="bkBl=this.value;bkMuat()">${opt(BK_BULAN.map((b, i) => [i + 1, b]), bkBl, 'Semua bulan')}</select></div>
+    <div class="field" style="margin:0"><label>Sumber</label><select onchange="bkSumber=this.value;bkGambar()">${opt(r.sumber.map(s => [s, s]), bkSumber, 'Semua sumber')}</select></div>
+    <div class="field" style="margin:0;flex:1;min-width:180px"><label>Cari</label><input id="bk-cari" value="${bkE(bkCari)}" placeholder="No. BKK, penerima, uraian, SPM…" oninput="bkCari=this.value;clearTimeout(window._bkT);window._bkT=setTimeout(()=>{bkGambar();const i=document.getElementById('bk-cari');i.focus();i.setSelectionRange(i.value.length,i.value.length)},250)"></div>
+    ${r.boleh_kelola ? '<button class="btn btn-primary" type="button" onclick="bkManual()">+ BKK manual</button>' : ''}
+    <button class="btn btn-outline" type="button" onclick="bkEkspor()">⬇ Excel (BBK)</button>
+    ${r.boleh_batal ? '<button class="btn btn-outline" type="button" onclick="usNomorAwal(bkTh)" title="Nomor terakhir BKK dari Excel BBK">⚙ Nomor BKK</button>' : ''}
+    <button class="btn btn-outline btn-sm" type="button" onclick="bkMuat()">↻</button>`;
+  const perS = {}; aktif.forEach(x => { perS[x.sumber] = (perS[x.sumber] || 0) + x.nilai; });
+  document.getElementById('bk-isi').innerHTML = `<div class="bk-kartu"><div><small>BKK aktif</small><b>${aktif.length}</b><small>nomor terakhir ${r.terakhir ? String(r.terakhir).padStart(3, '0') + '/BKK/…/' + r.tahun : '—'}</small></div>
+      <div><small>Total kas keluar</small><b>${bkRp(tot)}</b><small>${bkBl ? BK_BULAN[bkBl - 1] + ' ' : ''}${r.tahun}</small></div>
+      ${Object.keys(perS).map(s => `<div><small>${bkE(s)}</small><b>${bkRp(perS[s])}</b></div>`).join('')}
+      ${kurang ? `<div style="border:1px solid #f59e0b"><small>Perlu dilengkapi</small><b class="bk-kurang">${kurang} BKK</b><small>cara bayar / rekening sumber kosong</small></div>` : ''}</div>
+    ${L.length ? `<div style="overflow:auto"><table class="bk-tbl"><thead><tr><th>No. BKK</th><th>Tanggal</th><th>Sumber</th><th>Penerima</th><th>Uraian</th><th style="text-align:right">Nilai</th><th>Cara · Rekening</th><th>Aksi</th></tr></thead><tbody>
+      ${L.map(x => `<tr class="${x.status === 'batal' ? 'batal' : ''}"><td><span class="bk-no">${bkE(x.no_bkk)}</span></td><td>${bkTgl(x.tanggal)}</td><td><span class="bk-sb ${bkE(x.sumber)}">${bkE(x.sumber)}</span><div class="hint mono" style="font-size:10.5px">${bkE(x.ref)}</div></td>
+        <td class="pn"><b>${bkE(x.penerima)}</b></td><td class="ur">${bkE(x.uraian)}${x.sumber_dana ? `<div class="hint">Dana ${bkE(x.sumber_dana)}${x.no_spm ? ' · SPM ' + bkE(x.no_spm) : ''}${x.no_kwitansi ? ' · KW ' + bkE(x.no_kwitansi) : ''}</div>` : ''}${x.status === 'batal' ? `<div class="hint" style="color:var(--red)">Batal: ${bkE(x.alasan_batal)}</div>` : ''}</td>
+        <td class="n"><b>${bkRp(x.nilai)}</b></td><td>${bkKurang(x) ? '<span class="bk-kurang">⚠ belum lengkap</span>' : bkE(x.cara + ' · ' + x.rek_sumber)}</td>
+        <td><div class="bk-aksi">${x.status !== 'batal' ? `<button class="btn btn-outline" type="button" onclick="bkCetak(['${bkE(x.no_bkk)}'])">🖨</button>` : ''}
+          ${r.boleh_kelola && x.status !== 'batal' && bkKurang(x) ? `<button class="btn btn-outline" type="button" onclick="bkLengkapi('${bkE(x.no_bkk)}')">Lengkapi</button>` : ''}
+          ${r.boleh_batal && x.status !== 'batal' && x.sumber === 'Manual' ? `<button class="btn btn-outline" type="button" onclick="bkBatal('${bkE(x.no_bkk)}')">Batal</button>` : ''}</div></td></tr>`).join('')}
+      </tbody></table></div>
+      <div style="margin-top:8px;display:flex;gap:8px"><button class="btn btn-outline btn-sm" type="button" onclick="bkCetak(bkTampil().filter(x=>x.status!=='batal').map(x=>x.no_bkk))">🖨 Cetak semua yang tampil (${aktif.length})</button></div>`
+      : '<div class="hint">Belum ada BKK pada periode ini.</div>'}`;
+}
+function bkModal(judul, isi, tombol) {
+  let m = document.getElementById('modal-bk');
+  if (!m) { m = document.createElement('div'); m.className = 'modal-overlay'; m.id = 'modal-bk';
+    m.innerHTML = '<div class="modal" style="max-width:640px"><div class="modal-hdr"><h3 id="bk-m-judul"></h3><button class="x-btn" onclick="closeModal(\'modal-bk\')">×</button></div><div class="modal-body" id="bk-m-isi"></div><div class="modal-ftr" id="bk-m-ftr"></div></div>';
+    document.body.appendChild(m); }
+  document.getElementById('bk-m-judul').textContent = judul; document.getElementById('bk-m-isi').innerHTML = '<div id="bk-m-galat" class="hint" style="color:var(--red);display:none;margin-bottom:8px"></div>' + isi;
+  document.getElementById('bk-m-ftr').innerHTML = `<button class="btn btn-outline" type="button" onclick="closeModal('modal-bk')">Batal</button>` + tombol; openModal('modal-bk');
+}
+function bkGalat(t) { const g = document.getElementById('bk-m-galat'); g.textContent = t; g.style.display = t ? 'block' : 'none'; }
+async function bkKirim(aksi, data, btn) {
+  btn.disabled = true; bkGalat('');
+  try { const r = await dbApi(aksi, data); if (!r.ok) return bkGalat(r.pesan); toast(r.pesan); closeModal('modal-bk'); bkMuat(); }
+  catch (e) { bkGalat('Gagal terhubung ke server.'); } finally { btn.disabled = false; }
+}
+const bkOpt = (arr, kosong) => (kosong ? `<option value="">${kosong}</option>` : '') + arr.map(a => `<option>${bkE(a)}</option>`).join('');
+function bkCaraUbah() { const t = document.getElementById('bk-cara').value === 'Transfer'; document.getElementById('bk-rek-w').style.display = t ? '' : 'none'; }
+function bkManual() {
+  const r = bkData, hari = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+  bkModal('BKK manual (pengeluaran operasional)', `<div class="us-form" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <div class="field"><label>Tanggal *</label><input id="bk-tg" type="date" max="${hari}" value="${hari}"></div>
+    <div class="field"><label>Nilai (Rp) *</label><input id="bk-nilai" inputmode="numeric" placeholder="0" oninput="this.value=this.value.replace(/\\D/g,'').replace(/\\B(?=(\\d{3})+(?!\\d))/g,'.')"></div>
+    <div class="field" style="grid-column:1/-1"><label>Dibayarkan kepada *</label><input id="bk-penerima" maxlength="150" placeholder="mis. Toko ATK Sejahtera / PLN / nama orang"></div>
+    <div class="field" style="grid-column:1/-1"><label>Uraian / untuk keperluan *</label><textarea id="bk-uraian" rows="2" maxlength="400" placeholder="mis. Pembelian ATK kantor Desember 2026"></textarea></div>
+    <div class="field"><label>Sumber dana *</label><select id="bk-dana">${bkOpt(r.dana.filter(d => d !== 'Zakat'), '— pilih —')}</select></div>
+    <div class="field"><label>Pos anggaran RKAT</label><select id="bk-pos"><option value="">— tanpa pos —</option>${r.pos.map(p => `<option value="${bkE(p.kode)}">${bkE(p.nama)}</option>`).join('')}</select></div>
+    <div class="field"><label>Cara bayar *</label><select id="bk-cara" onchange="bkCaraUbah()">${bkOpt(r.cara)}</select></div>
+    <div class="field" id="bk-rek-w" style="display:none"><label>Rekening sumber *</label><select id="bk-rek">${bkOpt(['BSI', 'Bank Sumsel Babel Syariah'], '— pilih —')}</select></div>
+    <div class="field" style="grid-column:1/-1"><label>Bukti pendukung (no. nota/faktur/kuitansi)</label><input id="bk-bukti" maxlength="120"></div></div>
+    <p class="hint">Penyaluran dana Zakat ke mustahik/lembaga tidak lewat sini — gunakan Usulan atau Penerima Lembaga (BKK-nya terbit otomatis).</p>`,
+    `<button class="btn btn-primary" type="button" onclick="bkKirim('bkk_manual',{tanggal:document.getElementById('bk-tg').value,nilai:document.getElementById('bk-nilai').value,penerima:document.getElementById('bk-penerima').value,uraian:document.getElementById('bk-uraian').value,sumber_dana:document.getElementById('bk-dana').value,kode_pos:document.getElementById('bk-pos').value,cara:document.getElementById('bk-cara').value,rek_sumber:document.getElementById('bk-rek').value,bukti_pendukung:document.getElementById('bk-bukti').value},this)">Simpan BKK</button>`);
+}
+function bkLengkapi(no) {
+  const x = bkData.data.find(b => b.no_bkk === no); if (!x) return;
+  bkModal('Lengkapi ' + no, `<p><b>${bkE(x.penerima)}</b> · ${bkRp(x.nilai)}<br><span class="hint">${bkE(x.uraian)}</span></p>
+    <div class="us-form" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="field"><label>Cara bayar *</label><select id="bk-cara" onchange="bkCaraUbah()">${bkOpt(bkData.cara.map(c => c), '— pilih —').replace(`<option>${bkE(x.cara)}</option>`, `<option selected>${bkE(x.cara)}</option>`)}</select></div>
+    <div class="field" id="bk-rek-w" style="display:${x.cara === 'Transfer' ? '' : 'none'}"><label>Rekening sumber *</label><select id="bk-rek">${bkOpt(['BSI', 'Bank Sumsel Babel Syariah'], '— pilih —')}</select></div></div>`,
+    `<button class="btn btn-primary" type="button" onclick="bkKirim('bkk_lengkapi',{no_bkk:'${bkE(no)}',cara:document.getElementById('bk-cara').value,rek_sumber:document.getElementById('bk-rek').value},this)">Simpan</button>`);
+}
+function bkBatal(no) {
+  bkModal('Batalkan ' + no, `<p>BKK manual dibatalkan (tetap tercatat, nomor tidak dipakai ulang).</p><div class="field"><label>Alasan *</label><textarea id="bk-alasan" rows="3"></textarea></div>`,
+    `<button class="btn btn-outline" type="button" style="color:var(--red)" onclick="bkKirim('bkk_batal',{no_bkk:'${bkE(no)}',alasan:document.getElementById('bk-alasan').value},this)">Batalkan BKK</button>`);
+}
+// ── cetak lembar BKK: 2 per halaman A4 ──
+const BK_CSS = `@page{size:A4;margin:10mm}body{font-family:'Times New Roman',serif;font-size:11pt;color:#000;margin:0}
+.bk-l{border:1.5px solid #000;padding:5mm 7mm;height:128mm;box-sizing:border-box;margin-bottom:8mm;page-break-inside:avoid;position:relative}
+.bk-l:nth-child(2n){page-break-after:always}.bk-kp{display:flex;align-items:center;gap:4mm;border-bottom:2px solid #000;padding-bottom:2mm;margin-bottom:3mm}
+.bk-kp img{height:15mm}.bk-kp b{font-size:12.5pt;display:block}.bk-kp small{font-size:8.5pt;display:block}
+.bk-j{text-align:center;font-weight:bold;font-size:13pt;letter-spacing:1px;margin:1mm 0}.bk-nmr{text-align:center;font-size:10.5pt;margin-bottom:3mm}
+.bk-d{width:100%;border-collapse:collapse;font-size:10.5pt}.bk-d td{padding:1mm 1mm;vertical-align:top}.bk-d td:first-child{width:38mm}.bk-d td:nth-child(2){width:3mm}
+.bk-rp{display:inline-block;border:1.5px solid #000;padding:1mm 4mm;font-weight:bold;font-size:12pt;margin-top:1mm}
+.bk-t{width:100%;border-collapse:collapse;margin-top:4mm;font-size:10pt;text-align:center}.bk-t td{width:33%;vertical-align:top}.bk-t .r{height:16mm}
+.bk-ref{position:absolute;left:7mm;bottom:3mm;font-size:8pt;color:#333}`;
+function bkLembar(x) {
+  const pim = typeof DOK_PIMPINAN !== 'undefined' ? DOK_PIMPINAN : {}, w3 = typeof ND_WAKA3 !== 'undefined' ? ND_WAKA3 : { jabatan: 'Wakil Ketua III', nama: '' };
+  const tb = typeof terbilang === 'function' ? terbilang(x.nilai) : '';
+  return `<div class="bk-l"><div class="bk-kp"><img src="${typeof DOK_LOGO !== 'undefined' ? DOK_LOGO : 'logo-baznas.jpg'}" alt="" onerror="this.style.display='none'"><div><b>BADAN AMIL ZAKAT NASIONAL KOTA LUBUK LINGGAU</b><small>Jl. Letkol Sukirno Kompleks Ex. Pemda, Air Kuti, Lubuk Linggau Timur I · Telp 0812-7144-8282</small><small>Bukti Kas Keluar · ${bkE(x.sumber)} · ${bkE(x.ref)}</small></div></div>
+    <div class="bk-j">BUKTI KAS KELUAR</div><div class="bk-nmr">Nomor: <b>${bkE(x.no_bkk)}</b> &nbsp;·&nbsp; Tanggal: ${typeof dTgl === 'function' ? dTgl(x.tanggal) : bkE(x.tanggal)}</div>
+    <table class="bk-d"><tr><td>Dibayarkan kepada</td><td>:</td><td class="pn"><b>${bkE(x.penerima)}</b></td></tr>
+      <tr><td>Uang sejumlah</td><td>:</td><td><i>${bkE(tb)}</i></td></tr>
+      <tr><td>Untuk keperluan</td><td>:</td><td>${bkE(x.uraian)}</td></tr>
+      <tr><td>Sumber dana / pos</td><td>:</td><td>${bkE(x.sumber_dana || '-')}${x.kode_pos ? ' · ' + bkE(x.kode_pos) : ''}</td></tr>
+      <tr><td>Cara · rekening</td><td>:</td><td>${bkE((x.cara || '……') + ' · ' + (x.rek_sumber || '……'))}${x.no_spm ? ' · SPM ' + bkE(x.no_spm) : ''}${x.no_kwitansi ? ' · KW ' + bkE(x.no_kwitansi) : ''}${x.bukti_pendukung ? ' · ' + bkE(x.bukti_pendukung) : ''}</td></tr></table>
+    <div class="bk-rp">Rp ${Math.round(x.nilai).toLocaleString('id-ID')},-</div>
+    <table class="bk-t"><tr><td>Mengetahui,<br>${bkE(w3.jabatan)}<div class="r"></div><b><u>${bkE(w3.nama)}</u></b></td>
+      <td>Dibayar oleh,<br>Bendahara<div class="r"></div>(................................)</td>
+      <td>Lubuklinggau, ${typeof dTgl === 'function' ? dTgl(x.tanggal) : ''}<br>Diterima oleh,<div class="r"></div><b><u>${bkE(x.penerima)}</u></b></td></tr></table>
+    <div class="bk-ref">Dicetak dari aplikasi BAZNAS Kota Lubuklinggau · dibuat ${bkE(x.dibuat_oleh)}</div></div>`;
+}
+function bkCetak(nos) {
+  const L = bkData.data.filter(x => nos.includes(x.no_bkk)); if (!L.length) return toast('Tidak ada BKK untuk dicetak.', true);
+  const w = window.open('', '_blank'); if (!w) return alert('Izinkan pop-up untuk mencetak.');
+  w.document.open(); w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>BKK ${bkE(L[0].no_bkk)}${L.length > 1 ? ' dkk' : ''}</title><base href="${location.href}"><style>${BK_CSS}</style></head><body>${L.map(bkLembar).join('')}</body></html>`);
+  w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 700);
+}
+function bkEkspor() {
+  if (typeof XLSX === 'undefined') return toast('Pustaka Excel belum termuat, coba lagi.', true);
+  const L = bkTampil(), head = ['No. BKK', 'Urut', 'Tanggal', 'Sumber', 'Ref', 'Penerima', 'Uraian', 'Nilai', 'Cara', 'Rekening Sumber', 'Sumber Dana', 'Pos RKAT', 'No. SPM', 'No. Kwitansi', 'Bukti Pendukung', 'Status', 'Alasan Batal', 'Dibuat Oleh', 'Dibuat Pada'];
+  const rows = L.map(x => [x.no_bkk, x.urut, x.tanggal, x.sumber, x.ref, x.penerima, x.uraian, x.nilai, x.cara, x.rek_sumber, x.sumber_dana, x.kode_pos, x.no_spm, x.no_kwitansi, x.bukti_pendukung, x.status, x.alasan_batal, x.dibuat_oleh, x.dibuat_pada]);
+  const ws = XLSX.utils.aoa_to_sheet([head].concat(rows)); ws['!cols'] = head.map((h, i) => ({ wch: [18, 6, 11, 9, 20, 26, 50, 13][i] || 16 }));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'BKK');
+  XLSX.writeFile(wb, `bkk-${bkData.tahun}${bkBl ? '-' + String(bkBl).padStart(2, '0') : ''}.xlsx`);
+}
+
+// ════════════════════════════════════════════
 // v39 — TATA LETAK: menu samping kiri per bidang (Pengumpulan · Pendistribusian & Pendayagunaan · Keuangan, Pelaporan & Akuntansi ·
 // Administrasi, SDM, Umum & Komunikasi). Tombol tab lama dipindah (bukan dibuat ulang) → onclick, badge, & aturan peran tetap.
 // Tabel Pengajuan Masuk diringkas: 5 kolom tanpa geser samping, judul kolom tetap terlihat saat digulir, di HP jadi kartu.
@@ -9219,7 +9376,7 @@ function prCetak(tk, jenis) {
   const SB_GRUP=[
     {ik:'💰',nama:'Pengumpulan',isi:['#tab-mz-btn','#tab-ol-btn','#tab-pg-btn','#tab-kt-btn','#tab-hl-btn']},
     {ik:'🤲',nama:'Pendistribusian & Pendayagunaan',isi:['#tab-pj-btn','#tab-us-btn','@survei','@monitoring','[onclick^="switchTab(\'t-daftar\'"]','[onclick^="switchTab(\'t-form\'"]','#tab-lb-btn','#tab-lmb-btn']},
-    {ik:'📊',nama:'Keuangan, Pelaporan & Akuntansi',isi:['#tab-rkat-btn','~Laporan & rekap keuangan']},
+    {ik:'📊',nama:'Keuangan, Pelaporan & Akuntansi',isi:['#tab-rkat-btn','#tab-bkk-btn','~Laporan & rekap keuangan']},
     {ik:'🗂',nama:'Administrasi, SDM, Umum & Komunikasi',isi:['#tab-ppid-btn','#tab-pegawai-btn','#tab-gaji-btn','#tab-kasbon-btn','#tab-import-btn','#tab-atur-btn']}
   ];
   const LABEL={'#tab-pg-btn':'Penggalang & UPZ'};
@@ -13017,7 +13174,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='133 · 3 Des 2026';
+const APP_VERSI='134 · 3 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
