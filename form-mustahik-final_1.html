@@ -1264,11 +1264,7 @@ table.pj-tbl tr:hover td{background:var(--teal-light)!important;}
       <label style="display:flex;gap:8px;align-items:center;margin-bottom:6px;cursor:pointer"><input type="radio" name="dok-jenis" value="serah" style="width:auto"> Berita Acara Serah Terima Bantuan <span style="color:var(--g500);font-size:12px">(+ tanda terima, rincian RPD)</span></label>
       <label style="display:flex;gap:8px;align-items:center;margin-bottom:6px;cursor:pointer"><input type="radio" name="dok-jenis" value="publikasi" style="width:auto"> Surat Persetujuan Publikasi Foto &amp; Cerita</label>
       <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px;cursor:pointer"><input type="radio" name="dok-jenis" value="survei" style="width:auto"> Surat Kesediaan Disurvei Setelah Menerima Bantuan <span style="color:var(--g500);font-size:12px">(monitoring bulan ke-6)</span></label>
-      <div style="font-weight:700;margin:4px 0 6px;color:var(--teal-dark)">Nota Dinas penyaluran <span style="font-weight:400;font-size:12px;color:var(--g500)">(kolektif + lampiran + lembar disposisi)</span></div>
-      <label style="display:flex;gap:8px;align-items:center;margin-bottom:6px;cursor:pointer"><input type="radio" name="dok-jenis" value="nd1" style="width:auto"> ND-1 · Petugas Survei → Wakil Ketua II <span style="color:var(--g500);font-size:12px">(laporan survei &amp; usulan)</span></label>
-      <label style="display:flex;gap:8px;align-items:center;margin-bottom:6px;cursor:pointer"><input type="radio" name="dok-jenis" value="nd2" style="width:auto"> ND-2 · Wakil Ketua II → Wakil Ketua III <span style="color:var(--g500);font-size:12px">(usulan penyaluran)</span></label>
-      <label style="display:flex;gap:8px;align-items:center;margin-bottom:6px;cursor:pointer"><input type="radio" name="dok-jenis" value="nd3" style="width:auto"> ND-3 · Wakil Ketua III → Bendahara Pelaksana <span style="color:var(--g500);font-size:12px">(pembayaran, disetujui Ketua)</span></label>
-      <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px;cursor:pointer"><input type="radio" name="dok-jenis" value="ndall" style="width:auto"> Paket lengkap ND-1 + ND-2 + ND-3</label>
+      <div style="font-size:12px;color:var(--g500);background:var(--g50,#f8fafc);border:1px dashed var(--g300);border-radius:8px;padding:7px 10px;margin:2px 0 10px">📑 Nota Dinas ND-1/ND-2/ND-3, SPP, SPM, kwitansi &amp; BAST penyaluran dicetak dari menu <b>Usulan Penyaluran</b> › Detail › 🖨 Cetak dokumen (bertahap sesuai status usulan, bernomor usulan).</div>
       <div id="dok-nd-opsi" style="display:none;background:var(--teal-light);border:1px solid #b2ddd6;border-radius:8px;padding:10px;margin-bottom:12px">
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
           <div><label style="font-size:12px;font-weight:700">Tanggal Nota Dinas</label><input id="dok-nd-tgl" type="date"/></div>
@@ -6140,7 +6136,7 @@ function usDetail(id) {
     </tbody></table></div>
     ${usSkHtml(b)}${usSerahHtml(b)}
     <div class="us-aksi">${b.boleh.filter(a => US_AKSI[a]).map(a => `<button type="button" class="btn ${['setuju', 'kirim', 'verifikasi', 'anggaran', 'spp', 'otorisasi', 'bayar'].includes(a) ? 'btn-primary' : 'btn-outline'}" onclick="usAksi('${a}')">${US_AKSI[a]}</button>`).join('')}
-      <button type="button" class="btn btn-outline" onclick="usDokPilih('${usE(b.id)}')">🖨 Dokumen (Formulir · Ceklis · Anggaran · SK · SPP · SPM · Nominatif · Kwitansi · BAST)</button>
+      <button type="button" class="btn btn-outline" onclick="usDokPilih('${usE(b.id)}')">🖨 Dokumen (bertahap sesuai status)</button>
       ${b.status === 'Selesai' && usData.boleh_buat ? `<button type="button" class="btn btn-outline" onclick="usEditor(null,'${usE(b.id)}')">Buat usulan koreksi</button>` : ''}</div>
     <div class="rk-h" style="font-weight:700;margin:6px 0">Riwayat</div>
     <div class="us-wrap"><table class="us-tbl"><tbody>${b.riwayat.slice().reverse().map(h => `<tr><td style="white-space:nowrap">${usTgl(h.waktu)} ${new Date(h.waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</td><td><b>${usE(h.oleh)}</b> <span class="us-k">${usE(h.jabatan)}</span></td><td>${usE(h.aksi)}${h.dari !== h.ke ? ' · ' + usE(h.dari) + ' → <b>' + usE(h.ke) + '</b>' : ''}${h.catatan ? '<div class="us-k">' + usE(h.catatan) + '</div>' : ''}</td></tr>`).join('')}</tbody></table></div>`;
@@ -6421,21 +6417,72 @@ const USD_JENIS = [
   ['kwk', 'Kwitansi kolektif (format kantor) + lampiran tanda tangan', '1 kwitansi untuk seluruh penerima'],
   ['bast', 'Berita Acara Serah Terima (kolektif) + lampiran', 'Pihak I: Wakil Ketua II · Pihak II: perwakilan penerima'],
   ['sk', 'SK Penetapan Penerima + lampiran', 'Keputusan Ketua · wajib ≥ Rp5 juta / kolektif / bedah rumah']];   // v55
+// v128: cetak bertahap — dokumen dikelompokkan per tahap status usulan; tahap yang belum dicapai terkunci; isian tampil sesuai dokumen.
+const USD_TAHAP = [
+  { st: 'Draf', nama: 'Penyusunan', dok: ['formulir', 'nd1'], siapa: 'Penyusun' },
+  { st: 'Menunggu Verifikasi', nama: 'Verifikasi Sekretaris', dok: ['ceklis'], siapa: 'Sekretaris' },
+  { st: 'Menunggu WK II', nama: 'Persetujuan WK II', dok: ['nd2'], siapa: 'Wakil Ketua II' },
+  { st: 'Menunggu Ketua', nama: 'Persetujuan Ketua', dok: ['sk'], siapa: 'Ketua' },
+  { st: 'Menunggu Anggaran', nama: 'Anggaran WK III', dok: ['konfang', 'nd3'], siapa: 'Wakil Ketua III' },
+  { st: 'Proses SPP', nama: 'Proses SPP', dok: ['sppm'], siapa: 'Bendahara' },
+  { st: 'Menunggu Otorisasi', nama: 'Otorisasi SPM', dok: ['spp'], siapa: 'WK III & Ketua' },
+  { st: 'Siap Bayar', nama: 'Pembayaran', dok: ['nomi', 'kw1', 'kwk', 'bast'], siapa: 'Bendahara' },
+  { st: 'Selesai', nama: 'Arsip', dok: ['nominatif', 'ndall'], siapa: 'Semua' }];
+const USD_BUKA_AWAL = { sk: 2 };   // draf SK boleh disiapkan sejak tahap Persetujuan WK II (indeks 2)
+const USD_ISIAN = { tgl: ['nd1', 'nd2', 'nd3', 'ndall', 'sk', 'sppm', 'spp', 'nomi', 'kw1', 'kwk', 'bast', 'nominatif', 'konfang'], sumber: ['sk', 'sppm', 'spp', 'nomi', 'kw1', 'kwk', 'bast'],
+  nospp: ['sppm'], nospm: ['spp'], nokw: ['kw1', 'kwk'], wakil: ['kwk', 'bast'] };
+function usdTahapKe(b) {   // indeks tahap terjauh yang sudah dicapai usulan
+  const i = USD_TAHAP.findIndex(t => t.st === b.status); if (i >= 0) return i;
+  if (b.status === 'Dibatalkan') { let m = 0; (b.riwayat || []).forEach(h => { USD_TAHAP.forEach((t, k) => { if ([h.dari, h.ke].includes(t.st)) m = Math.max(m, k); }); }); return m; }
+  return 0;
+}
+const usdTahapDok = j => USD_TAHAP.findIndex(t => t.dok.includes(j));
+const usdTerbuka = (b, j) => usdTahapKe(b) >= Math.min(usdTahapDok(j), j in USD_BUKA_AWAL ? USD_BUKA_AWAL[j] : 99) || (b.status === 'Selesai');
 function usDokPilih(id, pilih) {
   const b = usData && usData.data.find(x => x.id === id); if (!b) return;
-  const t = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
-  usModal('Cetak dokumen ' + b.id, `<div class="hint" style="margin-bottom:8px">Semua dokumen keluar dari nomor usulan ini. Nomor surat, tanggal tanda tangan & catatan disposisi dikosongkan untuk ditulis tangan.</div>
-    <div style="display:flex;flex-direction:column;gap:6px">${USD_JENIS.map((j, i) => `<label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer"><input type="radio" name="usd-j" value="${j[0]}"${i === 0 ? ' checked' : ''} style="width:auto;margin-top:3px"><span><b>${j[1]}</b><br><span class="us-k">${j[2]}</span></span></label>`).join('')}</div>
-    <div class="us-form" style="margin-top:10px"><div class="field"><label>Tanggal surat (Nota Dinas / SPP / SPM)</label><input id="usd-tgl" type="date" value="${b.tgl_spp || t}"></div>
-    ${usdPerItem(b) ? `<div class="field"><label>Sumber dana (dari isian per penerima)</label><div class="hint" style="margin:0">${usdGrupItem(usdList(b)).map(g => 'Dana ' + usE(g.sumber) + ' ' + usRp(g.nilai) + ' (' + g.n + ' org)').join(' · ')}</div><input type="hidden" id="usd-sumber" value="__item"></div>`
-      : `<div class="field"><label>Sumber dana (SK · SPP · SPM · nominatif) *</label><select id="usd-sumber" onchange="document.getElementById('usd-gab').hidden=this.value!=='__gab'"><option value="">— pilih sumber dana —</option>${usdSumberOpsi().map(x => `<option${x === usdSumberAwal(b) ? ' selected' : ''}>${usE(x)}</option>`).join('')}<option value="__gab">Gabungan (isi rincian)</option></select>
-      <div id="usd-gab" hidden style="margin-top:6px">${usdSumberOpsi().map((x, k) => `<label style="display:flex;gap:6px;align-items:center;font-size:12.5px;margin:3px 0"><span style="flex:0 0 150px">Dana ${usE(x)}</span><input class="us-num" data-gab="${usE(x)}" inputmode="numeric" placeholder="0" style="flex:1"></label>`).join('')}<div class="us-k">Jumlah harus sama dengan total usulan ${usRp(b.total)}.</div></div></div>`}
-    <div class="field"><label>Nomor SPP (permintaan)</label><input id="usd-nospp" value="${usE(usdNoSaran('spp', t))}" placeholder="kosong = ditulis tangan"></div>
-    <div class="field"><label>Nomor SPM (perintah membayar)</label><input id="usd-nospm" value="${usE(b.no_spp || usdNoSaran('spm', t))}" placeholder="kosong = ditulis tangan"></div>
-    <div class="field"><label>Nomor kwitansi awal</label><input id="usd-nokw" value="${usE(usdNoSaran('kw', t))}" placeholder="kosong = ditulis tangan"></div>
-    <div class="field"><label>Perwakilan penerima (kuitansi kolektif & BAST)</label><select id="usd-wakil">${b.items.filter(i => i.status !== 'dicoret').map(i => `<option value="${usE(i.mustahikId)}">${usE(i.nama)}</option>`).join('')}<option value="">— dikosongkan (ditulis tangan) —</option></select></div></div>`,
-    `<button class="btn btn-primary" type="button" onclick="usDokCetak('${usE(b.id)}')">🖨 Cetak</button>`);
-  if (pilih) { const r = document.querySelector(`input[name=usd-j][value=${pilih}]`); if (r) r.checked = true; }
+  const t = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10), ke = usdTahapKe(b);
+  const awal = pilih && usdTahapDok(pilih) >= 0 && usdTerbuka(b, pilih) ? usdTahapDok(pilih) : ke;
+  const nm = j => USD_JENIS.find(x => x[0] === j) || [j, j, ''];
+  const tahapHtml = USD_TAHAP.map((tp, i) => {
+    const kunci = i > ke && !tp.dok.some(j => usdTerbuka(b, j)), kini = i === ke, giliran = kini && (b.boleh || []).length;
+    return `<button type="button" class="usd-th${kini ? ' kini' : ''}${kunci ? ' kunci' : ''}" data-i="${i}" ${kunci ? `disabled title="Terbuka setelah usulan sampai tahap ${tp.nama}"` : ''} onclick="usdTahapBuka(${i})"><span class="usd-no">${kunci ? '🔒' : i < ke ? '✓' : i + 1}</span>${usE(tp.nama)}${giliran ? '<span class="usd-gil">Giliran Anda</span>' : ''}</button>`;
+  }).join('');
+  const dokHtml = USD_TAHAP.map((tp, i) => {
+    const dok = tp.dok.filter(j => j !== 'sk' || b.wajib_sk || b.no_sk);
+    return `<div class="usd-dok" data-i="${i}" hidden><div class="us-k" style="margin-bottom:6px">Tahap ${i + 1} · ${usE(tp.nama)} — oleh ${usE(tp.siapa)}${i > ke ? '' : i < ke ? ' · <b>sudah dilalui</b> (cetak ulang)' : ' · <b>tahap saat ini</b>'}</div>
+      ${dok.length ? dok.map(j => { const n = nm(j), buka = usdTerbuka(b, j); return `<label class="usd-pil${buka ? '' : ' kunci'}"><input type="radio" name="usd-j" value="${j}" ${buka ? '' : 'disabled'} onchange="usdIsianAtur()" style="width:auto;margin-top:3px"><span><b>${n[1]}</b><br><span class="us-k">${n[2]}${buka ? '' : ' · 🔒 terbuka di tahap ' + usE(tp.nama)}</span></span></label>`; }).join('')
+        : '<div class="hint">Tidak ada dokumen pada tahap ini' + (tp.dok.includes('sk') ? ' — SK Penetapan tidak wajib untuk usulan ini (di bawah Rp5 juta, perorangan, bukan bedah rumah).' : '.') + '</div>'}</div>`;
+  }).join('');
+  const f = (k, html) => `<div class="field" data-isian="${k}">${html}</div>`;
+  usModal('Cetak dokumen ' + b.id, `<style>.usd-tahap{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}.usd-th{display:flex;align-items:center;gap:5px;border:1px solid var(--g300);background:#fff;border-radius:16px;padding:4px 10px 4px 4px;font-size:12px;cursor:pointer;color:var(--g700)}
+    .usd-th .usd-no{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;border-radius:10px;background:var(--g100);font-size:11px;font-weight:700}
+    .usd-th.kini{border-color:#0f6e56}.usd-th.kini .usd-no{background:#0f6e56;color:#fff}.usd-th.aktif{background:#e6f4f1;border-color:#0f6e56;font-weight:700}.usd-th.kunci{opacity:.45;cursor:not-allowed}
+    .usd-gil{background:#fef3c7;color:#92400e;border-radius:8px;padding:0 6px;font-size:10.5px;font-weight:700}.usd-pil{display:flex;gap:8px;align-items:flex-start;cursor:pointer;margin:6px 0}.usd-pil.kunci{opacity:.5;cursor:not-allowed}</style>
+    <div class="hint" style="margin-bottom:8px">Dokumen dicetak per tahap sesuai status usulan (<b>${usE(b.status)}</b>). Tahap yang belum dicapai terkunci. Nomor surat, tanggal tanda tangan & catatan disposisi dikosongkan untuk ditulis tangan.</div>
+    <div class="usd-tahap">${tahapHtml}</div>${dokHtml}
+    <div class="us-form" id="usd-isian" style="margin-top:10px">${f('tgl', `<label>Tanggal surat</label><input id="usd-tgl" type="date" value="${b.tgl_spp || t}">`)}
+    ${usdPerItem(b) ? f('sumber', `<label>Sumber dana (dari isian per penerima)</label><div class="hint" style="margin:0">${usdGrupItem(usdList(b)).map(g => 'Dana ' + usE(g.sumber) + ' ' + usRp(g.nilai) + ' (' + g.n + ' org)').join(' · ')}</div><input type="hidden" id="usd-sumber" value="__item">`)
+      : f('sumber', `<label>Sumber dana *</label><select id="usd-sumber" onchange="document.getElementById('usd-gab').hidden=this.value!=='__gab'"><option value="">— pilih sumber dana —</option>${usdSumberOpsi().map(x => `<option${x === usdSumberAwal(b) ? ' selected' : ''}>${usE(x)}</option>`).join('')}<option value="__gab">Gabungan (isi rincian)</option></select>
+      <div id="usd-gab" hidden style="margin-top:6px">${usdSumberOpsi().map(x => `<label style="display:flex;gap:6px;align-items:center;font-size:12.5px;margin:3px 0"><span style="flex:0 0 150px">Dana ${usE(x)}</span><input class="us-num" data-gab="${usE(x)}" inputmode="numeric" placeholder="0" style="flex:1"></label>`).join('')}<div class="us-k">Jumlah harus sama dengan total usulan ${usRp(b.total)}.</div></div>`)}
+    ${f('nospp', `<label>Nomor SPP (permintaan)</label><input id="usd-nospp" value="${usE(usdNoSaran('spp', t))}" placeholder="kosong = ditulis tangan">`)}
+    ${f('nospm', `<label>Nomor SPM (perintah membayar)</label><input id="usd-nospm" value="${usE(b.no_spp || usdNoSaran('spm', t))}" placeholder="kosong = ditulis tangan">`)}
+    ${f('nokw', `<label>Nomor kwitansi awal</label><input id="usd-nokw" value="${usE(usdNoSaran('kw', t))}" placeholder="kosong = ditulis tangan">`)}
+    ${f('wakil', `<label>Perwakilan penerima (kwitansi kolektif & BAST)</label><select id="usd-wakil">${b.items.filter(i => i.status !== 'dicoret').map(i => `<option value="${usE(i.mustahikId)}">${usE(i.nama)}</option>`).join('')}<option value="">— dikosongkan (ditulis tangan) —</option></select>`)}</div>`,
+    `<button class="btn btn-primary" type="button" id="usd-cetak" onclick="usDokCetak('${usE(b.id)}')">🖨 Cetak</button>`);
+  usdTahapBuka(awal, pilih);
+}
+function usdTahapBuka(i, pilih) {
+  document.querySelectorAll('.usd-th').forEach(x => x.classList.toggle('aktif', +x.dataset.i === i));
+  document.querySelectorAll('.usd-dok').forEach(x => { x.hidden = +x.dataset.i !== i; });
+  document.querySelectorAll('input[name=usd-j]').forEach(r => { r.checked = false; });
+  const box = document.querySelector(`.usd-dok[data-i="${i}"]`), r = (pilih && box && box.querySelector(`input[value="${pilih}"]:not([disabled])`)) || (box && box.querySelector('input[name=usd-j]:not([disabled])'));
+  if (r) r.checked = true;
+  usdIsianAtur();
+}
+function usdIsianAtur() {
+  const j = (document.querySelector('input[name=usd-j]:checked') || {}).value || '';
+  document.querySelectorAll('#usd-isian [data-isian]').forEach(el => { el.style.display = (USD_ISIAN[el.dataset.isian] || []).includes(j) ? '' : 'none'; });
+  const c = document.getElementById('usd-cetak'); if (c) c.disabled = !j;
 }
 // ── v58: penomoran (saran nomor lanjutan disimpan di perangkat), sumber dana pilihan ──
 const USD_NO_POLA = { spp: 'SPP-PEND-LLG', spm: 'SPM-KEU-LLG', kw: 'KW' };
@@ -6738,7 +6785,9 @@ function usDokHtml(b, jenis, tgl, wakil) {
 }
 function usDokCetak(id) {
   const b = usData.data.find(x => x.id === id); if (!b) return;
-  const jenis = (document.querySelector('input[name=usd-j]:checked') || {}).value || 'nominatif', tgl = document.getElementById('usd-tgl').value, wakil = document.getElementById('usd-wakil').value;
+  const jenis = (document.querySelector('input[name=usd-j]:checked') || {}).value; if (!jenis) return;
+  const b0 = b; if (!usdTerbuka(b0, jenis)) { alert('Dokumen ini terbuka setelah usulan sampai tahapnya.'); return; }
+  const tgl = document.getElementById('usd-tgl').value, wakil = document.getElementById('usd-wakil').value;
   const sv = document.getElementById('usd-sumber').value, gab = {};
   if (sv === '__gab') { document.querySelectorAll('[data-gab]').forEach(el => { const n = Number(String(el.value).replace(/\D/g, '')) || 0; if (n) gab[el.dataset.gab] = n; });
     const jm = Object.values(gab).reduce((a, c) => a + c, 0); if (jm !== usdList(b).reduce((a, d) => a + (+d.nilaiModal || 0), 0)) { alert('Rincian sumber dana gabungan (' + usRp(jm) + ') harus sama dengan total usulan (' + usRp(b.total) + ').'); return; } }
@@ -12871,7 +12920,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='126 · 3 Des 2026';
+const APP_VERSI='128 · 3 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
