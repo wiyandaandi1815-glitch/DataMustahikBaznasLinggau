@@ -1,4 +1,4 @@
-// GET /api/dok?id=DOK-2611-0001 → PDF dokumen PPID (hanya status Terbuka & aktif; dicek Apps Script)
+// GET /api/dok?id=DOK-2611-0001[&unduh=1] → PDF (inline = Lihat, attachment = Unduh) dokumen PPID (hanya status Terbuka & aktif; dicek Apps Script)
 const { panggil } = require('./_db');
 module.exports = async (req, res) => {
   const id = String(req.query.id || '').toUpperCase();
