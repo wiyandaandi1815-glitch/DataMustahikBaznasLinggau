@@ -9479,6 +9479,72 @@ async function caAkunSimpan(baru, btn) {
 }
 
 // ════════════════════════════════════════════
+// v136 — PETA MENU KEUANGAN, PELAPORAN & AKUNTANSI: seluruh menu yang direncanakan dipasang lebih dulu.
+// Menu yang belum dikerjakan bertanda "segera" dan bila diklik menampilkan catatan rencana (isi, tahap, status) — bukan halaman kosong.
+// Ditampilkan hanya bagi pengguna yang melihat salah satu menu keuangan (RKAT / Buku Kas Keluar / CoA).
+// Keputusan WK III (4 Des 2026): web = buku resmi; hak amil & hak UPZ dijurnal otomatis SETIAP penerimaan (bukan akhir bulan).
+// ════════════════════════════════════════════
+const KEU_RENCANA = {
+  terima: { ik: '📥', nama: 'Penerimaan ZIS & DSKL', tahap: 3, isi: ['Bukti Kas Masuk (BKM) bernomor otomatis: tunai di loket (dengan BSZ), transfer bank, donasi online (modul Transaksi Online), setoran UPZ, natura.', 'Hak amil & hak UPZ langsung terjurnal pada saat penerimaan dicatat (keputusan 4 Des 2026).', 'Pilihan jenis zakat/infak mengikuti Nisab & Jenis Zakat dan Tarif Hak Amil.', 'BSZ (Bukti Setor Zakat) tercetak untuk pengurang penghasilan kena pajak.'] },
+  kas: { ik: '💵', nama: 'Kas Harian', tahap: 3, isi: ['Buku kas per kas dana (Zakat, Infak, Amil) dengan saldo berjalan harian.', 'Berita Acara opname/penghitungan kas dengan saksi.', 'Semua mutasi berasal dari BKM/BKK/Mutasi — tidak diketik ulang.'] },
+  bank: { ik: '🏦', nama: 'Bank Harian', tahap: 3, isi: ['Buku bank per rekening riil (BSI & Bank Sumsel Babel: Zakat, Infak, Operasional, konvensional).', 'Impor rekening koran (CSV) untuk mencocokkan transaksi otomatis.', 'Bagi hasil rekening syariah → penerimaan; jasa giro rekening konvensional → Dana Non-Halal.'] },
+  kaskecil: { ik: '🪙', nama: 'Kas Kecil (Petty Cash)', tahap: 3, isi: ['Sistem imprest: plafon, pengisian, uang muka, pertanggungjawaban (PJUM 2 formulir per A4), pengisian kembali.', 'Peringatan bila saldo mendekati batas minimum.'] },
+  mutasi: { ik: '🔁', nama: 'Mutasi Kas/Bank', tahap: 3, isi: ['Pemindahbukuan antar rekening, setoran kas ke bank, penarikan bank ke kas (Bukti Mutasi).', 'Jurnal dua sisi otomatis; dana tidak berpindah kompartemen tanpa persetujuan.'] },
+  jurnal: { ik: '📝', nama: 'Jurnal Umum (Memorial)', tahap: 2, isi: ['Transaksi di luar kas & bank: penyusutan, akrual gaji, reklasifikasi, koreksi, pinjaman antardana.', 'Pembuat ≠ penyetuju: dicatat Bidang Keuangan, disetujui Wakil Ketua III.', 'Wajib seimbang (debet = kredit) dan bernomor BM otomatis.'] },
+  reversal: { ik: '↩️', nama: 'Reversal Transaksi', tahap: 2, isi: ['Koreksi untuk semua jenis bukti (Kas, Bank, Kas Kecil, Penerimaan ZIS/DSKL, BKK, Jurnal Umum) — tanpa menghapus/mengubah data asli.', 'Membuat jurnal balik bertanda, alasan wajib, persetujuan Wakil Ketua III, jejak audit lengkap.', 'Bila periode asal sudah dikunci, jurnal balik masuk periode berjalan.'] },
+  hakamil: { ik: '⚖️', nama: 'Hak Amil & Hak UPZ', tahap: 3, isi: ['Hak amil terbentuk otomatis setiap penerimaan (zakat 12,5%, infak 20%, fitrah 10%, kurban 0%, APBD/APBN tanpa amil — mengikuti Tarif Hak Amil).', 'Hak UPZ per UPZ: kewajiban, pembayaran, sisa.', 'Pemantauan penggunaan Dana Amil & pinjaman antardana.'] },
+  susut: { ik: '🏗', nama: 'Aset & Penyusutan', tahap: 5, isi: ['Aset tetap (garis lurus, PMK 72/2023 & PSAK 216) dan aset kelolaan (Z-Chicken: peralatan 4 th, Z-Auto: kendaraan 8 th).', 'Jurnal penyusutan bulanan otomatis per aset.'] },
+  tutup: { ik: '🔒', nama: 'Tutup Periode & Tutup Buku', tahap: 2, isi: ['Kunci bulan setelah tutup; buka kunci hanya Wakil Ketua III dengan alasan.', 'Tutup tahun: jurnal penutup per dana, saldo pindah ke tahun baru (Tahap 5).'] },
+  bukubesar: { ik: '📒', nama: 'Jurnal & Buku Besar', tahap: 2, isi: ['Daftar jurnal semua bukti, filter periode/akun/dana/bukti.', 'Buku besar per akun dengan saldo berjalan; telusur ke bukti asal.'] },
+  neraca: { ik: '⚖', nama: 'Neraca Saldo', tahap: 2, isi: ['Saldo awal + mutasi debet/kredit + saldo akhir per akun, per tanggal posisi; status seimbang.', 'Ringkasan saldo per akun per bulan diperbarui setiap transaksi agar laporan setahun tetap cepat.'] },
+  rekon: { ik: '🧮', nama: 'Rekonsiliasi Bank', tahap: 3, isi: ['Pencocokan buku bank dengan rekening koran per bulan; daftar selisih & penyebabnya.', 'Berita acara rekonsiliasi tercetak.'] },
+  lapkeu: { ik: '📑', nama: 'Laporan Keuangan PSAK 109', tahap: 4, isi: ['Laporan Posisi Keuangan, Perubahan Dana (Zakat, Infak/Sedekah, Amil, Hibah APBD/APBN, Non-Halal), Perubahan Aset Kelolaan, Arus Kas, data CaLK.', 'Real-time dari jurnal; pembanding periode lalu.'] },
+  laphakamil: { ik: '📊', nama: 'Laporan Hak Amil', tahap: 4, isi: ['Penerimaan hak amil per sumber dana, per bulan, per kanal (langsung/UPZ).', 'Dibandingkan penggunaan Dana Amil → defisit/surplus & pinjaman antardana.'] },
+  lapasnaf: { ik: '🕌', nama: 'Alokasi Zakat 8 Asnaf', tahap: 4, isi: ['Realisasi penyaluran zakat per asnaf (fakir, miskin, amil, mualaf, riqab, gharimin, fisabilillah, ibnu sabil) dibandingkan persentase yang ditetapkan.', 'Saldo dana zakat yang belum tersalur.'] },
+  lapinfak: { ik: '🤝', nama: 'Infak/Sedekah Terikat & Tidak Terikat', tahap: 4, isi: ['Penerimaan & penyaluran per jenis; saldo tiap program terikat (wajib disalurkan sesuai akad).'] },
+  lapupz: { ik: '🏢', nama: 'Laporan UPZ', tahap: 4, isi: ['Setoran per UPZ, hak UPZ, yang sudah dibayar, sisa; peringkat UPZ.'] },
+  rasio: { ik: '📈', nama: 'Rasio Kepatuhan & Dasbor', tahap: 4, isi: ['ACR, batas hak amil (≤12,5% zakat, ≤20% infak), rasio operasional, Dana Non-Halal.', 'Dasbor pimpinan real-time; ekspor SIMBA & IZN.'] },
+  saldoawal: { ik: '🧾', nama: 'Saldo Awal', tahap: 2, isi: ['Saldo per akun & per dana per tanggal mulai buku (cut-off), wajib seimbang.', 'Diimpor dari Neraca Saldo Buku Bukti Kas; dikunci setelah disetujui Wakil Ketua III.'] },
+  tarif: { ik: '％', nama: 'Tarif Hak Amil & Hak UPZ', tahap: 2, isi: ['Persentase per jenis dana × kanal: langsung (zakat 12,5%, infak 20%) dan via UPZ (7,5% + 5% / 15% + 5%); zakat fitrah 10%; kurban 0%; APBD/APBN tanpa amil.', 'Berlaku per tanggal (versi) — perubahan tarif tidak mengubah transaksi lama.'] },
+  nisab: { ik: '🌾', nama: 'Nisab & Jenis Zakat', tahap: 2, isi: ['Daftar jenis zakat: maal (emas, perak, uang & surat berharga, perniagaan), penghasilan/profesi, pertanian/perkebunan, peternakan & perikanan, pertambangan, perindustrian, rikaz, zakat fitrah, serta fidyah.', 'Per jenis: dasar nisab (gram emas / kg gabah / ekor), kadar (2,5% · 5%/10% · 20%), haul, cara hitung, akun penerimaan CoA.', 'Harga acuan (emas, beras) per periode & nilai nisab rupiah — diisi Wakil Ketua III sesuai SK BAZNAS RI/Ketua BAZNAS Kota; riwayat tersimpan.', 'Dipakai di form penerimaan ZIS, kalkulator zakat untuk muzaki, dan BSZ.'] },
+  asnafpersen: { ik: '🕌', nama: 'Alokasi 8 Asnaf', tahap: 2, isi: ['Persentase alokasi zakat maal & zakat fitrah per asnaf sesuai SK (mis. SK 41/2026 untuk fitrah) — dasar Laporan Alokasi Zakat.'] },
+  program: { ik: '🎯', nama: 'Program Infak Terikat', tahap: 3, isi: ['Daftar program/akad dana terikat (kurban, fidyah, CSR, bencana, pendidikan, dll.) beserta akun saldo dananya.'] },
+  rekening: { ik: '🏦', nama: 'Rekening & Kas', tahap: 3, isi: ['Rekening riil & kas per dana, plafon kas kecil, pemegang kas, rekening penerima online.'] },
+  periode: { ik: '🗓', nama: 'Periode, Penomoran & Wewenang', tahap: 2, isi: ['Tahun buku, status kunci tiap bulan, format & nomor terakhir BKK/BKM/BM/Mutasi (lanjut dari Buku Bukti Kas).', 'Pembuat–pemeriksa–penyetuju per jenis bukti dan batas nominal persetujuan.'] }
+};
+const KEU_TAHAP = { 2: 'Tahap 2 — mesin jurnal, saldo awal & pengaturan', 3: 'Tahap 3 — penerimaan & kas/bank harian', 4: 'Tahap 4 — laporan & dasbor', 5: 'Tahap 5 — aset, tutup buku & migrasi' };
+(function () {
+  if (typeof document === 'undefined') return;
+  const pasang = () => {
+    const bar = document.querySelector('.tab-bar'); if (!bar || document.getElementById('t-rencana')) return;
+    Object.keys(KEU_RENCANA).forEach(k => {
+      const r = KEU_RENCANA[k], b = document.createElement('button'); b.className = 'tab-btn kr-btn'; b.id = 'tab-r-' + k + '-btn'; b.type = 'button';
+      b.innerHTML = `${r.ik} ${r.nama}<small class="kr-segera">segera</small>`; b.onclick = function () { switchTab('t-rencana', this); krTampil(k); }; bar.appendChild(b);
+    });
+    const p = document.createElement('div'); p.id = 't-rencana'; p.className = 'tab-pane'; p.innerHTML = '<div class="main" id="kr-isi"></div>';
+    const imp = document.getElementById('t-import'); (imp ? imp.parentNode : document.body).insertBefore(p, imp || null);
+    const st = document.createElement('style'); st.textContent = `.tab-bar .kr-btn{opacity:.72}.tab-bar .kr-btn.active{opacity:1}
+.tab-bar .kr-segera{margin-left:auto;font-size:10px;font-weight:600;background:#fef3c7;color:#92400e;border-radius:6px;padding:1px 6px}
+.tab-bar .sb-sub{font-size:10.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--g400,#94a3b8);padding:8px 14px 2px 22px}
+.kr-kartu{background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:18px 20px;max-width:760px}.kr-kartu ul{margin:8px 0 0 18px;padding:0;line-height:1.6}
+.kr-st{display:inline-block;background:#fef3c7;color:#92400e;font-weight:700;font-size:12px;border-radius:8px;padding:2px 10px;margin-right:6px}`;
+    document.head.appendChild(st);
+    // tampil hanya bagi pengguna yang melihat menu keuangan
+    const atur = () => { const lihat = ['#tab-rkat-btn', '#tab-bkk-btn', '#tab-coa-btn'].some(s => { const e = document.querySelector(s); return e && e.style.display !== 'none' && !e.hidden && !e.classList.contains('hk-kunci'); });   // menu terkunci (🔒) = tidak berhak
+      document.querySelectorAll('.kr-btn, .tab-bar .sb-sub').forEach(e => { e.style.display = lihat ? '' : 'none'; }); };
+    atur(); setInterval(atur, 1500);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang); else pasang();
+})();
+function krTampil(k) {
+  const r = KEU_RENCANA[k]; if (!r) return;
+  document.getElementById('kr-isi').innerHTML = `<div class="pg-title">${r.ik} ${r.nama}</div>
+    <div class="pg-sub" style="margin-bottom:12px"><span class="kr-st">Segera</span>Belum dikerjakan · ${KEU_TAHAP[r.tahap] || ''}</div>
+    <div class="kr-kartu"><b>Rencana isi menu</b><ul>${r.isi.map(t => `<li>${t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</li>`).join('')}</ul>
+    <p class="hint" style="margin-top:12px">Semua transaksi akan langsung menghasilkan jurnal (web = buku resmi). Selama menu ini belum aktif, pencatatan terkait tetap di Buku Bukti Kas Excel.</p></div>`;
+}
+
+// ════════════════════════════════════════════
 // v39 — TATA LETAK: menu samping kiri per bidang (Pengumpulan · Pendistribusian & Pendayagunaan · Keuangan, Pelaporan & Akuntansi ·
 // Administrasi, SDM, Umum & Komunikasi). Tombol tab lama dipindah (bukan dibuat ulang) → onclick, badge, & aturan peran tetap.
 // Tabel Pengajuan Masuk diringkas: 5 kolom tanpa geser samping, judul kolom tetap terlihat saat digulir, di HP jadi kartu.
@@ -9487,7 +9553,12 @@ async function caAkunSimpan(baru, btn) {
   const SB_GRUP=[
     {ik:'💰',nama:'Pengumpulan',isi:['#tab-mz-btn','#tab-ol-btn','#tab-pg-btn','#tab-kt-btn','#tab-hl-btn']},
     {ik:'🤲',nama:'Pendistribusian & Pendayagunaan',isi:['#tab-pj-btn','#tab-us-btn','@survei','@monitoring','[onclick^="switchTab(\'t-daftar\'"]','[onclick^="switchTab(\'t-form\'"]','#tab-lb-btn','#tab-lmb-btn']},
-    {ik:'📊',nama:'Keuangan, Pelaporan & Akuntansi',isi:['#tab-rkat-btn','#tab-bkk-btn','#tab-coa-btn','~Laporan & rekap keuangan']},
+    {ik:'📊',nama:'Keuangan, Pelaporan & Akuntansi',isi:['!Perencanaan','#tab-rkat-btn',   // v136: peta menu lengkap; '#tab-r-*' = menu rencana (segera)
+      '!Transaksi','#tab-r-terima-btn','#tab-r-kas-btn','#tab-r-bank-btn','#tab-r-kaskecil-btn','#tab-bkk-btn','#tab-r-mutasi-btn','#tab-r-jurnal-btn','#tab-r-reversal-btn',
+      '!Proses','#tab-r-hakamil-btn','#tab-r-susut-btn','#tab-r-tutup-btn',
+      '!Buku','#tab-r-bukubesar-btn','#tab-r-neraca-btn','#tab-r-rekon-btn',
+      '!Laporan','#tab-r-lapkeu-btn','#tab-r-laphakamil-btn','#tab-r-lapasnaf-btn','#tab-r-lapinfak-btn','#tab-r-lapupz-btn','#tab-r-rasio-btn',
+      '!Pengaturan','#tab-coa-btn','#tab-r-saldoawal-btn','#tab-r-tarif-btn','#tab-r-nisab-btn','#tab-r-asnafpersen-btn','#tab-r-program-btn','#tab-r-rekening-btn','#tab-r-periode-btn']},
     {ik:'🗂',nama:'Administrasi, SDM, Umum & Komunikasi',isi:['#tab-ppid-btn','#tab-pegawai-btn','#tab-gaji-btn','#tab-kasbon-btn','#tab-import-btn','#tab-atur-btn']}
   ];
   const LABEL={'#tab-pg-btn':'Penggalang & UPZ'};
@@ -9552,6 +9623,7 @@ async function caAkunSimpan(baru, btn) {
         if(sel==='@survei'){a.href='survei.html';a.innerHTML='📋 Kunjungan Survei <span style="font-size:10px;opacity:.6">↗</span>';}
         else{a.href='survei.html#monitoring';a.innerHTML='📈 Monitoring Pascabantuan <span id="sb-mn-count" class="badge b-red" style="display:none">0</span>';}
         return a;}
+      if(sel[0]==='!'){const d=document.createElement('div');d.className='sb-sub';d.textContent=sel.slice(1);return d;}   // v136 subjudul
       if(sel[0]==='~'){const b=document.createElement('div');b.className='tab-btn sb-segera';b.innerHTML=sel.slice(1)+'<small>segera</small>';return b;}
       const el=bar.querySelector(sel);if(!el||ambil.has(el))return null;ambil.add(el);
       if(LABEL[sel]){const t=[...el.childNodes].find(n=>n.nodeType===3&&n.textContent.trim());if(t)t.textContent=t.textContent.replace(/Penggalang/,LABEL[sel]);}
@@ -13285,7 +13357,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='135 · 4 Des 2026';
+const APP_VERSI='136 · 4 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
