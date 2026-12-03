@@ -10078,11 +10078,12 @@ async function sbBuka() {
   const opsi = (v, usul) => '<option value="">— belum dipetakan —</option>' + r.program.map(p => { const k = p.split(' ')[0]; return `<option value="${k}"${k === (v || usul) ? ' selected' : ''}>${sbE(p)}${!v && k === usul ? ' (usulan)' : ''}</option>`; }).join('');
   const ov = document.createElement('div'); ov.className = 'rw-ov'; ov.id = 'rw-ov';
   ov.innerHTML = `<div class="rw-box" role="dialog" aria-modal="true" aria-labelledby="sb-j" style="max-width:920px"><h3 id="sb-j">⬇ Ekspor ke SIMBA</h3>
-    <div class="kl-k">Format mengikuti template resmi SIMBA (Migrasi Kas Keluar & Migrasi Mustahik Perorangan, CSV). File CSV langsung diunggah ke SIMBA — jangan dibuka lalu disimpan ulang di Excel (NIK/NRM akan rusak).</div>
+    <div class="kl-k">Format mengikuti template resmi SIMBA (Migrasi Kas Keluar, Migrasi Mustahik Perorangan & Mustahik Kelompok untuk lembaga, CSV). File CSV langsung diunggah ke SIMBA — jangan dibuka lalu disimpan ulang di Excel (NIK/NRM akan rusak).</div>
     <div class="at-kotak" style="margin-top:10px"><div class="rk-h" style="font-weight:700">1. Mustahik yang sudah ber-NRM di SIMBA</div>
       <div class="kl-k">Tersimpan: <b id="sb-jml">${r.terdaftar}</b> orang${r.terdaftar_pada ? ' · diperbarui ' + sbE(String(r.terdaftar_pada).slice(0, 16).replace('T', ' ')) : ''} · awalan NRM <b>${sbE(r.awalan_nrm)}</b>.
       Unduh daftar terbaru dari SIMBA › Mustahik (Excel), lalu unggah di sini agar yang sudah terdaftar tidak didaftarkan ulang.</div>
       <input type="file" id="sb-file" accept=".xlsx,.csv" style="margin-top:6px" onchange="sbUnggahTerdaftar(this)"> <span class="kl-k" id="sb-file-st"></span></div>
+    ${sbLembagaKotak(r.lembaga || [])}
     <div class="at-kotak" style="margin-top:10px"><div class="rk-h" style="font-weight:700">2. Pemetaan ke Program Kegiatan SIMBA ${blm ? `<span style="color:#b45309">(${blm} belum)</span>` : '✅'}</div>
       <div class="rk-wrap" style="max-height:34vh;overflow:auto"><table class="rk-tbl"><thead><tr><th>Kelompok / nama asli</th><th class="n">Kali</th><th class="n">Nilai</th><th>Program Kegiatan SIMBA</th></tr></thead><tbody>
       ${r.peta.map((q, i) => `<tr><td>${sbE(q.kunci)} <span class="kl-k">${q.jenis}</span></td><td class="n">${q.kali}</td><td class="n">${sbRp(q.nilai)}</td><td><select data-sb-i="${i}" style="max-width:380px" aria-label="Program Kegiatan untuk ${sbE(q.kunci)}">${opsi(q.program_kegiatan, q.usul)}</select></td></tr>`).join('')}
@@ -10132,6 +10133,11 @@ async function sbBuat() {
       .concat(r.mustahik_baru.map(m => [m.tgl, m.nama, m.nik, m.tempat, m.lahir, m.jk, m.pekerjaan, m.alamat, m.telepon, m.hp, m.email, m.ket]))) });
     petunjuk.push(no++ + '. SIMBA › Mustahik › Migrasi › Mustahik Perorangan → unggah 1-MUSTAHIK-BARU.csv (' + r.mustahik_baru.length + ' orang). Setelah selesai, unduh ulang daftar mustahik SIMBA dan unggah di aplikasi (langkah 1).');
   }
+  if ((r.kelompok_baru || []).length) {   // v121: lembaga → SIMBA Mustahik Kelompok
+    files.push({ nama: '1b-MUSTAHIK-KELOMPOK-BARU.csv', isi: sbCsv([['Tanggal registrasi', 'Nama Lembaga', 'NIK Pemimpin', 'Nama Pemimpin', 'Jenis Lembaga', 'Jumlah Anggota', 'Alamat', 'Telepon', 'Handphone', 'Email', 'Catatan']]
+      .concat(r.kelompok_baru.map(k => [k.tgl, k.nama, k.nik, k.pemimpin, k.jenis, k.jumlah, k.alamat, k.telepon, k.hp, k.email, k.catatan]))) });
+    petunjuk.push(no++ + '. SIMBA › Mustahik › Migrasi › tab Mustahik Kelompok → unggah 1b-MUSTAHIK-KELOMPOK-BARU.csv (' + r.kelompok_baru.length + ' lembaga). Setelah terdaftar, salin NRM tiap lembaga dari SIMBA ke aplikasi (Ekspor SIMBA › Lembaga › NRM), lalu buat paket ini ulang agar kolom NRM di file Kas Keluar terisi.');
+  }
   r.files.forEach((f, i) => {
     const kode = f.program.split(' ')[0], nama = ('2-KASKELUAR-' + String(i + 1).padStart(2, '0') + '_' + kode + '_' + f.bentuk + '_' + f.jenis).replace(/[^\w.-]+/g, '-') + '.csv';
     files.push({ nama, isi: sbCsv([['No', 'Tanggal', 'NRM', 'Nama', 'Penerima Manfaat', 'Fakir Miskin', 'Riqab', 'Gharimin', 'Muallaf', 'Fisabilillah', 'Ibnu Sabil', 'IST', 'ISTT', 'Keterangan']]
@@ -10143,11 +10149,11 @@ async function sbBuat() {
   petunjuk.push('', 'Setelah semua berhasil diimpor, klik "Tandai sudah diimpor" di aplikasi agar ekspor berikutnya tidak ganda.', r.perlu_cek.length ? r.perlu_cek.length + ' penyaluran perlu dicek — lihat 9-PERLU-CEK.csv.' : '');
   files.push({ nama: '0-PETUNJUK.txt', isi: petunjuk.join('\r\n') });
   const nBaris = r.files.reduce((a, f) => a + f.baris.length, 0), nJiwa = r.files.reduce((a, f) => a + f.baris.reduce((s, x) => s + x.jiwa, 0), 0), tot = r.files.reduce((a, f) => a + f.total, 0);
-  if (nBaris || r.mustahik_baru.length) {
+  if (nBaris || r.mustahik_baru.length || (r.kelompok_baru || []).length) {
     const zip = sbZip(files), a = document.createElement('a'); a.href = URL.createObjectURL(zip); a.download = 'simba-' + r.dari + '_' + r.sampai + '.zip'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
   }
   box.innerHTML = `<div class="rw-kpi" style="margin-top:10px"><div>File kas keluar<b>${r.files.length}</b></div><div>Penyaluran<b>${nBaris}</b></div><div>Penerima manfaat<b>${nJiwa} jiwa</b></div><div>Nilai<b>${sbRp(tot)}</b></div>
-      <div>Mustahik baru (NRM)<b>${r.mustahik_baru.length}</b></div><div>Perlu dicek<b style="color:${r.perlu_cek.length ? '#b45309' : 'inherit'}">${r.perlu_cek.length}</b></div><div>Dilewati (sudah diimpor)<b>${r.dilewati}</b></div></div>
+      <div>Mustahik baru (NRM)<b>${r.mustahik_baru.length}</b></div><div>Lembaga baru (kelompok)<b>${(r.kelompok_baru || []).length}</b></div><div>Perlu dicek<b style="color:${r.perlu_cek.length ? '#b45309' : 'inherit'}">${r.perlu_cek.length}</b></div><div>Dilewati (sudah diimpor)<b>${r.dilewati}</b></div></div>
     ${nBaris || r.mustahik_baru.length ? '<div class="kl-k">✅ Paket ZIP terunduh — buka 0-PETUNJUK.txt untuk urutan unggah & pilihan akun di SIMBA.</div>' : '<div class="kl-k">Tidak ada penyaluran baru pada periode ini.</div>'}
     ${r.perlu_cek.length ? `<div class="rk-wrap" style="max-height:24vh;overflow:auto;margin-top:6px"><table class="rk-tbl"><thead><tr><th>Tanggal</th><th>Program</th><th class="n">Nilai</th><th>Alasan</th></tr></thead><tbody>${r.perlu_cek.slice(0, 200).map(p => `<tr><td>${sbE(p.tanggal)}</td><td>${sbE(p.program)}</td><td class="n">${sbRp(p.nilai)}</td><td style="color:#b45309">${sbE(p.alasan)}</td></tr>`).join('')}</tbody></table></div>` : ''}
     ${nBaris ? `<div style="text-align:right;margin-top:8px"><button class="btn btn-outline btn-sm" type="button" id="sb-tandai" onclick="sbTandai()">✔ Tandai ${nBaris} penyaluran sudah diimpor ke SIMBA</button></div>` : ''}`;
@@ -10158,6 +10164,27 @@ async function sbTandai() {
   let r; try { r = await dbApi('simba_tandai', { kunci, file: 'simba-' + sbHasil.dari + '_' + sbHasil.sampai }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
   if (!r || !r.ok) { toast((r && r.pesan) || 'Gagal.', true); return; }
   toast(r.pesan); const b = document.getElementById('sb-tandai'); if (b) { b.disabled = true; b.textContent = '✔ Sudah ditandai'; }
+}
+
+// ── v121: Lembaga = Mustahik Kelompok SIMBA. Isi NRM setelah lembaga terdaftar di SIMBA.
+function sbLembagaKotak(L) {
+  if (!L.length) return '';
+  const blm = L.filter(l => !l.nrm).length;
+  return `<div class="at-kotak" style="margin-top:10px"><div class="rk-h" style="font-weight:700">1b. Lembaga (Mustahik Kelompok SIMBA) ${blm ? `<span style="color:#b45309">(${blm} belum ber-NRM)</span>` : '✅'}</div>
+    <div class="kl-k">Lembaga terverifikasi yang belum ber-NRM ikut di file 1b-MUSTAHIK-KELOMPOK-BARU.csv bila ada penyalurannya. Setelah diunggah ke SIMBA, salin NRM dari SIMBA › Mustahik ke kolom di bawah lalu Simpan.</div>
+    <div class="rk-wrap" style="max-height:24vh;overflow:auto"><table class="rk-tbl" id="sb-lmb"><thead><tr><th>Lembaga</th><th>Jenis</th><th>NRM SIMBA</th></tr></thead><tbody>
+    ${L.map(l => `<tr data-id="${sbE(l.lembagaId)}" data-lama="${sbE(l.nrm)}"><td>${sbE(l.nama)} <span class="kl-k">${sbE(l.lembagaId)}</span></td><td>${sbE(l.jenis)}</td><td><input inputmode="numeric" maxlength="30" value="${sbE(l.nrm)}" placeholder="belum" aria-label="NRM SIMBA ${sbE(l.nama)}" style="width:230px;font-family:monospace"></td></tr>`).join('')}
+    </tbody></table></div><div style="text-align:right;margin-top:6px"><button class="btn btn-outline btn-sm" type="button" id="sb-nrm-simpan" onclick="sbNrmSimpan()">Simpan NRM lembaga</button></div></div>`;
+}
+async function sbNrmSimpan() {
+  const nrm = [...document.querySelectorAll('#sb-lmb tbody tr')].map(tr => ({ lembagaId: tr.dataset.id, nrm: tr.querySelector('input').value.replace(/\D/g, ''), lama: tr.dataset.lama })).filter(q => q.nrm !== q.lama).map(q => ({ lembagaId: q.lembagaId, nrm: q.nrm }));
+  if (!nrm.length) { toast('Tidak ada perubahan NRM.'); return; }
+  const b = document.getElementById('sb-nrm-simpan'); b.disabled = true;
+  let r; try { r = await dbApi('simba_nrm_lembaga', { nrm }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  b.disabled = false;
+  if (!r || !r.ok) { toast((r && r.pesan) || 'Gagal menyimpan.', true); return; }
+  if (r.lembaga) { sbData.lembaga = r.lembaga; r.lembaga.forEach(l => { const tr = document.querySelector(`#sb-lmb tr[data-id="${CSS.escape(l.lembagaId)}"]`); if (tr) tr.dataset.lama = l.nrm; }); }
+  toast(r.pesan);
 }
 
 // ════════════════════════════════════════════
@@ -12741,7 +12768,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='120 · 3 Des 2026';
+const APP_VERSI='121 · 3 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
