@@ -5295,8 +5295,9 @@ function pjTinggalKunjungan(p){return pjSiap(p)&&!pjSudahSurvei(p);}
 (function(){
   const baris=window.pjBaris;
   window.pjBaris=function(p){let h=baris.apply(this,arguments);
-    if(pjSudahSurvei(p)){const no=pjEsc(p.no_pengajuan),i=h.lastIndexOf('</td></tr>');
+    if(pjSudahSurvei(p)){const no=pjEsc(p.no_pengajuan);
       h=h.replace('<tr class="pj-siap">','<tr class="pj-siap pj-survei">');
+      const i=h.lastIndexOf('</td></tr>');   // v130: posisi dihitung SETELAH kelas ditambah (dulu tombol terselip di tengah "WA" → "W … A")
       h=h.slice(0,i)+` <button class="btn btn-sm" style="background:#0d7c66;color:#fff" title="Isi form mustahik dari hasil survei; isian yang berbeda diputuskan WK2/WK3" onclick="pjLengkapi('${no}')">Lengkapi &amp; Terima</button>`+h.slice(i);
       h=h.replace(/(<td>[^]*?)(<\/td>\s*<td style="white-space:nowrap">)/,(m,a,b)=>a+`<div style="font-size:11px;color:#0d7c66;font-weight:600">📋 Disurvei${p.surveyor_survei?' · '+pjEsc(p.surveyor_survei):''}${p.rekomendasi_survei?' · '+pjEsc(p.rekomendasi_survei):''}</div>`+b);}
     return h;};
@@ -12960,7 +12961,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='129 · 3 Des 2026';
+const APP_VERSI='130 · 3 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
