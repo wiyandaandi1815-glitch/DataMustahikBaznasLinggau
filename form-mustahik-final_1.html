@@ -5340,7 +5340,8 @@ async function upzGMuat(){
 function upzGBaris(u,boleh){
   const amil=u.lama?'—':`Zakat: BAZNAS ${pgE(u.amil_zakat_baznas)}% · UPZ ${pgE(u.amil_zakat_upz)}%${u.amil_infak_baznas||u.amil_infak_upz?`<br>Infak: BAZNAS ${pgE(u.amil_infak_baznas||'—')}% · UPZ ${pgE(u.amil_infak_upz||'—')}%`:''}`;
   const kat=u.kategori||(u.kategori_lama?u.kategori_lama+' <i>(kategori lama)</i>':'');
-  const tombol=!boleh?'':u.lama?`<button class="btn btn-primary btn-sm" onclick="upzGForm('${pgE(u.kode)}')">Lengkapi</button>`:`<button class="btn btn-outline btn-sm" onclick="upzGForm('${pgE(u.kode)}')">Ubah</button>`;
+  const bt=boleh===true||!!(boleh&&boleh.tambah),bu=boleh===true||!!(boleh&&boleh.ubah);   // v125: tambah/lengkapi ≠ ubah
+  const tombol=u.lama?(bt?`<button class="btn btn-primary btn-sm" onclick="upzGForm('${pgE(u.kode)}')">Lengkapi</button>`:''):(bu?`<button class="btn btn-outline btn-sm" onclick="upzGForm('${pgE(u.kode)}')">Ubah</button>`:'');
   return `<tr${u.lama?' style="background:#fff8e6"':''}>
     <td class="mono" style="font-weight:700">${pgE(u.kode)}${u.lama?'<div><span class="badge b-gold" style="font-size:10.5px">data lama, lengkapi</span></div>':''}</td>
     <td style="font-weight:700">${pgE(u.nama)}<div style="font-size:11px;color:var(--g500);font-weight:400">${kat}</div></td>
@@ -5352,7 +5353,7 @@ function upzGBaris(u,boleh){
 }
 function upzGTabel(list,boleh){
   const lama=list.filter(u=>u.lama).length;
-  return `${lama?`<div style="background:#fff8e6;border:1px solid #f0d48a;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:12.5px">⚠ ${lama} UPZ lama berkode manual belum lengkap (SK, pengurus, hak amil). ${boleh?'Klik <b>Lengkapi</b> — kode lama tetap dipakai agar data muzaki & setoran tidak berubah.':'Hanya Wakil Ketua III yang dapat melengkapi.'}</div>`:''}
+  return `${lama?`<div style="background:#fff8e6;border:1px solid #f0d48a;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:12.5px">⚠ ${lama} UPZ lama berkode manual belum lengkap (SK, pengurus, hak amil). ${(boleh===true||(boleh&&boleh.tambah))?'Klik <b>Lengkapi</b> — kode lama tetap dipakai agar data muzaki & setoran tidak berubah.':'Hanya Wakil Ketua III dan Bidang Pengumpulan yang dapat melengkapi.'}</div>`:''}
   <div style="overflow-x:auto"><table class="pj-tbl" style="width:100%"><thead><tr><th>Kode</th><th>Nama / Kategori</th><th>Status</th><th>SK</th><th>Hak Amil</th><th>Kontak</th><th></th></tr></thead><tbody>
   ${list.length?list.map(u=>upzGBaris(u,boleh)).join(''):'<tr><td colspan="7" style="text-align:center;padding:20px;color:var(--g500)">Data UPZ masih kosong.</td></tr>'}</tbody></table></div>`;
 }
@@ -5368,9 +5369,9 @@ mzUpzBuka=upzGMasterBuka;document.addEventListener('DOMContentLoaded',()=>{mzUpz
 function upzGIsiMaster(){
   const b=document.getElementById('upz-body');if(!b||!upzG)return;
   b.innerHTML=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
-    ${upzG.boleh_ubah?'<button class="btn btn-primary" type="button" onclick="upzGForm()">+ Tambah UPZ</button>':''}
-    <span class="hint">Satu data dengan <b>Data UPZ</b> di tab Penggalang &amp; pendaftaran online (penggalang.html). Kode dibuat otomatis (UPZ-001, UPZ-002, …).${upzG.boleh_ubah?'':' Menambah/mengubah UPZ khusus Wakil Ketua III.'}</span></div>`
-    +upzGTabel(upzG.data,upzG.boleh_ubah);
+    ${upzG.boleh_tambah||upzG.boleh_ubah?'<button class="btn btn-primary" type="button" onclick="upzGForm()">+ Tambah UPZ</button>':''}
+    <span class="hint">Satu data dengan <b>Data UPZ</b> di tab Penggalang &amp; pendaftaran online (penggalang.html). Kode dibuat otomatis (UPZ-001, UPZ-002, …).${upzG.boleh_ubah?'':upzG.boleh_tambah?' Status otomatis dari SK; mengubah UPZ yang sudah ada khusus Wakil Ketua III.':' Menambah/mengubah UPZ khusus Wakil Ketua III dan Bidang Pengumpulan.'}</span></div>`
+    +upzGTabel(upzG.data,{tambah:!!(upzG.boleh_tambah||upzG.boleh_ubah),ubah:!!upzG.boleh_ubah});
 }
 // ── Tab Penggalang: tabel Data UPZ memakai baris & tombol yang sama ──
 const _pgRenderV33=pgRender;
@@ -5399,6 +5400,7 @@ function upzGForm(kode){
     +`<div style="font-size:12px;color:var(--g500);margin-top:8px">Isian sama dengan formulir pendaftaran online.</div>`,
     `<button class="btn btn-outline" onclick="closeModal('modal-pg')">Batal</button><button class="btn btn-primary" id="pg-btn-upz" onclick="upzGSimpan(${kode?`'${pgE(kode)}'`:'null'},${lama})">${lama?'Simpan & Lengkapi':'Simpan'}</button>`);
   UPZF.pasang();
+  if(upzG&&!upzG.boleh_ubah){const st=document.getElementById('uf-status');if(st){st.disabled=true;st.title='Status otomatis: Aktif bila SK diisi, Menunggu SK bila belum';}}   // v125
 }
 async function upzGSimpan(kode,lama){
   const o=UPZF.baca(),k=UPZF.periksa(o,{jenis:'UPZ',mode:'admin'}),g=document.getElementById('pg-uf-galat');
@@ -8302,7 +8304,7 @@ function hkTerap() {
 }
 async function hkMuat(ulang) {
   let r = null; try { r = await dbApi('hak_saya', {}); } catch (e) { }
-  if (r && r.ok) { HK = r; hkTerap(); return; }
+  if (r && r.ok) { HK = r; hkTerap(); hkHalamanAwal(); return; }
   if ((ulang || 0) < 5) setTimeout(() => { if (!HK) hkMuat((ulang || 0) + 1); }, 2000);   // sesi belum siap / jaringan → coba lagi
 }
 // klik menu terkunci → tolak (fase tangkap, sebelum onclick menu berjalan)
@@ -8430,6 +8432,20 @@ async function hkSimpan() {
   if (!r || !r.ok) { ps.innerHTML = `<span style="color:#c0392b">${hkE((r && r.pesan) || 'Gagal menyimpan.')}</span>`; return; }
   toast(r.pesan); await hkMatriksMuat();
   const p2 = document.getElementById('hk-pesan'); if (p2) p2.textContent = '✅ Tersimpan. Server langsung menerapkan; tampilan menu pengguna lain berubah saat mereka memuat ulang aplikasi.';
+}
+
+// v125: halaman pertama setelah login sesuai bidang jabatan utama (pimpinan & lainnya → Daftar Mustahik). Bila menu itu tertutup → menu pertama yang boleh.
+const HK_AWAL = { muzaki: ['KABID_PENGUMPULAN', 'STAF_PENGUMPULAN'], pengajuan: ['KABID_PENDISTRIBUSIAN', 'STAF_PENDISTRIBUSIAN'],
+  rkat: ['KABID_KEUANGAN', 'STAF_KEUANGAN', 'STAF_PERENCANAAN', 'STAF_PELAPORAN', 'BENDAHARA'], pegawai: ['KABID_ADMINISTRASI', 'STAF_ADMINISTRASI'], kabar: ['STAF_HUMAS'] };
+function hkMenuAwal(jab) { return Object.keys(HK_AWAL).find(m => HK_AWAL[m].includes(jab)) || 'mustahik_daftar'; }
+function hkHalamanAwal() {
+  if (!HK) return;
+  const jab = (HK.jabatan || [])[0] || '', urut = [hkMenuAwal(jab), 'mustahik_daftar'];
+  for (const id of urut) {
+    if (!hkBoleh(id) || !HK_DOM[id]) continue;
+    const b = [...document.querySelectorAll(HK_DOM[id][0])].find(el => el.classList.contains('tab-btn') && el.tagName !== 'A');
+    if (b) { b.click(); return; }
+  }
 }
 
 
@@ -12850,7 +12866,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='124 · 3 Des 2026';
+const APP_VERSI='125 · 3 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
