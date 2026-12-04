@@ -215,6 +215,20 @@ body.kb{font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Robot
 .kb-hasilz.wajib{background:var(--kb-hijau-muda)}
 .kb-hasilz small{font-size:12.5px;color:var(--kb-redup)}.kb-hasilz b{font-size:26px;color:var(--kb-hijau-tua);font-variant-numeric:tabular-nums}.kb-hasilz span{font-size:12.5px;color:var(--kb-redup);line-height:1.5}
 .kb-kalk .kb-cta{min-height:54px;font-size:16.5px}
+/* v137 kalkulator multi-jenis */
+.kb-kecil span{font-size:11.5px}
+.kb-zf{display:flex;flex-direction:column;gap:12px}
+.kb-zket{margin:-4px 0 0;font-size:12.5px;color:var(--kb-redup);line-height:1.5;background:var(--kb-latar);border-radius:8px;padding:8px 10px}
+.kb-zsel{height:48px;border:1.5px solid var(--kb-garis);border-radius:10px;padding:0 12px;font:inherit;font-size:15px;font-weight:600;color:var(--kb-teks);background:var(--kb-kartu);width:100%;box-sizing:border-box}
+.kb-zsel:focus{outline:0;border-color:var(--kb-hijau)}
+.kb-zlbl{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+.kb-zseg{display:flex;gap:6px;flex-wrap:wrap}.kb-zseg button{flex:1 1 0;min-width:72px;min-height:42px;border:1.5px solid var(--kb-garis);border-radius:10px;background:var(--kb-kartu);color:var(--kb-teks);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;padding:6px 8px}
+.kb-zseg button[aria-checked=true]{border-color:var(--kb-hijau);background:var(--kb-hijau-muda);color:var(--kb-hijau-tua)}
+.kb-rpin>span:last-child:not(:first-child){font-size:13px}
+.kb-hasilz.tidak,.kb-hasilz.alih{background:#fef3c7}
+.kb-zrinci{font-size:12.5px;margin-top:6px}.kb-zrinci summary{cursor:pointer;color:var(--kb-aksen);font-weight:600}
+.kb-zrinci dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:6px 0 0}.kb-zrinci dt{color:var(--kb-redup)}.kb-zrinci dd{margin:0;font-weight:600;text-align:right;word-break:break-word}
+@media (prefers-color-scheme:dark){.kb-hasilz.tidak,.kb-hasilz.alih{background:#3a2f12}.kb-zseg button[aria-checked=true]{color:var(--kb-aksen)}}
 .kb-aman{display:flex;gap:8px;margin:0;font-size:12.5px;color:var(--kb-redup);line-height:1.5}.kb-aman svg{flex:none;color:var(--kb-aksen);margin-top:2px}.kb-aman b{color:var(--kb-teks)}
 .kb-transparan a{font-weight:600;text-decoration:none;min-height:34px;display:flex;align-items:center}
 /* lembar bagikan & detail */

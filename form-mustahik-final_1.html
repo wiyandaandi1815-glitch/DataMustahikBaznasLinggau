@@ -8393,7 +8393,7 @@ const HK_DOM = {
   survei: ['a.tab-btn[href="survei.html"]', ''], monitoring: ['a.tab-btn[href="survei.html#monitoring"]', ''],
   mustahik_daftar: ['[onclick^="switchTab(\'t-daftar\'"]', 't-daftar'], mustahik_input: ['[onclick^="switchTab(\'t-form\'"]', 't-form'],
   beasiswa: ['#tab-lb-btn', 't-beasiswa'], rkat: ['#tab-rkat-btn', 't-rkat'], ppid: ['#tab-ppid-btn', 't-ppid'], pegawai: ['#tab-pegawai-btn', 't-pegawai'],
-  gaji: ['#tab-gaji-btn', 't-gaji'], kasbon: ['#tab-kasbon-btn', 't-kasbon'], import: ['#tab-import-btn', 't-import'], pengaturan: ['#tab-atur-btn', 't-atur'], bkk: ['#tab-bkk-btn', 't-bkk'], coa: ['#tab-coa-btn', 't-coa'], lembaga: ['#tab-lmb-btn', 't-lembaga']
+  gaji: ['#tab-gaji-btn', 't-gaji'], kasbon: ['#tab-kasbon-btn', 't-kasbon'], import: ['#tab-import-btn', 't-import'], pengaturan: ['#tab-atur-btn', 't-atur'], bkk: ['#tab-bkk-btn', 't-bkk'], coa: ['#tab-coa-btn', 't-coa'], nisab: ['#tab-nisab-btn', 't-nisab'], lembaga: ['#tab-lmb-btn', 't-lembaga']
 };
 let HK = null;   // {menu:[...], semua:[...]}
 const hkE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -9478,6 +9478,513 @@ async function caAkunSimpan(baru, btn) {
   catch (e) { bkGalat('Gagal terhubung ke server.'); } finally { btn.disabled = false; }
 }
 
+/* v137 — Mesin hitung zakat BAZNAS Kota Lubuklinggau (satu sumber untuk kalkulator publik kabar.html & simulasi di aplikasi).
+   Parameter (nisab, harga emas, tarif, jenis aktif, harga ternak) datang dari server (aksi zakat_param / daftar_publik.zakat),
+   ditetapkan Wakil Ketua III di menu "Nisab & Jenis Zakat". Tidak ada angka nisab yang ditulis mati di sini. */
+(function (root) {
+  const rp = n => 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID');
+  const kg = n => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('id-ID') + ' kg';
+  const gr = n => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('id-ID') + ' gram';
+  const HAUL = { id: 'haul', label: 'Harta sudah dimiliki genap 1 tahun (haul)?', tipe: 'ya', awal: 'ya' };
+  // Bentuk isian per jenis. pengurang:true = hanya tampil bila jenis mengizinkan pengurang.
+  const FORM = {
+    penghasilan: [{ id: 'periode', label: 'Periode penghasilan', tipe: 'pilih', ops: ['Bulanan', 'Tahunan'] },
+      { id: 'utama', label: 'Gaji / penghasilan tetap', tipe: 'rp' }, { id: 'lain', label: 'Penghasilan lain (bonus, THR, honor)', tipe: 'rp', opsional: 1 },
+      { id: 'kurang', label: 'Cicilan utang jatuh tempo', tipe: 'rp', opsional: 1, pengurang: 1 }],
+    profesi: [{ id: 'periode', label: 'Periode', tipe: 'pilih', ops: ['Bulanan', 'Tahunan'] },
+      { id: 'utama', label: 'Pendapatan profesi / jasa', tipe: 'rp' }, { id: 'kurang', label: 'Biaya operasional langsung', tipe: 'rp', opsional: 1, pengurang: 1 }],
+    tabungan: [{ id: 'utama', label: 'Saldo tabungan / deposito / giro', tipe: 'rp' }, { id: 'kurang', label: 'Bunga bank (non-halal, tidak dihitung)', tipe: 'rp', opsional: 1, pengurang: 1 }, HAUL],
+    emas: [{ id: 'gram', label: 'Emas yang disimpan (bukan perhiasan pakai wajar)', tipe: 'gram' }, { id: 'harga', label: 'Harga emas per gram', tipe: 'rp', dari: 'emas' }, HAUL],
+    perak: [{ id: 'gram', label: 'Perak yang disimpan', tipe: 'gram' }, { id: 'harga', label: 'Harga perak per gram', tipe: 'rp', dari: 'perak' }, HAUL],
+    perdagangan: [{ id: 'utama', label: 'Barang dagangan (nilai jual saat ini)', tipe: 'rp' }, { id: 'kas', label: 'Kas & saldo bank usaha', tipe: 'rp', opsional: 1 },
+      { id: 'piutang', label: 'Piutang lancar (dapat ditagih)', tipe: 'rp', opsional: 1 }, { id: 'kurang', label: 'Utang dagang jatuh tempo', tipe: 'rp', opsional: 1, pengurang: 1 }, HAUL],
+    perusahaan: [{ id: 'utama', label: 'Aset lancar perusahaan', tipe: 'rp' }, { id: 'kurang', label: 'Kewajiban jangka pendek', tipe: 'rp', opsional: 1, pengurang: 1 }, HAUL],
+    saham: [{ id: 'utama', label: 'Nilai saham / reksa dana saat ini', tipe: 'rp' }, { id: 'lain', label: 'Dividen / imbal hasil diterima', tipe: 'rp', opsional: 1 }, HAUL],
+    pertanian: [{ id: 'komoditas', label: 'Hasil panen', tipe: 'pilih', ops: ['Gabah', 'Beras / biji-bijian', 'Hasil kebun lain (dinilai rupiah)'] },
+      { id: 'panen', label: 'Jumlah hasil panen', tipe: 'kg' }, { id: 'air', label: 'Cara pengairan', tipe: 'pilih', ops: ['Tadah hujan / alami', 'Irigasi berbiaya', 'Campuran'] },
+      { id: 'harga', label: 'Harga per kg', tipe: 'rp', dari: 'tani' }],
+    peternakan: [{ id: 'ternak', label: 'Jenis ternak', tipe: 'pilih', ops: ['Kambing/Domba', 'Sapi/Kerbau', 'Unta'] }, { id: 'ekor', label: 'Jumlah ternak', tipe: 'ekor' },
+      { id: 'gembala', label: 'Sebagian besar tahun digembalakan / mencari makan sendiri?', tipe: 'ya', awal: 'ya' },
+      { id: 'jual', label: 'Dipelihara untuk diperjualbelikan (usaha dagang/penggemukan)?', tipe: 'ya', awal: 'tidak' }, HAUL],
+    tambang: [{ id: 'utama', label: 'Nilai hasil tambang bersih', tipe: 'rp' }],
+    rikaz: [{ id: 'utama', label: 'Nilai harta temuan (rikaz)', tipe: 'rp' }],
+    hasillaut: [{ id: 'utama', label: 'Nilai hasil laut / perikanan bersih setahun', tipe: 'rp' }, { id: 'kurang', label: 'Biaya operasional', tipe: 'rp', opsional: 1, pengurang: 1 }],
+    sewa: [{ id: 'utama', label: 'Pendapatan sewa setahun', tipe: 'rp' }, { id: 'kurang', label: 'Biaya pemeliharaan / operasional', tipe: 'rp', opsional: 1, pengurang: 1 }]
+  };
+  const HEWAN_LABEL = { Kambing: 'kambing (umur 2 tahun) atau domba (umur 1 tahun)', "Tabi'": "tabi'/tabi'ah (sapi umur 1 tahun)", Musinnah: 'musinnah (sapi betina umur 2 tahun)',
+    'Bintu makhadh': 'bintu makhadh (unta betina umur 1 tahun)', 'Bintu labun': 'bintu labun (unta betina umur 2 tahun)', Hiqqah: 'hiqqah (unta betina umur 3 tahun)', "Jadza'ah": "jadza'ah (unta betina umur 4 tahun)" };
+  // kombinasi a×A + b×B ≤ n yang paling mendekati n; seri → lebih banyak B (hewan yang lebih tua)
+  function kombinasi(n, A, B) { let t = null; for (let b = 0; b * B <= n; b++) { const a = Math.floor((n - b * B) / A), s = a * A + b * B; if (!t || s > t.s || (s === t.s && b > t.b)) t = { a, b, s }; } return t; }
+  /** Kadar zakat ternak (natura). j: 'Kambing/Domba' | 'Sapi/Kerbau' | 'Unta'. Hasil [{hewan, jumlah}] — kosong bila belum nisab. */
+  function ternak(j, n) {
+    n = Math.floor(Number(n) || 0); const L = [], tb = (h, x) => { if (x > 0) L.push({ hewan: h, jumlah: x }); };
+    if (/kambing|domba/i.test(j)) { if (n < 40) return L; tb('Kambing', n <= 120 ? 1 : n <= 200 ? 2 : n <= 300 ? 3 : Math.floor(n / 100)); return L; }   // >300: tiap 100 ekor 1 (HR. Bukhari, hadis Anas)
+    if (/sapi|kerbau/i.test(j)) { if (n < 30) return L; const k = kombinasi(n, 30, 40); tb("Tabi'", k.a); tb('Musinnah', k.b); return L; }
+    if (/unta/i.test(j)) {
+      if (n < 5) return L; if (n < 25) { tb('Kambing', Math.floor(n / 5)); return L; }
+      if (n <= 35) tb('Bintu makhadh', 1); else if (n <= 45) tb('Bintu labun', 1); else if (n <= 60) tb('Hiqqah', 1); else if (n <= 75) tb("Jadza'ah", 1);
+      else if (n <= 90) tb('Bintu labun', 2); else if (n <= 120) tb('Hiqqah', 2); else { const k = kombinasi(n, 40, 50); tb('Bintu labun', k.a); tb('Hiqqah', k.b); }
+      return L;
+    }
+    return L;
+  }
+  const NISAB_TERNAK = { 'Kambing/Domba': 40, 'Sapi/Kerbau': 30, Unta: 5 };
+  function hargaHewan(P, h) { const T = (P && P.ternak) || [], c = x => T.find(t => t.hewan === x && Number(t.harga) > 0); const r = c(h) || (h === 'Kambing' ? c('Domba') : null); return r ? Number(r.harga) : 0; }
+  const ang = v => Math.max(0, Number(String(v == null ? '' : v).replace(/[^\d.,]/g, '').replace(/\./g, '').replace(',', '.')) || 0);
+  function jenisDari(P, kode) { return ((P && P.jenis) || []).find(j => j.kode === kode) || { kode, nama: kode, tarif: 2.5, haul: false, pengurang: false }; }
+  function bawaan(P, kode, f) {   // nilai awal isian (harga dari penetapan)
+    if (f.dari === 'emas') return P && P.emas ? P.emas.harga : '';
+    if (f.dari === 'perak') return P && P.perak ? P.perak.harga : '';
+    if (f.dari === 'tani') return P && P.tani ? P.tani.harga_gabah : '';
+    if (f.tipe === 'pilih') return f.ops[0]; if (f.tipe === 'ya') return f.awal || 'ya'; return '';
+  }
+  /** Isian yang tampil untuk jenis ini (mengikuti izin pengurang & pilihan ternak yang aktif). */
+  function isian(P, kode) {
+    const J = jenisDari(P, kode), F = (FORM[kode] || []).filter(f => !f.pengurang || J.pengurang);
+    if (kode === 'peternakan') { const unta = ((P && P.ternak) || []).some(t => /unta/i.test(t.jenis)); return F.map(f => f.id === 'ternak' && !unta ? Object.assign({}, f, { ops: f.ops.filter(o => o !== 'Unta') }) : f); }
+    return F;
+  }
+  /** Hitung. v: {idIsian: nilai}. Hasil {status:'wajib'|'belum'|'tidak'|'alih', zakat, nisab_teks, rincian:[[k,v]], pesan, natura:[], alih} */
+  function hitung(P, kode, v) {
+    v = v || {}; const J = jenisDari(P, kode), N = (P && P.nisab) || {}, tarif = Number(J.tarif) || 0, R = [], H = { status: 'belum', zakat: 0, rincian: R, natura: [] };
+    const haulBelum = J.haul && v.haul === 'tidak';
+    const per = v.periode === 'Tahunan' ? 'tahun' : 'bulan';
+    const selesai = (dasar, nisab, nisabTeks, tarifPakai) => {
+      H.nisab = nisab; H.nisab_teks = nisabTeks; R.push(['Nisab', nisabTeks]);
+      if (dasar <= 0) { H.status = 'kosong'; H.pesan = 'Isi nilai harta untuk menghitung.'; return H; }
+      if (nisab > 0 && dasar < nisab) { H.status = 'belum'; H.pesan = 'Belum mencapai nisab. Anda tetap dapat berinfak/bersedekah berapa pun.'; return H; }
+      if (haulBelum) { H.status = 'belum'; H.pesan = 'Sudah mencapai nisab tetapi belum genap 1 tahun (haul). Zakat ditunaikan saat haul tiba.'; return H; }
+      H.status = 'wajib'; H.zakat = Math.round(dasar * tarifPakai / 100); if (tarifPakai) R.push(['Kadar', String(tarifPakai).replace('.', ',') + '%']);
+      H.pesan = 'Sudah mencapai nisab' + (J.haul ? ' dan haul' : '') + '. Zakat yang ditunaikan ' + rp(H.zakat) + (kode === 'penghasilan' || kode === 'profesi' ? ' per ' + per : '') + '.';
+      return H;
+    };
+    if (kode === 'penghasilan' || kode === 'profesi') {
+      const bruto = ang(v.utama) + ang(v.lain), kur = J.pengurang ? ang(v.kurang) : 0, d = Math.max(0, bruto - kur);
+      R.push(['Penghasilan ' + (per === 'tahun' ? 'setahun' : 'sebulan'), rp(bruto)]); if (kur) R.push(['Dikurangi', rp(kur)]); R.push(['Dasar zakat', rp(d)]);
+      const ns = per === 'tahun' ? N.penghasilan_tahun : N.penghasilan_bulan; return selesai(d, ns, rp(ns) + ' per ' + per, tarif);
+    }
+    if (kode === 'emas' || kode === 'perak') {
+      const g = ang(v.gram), h = ang(v.harga), ng = kode === 'emas' ? (P.emas || {}).gram || 85 : (P.perak || {}).gram || 595;
+      R.push(['Berat', gr(g)]); R.push(['Nilai', rp(g * h)]); const o = selesai(g, ng, gr(ng), 0);
+      if (o.status === 'wajib') { o.zakat = Math.round(g * h * tarif / 100); o.zakat_gram = g * tarif / 100; R.push(['Kadar', String(tarif).replace('.', ',') + '% (' + gr(g * tarif / 100) + ')']); o.pesan = 'Sudah mencapai nisab ' + gr(ng) + ' dan haul. Zakat ' + rp(o.zakat) + ' atau emas/perak ' + gr(o.zakat_gram) + '.'; }
+      return o;
+    }
+    if (kode === 'pertanian') {
+      const T = P.tani || {}, kom = v.komoditas || 'Gabah', p = ang(v.panen), h = ang(v.harga);
+      const t = /irigasi/i.test(v.air || '') ? T.irigasi || 5 : /campur/i.test(v.air || '') ? T.campuran || 7.5 : T.tadah || 10;
+      const nk = /gabah/i.test(kom) ? T.gabah_kg || 653 : T.beras_kg || 524;
+      R.push(['Hasil panen', kg(p)]); if (h) R.push(['Nilai panen', rp(p * h)]);
+      let o;
+      if (/kebun lain/i.test(kom)) { const nr = nk * (T.harga_beras || 0); o = selesai(p * h, nr, kg(nk) + ' beras ≈ ' + rp(nr), t); }
+      else { o = selesai(p, nk, kg(nk) + ' ' + (/gabah/i.test(kom) ? 'gabah' : 'beras/biji-bijian'), 0); if (o.status === 'wajib') { o.zakat_kg = p * t / 100; o.zakat = Math.round(o.zakat_kg * h); R.push(['Kadar', String(t).replace('.', ',') + '% (' + kg(o.zakat_kg) + ')']); o.pesan = 'Sudah mencapai nisab. Zakat ' + kg(o.zakat_kg) + (h ? ' ≈ ' + rp(o.zakat) : '') + ', ditunaikan setiap panen.'; } }
+      if (o.status === 'belum') o.pesan = 'Belum mencapai nisab panen. Anda tetap dapat bersedekah dari hasil panen.';
+      return o;
+    }
+    if (kode === 'peternakan') {
+      const j = v.ternak || 'Kambing/Domba', n = Math.floor(ang(v.ekor)), ns = NISAB_TERNAK[j] || 0;
+      R.push(['Jumlah', n + ' ekor']); H.nisab_teks = ns + ' ekor'; R.push(['Nisab', H.nisab_teks]);
+      if (!n) { H.status = 'kosong'; H.pesan = 'Isi jumlah ternak.'; return H; }
+      if (v.jual === 'ya') { H.status = 'alih'; H.alih = 'perdagangan'; H.pesan = 'Ternak yang dipelihara untuk diperjualbelikan dizakati sebagai zakat perdagangan (2,5% dari nilai ternak + kas − utang jatuh tempo).'; return H; }
+      if (v.gembala === 'tidak') { H.status = 'tidak'; H.pesan = 'Menurut jumhur ulama, ternak yang sebagian besar tahun diberi pakan (tidak digembalakan) tidak terkena zakat ternak. Hasil penjualannya masuk zakat penghasilan/perdagangan.'; return H; }
+      if (n < ns) { H.status = 'belum'; H.pesan = 'Belum mencapai nisab ' + ns + ' ekor.'; return H; }
+      if (haulBelum) { H.status = 'belum'; H.pesan = 'Sudah mencapai nisab tetapi belum genap 1 tahun (haul).'; return H; }
+      H.natura = ternak(j, n); let nilai = 0, lengkap = true;
+      H.natura.forEach(x => { const hg = hargaHewan(P, x.hewan); if (!hg) lengkap = false; nilai += hg * x.jumlah; R.push(['Dikeluarkan', x.jumlah + ' ekor ' + (HEWAN_LABEL[x.hewan] || x.hewan) + (hg ? ' × ' + rp(hg) : '')]); });
+      H.status = 'wajib'; H.zakat = lengkap ? nilai : 0; H.harga_lengkap = lengkap;
+      H.pesan = 'Wajib zakat ' + H.natura.map(x => x.jumlah + ' ekor ' + (HEWAN_LABEL[x.hewan] || x.hewan)).join(' dan ') + (lengkap ? ' ≈ ' + rp(nilai) + '.' : '. Nilai rupiah menunggu harga standar ternak dari BAZNAS.');
+      return H;
+    }
+    if (kode === 'rikaz') { const d = ang(v.utama); R.push(['Nilai temuan', rp(d)]); const o = selesai(d, 0, 'tanpa nisab', tarif || 20); if (o.status === 'wajib') o.pesan = 'Zakat rikaz ' + String(tarif || 20).replace('.', ',') + '% = ' + rp(o.zakat) + ', ditunaikan saat ditemukan.'; return o; }
+    // harta maal berbasis rupiah
+    let d = ang(v.utama) + ang(v.lain) + ang(v.kas) + ang(v.piutang), kur = J.pengurang ? ang(v.kurang) : 0;
+    R.push(['Jumlah harta', rp(d)]); if (kur) R.push(['Dikurangi', rp(kur)]); d = Math.max(0, d - kur); R.push(['Dasar zakat', rp(d)]);
+    return selesai(d, N.maal_tahun, rp(N.maal_tahun) + ' per tahun', tarif);
+  }
+  const api = { FORM, ternak, hitung, isian, bawaan, hargaHewan, rp, kg, gr, ang, HEWAN_LABEL, NISAB_TERNAK };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ZK = api;
+})(typeof window !== 'undefined' ? window : this);
+
+// ════════════════════════════════════════════
+// v137 — NISAB & JENIS ZAKAT (Keuangan › Pengaturan). Penetapan berversi: dua dasar nisab (SK BAZNAS RI & harga emas setempat), satu berlaku.
+// Jenis zakat (tarif, acuan nisab, haul, pengurang, akun CoA), harga standar ternak per hewan zakat, simulasi kalkulator (mesin ZK yang sama dgn kabar.html).
+// Dikelola WK III; jabatan lain yang berhak menu "nisab" hanya melihat.
+// ════════════════════════════════════════════
+let nsD = null, nsTab = 'penetapan', nsSim = { pen: '', kode: 'penghasilan', v: {} };
+const nsE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nsRp = n => Number(n) > 0 ? 'Rp ' + Math.round(Number(n)).toLocaleString('id-ID') : '—';
+const nsAng = v => Number(String(v == null ? '' : v).replace(/\./g, '').replace(',', '.').replace(/[^\d.]/g, '')) || 0;
+const nsTgl = t => { if (!t) return '—'; const d = new Date(String(t).slice(0, 10) + 'T00:00:00'); return isNaN(d) ? nsE(t) : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }); };
+const nsPersen = v => v === '' || v == null ? '—' : String(v).replace('.', ',') + '%';
+const NS_ST = { draf: ['Draf', '#fef3c7', '#92400e'], aktif: ['Berlaku', '#dcfce7', '#166534'], riwayat: ['Riwayat', '#e2e8f0', '#334155'], batal: ['Dibatalkan', '#fee2e2', '#991b1b'] };
+const nsChip = (t, bg, fg) => `<span class="ns-chip" style="background:${bg};color:${fg}">${t}</span>`;
+(function () {
+  if (typeof document === 'undefined') return;
+  const pasang = () => {
+    const bar = document.querySelector('.tab-bar'); if (!bar || document.getElementById('tab-nisab-btn')) return;
+    const b = document.createElement('button'); b.className = 'tab-btn'; b.id = 'tab-nisab-btn'; b.type = 'button'; b.innerHTML = '🌾 Nisab & Jenis Zakat';
+    b.onclick = function () { switchTab('t-nisab', this); nsMuat(); };
+    const ca = document.getElementById('tab-coa-btn'); ca && ca.parentNode === bar ? ca.after(b) : bar.appendChild(b);
+    const p = document.createElement('div'); p.id = 't-nisab'; p.className = 'tab-pane';
+    p.innerHTML = `<div class="main"><div class="ns-kepala"><div><div class="pg-title">Nisab &amp; Jenis Zakat</div>
+      <div class="pg-sub">Penetapan nisab, kadar dan jenis zakat yang dipakai kalkulator zakat publik dan penerimaan ZIS. Dua dasar nisab disimpan berdampingan; satu dipilih sebagai yang berlaku. Penetapan lama tersimpan sebagai riwayat.</div></div>
+      <div id="ns-aksi-atas" class="ns-aksi"></div></div>
+      <div id="ns-ringkas" class="ns-ringkas"></div><div id="ns-tab" class="ns-tabbar"></div><div id="ns-isi"><div class="hint">Memuat…</div></div></div>`;
+    const imp = document.getElementById('t-import'); (imp ? imp.parentNode : document.body).insertBefore(p, imp || null);
+    const st = document.createElement('style'); st.textContent = `
+.ns-kepala{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}.ns-kepala .pg-sub{max-width:760px}
+.ns-aksi{display:flex;gap:8px;flex-wrap:wrap}
+.ns-ringkas{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.ns-kartu{background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:12px 14px;border-top:3px solid var(--teal);min-width:0}
+.ns-kartu small{display:block;font-size:11px;color:var(--g500);text-transform:uppercase;letter-spacing:.3px;font-weight:600}
+.ns-kartu b{display:block;font-size:19px;margin:3px 0 2px;color:var(--g900,#0f172a);font-variant-numeric:tabular-nums;word-break:break-word}
+.ns-kartu span{font-size:11.5px;color:var(--g500)}.ns-kartu.emas{border-top-color:#d4a017}.ns-kartu.abu{border-top-color:var(--g300)}
+.ns-tabbar{display:flex;gap:4px;border-bottom:1px solid var(--g200);margin-bottom:14px;overflow-x:auto}
+.ns-tabbar button{background:none;border:0;border-bottom:3px solid transparent;padding:9px 14px;font:inherit;font-size:13.5px;font-weight:600;color:var(--g500);cursor:pointer;white-space:nowrap}
+.ns-tabbar button.on{color:var(--teal);border-bottom-color:var(--teal)}.ns-tabbar button small{background:var(--g100);border-radius:8px;padding:0 6px;margin-left:4px;font-size:11px}
+.ns-chip{display:inline-block;font-size:11px;font-weight:700;border-radius:20px;padding:2px 9px;white-space:nowrap}
+.ns-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.ns-sek{background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:14px 16px;min-width:0}
+.ns-sek h4{margin:0 0 10px;font-size:13.5px;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.ns-sek h4 .hrf{display:inline-flex;width:22px;height:22px;border-radius:6px;background:var(--teal);color:#fff;font-size:12px;align-items:center;justify-content:center;margin-right:6px}
+.ns-sek.pakai{outline:2px solid var(--teal)}.ns-sek.banding{opacity:.85}
+.ns-dl{display:grid;grid-template-columns:minmax(120px,45%) 1fr;gap:5px 12px;font-size:13px;margin:0}
+.ns-dl dt{color:var(--g500)}.ns-dl dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;word-break:break-word}
+.ns-draf{background:#fffbeb;border:1px solid #fcd34d;border-radius:12px;padding:12px 16px;margin-bottom:14px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.ns-draf ul{margin:4px 0 0 18px;padding:0;font-size:12.5px;color:#92400e}
+.ns-kosong{background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:28px;text-align:center;color:var(--g500)}
+table.ns-tbl,.ns-kadar table,.ns-hasil table{min-width:0!important}
+table.ns-tbl th,table.ns-tbl td,.ns-kadar td,.ns-hasil td{position:static!important;left:auto!important;right:auto!important;z-index:auto!important;min-width:0!important;max-width:none!important;width:auto!important;font-family:inherit!important;letter-spacing:normal!important;font-size:13px!important;font-weight:400;color:var(--g700,#334155)!important;background:#fff!important;border-left:0!important;border-right:0!important;white-space:normal!important}
+table.ns-tbl td::after,table.ns-tbl th::after{display:none!important}
+table.ns-tbl th{background:var(--g50)!important;color:var(--g500)!important;font-size:11px!important;font-weight:700}
+table.ns-tbl tr.non td{background:#fafafa!important}.ns-kadar td,.ns-hasil td{background:transparent!important;font-size:12.5px!important;text-align:left!important}
+.ns-hasil td:last-child{text-align:right!important;font-weight:600}
+.ns-tbl{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:var(--shadow);font-size:13px;min-width:0!important}
+.ns-tbl th{background:var(--g50)!important;color:var(--g500)!important;text-align:left!important;padding:9px 10px;font-size:11px;text-transform:uppercase;letter-spacing:.3px;border:0!important;white-space:nowrap}
+.ns-tbl td{text-align:left!important;padding:9px 10px;border-top:1px solid var(--g100);vertical-align:middle;min-width:0!important;white-space:normal;border-left:0!important;border-right:0!important}
+.ns-tbl td.r{text-align:right!important;font-variant-numeric:tabular-nums;white-space:nowrap!important}.ns-tbl tr.non td{opacity:.5}
+.ns-tbl .ket{font-size:11.5px;color:var(--g500);margin-top:2px}.ns-tbl .akb{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.ns-info{background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:10px 14px;font-size:12.5px;line-height:1.55;margin-bottom:12px;color:#134e4a}
+.ns-kadar{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:12px}
+.ns-kadar table{width:100%;border-collapse:collapse;font-size:12.5px}.ns-kadar td{padding:4px 6px;border-top:1px solid var(--g100)}.ns-kadar td:first-child{white-space:nowrap!important;color:var(--g500)!important;width:74px!important}
+details.ns-det{margin-top:14px}details.ns-det summary{cursor:pointer;font-weight:700;font-size:13.5px;padding:8px 0}
+/* formulir */
+#modal-nsb .modal{max-width:900px;width:96vw}#modal-nsb .modal-body{max-height:72vh;overflow:auto;background:#f8fafc}
+.ns-f{background:#fff;border:1px solid var(--g200);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.ns-f>h5{margin:0 0 4px;font-size:13.5px;display:flex;align-items:center;gap:8px}.ns-f>p{margin:0 0 10px;font-size:12px;color:var(--g500)}
+.ns-f .hrf{display:inline-flex;width:22px;height:22px;border-radius:6px;background:var(--teal);color:#fff;font-size:12px;align-items:center;justify-content:center}
+.ns-g2,.ns-g3{display:grid;gap:10px 14px}.ns-g2{grid-template-columns:repeat(2,minmax(0,1fr))}.ns-g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:700px){.ns-g2,.ns-g3{grid-template-columns:1fr}}
+.ns-g2 .field,.ns-g3 .field{margin:0}.ns-f .field label{font-size:12px}.ns-f .field input,.ns-f .field select,.ns-f .field textarea{width:100%;box-sizing:border-box}
+.ns-rpw{position:relative}.ns-rpw span{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:12.5px;color:var(--g500);pointer-events:none}.ns-rpw input{padding-left:32px!important;text-align:right;font-variant-numeric:tabular-nums}
+.ns-sfx{position:relative}.ns-sfx span{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--g500);pointer-events:none}.ns-sfx input{padding-right:46px!important;text-align:right}
+.ns-pilih{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:600px){.ns-pilih{grid-template-columns:1fr}}
+.ns-pilih label{border:2px solid var(--g200);border-radius:12px;padding:12px 14px;cursor:pointer;display:flex;gap:10px;align-items:flex-start;background:#fff}
+.ns-pilih label:has(input:checked){border-color:var(--teal);background:#f0fdfa}.ns-pilih b{display:block;font-size:13.5px}.ns-pilih small{color:var(--g500);font-size:12px}
+.ns-hit{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:10px}
+.ns-hit div{background:var(--g50);border-radius:8px;padding:8px 10px;font-size:12px;color:var(--g500)}.ns-hit b{display:block;font-size:15px;color:var(--g900,#0f172a);font-variant-numeric:tabular-nums}
+.ns-hit div.pakai{background:#ccfbf1}.ns-hit div.pakai b{color:#115e59}
+.ns-cek{display:flex;gap:8px;align-items:center;font-size:13px;margin:4px 0}
+/* simulasi */
+.ns-sim{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:14px}@media(max-width:860px){.ns-sim{grid-template-columns:1fr}}
+.ns-hasil{border-radius:12px;padding:14px 16px;background:var(--g50)}.ns-hasil.wajib{background:#dcfce7}.ns-hasil.tidak,.ns-hasil.alih{background:#fef3c7}
+.ns-hasil b.n{display:block;font-size:26px;color:#115e59;margin:2px 0 4px;font-variant-numeric:tabular-nums}.ns-hasil p{margin:4px 0 8px;font-size:13px}
+.ns-hasil table{width:100%;font-size:12.5px;border-collapse:collapse}.ns-hasil td{padding:3px 0;border-top:1px dashed rgba(0,0,0,.08)}.ns-hasil td:last-child{text-align:right;font-weight:600}`;
+    document.head.appendChild(st);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang); else pasang();
+})();
+async function nsMuat() {
+  try { const r = await dbApi('nisab_daftar', {}); if (!r.ok) { document.getElementById('ns-isi').innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; } nsD = r; nsGambar(); }
+  catch (e) { document.getElementById('ns-isi').innerHTML = '<div class="ns-kosong">Gagal terhubung ke server. <button class="btn btn-outline btn-sm" type="button" onclick="nsMuat()">Coba lagi</button></div>'; }
+}
+const nsAktif = () => nsD && nsD.penetapan.find(p => p.status === 'aktif');
+const nsDraf = () => nsD && nsD.penetapan.find(p => p.status === 'draf');
+function nsGambar() {
+  const r = nsD, a = nsAktif(), d = nsDraf(), K = r.boleh_kelola;
+  const ef = a ? a.efektif : null;
+  document.getElementById('ns-ringkas').innerHTML = a ? `
+    <div class="ns-kartu"><small>Dasar nisab berlaku</small><b>${nsE(r.dasar[a.dasar])}</b><span>${nsE(a.id)} · sejak ${nsTgl(a.mulai_berlaku)}</span></div>
+    <div class="ns-kartu"><small>Nisab penghasilan / bulan</small><b>${nsRp(ef.penghasilan_bulan)}</b><span>${nsRp(ef.penghasilan_tahun)} per tahun</span></div>
+    <div class="ns-kartu"><small>Nisab zakat maal / tahun</small><b>${nsRp(ef.maal_tahun)}</b><span>tabungan, perdagangan, emas, dll.</span></div>
+    <div class="ns-kartu emas"><small>Harga emas / gram</small><b>${nsRp(a.emas_harga)}</b><span>${a.emas_tanggal ? nsTgl(a.emas_tanggal) : 'tanggal harga —'}${a.emas_sumber ? ' · ' + nsE(a.emas_sumber) : ''}</span></div>
+    <div class="ns-kartu abu"><small>Pembanding (${nsE(a.pembanding.label)})</small><b>${a.pembanding.lengkap ? nsRp(a.pembanding.penghasilan_bulan) : 'belum diisi'}</b><span>${a.pembanding.lengkap ? 'per bulan · ' + nsRp(a.pembanding.maal_tahun) + '/tahun' : 'hanya sebagai perbandingan'}</span></div>`
+    : `<div class="ns-kartu abu" style="grid-column:1/-1"><small>Belum ada penetapan berlaku</small><b>Kalkulator publik memakai angka cadangan lama</b><span>Buat penetapan nisab lalu aktifkan agar kalkulator dan penerimaan memakai angka resmi.</span></div>`;
+  const tabs = [['penetapan', '📋 Penetapan'], ['jenis', '🗂 Jenis Zakat', r.jenis.length], ['ternak', '🐄 Harga Ternak', r.ternak.filter(t => t.status === 'Aktif').length], ['simulasi', '🧮 Simulasi Kalkulator'], ['riwayat', '🕘 Riwayat', r.penetapan.length]];
+  document.getElementById('ns-tab').innerHTML = tabs.map(t => `<button type="button" class="${nsTab === t[0] ? 'on' : ''}" onclick="nsTab='${t[0]}';nsGambar()">${t[1]}${t[2] != null ? `<small>${t[2]}</small>` : ''}</button>`).join('');
+  const atas = document.getElementById('ns-aksi-atas');
+  atas.innerHTML = `<button class="btn btn-outline btn-sm" type="button" onclick="nsMuat()" title="Muat ulang">↻ Muat ulang</button>`
+    + (K && nsTab === 'penetapan' ? (d ? `<button class="btn btn-primary" type="button" onclick="nsForm('${nsE(d.id)}')">✏️ Lanjutkan draf ${nsE(d.id)}</button>` : `<button class="btn btn-primary" type="button" onclick="nsForm()">+ Penetapan baru</button>`) : '')
+    + (K && nsTab === 'ternak' ? `<button class="btn btn-primary" type="button" onclick="nsTernakForm()">+ Tambah harga ternak</button>` : '');
+  const isi = document.getElementById('ns-isi');
+  if (nsTab === 'jenis') return nsJenis(isi);
+  if (nsTab === 'ternak') return nsTernak(isi);
+  if (nsTab === 'simulasi') return nsSimulasi(isi);
+  if (nsTab === 'riwayat') return nsRiwayat(isi);
+  let h = '';
+  if (d) { const kurang = nsKurang(d);
+    h += `<div class="ns-draf"><div><b>📝 Draf ${nsE(d.id)} belum berlaku</b> <span class="hint">· dasar ${nsE(r.dasar[d.dasar])} · diubah ${nsE(d.diubah_oleh || d.dibuat_oleh)}</span>
+      ${kurang.length ? `<ul>${kurang.map(k => `<li>Belum diisi: ${nsE(k)}</li>`).join('')}</ul>` : '<div class="hint" style="color:#166534">✓ Lengkap — siap diaktifkan.</div>'}</div>
+      ${K ? `<div class="ns-aksi"><button class="btn btn-outline btn-sm" type="button" onclick="nsLihat('${nsE(d.id)}')">👁 Pratinjau</button><button class="btn btn-outline btn-sm" type="button" onclick="nsForm('${nsE(d.id)}')">✏️ Ubah</button>
+        <button class="btn btn-outline btn-sm" type="button" style="color:var(--red)" onclick="nsBatal('${nsE(d.id)}',this)">✖ Batalkan draf</button>
+        <button class="btn btn-primary btn-sm" type="button" ${kurang.length ? 'disabled title="Lengkapi dulu"' : ''} onclick="nsAktifkan('${nsE(d.id)}',this)">✅ Aktifkan</button></div>` : ''}</div>`; }
+  if (!a) { isi.innerHTML = h + `<div class="ns-kosong"><div style="font-size:36px">🌾</div><b>Belum ada penetapan nisab yang berlaku</b><p>Penetapan memuat nisab dari SK BAZNAS RI dan/atau harga emas setempat, ketentuan pertanian, serta informasi untuk kalkulator publik.</p>
+      ${K && !d ? '<button class="btn btn-primary" type="button" onclick="nsForm()">+ Buat penetapan pertama</button>' : !K ? '<p class="hint">Menunggu Wakil Ketua III menetapkan.</p>' : ''}</div>`; return; }
+  isi.innerHTML = h + nsDetail(a, K);
+}
+function nsKurang(p) {
+  const k = []; if (!p.sk_nomor) k.push('nomor SK dasar'); if (!p.mulai_berlaku) k.push('tanggal mulai berlaku');
+  if (p.dasar === 'SK' && !(p.sk_penghasilan_tahun || p.sk_penghasilan_bulan)) k.push('nisab SK BAZNAS RI');
+  if (p.dasar === 'EMAS' && !p.emas_harga) k.push('harga emas per gram'); return k;
+}
+function nsDetail(a, K) {
+  const r = nsD, sk = a.dasar === 'SK', fi = r.fitrah, fd = r.fidyah;
+  const dl = rows => `<dl class="ns-dl">${rows.map(x => `<dt>${x[0]}</dt><dd>${x[1] === '' || x[1] == null ? '—' : x[1]}</dd>`).join('')}</dl>`;
+  const lbl = (pakai) => pakai ? nsChip('BERLAKU', '#ccfbf1', '#115e59') : nsChip('Pembanding', '#f1f5f9', '#475569');
+  return `<div class="ns-grid">
+    <section class="ns-sek"><h4><span><span class="hrf">A</span>Identitas penetapan</span>${nsChip(NS_ST[a.status][0], NS_ST[a.status][1], NS_ST[a.status][2])}</h4>${dl([
+      ['Nomor penetapan', nsE(a.id)], ['Tahun berlaku', nsE(a.tahun)], ['Mulai berlaku', nsTgl(a.mulai_berlaku)], ['SK dasar', nsE(a.sk_nomor)], ['Tanggal SK', nsTgl(a.sk_tanggal)],
+      ['SK Ketua BAZNAS Kota', nsE(a.sk_kota)], ['Dasar nisab berlaku', `<b>${nsE(r.dasar[a.dasar])}</b>`], ['Diaktifkan', a.aktif_oleh ? nsE(a.aktif_oleh) + ' · ' + nsTgl(a.aktif_pada) : '—'], ['Catatan', nsE(a.catatan)]])}</section>
+    <section class="ns-sek ${sk ? 'pakai' : 'banding'}"><h4><span><span class="hrf">B</span>Dasar 1 — Angka SK BAZNAS RI</span>${lbl(sk)}</h4>${dl([
+      ['Nisab penghasilan / tahun', nsRp(a.sk_penghasilan_tahun)], ['Nisab penghasilan / bulan', nsRp(a.sk_penghasilan_bulan || (a.sk_penghasilan_tahun ? a.sk_penghasilan_tahun / 12 : 0))],
+      ['Nisab zakat maal / tahun', nsRp(a.sk_maal_tahun || a.sk_penghasilan_tahun)]])}<p class="hint" style="margin:8px 0 0">Diisi persis seperti tertulis di SK, tidak dihitung ulang.</p></section>
+    <section class="ns-sek ${!sk ? 'pakai' : 'banding'}"><h4><span><span class="hrf">C</span>Dasar 2 — Harga emas setempat</span>${lbl(!sk)}</h4>${dl([
+      ['Harga emas / gram', nsRp(a.emas_harga)], ['Tanggal & sumber harga', (a.emas_tanggal ? nsTgl(a.emas_tanggal) : '—') + (a.emas_sumber ? ' · ' + nsE(a.emas_sumber) : '')],
+      ['Nisab emas', (a.emas_gram || 85) + ' gram'], ['Nisab / tahun (dihitung)', nsRp((a.emas_gram || 85) * a.emas_harga)], ['Nisab / bulan (dihitung)', nsRp((a.emas_gram || 85) * a.emas_harga / 12)],
+      ['Harga perak / gram', nsRp(a.perak_harga)], ['Nisab perak', (a.perak_gram || 595) + ' gram']])}</section>
+    <section class="ns-sek"><h4><span><span class="hrf">D</span>Pertanian</span></h4>${dl([
+      ['Nisab gabah', (a.gabah_kg || 653) + ' kg'], ['Nisab beras / biji-bijian', (a.beras_kg || 524) + ' kg'], ['Harga gabah / kg', nsRp(a.harga_gabah)], ['Harga beras / kg', nsRp(a.harga_beras)],
+      ['Tadah hujan / alami', nsPersen(a.tarif_tadah || 10)], ['Irigasi berbiaya', nsPersen(a.tarif_irigasi || 5)], ['Campuran', nsPersen(a.tarif_campuran || 7.5)]])}</section>
+    <section class="ns-sek"><h4><span><span class="hrf">G</span>Zakat fitrah &amp; fidyah</span><span class="hint" style="font-weight:400">dari menu Donasi Online › Tarif</span></h4>${dl([
+      ['Zakat fitrah', fi ? fi.kelas.map(k => nsE(k.kelas) + ': ' + nsRp(k.nominal)).join('<br>') + `<div class="hint">${nsE(fi.tahun_hijriah)} H · ${nsE(fi.sk)}</div>` : 'belum ditetapkan'],
+      ['Fidyah / hari', fd ? fd.kelas.map(k => nsE(k.kelas) + ': ' + nsRp(k.nominal)).join('<br>') + `<div class="hint">${nsE(fd.tahun_hijriah)} H · ${nsE(fd.sk)}</div>` : 'belum ditetapkan']])}</section>
+    <section class="ns-sek"><h4><span><span class="hrf">H</span>Tampilan kalkulator publik</span><a class="btn btn-outline btn-sm" href="kabar.html#zakat" target="_blank" rel="noopener noreferrer">Buka ↗</a></h4>${dl([
+      ['Dasar hukum', nsE(a.dasar_hukum)], ['Rekening zakat', nsE(a.rek_zakat)], ['Rekening infak', nsE(a.rek_infak)], ['Pesan belum nisab', nsE(a.pesan_belum) || 'bawaan: ajakan berinfak']])}</section>
+  </div>${K ? `<p class="hint" style="margin-top:12px">Penetapan yang berlaku tidak dapat diubah. Untuk perubahan (mis. SK baru atau harga emas baru), klik <b>+ Penetapan baru</b> — isinya disalin dari penetapan ini.</p>` : ''}`;
+}
+// ── formulir penetapan ──
+function nsModal(judul, isi, tombol) {
+  let m = document.getElementById('modal-nsb');
+  if (!m) { m = document.createElement('div'); m.className = 'modal-overlay'; m.id = 'modal-nsb';
+    m.innerHTML = '<div class="modal"><div class="modal-hdr"><h3 id="ns-m-judul"></h3><button class="x-btn" type="button" onclick="closeModal(\'modal-nsb\')">×</button></div><div class="modal-body" id="ns-m-isi"></div><div class="modal-ftr" id="ns-m-ftr"></div></div>';
+    document.body.appendChild(m); }
+  document.getElementById('ns-m-judul').textContent = judul;
+  document.getElementById('ns-m-isi').innerHTML = '<div id="ns-m-galat" class="hint" style="color:var(--red);display:none;margin-bottom:8px;background:#fee2e2;padding:8px 12px;border-radius:8px"></div>' + isi;
+  document.getElementById('ns-m-ftr').innerHTML = `<button class="btn btn-outline" type="button" onclick="closeModal('modal-nsb')">Tutup</button>` + (tombol || ''); openModal('modal-nsb');
+}
+function nsGalat(t) { const g = document.getElementById('ns-m-galat'); if (!g) return; g.textContent = t; g.style.display = t ? 'block' : 'none'; if (t) g.scrollIntoView({ block: 'nearest' }); }
+const nsRpIn = (id, v, ph) => `<div class="ns-rpw"><span>Rp</span><input id="${id}" inputmode="numeric" autocomplete="off" value="${Number(v) > 0 ? Math.round(v).toLocaleString('id-ID') : ''}" placeholder="${ph || '0'}" oninput="nsFmt(this)"></div>`;
+const nsSfxIn = (id, v, sfx, ph) => `<div class="ns-sfx"><input id="${id}" inputmode="decimal" autocomplete="off" value="${v === '' || v == null ? '' : String(v).replace('.', ',')}" placeholder="${ph || ''}" oninput="nsHitungForm()"><span>${sfx}</span></div>`;
+function nsFmt(el) { const v = el.value.replace(/\D/g, '').slice(0, 13); el.value = v ? (+v).toLocaleString('id-ID') : ''; nsHitungForm(); }
+const nsF = (lbl, inner, wajib, bantu) => `<div class="field"><label>${lbl}${wajib ? ' <span style="color:var(--red)">*</span>' : ''}</label>${inner}${bantu ? `<div class="hint" style="font-size:11.5px;margin-top:3px">${bantu}</div>` : ''}</div>`;
+function nsForm(id) {
+  const r = nsD, sumber = id ? r.penetapan.find(p => p.id === id) : (nsAktif() || null);
+  const p = sumber || {}, th = String(new Date().getFullYear() + (new Date().getMonth() >= 10 ? 1 : 0));
+  const v = k => p[k] == null ? '' : p[k];
+  const isi = `${!id && sumber ? `<div class="ns-info">Isian disalin dari penetapan berlaku <b>${nsE(sumber.id)}</b>. Ubah yang perlu saja (mis. angka SK baru atau harga emas terbaru), lalu simpan sebagai draf.</div>` : ''}
+    <div class="ns-f"><h5><span class="hrf">A</span>Identitas penetapan</h5><p>Nomor penetapan dibuat otomatis (NSB-tahun-urut).</p><div class="ns-g3">
+      ${nsF('Tahun berlaku', `<input id="ns-tahun" inputmode="numeric" maxlength="4" value="${nsE(id ? v('tahun') : th)}">`, 1)}
+      ${nsF('Mulai berlaku', `<input id="ns-mulai" type="date" value="${nsE(id ? v('mulai_berlaku') : '')}">`, 1)}
+      ${nsF('Tanggal SK', `<input id="ns-sktgl" type="date" value="${nsE(id ? v('sk_tanggal') : '')}">`)}</div>
+      <div class="ns-g2" style="margin-top:10px">${nsF('Nomor SK dasar (BAZNAS RI)', `<input id="ns-sk" value="${nsE(id ? v('sk_nomor') : '')}" placeholder="mis. SK Ketua BAZNAS RI No. … Tahun ${th}">`, 1)}
+      ${nsF('SK Ketua BAZNAS Kota (bila ada)', `<input id="ns-skkota" value="${nsE(v('sk_kota'))}" placeholder="opsional">`)}</div>
+      <div style="margin-top:12px"><label style="font-size:12px;font-weight:600">Dasar nisab yang berlaku <span style="color:var(--red)">*</span></label><div class="ns-pilih" style="margin-top:6px">
+        <label><input type="radio" name="ns-dasar" value="SK" ${p.dasar !== 'EMAS' ? 'checked' : ''} onchange="nsHitungForm()"><span><b>Angka SK BAZNAS RI</b><small>Seragam nasional; diperbarui setiap SK baru terbit.</small></span></label>
+        <label><input type="radio" name="ns-dasar" value="EMAS" ${p.dasar === 'EMAS' ? 'checked' : ''} onchange="nsHitungForm()"><span><b>Harga emas setempat</b><small>85 gram × harga emas per gram yang diisi berkala.</small></span></label></div></div>
+      ${nsF('Catatan perubahan', `<textarea id="ns-cat" rows="2" placeholder="mis. Penyesuaian SK BAZNAS RI terbaru">${nsE(id ? v('catatan') : '')}</textarea>`)}</div>
+    <div class="ns-f"><h5><span class="hrf">B</span>Dasar 1 — Angka SK BAZNAS RI</h5><p>Isi persis seperti tertulis di SK. Bila hanya angka per tahun, per bulan dihitung ÷ 12.</p><div class="ns-g3">
+      ${nsF('Nisab penghasilan / tahun', nsRpIn('ns-skth', v('sk_penghasilan_tahun')))}${nsF('Nisab penghasilan / bulan', nsRpIn('ns-skbl', v('sk_penghasilan_bulan')))}
+      ${nsF('Nisab zakat maal / tahun', nsRpIn('ns-skml', v('sk_maal_tahun')), 0, 'kosong = sama dengan nisab penghasilan / tahun')}</div></div>
+    <div class="ns-f"><h5><span class="hrf">C</span>Dasar 2 — Harga emas setempat</h5><p>Tetap diisi walau dasar SK yang berlaku — dipakai sebagai pembanding dan harga bawaan kalkulator zakat emas.</p><div class="ns-g3">
+      ${nsF('Harga emas / gram', nsRpIn('ns-emas', v('emas_harga')))}${nsF('Tanggal harga', `<input id="ns-emastgl" type="date" value="${nsE(v('emas_tanggal'))}">`)}
+      ${nsF('Sumber harga', `<input id="ns-emassb" value="${nsE(v('emas_sumber'))}" placeholder="mis. Antam / toko emas Lubuklinggau">`)}
+      ${nsF('Berat nisab emas', nsSfxIn('ns-emasg', v('emas_gram') || 85, 'gram'))}${nsF('Harga perak / gram', nsRpIn('ns-perak', v('perak_harga')))}${nsF('Berat nisab perak', nsSfxIn('ns-perakg', v('perak_gram') || 595, 'gram'))}</div>
+      <div class="ns-hit" id="ns-hit"></div></div>
+    <div class="ns-f"><h5><span class="hrf">D</span>Pertanian</h5><p>Nisab 5 wasaq; kadar menurut cara pengairan. Harga per kg menjadi nilai bawaan saat hasil panen dirupiahkan.</p><div class="ns-g3">
+      ${nsF('Nisab gabah', nsSfxIn('ns-gabah', v('gabah_kg') || 653, 'kg'))}${nsF('Nisab beras / biji-bijian', nsSfxIn('ns-beras', v('beras_kg') || 524, 'kg'))}<div></div>
+      ${nsF('Harga gabah / kg', nsRpIn('ns-hgabah', v('harga_gabah')))}${nsF('Harga beras / kg', nsRpIn('ns-hberas', v('harga_beras')))}<div></div>
+      ${nsF('Tadah hujan / alami', nsSfxIn('ns-t1', v('tarif_tadah') || 10, '%'))}${nsF('Irigasi berbiaya', nsSfxIn('ns-t2', v('tarif_irigasi') || 5, '%'))}${nsF('Campuran', nsSfxIn('ns-t3', v('tarif_campuran') || 7.5, '%'))}</div></div>
+    <div class="ns-f"><h5><span class="hrf">G</span>Zakat fitrah &amp; fidyah</h5><p>Diambil otomatis dari penetapan tahunan di menu <b>Donasi Online › Tarif zakat fitrah &amp; fidyah</b> — tidak diketik ulang di sini.</p>
+      <div class="hint">${r.fitrah ? 'Fitrah ' + nsE(r.fitrah.tahun_hijriah) + ' H: ' + r.fitrah.kelas.map(k => nsE(k.kelas) + ' ' + nsRp(k.nominal)).join(' · ') : 'Fitrah: belum ditetapkan'} &nbsp;|&nbsp; ${r.fidyah ? 'Fidyah: ' + r.fidyah.kelas.map(k => nsRp(k.nominal)).join(' · ') + '/hari' : 'Fidyah: belum ditetapkan'}</div></div>
+    <div class="ns-f"><h5><span class="hrf">H</span>Tampilan kalkulator publik (kabar.html)</h5><p>Ditampilkan di bawah kalkulator zakat.</p>
+      ${nsF('Dasar hukum', `<textarea id="ns-dh" rows="2">${nsE(v('dasar_hukum') || r.dasar_hukum_bawaan)}</textarea>`)}
+      <div class="ns-g2" style="margin-top:10px">${nsF('Rekening zakat', `<textarea id="ns-rz" rows="2">${nsE(v('rek_zakat') || 'BSI 7020637794 · Bank Sumsel Babel Syariah 8030100247 — a.n. BAZNAS Kota Lubuklinggau')}</textarea>`)}
+      ${nsF('Rekening infak/sedekah', `<textarea id="ns-ri" rows="2">${nsE(v('rek_infak') || 'BSI 7020629597 · Bank Sumsel Babel Syariah 8030103251 — a.n. BAZNAS Kota Lubuklinggau')}</textarea>`)}</div>
+      ${nsF('Pesan bila belum mencapai nisab', `<input id="ns-pb" value="${nsE(v('pesan_belum'))}" placeholder="bawaan: Belum mencapai nisab. Anda tetap dapat berinfak/bersedekah berapa pun.">`)}</div>`;
+  nsModal(id ? 'Ubah draf ' + id : 'Penetapan nisab baru', isi,
+    `<button class="btn btn-outline" type="button" onclick="nsSimpan('${nsE(id || '')}',false,this)">💾 Simpan draf</button><button class="btn btn-primary" type="button" onclick="nsSimpan('${nsE(id || '')}',true,this)">✅ Simpan &amp; aktifkan</button>`);
+  nsHitungForm();
+}
+function nsBacaForm() {
+  const g = i => (document.getElementById(i) || {}).value || '', n = i => nsAng(g(i));
+  return { tahun: g('ns-tahun').trim(), mulai_berlaku: g('ns-mulai'), sk_tanggal: g('ns-sktgl'), sk_nomor: g('ns-sk'), sk_kota: g('ns-skkota'), catatan: g('ns-cat'),
+    dasar: (document.querySelector('input[name="ns-dasar"]:checked') || {}).value || 'SK',
+    sk_penghasilan_tahun: n('ns-skth') || '', sk_penghasilan_bulan: n('ns-skbl') || '', sk_maal_tahun: n('ns-skml') || '',
+    emas_harga: n('ns-emas') || '', emas_tanggal: g('ns-emastgl'), emas_sumber: g('ns-emassb'), emas_gram: n('ns-emasg') || 85, perak_harga: n('ns-perak') || '', perak_gram: n('ns-perakg') || 595,
+    gabah_kg: n('ns-gabah') || 653, beras_kg: n('ns-beras') || 524, harga_gabah: n('ns-hgabah') || '', harga_beras: n('ns-hberas') || '',
+    tarif_tadah: n('ns-t1') || 10, tarif_irigasi: n('ns-t2') || 5, tarif_campuran: n('ns-t3') || 7.5,
+    dasar_hukum: g('ns-dh'), rek_zakat: g('ns-rz'), rek_infak: g('ns-ri'), pesan_belum: g('ns-pb') };
+}
+function nsHitungForm() {
+  const h = document.getElementById('ns-hit'); if (!h) return; const f = nsBacaForm();
+  const eTh = (f.emas_gram || 85) * (f.emas_harga || 0), sTh = f.sk_penghasilan_tahun || (f.sk_penghasilan_bulan ? f.sk_penghasilan_bulan * 12 : 0), sBl = f.sk_penghasilan_bulan || sTh / 12;
+  const sk = f.dasar === 'SK';
+  h.innerHTML = `<div class="${sk ? 'pakai' : ''}">SK · per bulan<b>${nsRp(sBl)}</b></div><div class="${sk ? 'pakai' : ''}">SK · maal per tahun<b>${nsRp(f.sk_maal_tahun || sTh)}</b></div>
+    <div class="${!sk ? 'pakai' : ''}">Emas · per bulan<b>${nsRp(eTh / 12)}</b></div><div class="${!sk ? 'pakai' : ''}">Emas · per tahun<b>${nsRp(eTh)}</b></div>`;
+}
+async function nsSimpan(id, aktifkan, btn) {
+  const d = nsBacaForm(); if (id) d.id = id; nsGalat('');
+  if (aktifkan) { const k = nsKurang(d); if (k.length) return nsGalat('Belum dapat diaktifkan — lengkapi: ' + k.join(', ') + '.'); }
+  btn.disabled = true;
+  try {
+    const r = await dbApi('nisab_simpan', d); if (!r.ok) return nsGalat(r.pesan);
+    if (aktifkan) { if (!confirm(`Aktifkan penetapan ${r.id}?\n\nDasar berlaku: ${nsD.dasar[d.dasar]}.\nPenetapan yang berlaku sekarang menjadi riwayat, dan kalkulator publik langsung memakai angka baru.`)) { toast(r.pesan); closeModal('modal-nsb'); return nsMuat(); }
+      const a = await dbApi('nisab_aktifkan', { id: r.id }); toast(a.pesan, !a.ok); if (!a.ok) { closeModal('modal-nsb'); return nsMuat(); } }
+    else toast(r.pesan);
+    closeModal('modal-nsb'); nsTab = 'penetapan'; nsMuat();
+  } catch (e) { nsGalat('Gagal terhubung ke server.'); } finally { btn.disabled = false; }
+}
+async function nsAktifkan(id, btn) {
+  const p = nsD.penetapan.find(x => x.id === id);
+  if (!confirm(`Aktifkan penetapan ${id}?\n\nDasar berlaku: ${nsD.dasar[p.dasar]} — nisab penghasilan ${nsRp(p.efektif.penghasilan_bulan)}/bulan, maal ${nsRp(p.efektif.maal_tahun)}/tahun.\nPenetapan yang berlaku sekarang menjadi riwayat.`)) return;
+  btn.disabled = true; try { const r = await dbApi('nisab_aktifkan', { id }); toast(r.pesan, !r.ok); if (r.ok) nsMuat(); } catch (e) { toast('Gagal terhubung ke server.', true); } finally { btn.disabled = false; }
+}
+async function nsBatal(id, btn) {
+  if (!confirm(`Batalkan draf ${id}? Draf tetap tersimpan sebagai arsip berstatus "Dibatalkan".`)) return;
+  btn.disabled = true; try { const r = await dbApi('nisab_batal', { id }); toast(r.pesan, !r.ok); if (r.ok) nsMuat(); } catch (e) { toast('Gagal terhubung ke server.', true); } finally { btn.disabled = false; }
+}
+function nsLihat(id) { const p = nsD.penetapan.find(x => x.id === id); if (!p) return; nsModal('Penetapan ' + id, `<div style="background:#f8fafc">${nsDetail(p, false)}</div>`, ''); }
+// ── riwayat ──
+function nsRiwayat(isi) {
+  const L = nsD.penetapan;
+  if (!L.length) { isi.innerHTML = '<div class="ns-kosong">Belum ada penetapan.</div>'; return; }
+  isi.innerHTML = `<div style="overflow:auto"><table class="ns-tbl"><thead><tr><th>Nomor</th><th>Tahun</th><th>Mulai berlaku</th><th>SK dasar</th><th>Dasar berlaku</th><th style="text-align:right!important">Nisab / bulan</th><th style="text-align:right!important">Maal / tahun</th><th>Status</th><th style="text-align:right!important">Aksi</th></tr></thead><tbody>
+    ${L.map(p => `<tr class="${p.status === 'batal' ? 'non' : ''}"><td><b>${nsE(p.id)}</b><div class="ket">${nsE(p.dibuat_oleh)} · ${nsTgl(p.dibuat_pada)}</div></td><td>${nsE(p.tahun)}</td><td>${nsTgl(p.mulai_berlaku)}</td><td>${nsE(p.sk_nomor) || '—'}</td>
+      <td>${nsE(nsD.dasar[p.dasar])}</td><td class="r">${nsRp(p.efektif.penghasilan_bulan)}</td><td class="r">${nsRp(p.efektif.maal_tahun)}</td><td>${nsChip(NS_ST[p.status][0], NS_ST[p.status][1], NS_ST[p.status][2])}</td>
+      <td><div class="akb"><button class="btn btn-outline btn-sm" type="button" onclick="nsLihat('${nsE(p.id)}')">👁 Lihat</button></div></td></tr>`).join('')}</tbody></table></div>`;
+}
+// ── jenis zakat ──
+function nsJenis(isi) {
+  const r = nsD, K = r.boleh_kelola, ya = b => b === 'TRUE' ? '<span style="color:#166534;font-weight:700">Ya</span>' : '<span style="color:var(--g500)">Tidak</span>';
+  const akunNm = k => { const a = r.akun.find(x => x.kode === k); return a ? `<span style="font-family:'IBM Plex Mono',monospace">${nsE(k)}</span><div class="ket">${nsE(a.nama)}</div>` : k ? nsE(k) : '<span class="hint">belum dipetakan</span>'; };
+  isi.innerHTML = `<div class="ns-info">Jenis yang <b>aktif</b> dapat dipilih di penerimaan ZIS; yang bertanda <b>kalkulator</b> tampil di kalkulator publik. Tarif pertanian mengikuti penetapan (bagian D); peternakan memakai tabel kadar ternak. Akun penerimaan diambil dari CoA kelompok 4.</div>
+    <div style="overflow:auto"><table class="ns-tbl"><thead><tr><th>#</th><th>Jenis zakat</th><th style="text-align:right!important">Tarif</th><th>Acuan nisab</th><th>Haul</th><th>Pengurang</th><th>Kalkulator</th><th>Akun penerimaan</th><th>Status</th>${K ? '<th style="text-align:right!important">Aksi</th>' : ''}</tr></thead><tbody>
+    ${r.jenis.map(j => `<tr class="${j.aktif !== 'TRUE' ? 'non' : ''}"><td>${nsE(j.urut)}</td><td><b>${nsE(j.nama)}</b><div class="ket">${nsE(j.keterangan)}</div></td>
+      <td class="r">${j.kode === 'pertanian' ? '5 / 7,5 / 10%' : j.kode === 'peternakan' ? 'tabel kadar' : nsPersen(j.tarif)}</td><td>${nsE(r.acuan[j.acuan] || j.acuan)}</td><td>${ya(j.haul)}</td><td>${ya(j.pengurang)}</td><td>${ya(j.kalkulator)}</td><td>${akunNm(j.akun)}</td>
+      <td>${j.aktif === 'TRUE' ? nsChip('Aktif', '#dcfce7', '#166534') : nsChip('Nonaktif', '#f1f5f9', '#475569')}</td>
+      ${K ? `<td><div class="akb"><button class="btn btn-outline btn-sm" type="button" onclick="nsJenisForm('${nsE(j.kode)}')">✏️ Ubah</button>
+        <button class="btn btn-outline btn-sm" type="button" onclick="nsJenisToggle('${nsE(j.kode)}',this)">${j.aktif === 'TRUE' ? '⏸ Nonaktifkan' : '▶ Aktifkan'}</button></div></td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+}
+function nsJenisForm(kode) {
+  const r = nsD, j = r.jenis.find(x => x.kode === kode); if (!j) return;
+  const cek = (id, val, lbl) => `<label class="ns-cek"><input type="checkbox" id="${id}" ${val === 'TRUE' ? 'checked' : ''}> ${lbl}</label>`;
+  nsModal('Ubah jenis zakat — ' + j.nama, `<div class="ns-f"><div class="ns-g3">
+      ${nsF('Nama jenis zakat', `<input id="nj-nama" value="${nsE(j.nama)}">`, 1)}
+      ${nsF('Tarif (kadar)', nsSfxIn('nj-tarif', j.tarif, '%'), 1, kode === 'pertanian' ? 'Pertanian: tarif nyata ikut penetapan (10 / 5 / 7,5%)' : kode === 'peternakan' ? 'Peternakan: memakai tabel kadar (ekor)' : '')}
+      ${nsF('Urutan tampil', `<input id="nj-urut" type="number" min="1" max="99" value="${nsE(j.urut)}">`)}
+      ${nsF('Acuan nisab', `<select id="nj-acuan">${Object.keys(r.acuan).map(k => `<option value="${k}" ${j.acuan === k ? 'selected' : ''}>${nsE(r.acuan[k])}</option>`).join('')}</select>`, 1)}
+      <div class="field" style="grid-column:span 2"><label>Akun penerimaan (CoA)</label><select id="nj-akun"><option value="">— belum dipetakan —</option>${r.akun.map(a => `<option value="${nsE(a.kode)}" ${a.kode === j.akun ? 'selected' : ''}>${nsE(a.kode + ' · ' + a.nama)}</option>`).join('')}</select>
+        ${r.akun.length ? '' : '<div class="hint">CoA belum diimpor — impor di menu CoA &amp; Peta Akun.</div>'}</div></div>
+      <div class="ns-g2" style="margin-top:8px"><div>${cek('nj-aktif', j.aktif, 'Aktif (dapat dipilih di penerimaan)')}${cek('nj-kalk', j.kalkulator, 'Tampil di kalkulator publik')}</div>
+      <div>${cek('nj-haul', j.haul, 'Mensyaratkan haul (1 tahun)')}${cek('nj-kur', j.pengurang, 'Izinkan pengurang (utang/biaya/bunga)')}</div></div></div>
+    <div class="ns-f">${nsF('Keterangan singkat (tampil di kalkulator)', `<textarea id="nj-ket" rows="2">${nsE(j.keterangan)}</textarea>`)}${nsF('Contoh perhitungan', `<input id="nj-contoh" value="${nsE(j.contoh)}">`)}</div>`,
+    `<button class="btn btn-primary" type="button" onclick="nsJenisSimpan('${nsE(kode)}',this)">💾 Simpan</button>`);
+}
+async function nsJenisKirim(d, btn, tutup) {
+  btn.disabled = true; nsGalat('');
+  try { const r = await dbApi('nisab_jenis_simpan', d); if (!r.ok) { if (tutup) nsGalat(r.pesan); else toast(r.pesan, true); return; } toast(r.pesan); if (tutup) closeModal('modal-nsb'); nsMuat(); }
+  catch (e) { tutup ? nsGalat('Gagal terhubung ke server.') : toast('Gagal terhubung ke server.', true); } finally { btn.disabled = false; }
+}
+function nsJenisSimpan(kode, btn) {
+  const g = i => document.getElementById(i), c = i => g(i).checked;
+  nsJenisKirim({ kode, nama: g('nj-nama').value, tarif: g('nj-tarif').value, urut: g('nj-urut').value, acuan: g('nj-acuan').value, akun: g('nj-akun').value,
+    aktif: c('nj-aktif'), kalkulator: c('nj-kalk'), haul: c('nj-haul'), pengurang: c('nj-kur'), keterangan: g('nj-ket').value, contoh: g('nj-contoh').value }, btn, true);
+}
+function nsJenisToggle(kode, btn) {
+  const j = nsD.jenis.find(x => x.kode === kode), b = v => v === 'TRUE';
+  nsJenisKirim({ ...j, aktif: !b(j.aktif), kalkulator: b(j.kalkulator), haul: b(j.haul), pengurang: b(j.pengurang) }, btn, false);
+}
+// ── harga ternak ──
+function nsTernak(isi) {
+  const r = nsD, K = r.boleh_kelola, urut = { 'Kambing/Domba': 1, 'Sapi/Kerbau': 2, Unta: 3 };
+  const L = r.ternak.slice().sort((a, b) => (urut[a.jenis] - urut[b.jenis]) || (a.status === b.status ? 0 : a.status === 'Aktif' ? -1 : 1));
+  isi.innerHTML = `<div class="ns-info">Harga ditetapkan <b>per hewan yang wajib dikeluarkan</b> (umur menentukan harga). Unta 5–24 ekor dizakati dengan kambing, sehingga memakai harga baris Kambing. Bila harga belum diisi, kalkulator tetap menampilkan kewajiban dalam ekor dengan catatan "nilai rupiah menunggu harga standar" — tidak ada harga cadangan.</div>
+    <div style="overflow:auto"><table class="ns-tbl"><thead><tr><th>Jenis ternak</th><th>Hewan zakat</th><th>Usia</th><th>Kelamin</th><th>Kualitas</th><th style="text-align:right!important">Bobot</th><th style="text-align:right!important">Harga / ekor</th><th>Berlaku</th><th>Status</th>${K ? '<th style="text-align:right!important">Aksi</th>' : ''}</tr></thead><tbody>
+    ${L.map(t => `<tr class="${t.status !== 'Aktif' ? 'non' : ''}"><td>${nsE(t.jenis)}</td><td><b>${nsE(t.hewan)}</b></td><td>${nsE(t.usia)}</td><td>${nsE(t.kelamin)}</td><td>${nsE(t.kualitas)}</td>
+      <td class="r">${t.bobot ? nsE(t.bobot) + ' kg' : '—'}</td><td class="r">${Number(t.harga) > 0 ? '<b>' + nsRp(t.harga) + '</b>' : '<span style="color:#b45309">belum diisi</span>'}</td>
+      <td>${t.mulai_berlaku ? nsTgl(t.mulai_berlaku) : '—'}${t.sumber ? `<div class="ket">${nsE(t.sumber)}</div>` : ''}</td>
+      <td>${t.status === 'Aktif' ? nsChip('Aktif', '#dcfce7', '#166534') : nsChip('Nonaktif', '#f1f5f9', '#475569')}</td>
+      ${K ? `<td><div class="akb"><button class="btn btn-outline btn-sm" type="button" onclick="nsTernakForm('${nsE(t.id)}')">✏️ Ubah</button>
+        <button class="btn btn-outline btn-sm" type="button" onclick="nsTernakStatus('${nsE(t.id)}','${t.status === 'Aktif' ? 'Nonaktif' : 'Aktif'}',this)">${t.status === 'Aktif' ? '⏸ Nonaktifkan' : '▶ Aktifkan'}</button></div></td>` : ''}</tr>`).join('')}</tbody></table></div>
+    <details class="ns-det"><summary>📖 Tabel kadar zakat ternak (dipakai otomatis oleh kalkulator)</summary><div class="ns-kadar">
+      <div class="ns-sek"><h4>Kambing / Domba · nisab 40 ekor</h4><table><tr><td>40–120</td><td>1 ekor kambing (2 th) / domba (1 th)</td></tr><tr><td>121–200</td><td>2 ekor</td></tr><tr><td>201–300</td><td>3 ekor</td></tr><tr><td>&gt; 300</td><td>tiap 100 ekor 1 ekor (301–399 = 3; 400–499 = 4)</td></tr></table></div>
+      <div class="ns-sek"><h4>Sapi / Kerbau · nisab 30 ekor</h4><table><tr><td>30–39</td><td>1 tabi' (1 th)</td></tr><tr><td>40–59</td><td>1 musinnah (2 th)</td></tr><tr><td>60–69</td><td>2 tabi'</td></tr><tr><td>70–79</td><td>1 musinnah + 1 tabi'</td></tr><tr><td>80–89</td><td>2 musinnah</td></tr><tr><td>≥ 90</td><td>tiap 30 → 1 tabi', tiap 40 → 1 musinnah (90 = 3 tabi'; 100 = 2 tabi' + 1 musinnah; 120 = 3 musinnah)</td></tr></table></div>
+      <div class="ns-sek"><h4>Unta · nisab 5 ekor</h4><table><tr><td>5–24</td><td>1 kambing tiap 5 ekor</td></tr><tr><td>25–35</td><td>1 bintu makhadh</td></tr><tr><td>36–45</td><td>1 bintu labun</td></tr><tr><td>46–60</td><td>1 hiqqah</td></tr><tr><td>61–75</td><td>1 jadza'ah</td></tr><tr><td>76–90</td><td>2 bintu labun</td></tr><tr><td>91–120</td><td>2 hiqqah</td></tr><tr><td>&gt; 120</td><td>tiap 40 → 1 bintu labun, tiap 50 → 1 hiqqah</td></tr></table></div></div>
+      <p class="hint">Syarat: digembalakan sebagian besar tahun (sa'imah), tidak dipekerjakan, dimiliki 1 tahun. Ternak yang dipelihara untuk dijual → zakat perdagangan 2,5%.</p></details>`;
+}
+function nsTernakForm(id) {
+  const r = nsD, t = id ? r.ternak.find(x => x.id === id) : { jenis: 'Sapi/Kerbau', hewan: 'Musinnah', usia: '', kelamin: '', kualitas: 'Standar', status: 'Aktif' };
+  const hw = j => r.hewan[j].map(h => `<option ${h === t.hewan ? 'selected' : ''}>${nsE(h)}</option>`).join('');
+  nsModal(id ? 'Ubah harga — ' + t.hewan : 'Tambah harga ternak', `<div class="ns-f"><div class="ns-g3">
+      ${nsF('Jenis ternak', `<select id="nt-jenis" onchange="document.getElementById('nt-hewan').innerHTML=nsD.hewan[this.value].map(h=>'<option>'+h+'</option>').join('')">${Object.keys(r.hewan).map(j => `<option ${j === t.jenis ? 'selected' : ''}>${j}</option>`).join('')}</select>`, 1)}
+      ${nsF('Hewan zakat', `<select id="nt-hewan">${hw(t.jenis)}</select>`, 1)}
+      ${nsF('Usia', `<input id="nt-usia" value="${nsE(t.usia)}" placeholder="mis. 2 tahun">`)}
+      ${nsF('Kelamin', `<select id="nt-kel">${['Bebas', 'Jantan', 'Betina', 'Jantan/Betina'].map(k => `<option ${k === t.kelamin ? 'selected' : ''}>${k}</option>`).join('')}</select>`)}
+      ${nsF('Kualitas', `<input id="nt-kual" value="${nsE(t.kualitas || 'Standar')}">`)}
+      ${nsF('Bobot standar', nsSfxIn('nt-bobot', t.bobot, 'kg'))}
+      ${nsF('Harga per ekor', nsRpIn('nt-harga', t.harga), 1)}
+      ${nsF('Mulai berlaku', `<input id="nt-mulai" type="date" value="${nsE(t.mulai_berlaku || '')}">`)}
+      ${nsF('Sumber harga', `<input id="nt-sumber" value="${nsE(t.sumber || '')}" placeholder="mis. survei pasar hewan">`)}</div>
+      <label class="ns-cek" style="margin-top:8px"><input type="checkbox" id="nt-aktif" ${t.status !== 'Nonaktif' ? 'checked' : ''}> Aktif — harga aktif lain untuk hewan &amp; kualitas yang sama otomatis dinonaktifkan</label></div>`,
+    `<button class="btn btn-primary" type="button" onclick="nsTernakSimpan('${nsE(id || '')}',this)">💾 Simpan</button>`);
+}
+async function nsTernakSimpan(id, btn) {
+  const g = i => document.getElementById(i).value; nsGalat(''); btn.disabled = true;
+  try { const r = await dbApi('nisab_ternak_simpan', { id, jenis: g('nt-jenis'), hewan: g('nt-hewan'), usia: g('nt-usia'), kelamin: g('nt-kel'), kualitas: g('nt-kual'), bobot: nsAng(g('nt-bobot')),
+      harga: nsAng(g('nt-harga')), mulai_berlaku: g('nt-mulai'), sumber: g('nt-sumber'), status: document.getElementById('nt-aktif').checked ? 'Aktif' : 'Nonaktif' });
+    if (!r.ok) return nsGalat(r.pesan); toast(r.pesan); closeModal('modal-nsb'); nsMuat(); }
+  catch (e) { nsGalat('Gagal terhubung ke server.'); } finally { btn.disabled = false; }
+}
+async function nsTernakStatus(id, status, btn) {
+  btn.disabled = true; try { const r = await dbApi('nisab_ternak_simpan', { id, status, hanya_status: true }); toast(r.pesan, !r.ok); if (r.ok) nsMuat(); } catch (e) { toast('Gagal terhubung ke server.', true); } finally { btn.disabled = false; }
+}
+// ── simulasi (mesin ZK yang sama dengan kalkulator publik) ──
+function nsParamDari(p) {
+  const r = nsD, B = v => v === 'TRUE';
+  return { ada: true, dasar: p.dasar, nisab: p.efektif, emas: { gram: p.emas_gram || 85, harga: p.emas_harga }, perak: { gram: p.perak_gram || 595, harga: p.perak_harga },
+    tani: { gabah_kg: p.gabah_kg || 653, beras_kg: p.beras_kg || 524, harga_gabah: p.harga_gabah, harga_beras: p.harga_beras, tadah: p.tarif_tadah || 10, irigasi: p.tarif_irigasi || 5, campuran: p.tarif_campuran || 7.5 },
+    jenis: r.jenis.filter(j => B(j.aktif)).map(j => ({ kode: j.kode, nama: j.nama, tarif: Number(String(j.tarif).replace(',', '.')) || 0, acuan: j.acuan, haul: B(j.haul), pengurang: B(j.pengurang), ket: j.keterangan, contoh: j.contoh })),
+    ternak: r.ternak.filter(t => t.status === 'Aktif').map(t => ({ jenis: t.jenis, hewan: String(t.hewan).replace(/’/g, "'"), harga: nsAng(t.harga) })) };
+}
+function nsSimulasi(isi) {
+  if (typeof ZK === 'undefined') { isi.innerHTML = '<div class="ns-kosong">Mesin hitung belum termuat.</div>'; return; }
+  const L = nsD.penetapan.filter(p => p.status === 'aktif' || p.status === 'draf');
+  if (!L.length) { isi.innerHTML = '<div class="ns-kosong">Buat penetapan (draf) dulu untuk mensimulasikan kalkulator.</div>'; return; }
+  if (!L.some(p => p.id === nsSim.pen)) nsSim.pen = L[0].id;
+  const P = nsParamDari(L.find(p => p.id === nsSim.pen)); if (!P.jenis.some(j => j.kode === nsSim.kode)) nsSim.kode = (P.jenis[0] || {}).kode;
+  const F = ZK.isian(P, nsSim.kode);
+  if (nsSim.kode === 'pertanian' && nsSim.v.harga == null) nsSim.v.harga = /beras|biji/i.test(nsSim.v.komoditas || '') ? P.tani.harga_beras : P.tani.harga_gabah;
+  F.forEach(f => { if (nsSim.v[f.id] == null) nsSim.v[f.id] = ZK.bawaan(P, nsSim.kode, f); });
+  const fld = f => { const v = nsSim.v[f.id];
+    if (f.tipe === 'pilih' || f.tipe === 'ya') { const ops = f.tipe === 'ya' ? [['ya', 'Ya'], ['tidak', 'Tidak']] : f.ops.map(o => [o, o]);
+      return nsF(f.label, `<select onchange="nsSim.v['${f.id}']=this.value;${f.id === 'komoditas' ? "nsSim.v.harga=null;" : ''}nsSimulasi(document.getElementById('ns-isi'))">${ops.map(o => `<option value="${nsE(o[0])}" ${o[0] === v ? 'selected' : ''}>${nsE(o[1])}</option>`).join('')}</select>`); }
+    if (f.tipe === 'rp') return nsF(f.label + (f.opsional ? ' <small class="hint">(opsional)</small>' : ''), `<div class="ns-rpw"><span>Rp</span><input inputmode="numeric" value="${nsAng(v) ? nsAng(v).toLocaleString('id-ID') : ''}" oninput="const x=this.value.replace(/\\D/g,'').slice(0,13);this.value=x?(+x).toLocaleString('id-ID'):'';nsSim.v['${f.id}']=x;nsSimHasil()"></div>`);
+    return nsF(f.label, `<div class="ns-sfx"><input inputmode="decimal" value="${nsE(v || '')}" oninput="nsSim.v['${f.id}']=this.value;nsSimHasil()"><span>${{ gram: 'gram', kg: 'kg', ekor: 'ekor' }[f.tipe] || ''}</span></div>`); };
+  isi.innerHTML = `<div class="ns-info">Simulasi memakai mesin hitung yang <b>sama persis</b> dengan kalkulator publik di kabar.html. Pilih draf untuk menguji angka sebelum diaktifkan.</div>
+    <div class="ns-sim"><div class="ns-sek"><div class="ns-g2" style="margin-bottom:10px">
+      ${nsF('Penetapan', `<select onchange="nsSim.pen=this.value;nsSim.v={};nsSimulasi(document.getElementById('ns-isi'))">${L.map(p => `<option value="${nsE(p.id)}" ${p.id === nsSim.pen ? 'selected' : ''}>${nsE(p.id)} · ${NS_ST[p.status][0]}</option>`).join('')}</select>`)}
+      ${nsF('Jenis zakat', `<select onchange="nsSim.kode=this.value;nsSim.v={};nsSimulasi(document.getElementById('ns-isi'))">${P.jenis.map(j => `<option value="${nsE(j.kode)}" ${j.kode === nsSim.kode ? 'selected' : ''}>${nsE(j.nama)}</option>`).join('')}</select>`)}</div>
+      <div class="ns-g2">${F.map(fld).join('')}</div></div><div id="ns-sim-hasil"></div></div>`;
+  nsSimHasil();
+}
+function nsSimHasil() {
+  const L = nsD.penetapan, p = L.find(x => x.id === nsSim.pen), el = document.getElementById('ns-sim-hasil'); if (!p || !el) return;
+  const h = ZK.hitung(nsParamDari(p), nsSim.kode, nsSim.v);
+  const jd = { wajib: 'Wajib zakat', belum: 'Belum wajib', tidak: 'Tidak terkena zakat ternak', alih: 'Masuk zakat perdagangan', kosong: 'Isi data untuk menghitung' }[h.status] || '';
+  el.innerHTML = `<div class="ns-hasil ${h.status}"><small style="font-weight:700;text-transform:uppercase;font-size:11px;color:var(--g500)">${jd}</small>
+    <b class="n">${h.status === 'wajib' ? (h.zakat ? nsRp(h.zakat) : h.natura.map(x => x.jumlah + ' ekor ' + x.hewan).join(' + ')) : h.status === 'belum' ? 'Rp 0' : '—'}</b><p>${nsE(h.pesan || '')}</p>
+    <table>${h.rincian.map(x => `<tr><td>${nsE(x[0])}</td><td>${nsE(x[1])}</td></tr>`).join('')}</table></div>`;
+}
+
 // ════════════════════════════════════════════
 // v136 — PETA MENU KEUANGAN, PELAPORAN & AKUNTANSI: seluruh menu yang direncanakan dipasang lebih dulu.
 // Menu yang belum dikerjakan bertanda "segera" dan bila diklik menampilkan catatan rencana (isi, tahap, status) — bukan halaman kosong.
@@ -9506,7 +10013,6 @@ const KEU_RENCANA = {
   rasio: { ik: '📈', nama: 'Rasio Kepatuhan & Dasbor', tahap: 4, isi: ['ACR, batas hak amil (≤12,5% zakat, ≤20% infak), rasio operasional, Dana Non-Halal.', 'Dasbor pimpinan real-time; ekspor SIMBA & IZN.'] },
   saldoawal: { ik: '🧾', nama: 'Saldo Awal', tahap: 2, isi: ['Saldo per akun & per dana per tanggal mulai buku (cut-off), wajib seimbang.', 'Diimpor dari Neraca Saldo Buku Bukti Kas; dikunci setelah disetujui Wakil Ketua III.'] },
   tarif: { ik: '％', nama: 'Tarif Hak Amil & Hak UPZ', tahap: 2, isi: ['Persentase per jenis dana × kanal: langsung (zakat 12,5%, infak 20%) dan via UPZ (7,5% + 5% / 15% + 5%); zakat fitrah 10%; kurban 0%; APBD/APBN tanpa amil.', 'Berlaku per tanggal (versi) — perubahan tarif tidak mengubah transaksi lama.'] },
-  nisab: { ik: '🌾', nama: 'Nisab & Jenis Zakat', tahap: 2, isi: ['Daftar jenis zakat: maal (emas, perak, uang & surat berharga, perniagaan), penghasilan/profesi, pertanian/perkebunan, peternakan & perikanan, pertambangan, perindustrian, rikaz, zakat fitrah, serta fidyah.', 'Per jenis: dasar nisab (gram emas / kg gabah / ekor), kadar (2,5% · 5%/10% · 20%), haul, cara hitung, akun penerimaan CoA.', 'Harga acuan (emas, beras) per periode & nilai nisab rupiah — diisi Wakil Ketua III sesuai SK BAZNAS RI/Ketua BAZNAS Kota; riwayat tersimpan.', 'Dipakai di form penerimaan ZIS, kalkulator zakat untuk muzaki, dan BSZ.'] },
   asnafpersen: { ik: '🕌', nama: 'Alokasi 8 Asnaf', tahap: 2, isi: ['Persentase alokasi zakat maal & zakat fitrah per asnaf sesuai SK (mis. SK 41/2026 untuk fitrah) — dasar Laporan Alokasi Zakat.'] },
   program: { ik: '🎯', nama: 'Program Infak Terikat', tahap: 3, isi: ['Daftar program/akad dana terikat (kurban, fidyah, CSR, bencana, pendidikan, dll.) beserta akun saldo dananya.'] },
   rekening: { ik: '🏦', nama: 'Rekening & Kas', tahap: 3, isi: ['Rekening riil & kas per dana, plafon kas kecil, pemegang kas, rekening penerima online.'] },
@@ -9530,7 +10036,7 @@ const KEU_TAHAP = { 2: 'Tahap 2 — mesin jurnal, saldo awal & pengaturan', 3: '
 .kr-st{display:inline-block;background:#fef3c7;color:#92400e;font-weight:700;font-size:12px;border-radius:8px;padding:2px 10px;margin-right:6px}`;
     document.head.appendChild(st);
     // tampil hanya bagi pengguna yang melihat menu keuangan
-    const atur = () => { const lihat = ['#tab-rkat-btn', '#tab-bkk-btn', '#tab-coa-btn'].some(s => { const e = document.querySelector(s); return e && e.style.display !== 'none' && !e.hidden && !e.classList.contains('hk-kunci'); });   // menu terkunci (🔒) = tidak berhak
+    const atur = () => { const lihat = ['#tab-rkat-btn', '#tab-bkk-btn', '#tab-coa-btn', '#tab-nisab-btn'].some(s => { const e = document.querySelector(s); return e && e.style.display !== 'none' && !e.hidden && !e.classList.contains('hk-kunci'); });   // menu terkunci (🔒) = tidak berhak
       document.querySelectorAll('.kr-btn, .tab-bar .sb-sub').forEach(e => { e.style.display = lihat ? '' : 'none'; }); };
     atur(); setInterval(atur, 1500);
   };
@@ -9558,7 +10064,7 @@ function krTampil(k) {
       '!Proses','#tab-r-hakamil-btn','#tab-r-susut-btn','#tab-r-tutup-btn',
       '!Buku','#tab-r-bukubesar-btn','#tab-r-neraca-btn','#tab-r-rekon-btn',
       '!Laporan','#tab-r-lapkeu-btn','#tab-r-laphakamil-btn','#tab-r-lapasnaf-btn','#tab-r-lapinfak-btn','#tab-r-lapupz-btn','#tab-r-rasio-btn',
-      '!Pengaturan','#tab-coa-btn','#tab-r-saldoawal-btn','#tab-r-tarif-btn','#tab-r-nisab-btn','#tab-r-asnafpersen-btn','#tab-r-program-btn','#tab-r-rekening-btn','#tab-r-periode-btn']},
+      '!Pengaturan','#tab-coa-btn','#tab-r-saldoawal-btn','#tab-r-tarif-btn','#tab-nisab-btn','#tab-r-asnafpersen-btn','#tab-r-program-btn','#tab-r-rekening-btn','#tab-r-periode-btn']},
     {ik:'🗂',nama:'Administrasi, SDM, Umum & Komunikasi',isi:['#tab-ppid-btn','#tab-pegawai-btn','#tab-gaji-btn','#tab-kasbon-btn','#tab-import-btn','#tab-atur-btn']}
   ];
   const LABEL={'#tab-pg-btn':'Penggalang & UPZ'};
@@ -13357,7 +13863,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='136 · 4 Des 2026';
+const APP_VERSI='137 · 4 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){

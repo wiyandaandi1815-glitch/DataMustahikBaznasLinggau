@@ -225,21 +225,71 @@
   }
   // v40: statistik pengunjung (GA4, bila dipasang) — hanya nama tombol/ID konten, tanpa data pribadi
   const lacak = (nama, p) => { try { if (typeof window.gtag === 'function') window.gtag('event', nama, p || {}); } catch (e) { } };
-  // ── v18: kalkulator zakat penghasilan + CTA ──
+  // ── v137: kalkulator zakat multi-jenis — parameter dari menu "Nisab & Jenis Zakat" (server), mesin hitung bersama ZK (zakat-hitung.js) ──
+  const ZS = { kode: '', v: {} };
+  function zP() {
+    const z = data && data.zakat;
+    if (z && z.ada && z.jenis && z.jenis.length) return z;
+    return { ada: false, sk: C.nisabSumber, nisab: { penghasilan_bulan: C.nisabBulan, penghasilan_tahun: C.nisabBulan * 12, maal_tahun: C.nisabBulan * 12 }, ternak: [], tani: {},
+      jenis: [{ kode: 'penghasilan', nama: 'Zakat Penghasilan', tarif: 2.5, haul: false, pengurang: false, ket: 'Gaji, upah, honor & tunjangan rutin. Dibayar setiap menerima penghasilan.' }] };
+  }
+  const zkSiap = () => typeof window.ZK !== 'undefined';
+  function zkIsianHtml(P) {
+    if (!zkSiap()) return '<p class="kb-kecil">Memuat kalkulator…</p>';
+    const J = P.jenis.find(j => j.kode === ZS.kode) || P.jenis[0]; ZS.kode = J.kode;
+    const F = ZK.isian(P, ZS.kode);
+    if (ZS.kode === 'pertanian' && ZS.v.harga == null) ZS.v.harga = /beras|biji/i.test(ZS.v.komoditas || '') ? (P.tani || {}).harga_beras : (P.tani || {}).harga_gabah;
+    F.forEach(f => { if (ZS.v[f.id] == null) ZS.v[f.id] = ZK.bawaan(P, ZS.kode, f); });
+    const id = f => 'kb-zf-' + f.id;
+    return (J.ket ? `<p class="kb-zket">${esc(J.ket)}</p>` : '') + F.map(f => {
+      const v = ZS.v[f.id], opsi = f.opsional ? ' <small>(opsional)</small>' : '';
+      if (f.tipe === 'ya' || (f.tipe === 'pilih' && f.ops.length <= 3 && f.ops.every(o => o.length <= 22))) {
+        const ops = f.tipe === 'ya' ? [['ya', 'Ya'], ['tidak', 'Tidak']] : f.ops.map(o => [o, o]);
+        return `<div class="kb-zlbl"><span>${esc(f.label)}</span><div class="kb-zseg" role="radiogroup" aria-label="${esc(f.label)}">${ops.map(o => `<button type="button" role="radio" aria-checked="${o[0] === v}" data-zf="${f.id}" data-zv="${esc(o[0])}">${esc(o[1])}</button>`).join('')}</div></div>`;
+      }
+      if (f.tipe === 'pilih') return `<label for="${id(f)}">${esc(f.label)}<select class="kb-zsel" id="${id(f)}" data-zf="${f.id}">${f.ops.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
+      const rpT = f.tipe === 'rp', n = ZK.ang(v);
+      return `<label for="${id(f)}">${esc(f.label)}${opsi}<span class="kb-rpin">${rpT ? '<span>Rp</span>' : ''}<input id="${id(f)}" data-zf="${f.id}" inputmode="${rpT || f.tipe === 'ekor' ? 'numeric' : 'decimal'}" autocomplete="off" placeholder="0" value="${n ? (rpT || f.tipe === 'ekor' ? Math.round(n).toLocaleString('id-ID') : String(v)) : ''}">${rpT ? '' : `<span>${{ gram: 'gram', kg: 'kg', ekor: 'ekor' }[f.tipe] || ''}</span>`}</span></label>`;
+    }).join('');
+  }
+  function zkHasilHtml(P) {
+    if (!zkSiap()) return '<small>Memuat…</small><b>Rp 0</b>';
+    const h = ZK.hitung(P, ZS.kode, ZS.v);
+    const kepala = { wajib: 'Zakat yang ditunaikan', belum: 'Belum mencapai nisab', tidak: 'Tidak terkena zakat ternak', alih: 'Dihitung sebagai zakat perdagangan', kosong: 'Isi data untuk menghitung' }[h.status] || '';
+    const angka = h.status === 'wajib' ? (h.zakat ? rp(h.zakat) : h.natura.map(x => x.jumlah + ' ekor ' + x.hewan).join(' + ')) : h.status === 'belum' ? (P.ada && P.pesan_belum ? 'Infak semampunya' : 'Infak semampunya') : h.status === 'kosong' ? 'Rp 0' : '—';
+    const pesan = h.status === 'belum' && P.pesan_belum ? P.pesan_belum : h.pesan || '';
+    const rinci = h.status !== 'kosong' && h.rincian.length ? `<details class="kb-zrinci"><summary>Rincian perhitungan</summary><dl>${h.rincian.map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl></details>` : '';
+    return `<small>${kepala}${h.status === 'wajib' && (ZS.kode === 'penghasilan' || ZS.kode === 'profesi') ? ' per ' + (ZS.v.periode === 'Tahunan' ? 'tahun' : 'bulan') : ''}</small><b>${esc(angka)}</b><span>${esc(pesan)}</span>${h.alih ? '<button type="button" class="kb-btn garis" data-zk-alih="perdagangan" style="margin-top:6px">Hitung sebagai zakat perdagangan →</button>' : ''}${rinci}`;
+  }
+  function zkNisabTeks(P) {
+    const n = P.nisab || {};
+    if (!P.ada) return `Nisab ${rp(n.penghasilan_bulan)}/bulan · kadar 2,5% (${esc(P.sk || '')})`;
+    return `Nisab penghasilan ${rp(n.penghasilan_bulan)}/bulan · maal ${rp(n.maal_tahun)}/tahun<br><span>Dasar: ${esc(P.dasar_label)}${P.sk ? ' · ' + esc(P.sk) : ''}${P.dasar === 'EMAS' && P.emas && P.emas.harga ? ' · emas ' + rp(P.emas.harga) + '/gram' : ''}</span>`;
+  }
+  function zkPerbarui(semua) {
+    const P = zP(), f = document.getElementById('kb-zf'), o = document.getElementById('kb-hasilz'); if (!o) return;
+    if (semua && f) f.innerHTML = zkIsianHtml(P);
+    const h = zkSiap() ? ZK.hitung(P, ZS.kode, ZS.v) : { status: 'kosong' };
+    o.className = 'kb-hasilz ' + h.status + (h.status === 'wajib' && h.zakat ? ' wajib' : '');
+    o.innerHTML = zkHasilHtml(P);
+    clearTimeout(zkPerbarui.t); if (h.status !== 'kosong') zkPerbarui.t = setTimeout(() => lacak('hitung_zakat', { jenis: ZS.kode, capai_nisab: h.status === 'wajib' }), 1500);
+  }
   function samping() {
+    const P = zP(); if (!P.jenis.some(j => j.kode === ZS.kode)) { ZS.kode = P.jenis[0].kode; ZS.v = {}; }
     return `<aside class="kb-samping" id="zakat" aria-label="Kalkulator zakat">
       <div class="kb-kalk">
-        <h2>Kalkulator zakat penghasilan</h2>
-        <p class="kb-kecil">Nisab ${rp(C.nisabBulan)}/bulan · kadar 2,5% (${esc(C.nisabSumber)})</p>
-        <label>Penghasilan per bulan<span class="kb-rpin"><span>Rp</span><input id="kb-gaji" inputmode="numeric" autocomplete="off" placeholder="0"></span></label>
-        <label>Pendapatan lain per bulan <small>(opsional: bonus, sewa, usaha)</small><span class="kb-rpin"><span>Rp</span><input id="kb-lain" inputmode="numeric" autocomplete="off" placeholder="0"></span></label>
-        <div class="kb-hasilz" id="kb-hasilz" aria-live="polite"><small>Isi penghasilan untuk menghitung</small><b>Rp 0</b><span>Dihitung dari penghasilan bruto per bulan.</span></div>
+        <h2>Kalkulator zakat</h2>
+        <p class="kb-kecil">${zkNisabTeks(P)}</p>
+        ${P.jenis.length > 1 ? `<label for="kb-zj">Jenis zakat<select class="kb-zsel" id="kb-zj">${P.jenis.map(j => `<option value="${esc(j.kode)}" ${j.kode === ZS.kode ? 'selected' : ''}>${esc(j.nama)}</option>`).join('')}</select></label>` : ''}
+        <div class="kb-zf" id="kb-zf">${zkIsianHtml(P)}</div>
+        <div class="kb-hasilz" id="kb-hasilz" aria-live="polite">${zkHasilHtml(P)}</div>
         ${data && data.online_umum ? `<button class="kb-cta" type="button" data-ol-umum="zakat" style="width:100%;border:0;cursor:pointer">💳 Bayar Zakat Online</button>
         <button class="kb-btn garis" type="button" data-ol-umum="infak" style="width:100%;margin-top:8px">Infak/Sedekah online</button>
         <p class="kb-kecil" style="margin:6px 0 0;text-align:center">QRIS · Virtual Account · e-wallet · e-BSZ langsung terbit</p>` : `<a class="kb-cta" href="${esc(C.muzaki)}">Tunaikan Zakat Sekarang</a>`}
         ${data && data.online_khusus && (data.online_khusus.fitrah || data.online_khusus.fidyah) ? `<div class="kb-ol-ram">${data.online_khusus.fitrah ? `<button class="kb-btn utama" type="button" data-ol-umum="fitrah" style="width:100%;margin-top:10px">🌙 Zakat Fitrah ${esc(data.online_khusus.fitrah.tahun_hijriah)} H — ${rp(data.online_khusus.fitrah.kelas[0].nominal)}/jiwa</button>` : ''}
           ${data.online_khusus.fidyah ? `<button class="kb-btn garis" type="button" data-ol-umum="fidyah" style="width:100%;margin-top:8px">Fidyah — ${rp(data.online_khusus.fidyah.kelas[0].nominal)}/hari</button>` : ''}</div>` : ''}
         <p class="kb-aman">${svgPerisai}<span>Transfer hanya ke rekening atas nama <b>BAZNAS Kota Lubuklinggau</b>. Bukti Setor Zakat (BSZ) dapat menjadi pengurang penghasilan kena pajak.</span></p>
+        ${P.ada && (P.rek_zakat || P.dasar_hukum) ? `<details class="kb-zrinci"><summary>Rekening &amp; dasar hukum</summary><dl>${P.rek_zakat ? `<dt>Zakat</dt><dd>${esc(P.rek_zakat)}</dd>` : ''}${P.rek_infak ? `<dt>Infak/sedekah</dt><dd>${esc(P.rek_infak)}</dd>` : ''}${P.dasar_hukum ? `<dt>Dasar hukum</dt><dd>${esc(P.dasar_hukum)}</dd>` : ''}</dl></details>` : ''}
       </div>
       <nav class="kb-transparan" aria-label="Transparansi"><b>Transparansi</b>
         <a href="${esc(C.laporanKeuangan)}" rel="noopener noreferrer">Laporan keuangan →</a>
@@ -247,16 +297,6 @@
         <a href="pengajuan.html">Ajukan bantuan →</a>
         <a href="${esc(C.muzaki)}">Daftar muzaki / donatur →</a></nav>
     </aside>`;
-  }
-  function hitungZakat() {
-    const g = document.getElementById('kb-gaji'), l = document.getElementById('kb-lain'), o = document.getElementById('kb-hasilz'); if (!g || !o) return;
-    const angka = el => { const v = (el.value || '').replace(/\D/g, '').slice(0, 13); el.value = v ? (+v).toLocaleString('id-ID') : ''; return +v || 0; };
-    const t = angka(g) + angka(l);
-    o.classList.toggle('wajib', t >= C.nisabBulan);
-    clearTimeout(hitungZakat.t); if (t) hitungZakat.t = setTimeout(() => lacak('hitung_zakat', { capai_nisab: t >= C.nisabBulan }), 1500);
-    o.innerHTML = !t ? '<small>Isi penghasilan untuk menghitung</small><b>Rp 0</b><span>Dihitung dari penghasilan bruto per bulan.</span>'
-      : t >= C.nisabBulan ? `<small>Zakat penghasilan Anda per bulan</small><b>${rp(t * 0.025)}</b><span>2,5% × ${rp(t)} — sudah mencapai nisab.</span>`
-      : `<small>Belum mencapai nisab bulanan</small><b>Infak semampunya</b><span>${rp(t)} di bawah nisab ${rp(C.nisabBulan)}. Anda tetap dapat berinfak/bersedekah berapa pun.</span>`;
   }
   const svgPin = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
   const svgBagi = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';
@@ -404,6 +444,9 @@
       else { bagikan(f.dataset.bagi, f.dataset.judul, f); return; }
       isiKabar(); return;
     }
+    const zv = e.target.closest('[data-zv],[data-zk-alih]');   // v137
+    if (zv) { if (zv.dataset.zkAlih) { const P = zP(); if (P.jenis.some(j => j.kode === zv.dataset.zkAlih)) { ZS.kode = zv.dataset.zkAlih; ZS.v = {}; const sel = document.getElementById('kb-zj'); if (sel) sel.value = ZS.kode; zkPerbarui(true); } return; }
+      ZS.v[zv.dataset.zf] = zv.dataset.zv; zkPerbarui(true); return; }
     const ol = e.target.closest('[data-online],[data-ol-nom],[data-ol-lanjut],[data-ol-kembali],[data-ol-bayar],[data-ol-umum],[data-ol-jenis],[data-ebsz],[data-ol-kelas],[data-ol-tambah-jiwa],[data-ol-hapus-jiwa],[data-ol-lanjutkan],[data-ol-ulang]');
     if (ol) { olKlik(ol); return; }
     const t = e.target.closest('[data-tab],[data-donasi],[data-salin],[data-tutup]');
@@ -413,9 +456,17 @@
     else if (t.dataset.salin) { (navigator.clipboard ? navigator.clipboard.writeText(t.dataset.salin) : Promise.reject()).then(() => { lacak(/^https?:/.test(t.dataset.salin) ? 'salin_tautan' : 'salin_rekening'); t.textContent = /^https?:/.test(t.dataset.salin) ? '✓ Tautan disalin' : '✓ Nomor rekening disalin'; }).catch(() => prompt('Salin nomor rekening:', t.dataset.salin)); }
     else if (t.hasAttribute('data-tutup')) document.getElementById('kb-lembar').classList.remove('buka');
   });
+  document.addEventListener('change', e => {   // v137 kalkulator: jenis & pilihan
+    if (e.target.id === 'kb-zj') { ZS.kode = e.target.value; ZS.v = {}; zkPerbarui(true); lacak('kalkulator_jenis', { jenis: ZS.kode }); }
+    else if (e.target.matches && e.target.matches('#kb-zf select[data-zf]')) { ZS.v[e.target.dataset.zf] = e.target.value; if (e.target.dataset.zf === 'komoditas') ZS.v.harga = null; zkPerbarui(true); }
+  });
   document.addEventListener('input', e => {
     if (e.target.id === 'kb-cari') { F.cari = e.target.value; isiKabar(); }
-    else if (e.target.id === 'kb-gaji' || e.target.id === 'kb-lain') hitungZakat();
+    else if (e.target.matches && e.target.matches('#kb-zf input[data-zf]')) {   // v137
+      const el = e.target, f = el.dataset.zf, rpT = el.closest('.kb-rpin') && el.closest('.kb-rpin').firstElementChild.tagName === 'SPAN' && el.closest('.kb-rpin').firstElementChild.textContent === 'Rp';
+      if (rpT || f === 'ekor') { const v = el.value.replace(/\D/g, '').slice(0, 13); el.value = v ? (+v).toLocaleString('id-ID') : ''; ZS.v[f] = v; } else { el.value = el.value.replace(/[^\d,.]/g, '').slice(0, 12); ZS.v[f] = el.value.replace(',', '.'); }
+      zkPerbarui(false);
+    }
   });
   // bagikan: lembar bagikan bawaan HP (WA, FB, IG, Telegram…) bila ada; di komputer salin tautan
   // v53: lembar bagikan media sosial — WA, Facebook, X, Telegram, Threads, LinkedIn, Email, Instagram/TikTok (salin teks), aplikasi lain (HP)
