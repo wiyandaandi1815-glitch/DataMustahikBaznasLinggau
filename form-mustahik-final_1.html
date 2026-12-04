@@ -8393,7 +8393,7 @@ const HK_DOM = {
   survei: ['a.tab-btn[href="survei.html"]', ''], monitoring: ['a.tab-btn[href="survei.html#monitoring"]', ''],
   mustahik_daftar: ['[onclick^="switchTab(\'t-daftar\'"]', 't-daftar'], mustahik_input: ['[onclick^="switchTab(\'t-form\'"]', 't-form'],
   beasiswa: ['#tab-lb-btn', 't-beasiswa'], rkat: ['#tab-rkat-btn', 't-rkat'], ppid: ['#tab-ppid-btn', 't-ppid'], pegawai: ['#tab-pegawai-btn', 't-pegawai'],
-  gaji: ['#tab-gaji-btn', 't-gaji'], kasbon: ['#tab-kasbon-btn', 't-kasbon'], import: ['#tab-import-btn', 't-import'], pengaturan: ['#tab-atur-btn', 't-atur'], bkk: ['#tab-bkk-btn', 't-bkk'], coa: ['#tab-coa-btn', 't-coa'], nisab: ['#tab-nisab-btn', 't-nisab'], lembaga: ['#tab-lmb-btn', 't-lembaga']
+  gaji: ['#tab-gaji-btn', 't-gaji'], kasbon: ['#tab-kasbon-btn', 't-kasbon'], import: ['#tab-import-btn', 't-import'], pengaturan: ['#tab-atur-btn', 't-atur'], bkk: ['#tab-bkk-btn', 't-bkk'], coa: ['#tab-coa-btn', 't-coa'], nisab: ['#tab-nisab-btn', 't-nisab'], tarifamil: ['#tab-tarifamil-btn', 't-tarifamil'], lembaga: ['#tab-lmb-btn', 't-lembaga']
 };
 let HK = null;   // {menu:[...], semua:[...]}
 const hkE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -9986,6 +9986,221 @@ function nsSimHasil() {
 }
 
 // ════════════════════════════════════════════
+// v138 — TARIF HAK AMIL & HAK UPZ (Keuangan › Pengaturan). Penetapan berversi; angka & akun bawaan = PENGATURAN Buku Bukti Kas.
+// Langsung: % total milik BAZNAS. Via UPZ/Mitra: % BAZNAS + % UPZ; bagian UPZ/Mitra dicatat utang (dibayar lewat BKK).
+// Memakai helper tampilan dari nisab-block.js (nsE, nsRp, nsTgl, nsChip, NS_ST, nsModal, nsGalat, nsF).
+// ════════════════════════════════════════════
+let taD = null, taTab = 'tarif', taSim = { pen: '', kode: 'ZM', nilai: 1000000, sumber: 'langsung' };
+const taP = v => (v === '' || v == null || isNaN(v)) ? '—' : String(Math.round(Number(v) * 1000) / 1000).replace('.', ',') + '%';
+const taAkunNm = k => { const a = taD && taD.akun.find(x => x.kode === k); return a ? a.nama : ''; };
+const taAkunSel = k => k ? `<span class="ta-kode">${nsE(k)}</span><div class="ket">${nsE(taAkunNm(k) || 'tidak ada di CoA')}</div>` : '—';
+(function () {
+  if (typeof document === 'undefined') return;
+  const pasang = () => {
+    const bar = document.querySelector('.tab-bar'); if (!bar || document.getElementById('tab-tarifamil-btn')) return;
+    const b = document.createElement('button'); b.className = 'tab-btn'; b.id = 'tab-tarifamil-btn'; b.type = 'button'; b.innerHTML = '％ Tarif Hak Amil &amp; Hak UPZ';
+    b.onclick = function () { switchTab('t-tarifamil', this); taMuat(); };
+    const nb = document.getElementById('tab-nisab-btn'); nb && nb.parentNode === bar ? nb.before(b) : bar.appendChild(b);
+    const p = document.createElement('div'); p.id = 't-tarifamil'; p.className = 'tab-pane';
+    p.innerHTML = `<div class="main"><div class="ns-kepala"><div><div class="pg-title">Tarif Hak Amil &amp; Hak UPZ</div>
+      <div class="pg-sub">Persentase hak amil per jenis dana. Dihimpun langsung: seluruhnya milik BAZNAS. Melalui UPZ/Mitra: dibagi bagian BAZNAS + bagian UPZ/Mitra; bagian UPZ/Mitra dicatat sebagai utang dan dibayar lewat BKK. Hak amil dijurnal otomatis setiap penerimaan.</div></div>
+      <div id="ta-aksi-atas" class="ns-aksi"></div></div><div id="ta-ringkas" class="ns-ringkas"></div><div id="ta-tab" class="ns-tabbar"></div><div id="ta-isi"><div class="hint">Memuat…</div></div></div>`;
+    const imp = document.getElementById('t-import'); (imp ? imp.parentNode : document.body).insertBefore(p, imp || null);
+    const st = document.createElement('style'); st.textContent = `
+.ta-kode{font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:12.5px}
+#modal-nsb .ta-ftbl{width:100%;border-collapse:collapse;font-size:13px;background:#fff;min-width:0!important}
+#modal-nsb .ta-ftbl th{background:var(--g50)!important;color:var(--g500)!important;font-size:11px!important;text-transform:uppercase;letter-spacing:.3px;text-align:left!important;padding:7px 8px;border:0!important;white-space:nowrap}
+#modal-nsb .ta-ftbl td{padding:6px 8px;border-top:1px solid var(--g100)!important;border-left:0!important;border-right:0!important;vertical-align:middle;font-family:inherit!important;color:inherit!important;font-size:13px!important;white-space:normal!important;min-width:0!important;background:#fff!important;position:static!important}
+#modal-nsb .ta-ftbl input{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--g200);border-radius:8px;font:inherit;font-size:13px}
+#modal-nsb .ta-ftbl input.pc{text-align:right;max-width:84px}#modal-nsb .ta-ftbl input.ak{font-family:'IBM Plex Mono',monospace;max-width:112px}
+#modal-nsb .ta-ftbl tr.salah td{background:#fef2f2!important}#modal-nsb .ta-ftbl .st{font-size:11.5px;white-space:nowrap!important}
+table.ta-jur{width:100%;border-collapse:collapse;font-size:13px;min-width:0!important;background:transparent!important}
+table.ta-jur th,#modal-nsb .ta-ftbl th{font-family:inherit!important;font-size:11px!important;color:var(--g500)!important;background:var(--g50)!important;text-transform:uppercase;letter-spacing:.3px;font-weight:700;padding:6px 8px;border:0!important;border-bottom:1px solid var(--g200)!important;position:static!important}
+table.ta-jur th{text-align:left!important}table.ta-jur th.r{text-align:right!important}
+table.ta-jur td{font-family:inherit!important;font-size:13px!important;color:var(--g700,#334155)!important;background:transparent!important;padding:7px 8px;border:0!important;border-bottom:1px dashed var(--g200)!important;text-align:left!important;white-space:normal!important;min-width:0!important;position:static!important}
+table.ta-jur{table-layout:fixed}table.ta-jur th:first-child,table.ta-jur td:first-child{width:60%!important;max-width:none!important}table.ta-jur td[colspan]{width:auto!important}
+table.ta-jur td.r{text-align:right!important;font-variant-numeric:tabular-nums;white-space:nowrap!important}table.ta-jur td.k{padding-left:30px!important}
+#modal-nsb .ta-ftbl td:first-child{text-align:left!important}
+.ta-seg{display:flex;gap:6px;flex-wrap:wrap}.ta-seg button{flex:1 1 0;min-width:90px;border:1.5px solid var(--g200);background:#fff;border-radius:10px;padding:8px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.ta-seg button.on{border-color:var(--teal);background:#f0fdfa;color:#115e59}`;
+    document.head.appendChild(st);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang); else pasang();
+})();
+async function taMuat() {
+  try { const r = await dbApi('tarifamil_daftar', {}); if (!r.ok) { document.getElementById('ta-isi').innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; } taD = r; taGambar(); }
+  catch (e) { document.getElementById('ta-isi').innerHTML = '<div class="ns-kosong">Gagal terhubung ke server. <button class="btn btn-outline btn-sm" type="button" onclick="taMuat()">Coba lagi</button></div>'; }
+}
+const taAktif = () => taD && taD.penetapan.find(p => p.status === 'aktif');
+const taDraf = () => taD && taD.penetapan.find(p => p.status === 'draf');
+function taGambar() {
+  const a = taAktif(), d = taDraf(), K = taD.boleh_kelola, R = a ? a.rinci : [];
+  const g = kode => R.find(j => j.kode === kode) || {};
+  const nol = R.filter(j => !(Number(j.total) > 0)).map(j => j.nama);
+  document.getElementById('ta-ringkas').innerHTML = a ? `
+    <div class="ns-kartu"><small>Tarif berlaku</small><b>${nsE(a.id)}</b><span>sejak ${nsTgl(a.mulai_berlaku)} · ${nsE(a.sk_nomor)}</span></div>
+    <div class="ns-kartu"><small>Zakat (fitrah &amp; maal)</small><b>${taP(g('ZM').total)}</b><span>via UPZ/Mitra: ${taP(g('ZM').baznas)} BAZNAS + ${taP(g('ZM').upz)} UPZ</span></div>
+    <div class="ns-kartu"><small>Infak/sedekah tidak terikat</small><b>${taP(g('IST').total)}</b><span>via UPZ/Mitra: ${taP(g('IST').baznas)} + ${taP(g('IST').upz)}</span></div>
+    <div class="ns-kartu abu"><small>Tidak dikenakan hak amil</small><b style="font-size:15px">${nol.length ? nsE(nol.join(', ')) : '—'}</b><span>tarif 0%</span></div>
+    <div class="ns-kartu emas"><small>Hak UPZ / Mitra</small><b style="font-size:15px">Dibayar BAZNAS</b><span>dicatat utang ${nsE(a.akun_utang_upz)} → dibayar lewat BKK</span></div>`
+    : `<div class="ns-kartu abu" style="grid-column:1/-1"><small>Belum ada tarif berlaku</small><b>Penerimaan belum dapat dijurnal hak amilnya</b><span>Buat penetapan (bawaan dari Buku Bukti Kas) lalu aktifkan.</span></div>`;
+  const tabs = [['tarif', '％ Tarif'], ['akun', '🧾 Akun Jurnal'], ['simulasi', '🧮 Simulasi Jurnal'], ['riwayat', '🕘 Riwayat', taD.penetapan.length]];
+  document.getElementById('ta-tab').innerHTML = tabs.map(t => `<button type="button" class="${taTab === t[0] ? 'on' : ''}" onclick="taTab='${t[0]}';taGambar()">${t[1]}${t[2] != null ? `<small>${t[2]}</small>` : ''}</button>`).join('');
+  document.getElementById('ta-aksi-atas').innerHTML = `<button class="btn btn-outline btn-sm" type="button" onclick="taMuat()">↻ Muat ulang</button>`
+    + (K ? (d ? `<button class="btn btn-primary" type="button" onclick="taForm('${nsE(d.id)}')">✏️ Lanjutkan draf ${nsE(d.id)}</button>` : `<button class="btn btn-primary" type="button" onclick="taForm()">+ Penetapan baru</button>`) : '');
+  const isi = document.getElementById('ta-isi');
+  let h = '';
+  if (d) { const kurang = taKurang(d);
+    h += `<div class="ns-draf"><div><b>📝 Draf ${nsE(d.id)} belum berlaku</b> <span class="hint">· diubah ${nsE(d.diubah_oleh || d.dibuat_oleh)}</span>
+      ${kurang.length ? `<ul>${kurang.map(k => `<li>${nsE(k)}</li>`).join('')}</ul>` : '<div class="hint" style="color:#166534">✓ Lengkap — siap diaktifkan.</div>'}</div>
+      ${K ? `<div class="ns-aksi"><button class="btn btn-outline btn-sm" type="button" onclick="taLihat('${nsE(d.id)}')">👁 Pratinjau</button><button class="btn btn-outline btn-sm" type="button" onclick="taForm('${nsE(d.id)}')">✏️ Ubah</button>
+        <button class="btn btn-outline btn-sm" type="button" style="color:var(--red)" onclick="taBatal('${nsE(d.id)}',this)">✖ Batalkan draf</button>
+        <button class="btn btn-primary btn-sm" type="button" ${kurang.length ? 'disabled title="Lengkapi dulu"' : ''} onclick="taAktifkan('${nsE(d.id)}',this)">✅ Aktifkan</button></div>` : ''}</div>`; }
+  if (taTab === 'riwayat') { isi.innerHTML = h + taRiwayat(); return; }
+  if (taTab === 'simulasi') { isi.innerHTML = h; isi.insertAdjacentHTML('beforeend', '<div id="ta-sim"></div>'); taSimulasi(); return; }
+  const p = a || d;
+  if (!p) { isi.innerHTML = h + `<div class="ns-kosong"><div style="font-size:36px">％</div><b>Belum ada tarif hak amil</b><p>Penetapan pertama diisi otomatis dari sheet PENGATURAN Buku Bukti Kas (zakat 12,5% / 7,5% + 5%; infak, fidyah &amp; DSKL 20% / 15% + 5%; CSR &amp; kurban 0%).</p>
+      ${K && !d ? '<button class="btn btn-primary" type="button" onclick="taForm()">+ Buat penetapan dari Buku Bukti Kas</button>' : !K ? '<p class="hint">Menunggu Wakil Ketua III menetapkan.</p>' : ''}</div>`; return; }
+  isi.innerHTML = h + (!a ? `<div class="ns-info">Belum ada tarif berlaku — yang ditampilkan adalah draf ${nsE(p.id)}.</div>` : '') + (taTab === 'akun' ? taTabelAkun(p) : taTabelTarif(p));
+}
+function taTabelTarif(p) {
+  return `<div style="overflow:auto"><table class="ns-tbl"><thead><tr><th>Jenis dana</th><th>Kelompok</th><th style="text-align:right!important">Dihimpun langsung</th><th style="text-align:right!important">Via UPZ/Mitra: BAZNAS</th><th style="text-align:right!important">Bagian UPZ/Mitra</th><th style="text-align:right!important">Batas</th><th>Keterangan</th></tr></thead><tbody>
+    ${p.rinci.map(j => `<tr class="${Number(j.total) > 0 ? '' : 'non'}"><td><b>${nsE(j.nama)}</b><div class="ket">${nsE(j.kode)}</div></td><td>${j.kelompok === 'zakat' ? 'Zakat' : 'Infak/DSKL'}</td>
+      <td class="r"><b>${taP(j.total)}</b></td><td class="r">${taP(j.baznas)}</td><td class="r">${taP(j.upz)}</td><td class="r">${taP((taD.batas || {})[j.kelompok] || 20)}</td><td>${nsE(j.ket || '')}</td></tr>`).join('')}</tbody></table></div>
+    <p class="hint" style="margin-top:10px">Dasar: ${nsE(p.sk_nomor || '—')} · mulai berlaku ${nsTgl(p.mulai_berlaku)}${p.catatan ? ' · ' + nsE(p.catatan) : ''}</p>`;
+}
+function taTabelAkun(p) {
+  const kartu = (t, k, s) => `<div class="ns-kartu abu"><small>${t}</small><b class="ta-kode" style="font-size:16px">${nsE(k)}</b><span>${nsE(taAkunNm(k) || '—')}${s ? ' · ' + s : ''}</span></div>`;
+  return `<div class="ns-ringkas">${kartu('Beban hak UPZ (debet)', p.akun_beban_upz)}${kartu('Beban bagian Mitra (debet)', p.akun_beban_mitra)}${kartu('Utang hak UPZ/Mitra (kredit)', p.akun_utang_upz, 'dibayar lewat BKK')}</div>
+    <div style="overflow:auto"><table class="ns-tbl"><thead><tr><th>Jenis dana</th><th>Langsung · Debet</th><th>Langsung · Kredit</th><th>Via UPZ · Debet</th><th>Via UPZ · Kredit</th><th>Prefix akun penerimaan</th></tr></thead><tbody>
+    ${p.rinci.map(j => `<tr class="${Number(j.total) > 0 ? '' : 'non'}"><td><b>${nsE(j.nama)}</b></td><td>${taAkunSel(j.debet)}</td><td>${taAkunSel(j.kredit)}</td><td>${taAkunSel(j.debet_upz)}</td><td>${taAkunSel(j.kredit_upz)}</td>
+      <td><span class="ta-kode" style="font-size:11.5px">${nsE(String(j.prefix || '').split(';').join(' · '))}</span></td></tr>`).join('')}</tbody></table></div>
+    <p class="hint" style="margin-top:10px">Prefix dipakai untuk mengenali jenis dana dari akun penerimaan (mis. 4101… = Zakat Maal). Debet = penyaluran ke asnaf amil; kredit = penerimaan Dana Amil.</p>`;
+}
+function taKurang(p) {
+  const k = []; if (!p.sk_nomor) k.push('Belum diisi: nomor SK/dasar penetapan'); if (!p.mulai_berlaku) k.push('Belum diisi: tanggal mulai berlaku');
+  (p.rinci || []).forEach(j => { const e = taCekBaris(j); if (e) k.push(j.nama + ': ' + e); });
+  if (!taD.coa_ada) k.push('CoA belum diimpor (menu CoA & Peta Akun)');
+  return k;
+}
+function taCekBaris(j) {
+  const t = Number(j.total), b = Number(j.baznas), u = Number(j.upz), bt = (taD.batas || {})[j.kelompok] || 20;
+  if ([t, b, u].some(x => isNaN(x) || x < 0)) return 'persen tidak valid';
+  if (t > bt) return 'melebihi batas ' + taP(bt);
+  if (Math.abs(b + u - t) > 0.0001) return 'BAZNAS + UPZ ≠ total';
+  if (t > 0 && taD.coa_ada) { const s = ['debet', 'kredit', 'debet_upz', 'kredit_upz'].filter(k => !taAkunNm(j[k])); if (s.length) return 'akun tidak ada di CoA (' + s.map(k => j[k] || 'kosong').join(', ') + ')'; }
+  return '';
+}
+// ── formulir ──
+function taForm(id) {
+  const src = id ? taD.penetapan.find(p => p.id === id) : (taAktif() || null), p = src || {};
+  const rinci = (src ? src.rinci : taD.bawaan).map(j => ({ ...j }));
+  const th = id ? p.tahun : String(new Date().getFullYear());
+  const v = k => p[k] == null ? '' : p[k];
+  const pc = (i, k, val) => `<input class="pc" inputmode="decimal" data-i="${i}" data-k="${k}" value="${val === '' || val == null ? '' : String(val).replace('.', ',')}" oninput="taFormCek()">`;
+  const ak = (i, k, val) => `<input class="ak" list="ta-dl" inputmode="numeric" maxlength="8" data-i="${i}" data-k="${k}" value="${nsE(val || '')}" oninput="taFormCek()" title="${nsE(taAkunNm(val) || '')}">`;
+  const isi = `${!id && src ? `<div class="ns-info">Isian disalin dari tarif berlaku <b>${nsE(src.id)}</b>. Ubah yang perlu saja, simpan sebagai draf, lalu aktifkan.</div>` : !id ? '<div class="ns-info">Angka &amp; akun bawaan diambil dari sheet PENGATURAN Buku Bukti Kas.</div>' : ''}
+    <datalist id="ta-dl">${taD.akun.map(a => `<option value="${nsE(a.kode)}">${nsE(a.nama)}</option>`).join('')}</datalist>
+    <div class="ns-f"><h5><span class="hrf">1</span>Dasar penetapan</h5><div class="ns-g3">
+      ${nsF('Tahun', `<input id="ta-th" inputmode="numeric" maxlength="4" value="${nsE(th)}">`, 1)}${nsF('Mulai berlaku', `<input id="ta-mulai" type="date" value="${nsE(id ? v('mulai_berlaku') : '')}">`, 1)}${nsF('Tanggal SK', `<input id="ta-sktgl" type="date" value="${nsE(id ? v('sk_tanggal') : '')}">`)}</div>
+      <div style="margin-top:10px">${nsF('Nomor SK / dasar penetapan', `<input id="ta-sk" value="${nsE(id ? v('sk_nomor') : '')}" placeholder="mis. SK Ketua BAZNAS Kota Lubuklinggau No. … tentang Hak Amil">`, 1)}</div>
+      <div style="margin-top:10px">${nsF('Catatan', `<input id="ta-cat" value="${nsE(id ? v('catatan') : '')}">`)}</div></div>
+    <div class="ns-f"><h5><span class="hrf">2</span>Tarif per jenis dana (%)</h5><p>Zakat paling tinggi ${taP(taD.batas.zakat)}, infak/DSKL ${taP(taD.batas.infak)}. Bagian BAZNAS + bagian UPZ/Mitra harus sama dengan total.</p>
+      <div style="overflow:auto"><table class="ta-ftbl"><thead><tr><th>Jenis dana</th><th style="text-align:right!important">Total (langsung)</th><th style="text-align:right!important">BAZNAS via UPZ</th><th style="text-align:right!important">UPZ/Mitra</th><th>Periksa</th></tr></thead><tbody>
+      ${rinci.map((j, i) => `<tr data-i="${i}"><td><b>${nsE(j.nama)}</b><div class="hint" style="font-size:11px">${j.kelompok === 'zakat' ? 'Zakat' : 'Infak/DSKL'} · batas ${taP((taD.batas || {})[j.kelompok] || 20)}</div></td>
+        <td style="text-align:right!important">${pc(i, 'total', j.total)}</td><td style="text-align:right!important">${pc(i, 'baznas', j.baznas)}</td><td style="text-align:right!important">${pc(i, 'upz', j.upz)}</td><td class="st" id="ta-st-${i}"></td></tr>`).join('')}</tbody></table></div></div>
+    <details class="ns-f" ${taD.coa_ada ? '' : 'open'}><summary style="cursor:pointer;font-weight:700;font-size:13.5px"><span class="hrf" style="display:inline-flex;width:22px;height:22px;border-radius:6px;background:var(--teal);color:#fff;font-size:12px;align-items:center;justify-content:center;margin-right:8px">3</span>Akun jurnal per jenis dana <span class="hint" style="font-weight:400">(bawaan sudah sesuai Buku Bukti Kas)</span></summary>
+      <div style="overflow:auto;margin-top:10px"><table class="ta-ftbl"><thead><tr><th>Jenis dana</th><th>Langsung D</th><th>Langsung K</th><th>UPZ D</th><th>UPZ K</th><th>Prefix penerimaan</th></tr></thead><tbody>
+      ${rinci.map((j, i) => `<tr><td>${nsE(j.nama)}</td><td>${ak(i, 'debet', j.debet)}</td><td>${ak(i, 'kredit', j.kredit)}</td><td>${ak(i, 'debet_upz', j.debet_upz)}</td><td>${ak(i, 'kredit_upz', j.kredit_upz)}</td>
+        <td><input data-i="${i}" data-k="prefix" value="${nsE(j.prefix || '')}" style="font-family:'IBM Plex Mono',monospace;font-size:11.5px"></td></tr>`).join('')}</tbody></table></div>
+      <div class="ns-g3" style="margin-top:12px">${nsF('Beban hak UPZ (D)', `<input id="ta-a1" class="ak" list="ta-dl" value="${nsE(v('akun_beban_upz') || taD.akun_bawaan.akun_beban_upz)}">`)}
+        ${nsF('Beban bagian Mitra (D)', `<input id="ta-a2" class="ak" list="ta-dl" value="${nsE(v('akun_beban_mitra') || taD.akun_bawaan.akun_beban_mitra)}">`)}
+        ${nsF('Utang hak UPZ/Mitra (K)', `<input id="ta-a3" class="ak" list="ta-dl" value="${nsE(v('akun_utang_upz') || taD.akun_bawaan.akun_utang_upz)}">`)}</div></details>`;
+  nsModal(id ? 'Ubah draf ' + id : 'Penetapan tarif hak amil baru', isi,
+    `<button class="btn btn-outline" type="button" onclick="taSimpan('${nsE(id || '')}',false,this)">💾 Simpan draf</button><button class="btn btn-primary" type="button" onclick="taSimpan('${nsE(id || '')}',true,this)">✅ Simpan &amp; aktifkan</button>`);
+  taForm.rinci = rinci; taFormCek();
+}
+function taBacaForm() {
+  const R = taForm.rinci.map(j => ({ ...j }));
+  document.querySelectorAll('#modal-nsb [data-i][data-k]').forEach(el => { const i = +el.dataset.i, k = el.dataset.k; let v = el.value.trim();
+    if (['total', 'baznas', 'upz'].includes(k)) v = v === '' ? 0 : Number(v.replace(',', '.')); else if (k !== 'prefix') v = v.replace(/\D/g, ''); R[i][k] = v; });
+  const g = i => (document.getElementById(i) || {}).value || '';
+  return { tahun: g('ta-th').trim(), mulai_berlaku: g('ta-mulai'), sk_tanggal: g('ta-sktgl'), sk_nomor: g('ta-sk'), catatan: g('ta-cat'), rinci: R,
+    akun_beban_upz: g('ta-a1').replace(/\D/g, ''), akun_beban_mitra: g('ta-a2').replace(/\D/g, ''), akun_utang_upz: g('ta-a3').replace(/\D/g, '') };
+}
+function taFormCek() {
+  const f = taBacaForm(); let ok = true;
+  f.rinci.forEach((j, i) => { const e = taCekBaris(j), st = document.getElementById('ta-st-' + i), tr = st && st.closest('tr'); if (!st) return;
+    st.innerHTML = e ? `<span style="color:var(--red)">⚠ ${nsE(e)}</span>` : (Number(j.total) > 0 ? '<span style="color:#166534">✓</span>' : '<span class="hint">tanpa hak amil</span>'); tr.classList.toggle('salah', !!e); if (e) ok = false; });
+  document.querySelectorAll('#modal-nsb input.ak').forEach(el => { el.title = taAkunNm(el.value) || 'tidak ada di CoA'; el.style.borderColor = el.value && taD.coa_ada && !taAkunNm(el.value) ? 'var(--red)' : ''; });
+  return ok;
+}
+async function taSimpan(id, aktifkan, btn) {
+  const d = taBacaForm(); if (id) d.id = id; nsGalat('');
+  if (!taFormCek()) return nsGalat('Masih ada baris yang perlu diperbaiki (lihat kolom Periksa / akun bertanda merah).');
+  if (aktifkan && (!d.sk_nomor || !d.mulai_berlaku)) return nsGalat('Untuk mengaktifkan, isi nomor SK/dasar penetapan dan tanggal mulai berlaku.');
+  btn.disabled = true;
+  try {
+    const r = await dbApi('tarifamil_simpan', d); if (!r.ok) return nsGalat(r.pesan);
+    if (aktifkan) { if (!confirm(`Aktifkan tarif ${r.id}?\n\nTarif yang berlaku sekarang menjadi riwayat. Penerimaan berikutnya dijurnal dengan tarif baru.`)) { toast(r.pesan); closeModal('modal-nsb'); return taMuat(); }
+      const a = await dbApi('tarifamil_aktifkan', { id: r.id }); toast(a.pesan, !a.ok); }
+    else toast(r.pesan);
+    closeModal('modal-nsb'); taTab = 'tarif'; taMuat();
+  } catch (e) { nsGalat('Gagal terhubung ke server.'); } finally { btn.disabled = false; }
+}
+async function taAktifkan(id, btn) {
+  if (!confirm(`Aktifkan tarif ${id}?\n\nTarif yang berlaku sekarang menjadi riwayat.`)) return;
+  btn.disabled = true; try { const r = await dbApi('tarifamil_aktifkan', { id }); toast(r.pesan, !r.ok); if (r.ok) taMuat(); } catch (e) { toast('Gagal terhubung ke server.', true); } finally { btn.disabled = false; }
+}
+async function taBatal(id, btn) {
+  if (!confirm(`Batalkan draf ${id}? Draf tetap tersimpan sebagai arsip berstatus "Dibatalkan".`)) return;
+  btn.disabled = true; try { const r = await dbApi('tarifamil_batal', { id }); toast(r.pesan, !r.ok); if (r.ok) taMuat(); } catch (e) { toast('Gagal terhubung ke server.', true); } finally { btn.disabled = false; }
+}
+function taLihat(id) { const p = taD.penetapan.find(x => x.id === id); if (!p) return; nsModal('Tarif ' + id, taTabelTarif(p) + '<div style="height:12px"></div>' + taTabelAkun(p), ''); }
+function taRiwayat() {
+  const L = taD.penetapan; if (!L.length) return '<div class="ns-kosong">Belum ada penetapan.</div>';
+  const g = (p, k) => (p.rinci.find(j => j.kode === k) || {});
+  return `<div style="overflow:auto"><table class="ns-tbl"><thead><tr><th>Nomor</th><th>Mulai berlaku</th><th>Dasar</th><th style="text-align:right!important">Zakat</th><th style="text-align:right!important">Infak TT</th><th>Status</th><th style="text-align:right!important">Aksi</th></tr></thead><tbody>
+    ${L.map(p => `<tr class="${p.status === 'batal' ? 'non' : ''}"><td><b>${nsE(p.id)}</b><div class="ket">${nsE(p.dibuat_oleh)} · ${nsTgl(p.dibuat_pada)}</div></td><td>${nsTgl(p.mulai_berlaku)}</td><td>${nsE(p.sk_nomor || '—')}</td>
+      <td class="r">${taP(g(p, 'ZM').total)} <span class="hint">(${taP(g(p, 'ZM').baznas)}+${taP(g(p, 'ZM').upz)})</span></td><td class="r">${taP(g(p, 'IST').total)} <span class="hint">(${taP(g(p, 'IST').baznas)}+${taP(g(p, 'IST').upz)})</span></td>
+      <td>${nsChip(NS_ST[p.status][0], NS_ST[p.status][1], NS_ST[p.status][2])}</td><td><div class="akb"><button class="btn btn-outline btn-sm" type="button" onclick="taLihat('${nsE(p.id)}')">👁 Lihat</button></div></td></tr>`).join('')}</tbody></table></div>`;
+}
+// ── simulasi (rumus sama dengan tarifAmilHitung_ di server) ──
+function taHitung(p, kode, nilai, sumber) {
+  const j = (p.rinci || []).find(x => x.kode === kode), o = { amil: 0, baznas: 0, upz: 0, jurnal: [] }; nilai = Math.round(Number(nilai) || 0);
+  if (!j || !(Number(j.total) > 0) || !(nilai > 0)) return o;
+  if (sumber !== 'langsung') {
+    o.baznas = Math.round(nilai * j.baznas / 100); o.upz = Math.round(nilai * j.upz / 100); o.amil = o.baznas + o.upz;
+    o.jurnal.push({ d: j.debet_upz, k: j.kredit_upz, nilai: o.amil, ket: 'Hak amil ' + j.nama + ' ' + taP(j.total) + ' (via ' + (sumber === 'mitra' ? 'Mitra' : 'UPZ') + ')' });
+    if (o.upz) o.jurnal.push({ d: sumber === 'mitra' ? p.akun_beban_mitra : p.akun_beban_upz, k: p.akun_utang_upz, nilai: o.upz, ket: 'Hak ' + (sumber === 'mitra' ? 'Mitra' : 'UPZ') + ' ' + taP(j.upz) + ' — terutang, dibayar lewat BKK' });
+  } else { o.amil = o.baznas = Math.round(nilai * j.total / 100); o.jurnal.push({ d: j.debet, k: j.kredit, nilai: o.amil, ket: 'Hak amil ' + j.nama + ' ' + taP(j.total) }); }
+  return o;
+}
+function taSimulasi() {
+  const el = document.getElementById('ta-sim'); if (!el) return;
+  const L = taD.penetapan.filter(p => p.status !== 'batal'); if (!L.length) { el.innerHTML = '<div class="ns-kosong">Buat penetapan dulu untuk mensimulasikan jurnal.</div>'; return; }
+  if (!L.some(p => p.id === taSim.pen)) taSim.pen = (L.find(p => p.status === 'aktif') || L[0]).id;
+  const p = L.find(x => x.id === taSim.pen), j = p.rinci.find(x => x.kode === taSim.kode) || p.rinci[0]; taSim.kode = j.kode;
+  const n = Math.round(Number(taSim.nilai) || 0);
+  el.innerHTML = `<div class="ns-sim"><div class="ns-sek"><div class="ns-g2">
+      ${nsF('Penetapan', `<select onchange="taSim.pen=this.value;taSimulasi()">${L.map(x => `<option value="${nsE(x.id)}" ${x.id === taSim.pen ? 'selected' : ''}>${nsE(x.id)} · ${NS_ST[x.status][0]}</option>`).join('')}</select>`)}
+      ${nsF('Jenis dana', `<select onchange="taSim.kode=this.value;taSimulasi()">${p.rinci.map(x => `<option value="${nsE(x.kode)}" ${x.kode === taSim.kode ? 'selected' : ''}>${nsE(x.nama)} (${taP(x.total)})</option>`).join('')}</select>`)}</div>
+      <div style="margin-top:10px">${nsF('Nilai penerimaan', `<div class="ns-rpw"><span>Rp</span><input inputmode="numeric" value="${n ? n.toLocaleString('id-ID') : ''}" oninput="const x=this.value.replace(/\\D/g,'').slice(0,13);this.value=x?(+x).toLocaleString('id-ID'):'';taSim.nilai=x;taSimHasil()"></div>`)}</div>
+      <div style="margin-top:10px"><label style="font-size:12px;font-weight:600">Dihimpun melalui</label><div class="ta-seg" style="margin-top:6px">${[['langsung', 'Langsung BAZNAS'], ['upz', 'UPZ'], ['mitra', 'Mitra penggalang']].map(s => `<button type="button" class="${taSim.sumber === s[0] ? 'on' : ''}" onclick="taSim.sumber='${s[0]}';taSimulasi()">${s[1]}</button>`).join('')}</div></div></div>
+    <div class="ns-sek" id="ta-sim-hasil"></div></div>`;
+  taSimHasil();
+}
+function taSimHasil() {
+  const el = document.getElementById('ta-sim-hasil'); if (!el) return;
+  const p = taD.penetapan.find(x => x.id === taSim.pen), h = taHitung(p, taSim.kode, taSim.nilai, taSim.sumber), n = Math.round(Number(taSim.nilai) || 0), j = p.rinci.find(x => x.kode === taSim.kode);
+  const baris = (x) => `<tr><td><span class="ta-kode">${nsE(x.d)}</span> ${nsE(taAkunNm(x.d))}</td><td class="r">${nsRp(x.nilai)}</td><td class="r"></td></tr><tr><td class="k"><span class="ta-kode">${nsE(x.k)}</span> ${nsE(taAkunNm(x.k))}</td><td class="r"></td><td class="r">${nsRp(x.nilai)}</td></tr><tr><td colspan="3" class="hint" style="font-size:11.5px;border-bottom:1px solid var(--g200)">${nsE(x.ket)}</td></tr>`;
+  el.innerHTML = `<div class="ns-hit" style="margin:0 0 12px"><div class="pakai">Hak amil<b>${nsRp(h.amil)}</b></div><div>Bagian BAZNAS<b>${nsRp(h.baznas)}</b></div><div>Bagian ${taSim.sumber === 'mitra' ? 'Mitra' : 'UPZ'}<b>${nsRp(h.upz)}</b></div><div>Untuk mustahik/program<b>${nsRp(Math.max(0, n - h.amil))}</b></div></div>
+    ${h.jurnal.length ? `<table class="ta-jur"><thead><tr><th>Akun</th><th class="r">Debet</th><th class="r">Kredit</th></tr></thead><tbody>${h.jurnal.map(baris).join('')}</tbody></table>`
+      : `<div class="ns-kosong" style="box-shadow:none;padding:16px">${n ? nsE(j.nama) + ' tidak dikenakan hak amil — tidak ada jurnal hak amil.' : 'Isi nilai penerimaan.'}</div>`}
+    <p class="hint" style="margin-top:8px">Jurnal penerimaan kas/bank-nya sendiri (D Kas / K Penerimaan) dibuat oleh menu Penerimaan ZIS (Tahap 3); simulasi ini hanya jurnal hak amil yang menyertainya.</p>`;
+}
+
+// ════════════════════════════════════════════
 // v136 — PETA MENU KEUANGAN, PELAPORAN & AKUNTANSI: seluruh menu yang direncanakan dipasang lebih dulu.
 // Menu yang belum dikerjakan bertanda "segera" dan bila diklik menampilkan catatan rencana (isi, tahap, status) — bukan halaman kosong.
 // Ditampilkan hanya bagi pengguna yang melihat salah satu menu keuangan (RKAT / Buku Kas Keluar / CoA).
@@ -10012,7 +10227,6 @@ const KEU_RENCANA = {
   lapupz: { ik: '🏢', nama: 'Laporan UPZ', tahap: 4, isi: ['Setoran per UPZ, hak UPZ, yang sudah dibayar, sisa; peringkat UPZ.'] },
   rasio: { ik: '📈', nama: 'Rasio Kepatuhan & Dasbor', tahap: 4, isi: ['ACR, batas hak amil (≤12,5% zakat, ≤20% infak), rasio operasional, Dana Non-Halal.', 'Dasbor pimpinan real-time; ekspor SIMBA & IZN.'] },
   saldoawal: { ik: '🧾', nama: 'Saldo Awal', tahap: 2, isi: ['Saldo per akun & per dana per tanggal mulai buku (cut-off), wajib seimbang.', 'Diimpor dari Neraca Saldo Buku Bukti Kas; dikunci setelah disetujui Wakil Ketua III.'] },
-  tarif: { ik: '％', nama: 'Tarif Hak Amil & Hak UPZ', tahap: 2, isi: ['Persentase per jenis dana × kanal: langsung (zakat 12,5%, infak 20%) dan via UPZ (7,5% + 5% / 15% + 5%); zakat fitrah 10%; kurban 0%; APBD/APBN tanpa amil.', 'Berlaku per tanggal (versi) — perubahan tarif tidak mengubah transaksi lama.'] },
   asnafpersen: { ik: '🕌', nama: 'Alokasi 8 Asnaf', tahap: 2, isi: ['Persentase alokasi zakat maal & zakat fitrah per asnaf sesuai SK (mis. SK 41/2026 untuk fitrah) — dasar Laporan Alokasi Zakat.'] },
   program: { ik: '🎯', nama: 'Program Infak Terikat', tahap: 3, isi: ['Daftar program/akad dana terikat (kurban, fidyah, CSR, bencana, pendidikan, dll.) beserta akun saldo dananya.'] },
   rekening: { ik: '🏦', nama: 'Rekening & Kas', tahap: 3, isi: ['Rekening riil & kas per dana, plafon kas kecil, pemegang kas, rekening penerima online.'] },
@@ -10036,7 +10250,7 @@ const KEU_TAHAP = { 2: 'Tahap 2 — mesin jurnal, saldo awal & pengaturan', 3: '
 .kr-st{display:inline-block;background:#fef3c7;color:#92400e;font-weight:700;font-size:12px;border-radius:8px;padding:2px 10px;margin-right:6px}`;
     document.head.appendChild(st);
     // tampil hanya bagi pengguna yang melihat menu keuangan
-    const atur = () => { const lihat = ['#tab-rkat-btn', '#tab-bkk-btn', '#tab-coa-btn', '#tab-nisab-btn'].some(s => { const e = document.querySelector(s); return e && e.style.display !== 'none' && !e.hidden && !e.classList.contains('hk-kunci'); });   // menu terkunci (🔒) = tidak berhak
+    const atur = () => { const lihat = ['#tab-rkat-btn', '#tab-bkk-btn', '#tab-coa-btn', '#tab-nisab-btn', '#tab-tarifamil-btn'].some(s => { const e = document.querySelector(s); return e && e.style.display !== 'none' && !e.hidden && !e.classList.contains('hk-kunci'); });   // menu terkunci (🔒) = tidak berhak
       document.querySelectorAll('.kr-btn, .tab-bar .sb-sub').forEach(e => { e.style.display = lihat ? '' : 'none'; }); };
     atur(); setInterval(atur, 1500);
   };
@@ -10064,7 +10278,7 @@ function krTampil(k) {
       '!Proses','#tab-r-hakamil-btn','#tab-r-susut-btn','#tab-r-tutup-btn',
       '!Buku','#tab-r-bukubesar-btn','#tab-r-neraca-btn','#tab-r-rekon-btn',
       '!Laporan','#tab-r-lapkeu-btn','#tab-r-laphakamil-btn','#tab-r-lapasnaf-btn','#tab-r-lapinfak-btn','#tab-r-lapupz-btn','#tab-r-rasio-btn',
-      '!Pengaturan','#tab-coa-btn','#tab-r-saldoawal-btn','#tab-r-tarif-btn','#tab-nisab-btn','#tab-r-asnafpersen-btn','#tab-r-program-btn','#tab-r-rekening-btn','#tab-r-periode-btn']},
+      '!Pengaturan','#tab-coa-btn','#tab-r-saldoawal-btn','#tab-tarifamil-btn','#tab-nisab-btn','#tab-r-asnafpersen-btn','#tab-r-program-btn','#tab-r-rekening-btn','#tab-r-periode-btn']},
     {ik:'🗂',nama:'Administrasi, SDM, Umum & Komunikasi',isi:['#tab-ppid-btn','#tab-pegawai-btn','#tab-gaji-btn','#tab-kasbon-btn','#tab-import-btn','#tab-atur-btn']}
   ];
   const LABEL={'#tab-pg-btn':'Penggalang & UPZ'};
@@ -13863,7 +14077,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='137 · 4 Des 2026';
+const APP_VERSI='138 · 4 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
