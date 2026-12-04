@@ -303,43 +303,227 @@
   const svgPerisai = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>';
   const svgWa = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1112 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 01-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 00-.7.3 3 3 0 00-.9 2.2 5.2 5.2 0 001.1 2.7 11.8 11.8 0 004.5 4 5.1 5.1 0 003.2.7 2.7 2.7 0 001.8-1.3 2.2 2.2 0 00.2-1.3c-.1-.1-.3-.2-.5-.3z"/></svg>';
 
+  // ═══ v141: BERANDA — tampilan mengikuti rancangan landing BAZNAS Kota Lubuklinggau; semua angka & isi tetap dari data aplikasi ═══
+  const PILAR = [
+    { k: 'makmur', nama: 'Linggau Makmur', tag: 'Ekonomi', ik: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>', isi: 'Pemberdayaan UMKM mustahik: bantuan modal dan gerobak/alat usaha produktif seperti program Z-Chicken, disertai pendampingan sampai mandiri.' },
+    { k: 'cerdas', nama: 'Linggau Cerdas', tag: 'Pendidikan', ik: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/>', isi: 'Beasiswa pendidikan dari SD hingga perguruan tinggi bagi pelajar dan mahasiswa dari keluarga kurang mampu.' },
+    { k: 'peduli', nama: 'Linggau Peduli', tag: 'Kemanusiaan', ik: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>', isi: 'Bantuan fakir miskin, marbot masjid, panti asuhan, lansia, rumah tidak layak huni, dan tanggap bencana.' },
+    { k: 'sehat', nama: 'Linggau Sehat', tag: 'Kesehatan', ik: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>', isi: 'Bantuan layanan kesehatan, ongkos berobat rujukan, dan pendampingan berobat bagi warga dhuafa.' }];
+  const PILAR_WARNA = { makmur: '#F59E0B', cerdas: '#3B82F6', peduli: '#F43F5E', sehat: '#14B8A6' };
+  const KAT_KMP = [['', 'Semua'], ['pend', 'Pendidikan'], ['sos', 'Sosial'], ['kes', 'Kesehatan & Bencana'], ['eko', 'Ekonomi & Qurban']];
+  let fKmp = '', ZT = 'penghasilan', ZF = { jiwa: 1 };
+  const ikonSvg = (d, w) => `<svg width="${w || 22}" height="${w || 22}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const kelasKmp = k => { const c = programKelas(k.program); return /qurban|kurban/i.test(k.program + ' ' + k.judul + ' ' + k.jenis_dana) ? 'eko' : c === 'lain' ? 'sos' : c; };
+  // rekening: dari menu Nisab & Jenis Zakat (teks bebas, mis. "Bank Sumsel Babel Syariah 803-01-00247; BSI 7020-637-794") — bila kosong pakai cadangan konfigurasi
+  function rekDaftar(jenis) {
+    const P = zP(), teks = jenis === 'zakat' ? P.rek_zakat : P.rek_infak, L = [];
+    String(teks || '').split(/[;\n]+/).forEach(s => { const m = s.match(/(\d[\d\s.-]{6,}\d)/); if (!m) return; const bank = s.replace(m[1], '').replace(/[-–:·,|]+\s*$/, '').replace(/\b(rek(ening)?\.?|zakat|infa[kq]|sedekah|a\.?n\.?.*)$/i, '').trim(); L.push([bank || 'Rekening', m[1].trim()]); });
+    return L.length ? L : ((C.rekening || {})[jenis] || []);
+  }
+  const waKonfirm = (jenis, nominal) => 'https://wa.me/' + (C.wa || '6281271448282') + '?text=' + encodeURIComponent(`Assalamu'alaikum BAZNAS Kota Lubuklinggau.\nSaya ingin konfirmasi transfer:\n- Jenis: ${jenis}\n- Nominal: ${nominal ? rp(nominal) : ''}\n- Nama: \n- Bank pengirim: \nBukti transfer saya lampirkan. Mohon diterbitkan Bukti Setor Zakat (BSZ). Terima kasih.`);
+  function lpToast(m) { const t = document.getElementById('lp-toast'); if (!t) return; t.textContent = m; t.classList.add('tampil'); clearTimeout(lpToast.t); lpToast.t = setTimeout(() => t.classList.remove('tampil'), 2400); }
+  function lpHero(tayang) {
+    const ol = data && data.online_umum, x = data.kabar.find(z => z.foto), k = tayang.find(z => z.foto);
+    const foto = x ? { id: x.id, f: x.foto, alt: 'Dokumentasi: ' + x.judul } : k ? { id: k.id, f: k.foto, alt: 'Kampanye: ' + k.judul } : null;
+    const upz = +data.upz_aktif || 0;
+    return `<section class="lp-hero" id="beranda"><div class="lp-wrap lp-hero-isi">
+      <div class="lp-rv">
+        <span class="lp-alis">Linggau Juara · Maju Kotanya, Sejahtera Masyarakatnya</span>
+        <h1>Sucikan Harta, <span class="lp-garis">Sejahterakan Umat<svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"><path d="M2 14 C 60 2, 110 18, 160 8 S 250 4, 298 12" fill="none" stroke="#D4AF37" stroke-width="5" stroke-linecap="round"/></svg></span> Kota Lubuklinggau</h1>
+        <p class="lp-lead">Salurkan zakat, infak, dan sedekah Anda melalui lembaga resmi pemerintah yang amanah, transparan, dan tepat sasaran untuk membantu mustahik di seluruh kecamatan di Kota Lubuklinggau.</p>
+        <div class="lp-cta">${ol ? `<button type="button" class="lp-btn lp-emas" data-ol-umum="zakat">Tunaikan Zakat Online ${ikonSvg('<path d="M5 12h14M13 6l6 6-6 6"/>', 20)}</button>` : `<a class="lp-btn lp-emas" href="#rekening">Tunaikan Zakat Sekarang ${ikonSvg('<path d="M5 12h14M13 6l6 6-6 6"/>', 20)}</a>`}
+          <a class="lp-btn lp-garis-btn" href="#zakat">${ikonSvg('<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15v3M8 18.5h4"/>', 20)} Hitung Zakat Anda</a></div>
+        <div class="lp-chips"><span class="lp-chip"><i></i>Lembaga resmi pemerintah</span><span class="lp-chip"><i></i>Sesuai syariat &amp; PSAK 109</span><span class="lp-chip"><i></i>Bukti Setor Zakat resmi</span></div>
+      </div>
+      <div class="lp-scene lp-rv">
+        <div class="lp-scene-kartu">
+          ${foto ? `<a class="lp-scene-foto" href="#${esc(foto.id)}"><img data-id="${esc(foto.id)}" data-f="${esc(foto.f)}" alt="${esc(foto.alt)}" fetchpriority="high"></a>` : ''}
+          <svg class="lp-land" viewBox="0 0 500 300" aria-hidden="true"><circle cx="380" cy="120" r="34" fill="#D4AF37" opacity=".9"/>
+            <path d="M0 210 C 60 170, 110 150, 160 165 C 200 90, 250 60, 300 80 C 330 95, 345 140, 372 168 C 420 150, 470 160, 500 175 V300 H0z" fill="#0B7A44" opacity=".55"/>
+            <path d="M0 230 C 80 200, 140 205, 210 222 C 280 238, 360 205, 500 215 V300 H0z" fill="#06422A"/>
+            <g fill="#0E5A38"><rect x="60" y="205" width="22" height="24" rx="2"/><path d="M57 207 l14 -11 14 11z"/><rect x="96" y="198" width="30" height="32" rx="2"/><path d="M93 200 l18 -13 18 13z"/><rect x="380" y="200" width="26" height="26" rx="2"/><path d="M377 202 l16 -12 16 12z"/><rect x="418" y="206" width="20" height="20" rx="2"/></g>
+            <path d="M-10 262 C 60 238, 120 285, 200 262 S 330 236, 400 258 S 470 272, 510 252" fill="none" stroke="#D4AF37" stroke-width="5" stroke-linecap="round" opacity=".95"/>
+            <path d="M-10 282 C 70 262, 130 300, 210 280 S 340 258, 410 276 S 480 288, 510 272" fill="none" stroke="#7FD1A6" stroke-width="2.5" stroke-linecap="round" opacity=".55"/></svg>
+        </div>
+        <div class="lp-float lp-juara"><img src="linggau-juara.webp" alt="Logo Linggau Juara" width="40" height="39"><span>Bersinergi dengan<i>Pemerintah Kota Lubuklinggau</i></span></div>
+        <div class="lp-float lp-impact"><h4>Ringkasan dampak ${esc(data.dampak.tahun)}</h4>
+          <div class="lp-row"><span>Mustahik terbantu</span><b>${data.dampak.penerima.toLocaleString('id-ID')}</b></div>
+          <div class="lp-row"><span>Kampanye aktif</span><b>${tayang.length}</b></div>
+          ${upz ? `<div class="lp-row"><span>UPZ bersinergi</span><b>${upz.toLocaleString('id-ID')}</b></div>` : `<div class="lp-row"><span>Dana tersalurkan</span><b>${rpRingkas(data.dampak.tersalurkan)}</b></div>`}</div>
+      </div></div></section>`;
+  }
+  function lpTrust(tayang) {
+    const upz = +data.upz_aktif || 0, bln = new Date(data.bulan_ini.bulan + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long' });
+    const kartu = (ik, angka, ket, kls) => `<div class="lp-tcard lp-rv${kls ? ' ' + kls : ''}"><div class="lp-ti">${ikonSvg(ik)}</div><div class="lp-num">${angka}</div><p>${ket}</p></div>`;
+    return `<section class="lp-trust kb-dampak" aria-label="Ringkasan penghimpunan & penyaluran"><div class="lp-wrap"><div class="lp-tgrid">
+      ${kartu('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 20a6.5 6.5 0 0 0-2-4.7"/>', `<strong data-hitung="${data.dampak.penerima}">${data.dampak.penerima.toLocaleString('id-ID')}</strong>`, `Penerima manfaat (mustahik) terbantu tahun ${esc(data.dampak.tahun)}`)}
+      ${kartu('<path d="M3 7h18v13H3z"/><path d="M16 13h2M3 10h18M7 3h10l2 4H5z"/>', `<strong>${rpRingkas(data.dampak.tersalurkan)}</strong>`, `Dana zakat, infak &amp; sedekah tersalurkan tahun ${esc(data.dampak.tahun)}`)}
+      ${upz ? kartu('<path d="M3 21h18M5 21V10l7-6 7 6v11M10 21v-6h4v6"/>', `<strong data-hitung="${upz}">${upz.toLocaleString('id-ID')}</strong>`, 'UPZ masjid, sekolah &amp; instansi bersinergi se-Kota Lubuklinggau')
+        : kartu('<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>', `<strong>${tayang.length}</strong>`, 'Kampanye kebaikan sedang berjalan')}
+      ${data.himpun_bulan_ini && +data.himpun_bulan_ini.nilai ? kartu('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/>', `<strong>${rpRingkas(+data.himpun_bulan_ini.nilai)}</strong>`, `Donasi online bulan ${esc(bln)} · ${(+data.himpun_bulan_ini.transaksi || 0).toLocaleString('id-ID')} transaksi`, 'kb-himpun')
+        : kartu('<path d="M12 21s-7-6.3-7-11.5A7 7 0 0 1 19 9.5C19 14.7 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', '<strong>8</strong>', 'Kecamatan di Kota Lubuklinggau dilayani penyaluran')}
+    </div><p class="kb-cap lp-cap">Data langsung dari pembukuan BAZNAS Kota Lubuklinggau · diperbarui otomatis</p></div></section>`;
+  }
+  function lpProgram() {
+    const pc = Object.assign({ makmur: 50, cerdas: 25, peduli: 15, sehat: 10 }, C.pilar || {});
+    return `<section class="lp-sec" id="program"><div class="lp-wrap">
+      <div class="lp-head lp-rv"><span class="lp-alis">4 Pilar Linggau Juara</span><h2>Setiap rupiah bergerak untuk empat kebutuhan paling mendasar warga</h2>
+        <p>Program penyaluran BAZNAS Kota Lubuklinggau dirancang selaras dengan arah pembangunan Kota Lubuklinggau, menjangkau mustahik di delapan kecamatan.</p></div>
+      <div class="lp-pilar">${PILAR.map(p => `<article class="lp-pcard lp-p-${p.k} lp-rv"><div class="lp-pi">${ikonSvg(p.ik, 26)}</div><span class="lp-tag">${p.tag}</span><h3>${p.nama}</h3><p>${p.isi}</p>
+        <div class="lp-share"><span>Porsi alokasi infak</span><b>${pc[p.k]}%</b></div></article>`).join('')}</div>
+      <div class="lp-alloc lp-rv"><small>Komposisi penyaluran infak/sedekah tidak terikat (setelah hak amil) sesuai keputusan pimpinan BAZNAS Kota Lubuklinggau</small>
+        <div class="lp-alloc-bar">${PILAR.map(p => `<i style="width:${pc[p.k]}%;background:${PILAR_WARNA[p.k]}"></i>`).join('')}</div>
+        <small>${PILAR.map(p => p.nama.replace('Linggau ', '') + ' ' + pc[p.k] + '%').join(' · ')}</small></div>
+      <div class="lp-taqwa lp-rv"><div class="lp-pi">${ikonSvg('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>', 28)}</div>
+        <div><span class="lp-badge">Program pendukung</span><h3>Linggau Taqwa — Dakwah &amp; Advokasi</h3>
+        <p>Pembinaan mualaf, syiar zakat ke masjid dan instansi, serta penguatan Unit Pengumpul Zakat (UPZ) sebagai ujung tombak kebaikan di setiap lingkungan.</p></div></div>
+    </div></section>`;
+  }
+  function lpKampanye(tayang, selesai) {
+    const hl = (data.highlight || []).length ? slider([]) : '';
+    const ada = KAT_KMP.filter(([k]) => !k || tayang.some(x => kelasKmp(x) === k));
+    return `<section class="lp-sec lp-lunak" id="kampanye"><div class="lp-wrap">
+      <div class="lp-head lp-rv"><span class="lp-alis">Kabar Kebaikan</span><h2>Kampanye ZIS &amp; DSKL yang sedang berjalan</h2>
+        <p>Pilih kampanye yang menyentuh hati Anda. Setiap donasi dicatat dan dilaporkan penyalurannya.</p></div>
+      ${hl}
+      ${tayang.length ? `${ada.length > 2 ? `<div class="lp-pills" role="group" aria-label="Saring kampanye">${ada.map(([k, l]) => `<button type="button" class="lp-pill" data-fkmp="${k}" aria-pressed="${fKmp === k}">${l}</button>`).join('')}</div>` : ''}
+        <div class="lp-rail" id="lp-rail" tabindex="0" aria-label="Daftar kampanye, geser ke samping"></div>`
+        : '<div class="kb-kosong">Belum ada kampanye yang berjalan. Pantau terus halaman ini.</div>'}
+      ${selesai.length ? `<details class="lp-selesai"><summary>Kampanye selesai (${selesai.length})</summary><div class="kb-grid">${selesai.map(kartuKampanye).join('')}</div></details>` : ''}
+    </div></section>`;
+  }
+  function isiKmp() {
+    const box = document.getElementById('lp-rail'); if (!box) return;
+    const L = data.kampanye.filter(k => k.status === 'Tayang' && (!fKmp || kelasKmp(k) === fKmp));
+    box.innerHTML = L.length ? L.map(kartuKampanye).join('') : '<div class="kb-kosong">Tidak ada kampanye pada kategori ini.</div>';
+    document.querySelectorAll('[data-fkmp]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.fkmp === fKmp)));
+    pasangFoto(box); animasiBar(box);
+  }
+  function lpJejak(bln) {
+    return `<section class="lp-sec" id="kabar"><div class="lp-wrap">
+      <div class="lp-head lp-rv"><span class="lp-alis">Jejak Kebaikan</span><h2>Kabar terbaru penyaluran zakat Anda</h2>
+        <p>Dokumentasi program yang telah sampai ke tangan mustahik di Kota Lubuklinggau.</p></div>
+      <div class="kb-tabs" role="tablist">
+        <button role="tab" aria-selected="${tabAktif !== 'beasiswa'}" data-tab="kabar">Kabar Penyaluran</button>
+        ${data.beasiswa ? `<button role="tab" aria-selected="${tabAktif === 'beasiswa'}" data-tab="beasiswa" id="beasiswa">Perkembangan Beasiswa</button>` : ''}
+      </div>
+      <div id="kb-panel">${tabAktif === 'beasiswa' ? panelBeasiswa()
+        : `<div class="kb-ringkas"><div class="h"><strong data-hitung="${data.bulan_ini.penerima}">${data.bulan_ini.penerima}</strong><small>Penerima bulan ${esc(bln)}</small></div>
+           <div class="e"><strong>${rpRingkas(data.bulan_ini.tersalurkan)}</strong><small>Disalurkan bulan ${esc(bln)}</small></div></div>` +
+          (data.kabar.length ? filterKabar() + '<div class="kb-judul-bag">Kabar penyaluran terbaru · <span id="kb-jml"></span></div><div class="kb-grid lp-ngrid" id="kb-kabar-grid"></div>' : '<div class="kb-kosong">Belum ada kabar penyaluran.</div>')}</div>
+    </div></section>`;
+  }
+  // kalkulator: tab Penghasilan / Zakat Mal / Fitrah; "Jenis zakat" memuat seluruh jenis dari menu Nisab (14 jenis termasuk ternak)
+  const ZK_PENGHASILAN = ['penghasilan', 'profesi'];
+  function zTabDari(kode) { return ZK_PENGHASILAN.includes(kode) ? 'penghasilan' : 'mal'; }
+  function fitrahHtml() {
+    const t = tarifK('fitrah'), n = Math.max(1, +ZF.jiwa || 1), per = t ? t.kelas[0].nominal : (+ZF.per || 0);
+    return `<label for="kb-zf-jiwa">Jumlah jiwa yang ditanggung<span class="kb-rpin"><input id="kb-zf-jiwa" data-fitrah="jiwa" inputmode="numeric" value="${n}"><span>jiwa</span></span></label>
+      ${t ? `<p class="kb-zket">Nilai zakat fitrah ${esc(t.tahun_hijriah)} H ditetapkan BAZNAS Kota Lubuklinggau: <b>${rp(per)}</b> per jiwa${t.kelas.length > 1 ? ' (kelas ' + esc(t.kelas[0].nama || 'utama') + ')' : ''}.</p>`
+        : `<label for="kb-zf-per">Nilai zakat fitrah per jiwa<span class="kb-rpin"><span>Rp</span><input id="kb-zf-per" data-fitrah="per" inputmode="numeric" placeholder="sesuai penetapan" value="${per ? per.toLocaleString('id-ID') : ''}"></span></label>
+        <p class="kb-zket">Nilai per jiwa ditetapkan BAZNAS Kota Lubuklinggau setiap Ramadan berdasarkan harga beras setempat.</p>`}`;
+  }
+  function fitrahHasil() {
+    const t = tarifK('fitrah'), n = Math.max(1, +ZF.jiwa || 1), per = t ? t.kelas[0].nominal : (+ZF.per || 0), z = n * per;
+    return { z, html: `<small>Total zakat fitrah keluarga</small><b>${per ? rp(z) : 'Rp 0'}</b><span>${per ? n + ' jiwa × ' + rp(per) : 'Isi nilai zakat fitrah per jiwa'}</span>` };
+  }
+  function lpKalk() {
+    const P = zP(); if (!P.jenis.some(j => j.kode === ZS.kode)) { ZS.kode = P.jenis[0].kode; ZS.v = {}; }
+    const mal = P.jenis.filter(j => !ZK_PENGHASILAN.includes(j.kode)), pil = P.jenis;   // tab = jalan pintas; daftar "Jenis zakat" memuat semua jenis
+    if (ZT !== 'fitrah') ZT = zTabDari(ZS.kode);
+    const tab = (k, l) => `<button type="button" class="lp-ztab" role="tab" aria-selected="${ZT === k}" data-ztab="${k}">${l}</button>`;
+    return `<section class="lp-sec lp-lunak" id="zakat" aria-label="Kalkulator zakat"><div class="lp-wrap kb-kalk lp-kalk">
+      <div class="lp-head lp-rv"><span class="lp-alis">Kalkulator Zakat</span><h2>Hitung kewajiban zakat Anda dalam satu menit</h2>
+        <p class="kb-kecil lp-nisab">${zkNisabTeks(P)}</p></div>
+      <div class="lp-calc lp-rv">
+        <div class="lp-calc-in">
+          <div class="lp-ztabs" role="tablist" aria-label="Jenis zakat">${tab('penghasilan', 'Penghasilan')}${mal.length ? tab('mal', 'Zakat Mal') : ''}${tab('fitrah', 'Zakat Fitrah')}</div>
+          ${ZT === 'fitrah' ? `<div class="kb-zf" id="kb-zf-fitrah">${fitrahHtml()}</div>` : `
+          ${pil.length > 1 ? `<label for="kb-zj">Jenis zakat<select class="kb-zsel" id="kb-zj">${pil.map(j => `<option value="${esc(j.kode)}" ${j.kode === ZS.kode ? 'selected' : ''}>${esc(j.nama)}</option>`).join('')}</select></label>` : ''}
+          <div class="kb-zf" id="kb-zf">${zkIsianHtml(P)}</div>`}
+        </div>
+        <div class="lp-calc-out">${lpCalcOut(P)}</div>
+      </div>
+    </div></section>`;
+  }
+  function lpCalcOut(P) {
+    const ol = data && data.online_umum, fit = ZT === 'fitrah', F = fit ? fitrahHasil() : null;
+    const tombol = fit ? (tarifK('fitrah') ? `<button class="lp-btn lp-emas" type="button" data-ol-umum="fitrah">🌙 Bayar Zakat Fitrah Online</button>` : '')
+      : ol ? `<button class="lp-btn lp-emas" type="button" data-ol-umum="zakat">💳 Bayar Zakat Online</button><button class="lp-btn lp-ghost" type="button" data-ol-umum="infak">Infak/Sedekah online</button>` : '';
+    return `<span class="lp-lbl">${fit ? 'Zakat fitrah' : 'Hasil perhitungan'}</span>
+      <div class="kb-hasilz" id="${fit ? 'kb-hasilz-fitrah' : 'kb-hasilz'}" aria-live="polite">${fit ? F.html : zkHasilHtml(P)}</div>
+      ${tombol}${tombol ? '<p class="lp-note" style="text-align:center">QRIS · Virtual Account · e-wallet · e-BSZ langsung terbit</p>' : ''}
+      <a class="lp-btn ${tombol ? 'lp-ghost' : 'lp-emas'}" href="#rekening" data-ke-rek>Transfer ke rekening resmi ${ikonSvg('<path d="M5 12h14M13 6l6 6-6 6"/>', 18)}</a>
+      ${data && data.online_khusus && data.online_khusus.fidyah && !fit ? `<button class="lp-btn lp-ghost" type="button" data-ol-umum="fidyah">Fidyah — ${rp(data.online_khusus.fidyah.kelas[0].nominal)}/hari</button>` : ''}
+      <p class="lp-note">Hasil kalkulator bersifat panduan. Untuk kasus khusus (warisan, usaha besar, pertanian), silakan konsultasi dengan amil di kantor layanan.</p>
+      ${P.ada && P.dasar_hukum ? `<details class="kb-zrinci lp-dasar"><summary>Dasar hukum</summary><p>${esc(P.dasar_hukum)}</p></details>` : ''}`;
+  }
+  function lpRekening() {
+    const blok = (jenis, judul, kls) => rekDaftar(jenis).map(([b, n]) => `<div class="lp-acc"><div><div class="lp-k ${kls}">${esc(b)} · ${judul}</div><div class="lp-no">${esc(n)}</div></div>
+      <button type="button" class="lp-copy" data-salin="${esc(n.replace(/\D/g, ''))}">${ikonSvg('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>', 18)}Salin</button></div>`).join('');
+    return `<section class="lp-sec" id="rekening"><div class="lp-wrap">
+      <div class="lp-head lp-rv"><span class="lp-alis">Kanal Pembayaran Resmi</span><h2>Transfer hanya ke rekening atas nama BAZNAS Kota Lubuklinggau</h2>
+        <p>Pisahkan rekening zakat dan infak agar dana tercatat sesuai peruntukannya. Untuk fidyah, gunakan rekening infak dengan berita transfer <b>FIDYAH</b>.</p></div>
+      <div class="lp-pay">
+        <div class="lp-banks">
+          <div class="lp-bank lp-rv"><div class="lp-bank-h lp-bz"><span>Rekening Zakat</span><small>a.n. BAZNAS Kota Lubuklinggau</small></div>${blok('zakat', 'Zakat', 'z')}</div>
+          <div class="lp-bank lp-rv"><div class="lp-bank-h lp-bi"><span>Rekening Infak/Sedekah</span><small>a.n. BAZNAS Kota Lubuklinggau</small></div>${blok('infak', 'Infak/Sedekah', 'i')}</div>
+          <p class="kb-aman">${svgPerisai}<span>Bukti Setor Zakat (BSZ) dapat menjadi pengurang penghasilan kena pajak. BAZNAS tidak pernah meminta transfer ke rekening pribadi.</span></p>
+        </div>
+        <aside class="lp-niat lp-rv" aria-label="Bacaan niat zakat mal">
+          <span class="lp-alis" style="color:var(--lp-emas-tinta)">Niat Zakat Mal</span>
+          <h3>Bacalah niat saat Anda menunaikan zakat</h3>
+          <p class="lp-ar" lang="ar" dir="rtl">نَوَيْتُ أَنْ أُخْرِجَ زَكَاةَ مَالِي فَرْضًا لِلّٰهِ تَعَالَى</p>
+          <p class="lp-lt">Nawaitu an ukhrija zakāta mālī fardhan lillāhi ta'ālā.</p>
+          <p class="lp-tr">"Aku niat mengeluarkan zakat hartaku, fardu karena Allah Ta'ala."</p>
+          <a class="lp-btn lp-hijau" id="lp-wa-konfirm" target="_blank" rel="noopener noreferrer" href="${waKonfirm('Zakat/Infak', 0)}">${'<svg width="20" height="20"><use href="#i-wa"/></svg>'}Konfirmasi Transfer via WhatsApp</a>
+          <a class="lp-tautan" href="pengajuan.html#setoran">Sudah konfirmasi? Cek setoran &amp; verifikasi BSZ →</a>
+        </aside>
+      </div>
+    </div></section>`;
+  }
+  function lpAlur() {
+    return `<section class="lp-sec lp-lunak" id="alur"><div class="lp-wrap">
+      <div class="lp-head lp-rv"><span class="lp-alis">Alur Mudah Berzakat</span><h2>Tiga langkah, kebaikan Anda sampai</h2></div>
+      <div class="lp-steps"><svg class="lp-river" viewBox="0 0 800 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20 C 100 0, 180 40, 280 20 S 460 0, 540 20 S 700 40, 800 18" fill="none" stroke="#D4AF37" stroke-width="3" stroke-dasharray="2 10" stroke-linecap="round"/></svg>
+        <div class="lp-step lp-rv"><div class="lp-n">1</div><h3>Hitung atau pilih jenis ZIS</h3><p>Gunakan kalkulator zakat, atau pilih zakat, infak, sedekah, maupun kampanye yang ingin Anda dukung.</p></div>
+        <div class="lp-step lp-rv"><div class="lp-n">2</div><h3>Bayar online atau transfer</h3><p>Bayar online (QRIS, Virtual Account, e-wallet), transfer ke rekening resmi BAZNAS Kota Lubuklinggau, atau tunaikan langsung di kantor layanan kami.</p></div>
+        <div class="lp-step lp-rv"><div class="lp-n">3</div><h3>Terima Bukti Setor Zakat</h3><p>Pembayaran online langsung menerbitkan e-BSZ. Untuk transfer manual, kirim bukti via WhatsApp lalu BSZ resmi dikirimkan setelah dana terverifikasi.</p></div>
+      </div></div></section>`;
+  }
+  function lpTransparansi() {
+    const t = (href, k, h, p, go, luar) => `<a class="lp-tlink lp-rv" href="${esc(href)}"${luar ? ' target="_blank" rel="noopener noreferrer"' : ''}><span class="lp-k">${k}</span><h3>${h}</h3><p>${p}</p><span class="lp-go">${go}</span></a>`;
+    return `<section class="lp-sec" id="transparansi"><div class="lp-wrap">
+      <div class="lp-head lp-rv"><span class="lp-alis">Transparansi &amp; Akuntabilitas</span><h2>Amanah yang bisa Anda periksa sendiri</h2>
+        <p>Laporan keuangan, verifikasi setoran, dan layanan informasi publik terbuka untuk seluruh masyarakat.</p></div>
+      <div class="lp-tgrid4">
+        ${t(C.laporanKeuangan, 'Tahunan', 'Laporan Keuangan', 'Laporan posisi keuangan dan perubahan dana sesuai PSAK 109.', 'Lihat laporan →', 1)}
+        ${t(C.cekSetoran, 'Muzaki &amp; Donatur', 'Cek Setoran &amp; BSZ', 'Periksa setoran Anda dan verifikasi keaslian Bukti Setor Zakat.', 'Cek sekarang →')}
+        ${t('ppid.html', 'UU 14/2008', 'PPID BAZNAS', 'Daftar informasi publik, permohonan informasi, dan pengajuan keberatan secara daring.', 'Buka PPID →')}
+        ${t('pengajuan.html', 'Layanan Mustahik', 'Ajukan Bantuan', 'Formulir pengajuan bantuan bagi warga yang membutuhkan, lengkap dengan cek status pengajuan.', 'Ajukan sekarang →')}
+      </div></div></section>`;
+  }
+  function lpReveal(root) {
+    const el = (root || document).querySelectorAll('.lp-rv:not(.lp-in)');
+    if (gerakMinim || !('IntersectionObserver' in window)) { el.forEach(e => e.classList.add('lp-in')); return; }
+    const io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { en.target.classList.add('lp-in'); io.unobserve(en.target); } }), { threshold: .12 });
+    el.forEach(e => io.observe(e));
+  }
+  function lpGulir(id) { const e = document.getElementById(id); if (e) e.scrollIntoView({ behavior: gerakMinim ? 'auto' : 'smooth', block: 'start' }); }
+  const SEKSI = ['beranda', 'program', 'kampanye', 'kabar', 'zakat', 'rekening', 'alur', 'transparansi', 'kontak', 'beasiswa'];
   function render() {
     if (!data) return;
     const h = decodeURIComponent(location.hash.slice(1));
     if (/^(KMP|PUB)-/.test(h)) return detail(h);
-    if (h === 'beasiswa' || h === 'kabar' || h === 'kampanye') tabAktif = h;
+    if (h === 'beasiswa' && data.beasiswa) tabAktif = 'beasiswa'; else if (h === 'kabar') tabAktif = 'kabar';
+    if (tabAktif !== 'beasiswa') tabAktif = 'kabar';
     const tayang = data.kampanye.filter(k => k.status === 'Tayang'), selesai = data.kampanye.filter(k => k.status === 'Berakhir');
-    if (!tabAktif) tabAktif = tayang.length ? 'kampanye' : 'kabar';
     const bln = new Date(data.bulan_ini.bulan + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long' });
     document.body.classList.remove('kb-mode-detail');
-    app.innerHTML = `${slider(tayang) || hero(tayang)}
-      <section class="kb-dampak kb-dampak4${data.himpun_bulan_ini ? ' kb-dampak5' : ''}" aria-label="Ringkasan penghimpunan & penyaluran">
-        <div><small>Penerima manfaat ${esc(data.dampak.tahun)}</small><strong data-hitung="${data.dampak.penerima}">${data.dampak.penerima.toLocaleString('id-ID')}</strong></div>
-        <div class="emas"><small>Dana tersalurkan ${esc(data.dampak.tahun)}</small><strong>${rpRingkas(data.dampak.tersalurkan)}</strong></div>
-        <div><small>Penerima bulan ${esc(bln)}</small><strong>${(+data.bulan_ini.penerima || 0).toLocaleString('id-ID')}</strong></div>
-        <div><small>Kampanye berjalan</small><strong>${tayang.length}</strong></div>
-        ${data.himpun_bulan_ini ? `<div class="kb-himpun"><small>Donasi online ${esc(bln)}</small><strong>${rpRingkas(+data.himpun_bulan_ini.nilai || 0)}</strong><span>${(+data.himpun_bulan_ini.transaksi || 0).toLocaleString('id-ID')} transaksi</span></div>` : ''}
-        <div class="kb-cap">Data langsung dari pembukuan BAZNAS Kota Lubuklinggau · diperbarui otomatis</div>
-      </section>
-      <div class="kb-tata">
-      <div class="kb-utama">
-      <div class="kb-tabs" role="tablist">
-        <button role="tab" aria-selected="${tabAktif === 'kampanye'}" data-tab="kampanye">Kampanye${tayang.length ? ' (' + tayang.length + ')' : ''}</button>
-        <button role="tab" aria-selected="${tabAktif === 'kabar'}" data-tab="kabar">Kabar Penyaluran</button>
-        ${data.beasiswa ? `<button role="tab" aria-selected="${tabAktif === 'beasiswa'}" data-tab="beasiswa">Perkembangan Beasiswa</button>` : ''}
-      </div>
-      <div id="kb-panel">${tabAktif === 'beasiswa' ? panelBeasiswa() : tabAktif === 'kampanye' ?
-        (tayang.length ? `<div class="kb-grid">${tayang.map(kartuKampanye).join('')}</div>` : '<div class="kb-kosong">Belum ada kampanye yang berjalan. Pantau terus halaman ini.</div>') +
-        (selesai.length ? `<div class="kb-judul-bag">Kampanye selesai</div><div class="kb-grid">${selesai.map(kartuKampanye).join('')}</div>` : '')
-        : `<div class="kb-ringkas"><div class="h"><strong data-hitung="${data.bulan_ini.penerima}">${data.bulan_ini.penerima}</strong><small>Penerima bulan ${esc(bln)}</small></div>
-           <div class="e"><strong>${rpRingkas(data.bulan_ini.tersalurkan)}</strong><small>Disalurkan bulan ${esc(bln)}</small></div></div>` +
-          (data.kabar.length ? filterKabar() + '<div class="kb-judul-bag">Kabar penyaluran terbaru · <span id="kb-jml"></span></div><div class="kb-grid" id="kb-kabar-grid"></div>' : '<div class="kb-kosong">Belum ada kabar penyaluran.</div>')}</div>
-      </div>
-      ${samping()}
-      </div>`;
-    isiKabar();
-    pasangFoto(app); animasiBar(app); slMulai();
-    document.title = 'Kabar Kebaikan — BAZNAS Kota Lubuklinggau';
+    app.innerHTML = lpHero(tayang) + lpTrust(tayang) + lpProgram() + lpKampanye(tayang, selesai) + lpJejak(bln) + lpKalk() + lpRekening() + lpAlur() + lpTransparansi();
+    isiKmp(); isiKabar();
+    pasangFoto(app); animasiBar(app); slMulai(); lpReveal(app);
+    document.title = 'BAZNAS Kota Lubuklinggau — Sucikan Harta, Sejahterakan Umat';
   }
 
   // v53: daftar donatur kampanye (tanggal, nama, jumlah). Setoran lewat petugas disamarkan; pilihan Hamba Allah dihormati.
@@ -357,14 +541,14 @@
       <small class="kb-donatur-cat">Nama donatur yang menyetor melalui petugas ditampilkan tersamar untuk menjaga privasi.</small></section>`;
   }
   async function detail(id) {
-    app.innerHTML = '<a class="kb-kembali" href="#">← Semua kabar</a><div class="kb-skel"></div>';
+    app.innerHTML = '<div class="lp-wrap lp-detail"><a class="kb-kembali" href="#">← Semua kabar</a><div class="kb-skel"></div></div>';
     let x;
-    try { x = await api('detail_publik', { id }); } catch (e) { app.innerHTML = '<a class="kb-kembali" href="#">← Kembali</a><div class="kb-kosong">Gagal memuat. Periksa koneksi lalu coba lagi.</div>'; return; }
-    if (!x.ok) { app.innerHTML = `<a class="kb-kembali" href="#">← Kembali</a><div class="kb-kosong">${esc(x.pesan)}</div>`; return; }
+    try { x = await api('detail_publik', { id }); } catch (e) { app.innerHTML = '<div class="lp-wrap lp-detail"><a class="kb-kembali" href="#">← Kembali</a><div class="kb-kosong">Gagal memuat. Periksa koneksi lalu coba lagi.</div></div>'; return; }
+    if (!x.ok) { app.innerHTML = `<div class="lp-wrap lp-detail"><a class="kb-kembali" href="#">← Kembali</a><div class="kb-kosong">${esc(x.pesan)}</div></div>`; return; }
     const kmp = x.jenis === 'kampanye', akhir = x.status === 'Berakhir', kls = programKelas(x.program);
     document.body.classList.add('kb-mode-detail');
     const fotoUtama = x.foto[0];
-    app.innerHTML = `<a class="kb-kembali" href="#">← Semua kabar</a>
+    app.innerHTML = `<div class="lp-wrap lp-detail"><a class="kb-kembali" href="#">← Semua kabar</a>
     <article class="kb-kmp kb-detail${akhir ? ' akhir' : ''}">
       <div class="kb-foto">${fotoUtama ? `<img data-id="${esc(x.id)}" data-f="${esc(fotoUtama)}" alt="Kegiatan: ${esc(x.judul)}">` : `<span class="kb-ph">${ikon[kls]}</span>`}
         ${kmp ? `<span class="kb-label kiri">${akhir ? 'Selesai' : 'Sisa ' + x.sisa_hari + ' hari'}</span><span class="kb-label kanan">${esc(x.jenis_dana)}</span>` : ''}</div>
@@ -387,7 +571,7 @@
           <a class="kb-btn wa" href="${waLink(x.judul, x.id, kmp ? x.persen + '% tercapai' : rp(x.total_nilai) + ' tersalurkan')}" target="_blank" rel="noopener noreferrer" aria-label="Bagikan lewat WhatsApp">${svgWa}</a>
           <button class="kb-btn garis" type="button" data-bagi="${esc(x.id)}" data-judul="${esc(x.judul)}" aria-label="Bagikan ke media sosial lain">${svgBagi}</button></div>
         ${kmp ? donaturHtml(x) : ''}
-      </div></article>${samping()}`;
+      </div></article>${samping()}</div>`;
     if (kmp) cacheDetail[x.id] = x;
     pasangFoto(app); animasiBar(app);
     if (keDonatur) { keDonatur = false; const dn = document.getElementById('kb-donatur'); if (dn) { setTimeout(() => dn.scrollIntoView({ block: 'start' }), 50); document.title = x.judul + ' — BAZNAS Kota Lubuklinggau'; return; } }
@@ -423,9 +607,9 @@
   }
 
   async function muat() {
-    app.innerHTML = '<div class="kb-skel" style="height:110px"></div><div class="kb-skel"></div><div class="kb-skel"></div>';
-    try { data = await api('daftar_publik'); if (!data.ok) throw new Error(data.pesan); render(); }
-    catch (e) { app.innerHTML = '<div class="kb-kosong" style="background:var(--kb-kartu);border-radius:14px">Gagal memuat data. Periksa koneksi internet lalu <a href="javascript:location.reload()">muat ulang</a>.</div>'; }
+    app.innerHTML = '<div class="lp-wrap" style="padding-top:28px"><div class="kb-skel" style="height:220px"></div><div class="kb-skel"></div><div class="kb-skel"></div></div>';
+    try { data = await api('daftar_publik'); if (!data.ok) throw new Error(data.pesan); render(); const h0 = location.hash.slice(1); if (SEKSI.includes(h0)) setTimeout(() => lpGulir(h0), 60); }
+    catch (e) { app.innerHTML = '<div class="lp-wrap" style="padding-top:28px"><div class="kb-kosong" style="background:var(--kb-kartu);border-radius:14px">Gagal memuat data. Periksa koneksi internet lalu <a href="javascript:location.reload()">muat ulang</a>.</div></div>'; }
   }
 
   document.addEventListener('click', e => {
@@ -444,24 +628,34 @@
       else { bagikan(f.dataset.bagi, f.dataset.judul, f); return; }
       isiKabar(); return;
     }
+    const fk = e.target.closest('[data-fkmp]'); if (fk) { fKmp = fk.dataset.fkmp || ''; isiKmp(); return; }   // v141
+    const zt = e.target.closest('[data-ztab]'); if (zt) { ZT = zt.dataset.ztab; const P = zP();
+      if (ZT === 'penghasilan' && !ZK_PENGHASILAN.includes(ZS.kode)) { const j = P.jenis.find(x => ZK_PENGHASILAN.includes(x.kode)); if (j) { ZS.kode = j.kode; ZS.v = {}; } }
+      if (ZT === 'mal' && ZK_PENGHASILAN.includes(ZS.kode)) { const j = P.jenis.find(x => x.kode === 'tabungan') || P.jenis.find(x => !ZK_PENGHASILAN.includes(x.kode)); if (j) { ZS.kode = j.kode; ZS.v = {}; } }
+      lpKalkUlang(); lacak('kalkulator_tab', { tab: ZT }); return; }
     const zv = e.target.closest('[data-zv],[data-zk-alih]');   // v137
-    if (zv) { if (zv.dataset.zkAlih) { const P = zP(); if (P.jenis.some(j => j.kode === zv.dataset.zkAlih)) { ZS.kode = zv.dataset.zkAlih; ZS.v = {}; const sel = document.getElementById('kb-zj'); if (sel) sel.value = ZS.kode; zkPerbarui(true); } return; }
+    if (zv) { if (zv.dataset.zkAlih) { const P = zP(); if (P.jenis.some(j => j.kode === zv.dataset.zkAlih)) { ZS.kode = zv.dataset.zkAlih; ZS.v = {}; const sel = document.getElementById('kb-zj'); if (sel) sel.value = ZS.kode; zkPerbarui(true); ZT = zTabDari(ZS.kode); document.querySelectorAll('[data-ztab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.ztab === ZT))); } return; }
       ZS.v[zv.dataset.zf] = zv.dataset.zv; zkPerbarui(true); return; }
     const ol = e.target.closest('[data-online],[data-ol-nom],[data-ol-lanjut],[data-ol-kembali],[data-ol-bayar],[data-ol-umum],[data-ol-jenis],[data-ebsz],[data-ol-kelas],[data-ol-tambah-jiwa],[data-ol-hapus-jiwa],[data-ol-lanjutkan],[data-ol-ulang]');
     if (ol) { olKlik(ol); return; }
     const t = e.target.closest('[data-tab],[data-donasi],[data-salin],[data-tutup]');
     if (!t) { if (e.target.id === 'kb-lembar') e.target.classList.remove('buka'); return; }
-    if (t.dataset.tab) { e.preventDefault(); tabAktif = t.dataset.tab; if (location.hash) history.replaceState(null, '', location.pathname); render(); const tb = document.querySelector('.kb-tabs'); if (tb && (tabAktif === 'beasiswa' || t.closest('.kb-nav'))) tb.scrollIntoView({ behavior: gerakMinim ? 'auto' : 'smooth' }); }
+    if (t.dataset.tab) { e.preventDefault(); tabAktif = t.dataset.tab; if (location.hash && /^#(KMP|PUB)-/.test(location.hash)) history.replaceState(null, '', location.pathname); if (document.body.classList.contains('kb-mode-detail')) { render(); } else { const s = document.getElementById('kabar'), y = window.scrollY; s.outerHTML = lpJejak(new Date(data.bulan_ini.bulan + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long' })); isiKabar(); const n = document.getElementById('kabar'); pasangFoto(n); animasiBar(n); lpReveal(n); window.scrollTo({ top: y }); } const tb = document.querySelector('#kabar .kb-tabs'); if (tb && t.closest('#kb-menu,.kb-ringkas,.kb-bea-mini,.kb-kmp')) tb.scrollIntoView({ behavior: gerakMinim ? 'auto' : 'smooth' }); }
     else if (t.dataset.donasi) { lacak('cara_berdonasi', { konten_id: t.dataset.donasi }); bukaDonasi(t.dataset.donasi); }
-    else if (t.dataset.salin) { (navigator.clipboard ? navigator.clipboard.writeText(t.dataset.salin) : Promise.reject()).then(() => { lacak(/^https?:/.test(t.dataset.salin) ? 'salin_tautan' : 'salin_rekening'); t.textContent = /^https?:/.test(t.dataset.salin) ? '✓ Tautan disalin' : '✓ Nomor rekening disalin'; }).catch(() => prompt('Salin nomor rekening:', t.dataset.salin)); }
+    else if (t.dataset.salin) { (navigator.clipboard ? navigator.clipboard.writeText(t.dataset.salin) : Promise.reject()).then(() => { lacak(/^https?:/.test(t.dataset.salin) ? 'salin_tautan' : 'salin_rekening'); if (t.classList.contains('lp-copy')) { t.classList.add('selesai'); t.lastChild.textContent = 'Tersalin'; lpToast('Nomor rekening ' + t.dataset.salin + ' disalin'); setTimeout(() => { t.classList.remove('selesai'); t.lastChild.textContent = 'Salin'; }, 1800); } else t.textContent = /^https?:/.test(t.dataset.salin) ? '✓ Tautan disalin' : '✓ Nomor rekening disalin'; }).catch(() => prompt('Salin nomor rekening:', t.dataset.salin)); }
     else if (t.hasAttribute('data-tutup')) document.getElementById('kb-lembar').classList.remove('buka');
   });
   document.addEventListener('change', e => {   // v137 kalkulator: jenis & pilihan
-    if (e.target.id === 'kb-zj') { ZS.kode = e.target.value; ZS.v = {}; zkPerbarui(true); lacak('kalkulator_jenis', { jenis: ZS.kode }); }
+    if (e.target.id === 'kb-zj') { ZS.kode = e.target.value; ZS.v = {}; zkPerbarui(true); lacak('kalkulator_jenis', { jenis: ZS.kode }); ZT = zTabDari(ZS.kode); document.querySelectorAll('[data-ztab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.ztab === ZT))); }
     else if (e.target.matches && e.target.matches('#kb-zf select[data-zf]')) { ZS.v[e.target.dataset.zf] = e.target.value; if (e.target.dataset.zf === 'komoditas') ZS.v.harga = null; zkPerbarui(true); }
   });
   document.addEventListener('input', e => {
     if (e.target.id === 'kb-cari') { F.cari = e.target.value; isiKabar(); }
+    else if (e.target.dataset && e.target.dataset.fitrah) {   // v141 zakat fitrah
+      const el = e.target, v = el.value.replace(/\D/g, '').slice(0, el.dataset.fitrah === 'jiwa' ? 3 : 9);
+      el.value = el.dataset.fitrah === 'per' && v ? (+v).toLocaleString('id-ID') : v; ZF[el.dataset.fitrah] = +v || 0;
+      const o = document.getElementById('kb-hasilz-fitrah'); if (o) { const F2 = fitrahHasil(); o.className = 'kb-hasilz' + (F2.z ? ' wajib' : ''); o.innerHTML = F2.html; }
+    }
     else if (e.target.matches && e.target.matches('#kb-zf input[data-zf]')) {   // v137
       const el = e.target, f = el.dataset.zf, rpT = el.closest('.kb-rpin') && el.closest('.kb-rpin').firstElementChild.tagName === 'SPAN' && el.closest('.kb-rpin').firstElementChild.textContent === 'Rp';
       if (rpT || f === 'ekor') { const v = el.value.replace(/\D/g, '').slice(0, 13); el.value = v ? (+v).toLocaleString('id-ID') : ''; ZS.v[f] = v; } else { el.value = el.value.replace(/[^\d,.]/g, '').slice(0, 12); ZS.v[f] = el.value.replace(',', '.'); }
@@ -506,7 +700,20 @@
     l.classList.add('buka');
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('kb-lembar').classList.remove('buka'); });
-  window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (!h) { render(); window.scrollTo({ top: 0 }); } else if (/^(KMP|PUB)-/.test(decodeURIComponent(h)) || /^(kabar|kampanye|beasiswa)$/.test(h)) { render(); if (!/^(KMP|PUB)-/.test(h)) { const tb = document.querySelector('.kb-tabs'); if (tb) tb.scrollIntoView(); } } });
+  window.addEventListener('hashchange', () => {   // v141: tautan menu = gulir ke bagian beranda
+    const h = location.hash.slice(1);
+    if (!h) { render(); window.scrollTo({ top: 0 }); return; }
+    if (/^(KMP|PUB)-/.test(decodeURIComponent(h))) { render(); return; }
+    if (SEKSI.includes(h)) {
+      const perluRender = document.body.classList.contains('kb-mode-detail') || !document.querySelector('section#' + (h === 'beasiswa' ? 'kabar' : h) + ',footer#' + h) || (h === 'beasiswa' && tabAktif !== 'beasiswa') || (h === 'kabar' && tabAktif === 'beasiswa');
+      if (perluRender) render();
+      setTimeout(() => lpGulir(h === 'beasiswa' ? 'kabar' : h), perluRender ? 60 : 0);
+    }
+  });
+  function lpKalkUlang(gulir) { const s = document.querySelector('section#zakat'); if (!s) return; s.outerHTML = lpKalk(); const n = document.querySelector('section#zakat'); lpReveal(n); n.querySelectorAll('.lp-rv').forEach(e => e.classList.add('lp-in')); if (gulir) lpGulir('zakat'); }
+  // v141: bayangan menu saat digulir & tahun di kaki halaman
+  addEventListener('scroll', () => { const n = document.getElementById('lp-nav'); if (n) n.classList.toggle('lp-gulir', scrollY > 8); }, { passive: true });
+  (function () { const th = document.getElementById('lp-th'); if (th) th.textContent = new Date().getFullYear(); })();
   // v39: menu HP (☰) & dropdown Transparansi
   (function () {
     const bg = document.getElementById('kb-burger'), mn = document.getElementById('kb-menu'), dd = document.getElementById('kb-dd');
