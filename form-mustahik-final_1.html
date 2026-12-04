@@ -8393,7 +8393,7 @@ const HK_DOM = {
   survei: ['a.tab-btn[href="survei.html"]', ''], monitoring: ['a.tab-btn[href="survei.html#monitoring"]', ''],
   mustahik_daftar: ['[onclick^="switchTab(\'t-daftar\'"]', 't-daftar'], mustahik_input: ['[onclick^="switchTab(\'t-form\'"]', 't-form'],
   beasiswa: ['#tab-lb-btn', 't-beasiswa'], rkat: ['#tab-rkat-btn', 't-rkat'], ppid: ['#tab-ppid-btn', 't-ppid'], pegawai: ['#tab-pegawai-btn', 't-pegawai'],
-  gaji: ['#tab-gaji-btn', 't-gaji'], kasbon: ['#tab-kasbon-btn', 't-kasbon'], import: ['#tab-import-btn', 't-import'], pengaturan: ['#tab-atur-btn', 't-atur'], bkk: ['#tab-bkk-btn', 't-bkk'], coa: ['#tab-coa-btn', 't-coa'], nisab: ['#tab-nisab-btn', 't-nisab'], tarifamil: ['#tab-tarifamil-btn', 't-tarifamil'], lembaga: ['#tab-lmb-btn', 't-lembaga']
+  gaji: ['#tab-gaji-btn', 't-gaji'], kasbon: ['#tab-kasbon-btn', 't-kasbon'], import: ['#tab-import-btn', 't-import'], pengaturan: ['#tab-atur-btn', 't-atur'], bkk: ['#tab-bkk-btn', 't-bkk'], coa: ['#tab-coa-btn', 't-coa'], nisab: ['#tab-nisab-btn', 't-nisab'], tarifamil: ['#tab-tarifamil-btn', 't-tarifamil'], jurnal: ['#tab-jurnal-btn', 't-jurnal'], lembaga: ['#tab-lmb-btn', 't-lembaga']
 };
 let HK = null;   // {menu:[...], semua:[...]}
 const hkE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -10201,6 +10201,161 @@ function taSimHasil() {
 }
 
 // ════════════════════════════════════════════
+// v139 — JURNAL & BUKU BESAR (Keuangan › Buku). Mesin jurnal: setiap bukti (BKK dulu; BKM/BM menyusul) dijurnal otomatis,
+// seimbang, tervalidasi CoA, tanpa hapus (koreksi = jurnal balik). Buku web mulai 1 Jan 2026.
+// Memakai helper tampilan dari nisab-block.js (nsE, nsRp, nsTgl, nsChip, nsModal, nsGalat).
+// ════════════════════════════════════════════
+let jrD = null, jrTab = 'daftar', jrF = { tahun: String(new Date().getFullYear()), dari: new Date().getFullYear() + '-01-01', sampai: new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10), jenis_bukti: '', akun: '', cari: '' }, jrBB = { akun: '', data: null };
+const JR_BLN = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const jrTglP = t => /^\d{4}-\d{2}-\d{2}$/.test(String(t)) ? String(t).slice(8, 10) + '/' + String(t).slice(5, 7) + '/' + String(t).slice(0, 4) : nsE(t || '');
+const jrUang = v => (Number(v) || 0).toLocaleString('id-ID');
+(function () {
+  if (typeof document === 'undefined') return;
+  const pasang = () => {
+    const bar = document.querySelector('.tab-bar'); if (!bar || document.getElementById('tab-jurnal-btn')) return;
+    const b = document.createElement('button'); b.className = 'tab-btn'; b.id = 'tab-jurnal-btn'; b.type = 'button'; b.innerHTML = '📒 Jurnal &amp; Buku Besar';
+    b.onclick = function () { switchTab('t-jurnal', this); jrMuat(); };
+    bar.appendChild(b);
+    const p = document.createElement('div'); p.id = 't-jurnal'; p.className = 'tab-pane';
+    p.innerHTML = `<div class="main"><div class="ns-kepala"><div><div class="pg-title">Jurnal &amp; Buku Besar</div>
+      <div class="pg-sub">Setiap bukti dijurnal otomatis (debet = kredit, akun sesuai CoA). Jurnal tidak dihapus — koreksi/pembatalan dibuat jurnal balik. Buku web dimulai <b id="jr-mulai">1 Jan 2026</b>.</div></div>
+      <div id="jr-aksi-atas" class="ns-aksi"></div></div><div id="jr-ringkas" class="ns-ringkas"></div><div id="jr-tab" class="ns-tabbar"></div><div id="jr-isi"><div class="hint">Memuat…</div></div></div>`;
+    const imp = document.getElementById('t-import'); (imp ? imp.parentNode : document.body).insertBefore(p, imp || null);
+    const st = document.createElement('style'); st.textContent = `
+.jr-fil{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.jr-fil select,.jr-fil input{width:auto!important;flex:0 0 auto;margin:0!important;padding:7px 10px;border:1px solid var(--g200);border-radius:9px;font:inherit;font-size:13px;background:#fff}
+.jr-fil input{min-width:200px}.jr-fil button{flex:0 0 auto}.jr-kode{font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:12.5px}
+.jr-kartu{border:1px solid var(--g200);border-radius:12px;background:#fff;margin-bottom:10px;overflow:hidden}
+.jr-kartu.dibalik{opacity:.62}.jr-kartu.rev{border-left:4px solid #f59e0b}
+.jr-kk{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:10px 12px;background:var(--g50);cursor:pointer}
+.jr-kk b{font-size:13.5px}.jr-kk .ket{font-size:12px;color:var(--g500)}
+table.jr-tbl{width:100%;border-collapse:collapse;font-size:13px;min-width:0!important;background:#fff!important;table-layout:fixed}
+table.jr-tbl th{font-family:inherit!important;font-size:11px!important;color:var(--g500)!important;background:#fff!important;text-transform:uppercase;letter-spacing:.3px;font-weight:700;padding:6px 10px;border:0!important;border-bottom:1px solid var(--g200)!important;text-align:left!important;position:static!important}
+table.jr-tbl th.r,table.jr-tbl td.r{text-align:right!important;font-variant-numeric:tabular-nums;white-space:nowrap!important}
+table.jr-tbl td{font-family:inherit!important;font-size:13px!important;color:var(--g700,#334155)!important;background:#fff!important;padding:6px 10px;border:0!important;border-bottom:1px dashed var(--g100)!important;white-space:normal!important;min-width:0!important;position:static!important;text-align:left!important}
+table.jr-tbl th,table.jr-tbl td{max-width:none!important}table.jr-tbl col.c-akun,table.jr-tbl th:first-child,table.jr-tbl td:first-child{width:auto!important}
+table.jr-tbl td.k{padding-left:34px!important}table.jr-tbl tfoot td{font-weight:700;border-top:1px solid var(--g200)!important;border-bottom:0!important}
+table.jr-tbl col.c-akun{width:auto}table.jr-tbl col.c-uang{width:140px}table.jr-tbl col.c-tg{width:92px}table.jr-tbl col.c-no{width:150px}
+.jr-seimbang{color:#166534;font-weight:700}.jr-tdk{color:var(--red);font-weight:700}
+.jr-per{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;padding:10px 12px;border:1px solid var(--g200);border-radius:12px;background:var(--g50)}
+.jr-per-l{font-weight:700;font-size:13px;margin-right:4px}.jr-per label{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--g500);margin:0}
+.jr-per select,.jr-per input{width:auto!important;flex:0 0 auto;margin:0!important;padding:6px 9px;border:1px solid var(--g200);border-radius:8px;font:inherit;font-size:13px;background:#fff}
+.jr-per input[type=date]{min-width:0}#jr-f-akun{width:170px!important}#jr-f-cari{width:180px!important}#jr-f-akun{width:150px!important}
+table.jr-reg td{font-weight:400!important}table.jr-reg tfoot td{font-weight:700!important}table.jr-reg{border:1px solid var(--g200)!important;border-radius:10px}table.jr-reg td{vertical-align:top}
+table.jr-reg th.c,table.jr-reg td.c{text-align:center!important}table.jr-reg thead th{background:var(--g50)!important;border-bottom:1px solid var(--g300,#cbd5e1)!important}
+table.jr-reg tbody.jr-g td{border-bottom:0!important;padding:4px 10px}table.jr-reg tbody.jr-g tr:first-child td{padding-top:8px}
+table.jr-reg tr.jr-ket td{border-bottom:1px solid var(--g200)!important;padding:2px 10px 9px!important;color:var(--g500)!important;font-size:12.5px!important}
+table.jr-reg tbody.dibalik td{color:#94a3b8!important}table.jr-reg tbody.rev td:first-child{box-shadow:inset 3px 0 #f59e0b}
+.jr-nb{font-family:inherit!important;font-size:12.5px;white-space:nowrap}#jr-f-jb{width:150px!important}.jr-jb{font-size:11px;color:var(--g500)}.jr-tanda{margin-left:8px;font-size:11px;background:#fef3c7;color:#92400e;border-radius:6px;padding:1px 6px;font-style:normal}
+.jr-nojr{float:right;font-size:11px;color:#94a3b8;font-family:'IBM Plex Mono',monospace}
+@media print{#jr-cetak table.jr-reg{font-size:11px}#jr-cetak table.jr-reg td,#jr-cetak table.jr-reg th{font-size:11px!important;padding:3px 6px!important}#jr-cetak tbody.jr-g{break-inside:avoid}}
+@media print{body *{visibility:hidden}#jr-cetak,#jr-cetak *{visibility:visible}#jr-cetak{position:absolute;left:0;top:0;width:100%}}`;
+    document.head.appendChild(st);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang); else pasang();
+})();
+async function jrMuat() {
+  const isi = document.getElementById('jr-isi');
+  try { const r = await dbApi('jurnal_daftar', jrF); if (!r.ok) { isi.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; } jrD = r; jrGambar(); }
+  catch (e) { isi.innerHTML = '<div class="ns-kosong">Gagal terhubung ke server. <button class="btn btn-outline btn-sm" type="button" onclick="jrMuat()">Coba lagi</button></div>'; }
+}
+function jrGambar() {
+  const d = jrD, seimbang = d.total_debet === d.total_kredit;
+  document.getElementById('jr-mulai').textContent = nsTgl(d.buku_mulai);
+  const lengkap = d.tertunda.filter(t => t.akun_lengkap).length;
+  document.getElementById('jr-ringkas').innerHTML = `
+    <div class="ns-kartu"><small>Jurnal ${d.dari ? nsTgl(d.dari) + ' – ' + nsTgl(d.sampai) : nsE(d.tahun)}</small><b>${d.jumlah}</b><span>sesuai filter</span></div>
+    <div class="ns-kartu"><small>Total debet</small><b>Rp ${jrUang(d.total_debet)}</b><span>${seimbang ? '<span class="jr-seimbang">✓ seimbang dengan kredit</span>' : '<span class="jr-tdk">✖ tidak seimbang</span>'}</span></div>
+    <div class="ns-kartu"><small>Total kredit</small><b>Rp ${jrUang(d.total_kredit)}</b><span>selisih ${jrUang(d.total_debet - d.total_kredit)}</span></div>
+    <div class="ns-kartu ${d.jumlah_tertunda ? 'emas' : 'abu'}"><small>BKK belum dijurnal</small><b>${d.jumlah_tertunda}</b><span>${d.jumlah_tertunda ? lengkap + ' siap dijurnal · ' + (d.jumlah_tertunda - lengkap) + ' perlu dilengkapi akunnya' : 'semua BKK sudah terjurnal'}</span></div>
+    ${d.coa_ada ? '' : '<div class="ns-kartu abu"><small>CoA</small><b style="font-size:15px">Belum diimpor</b><span>jurnal belum dapat dibuat</span></div>'}`;
+  const tabs = [['daftar', '📋 Daftar Jurnal', d.jumlah], ['bukubesar', '📒 Buku Besar'], ['tertunda', '⏳ Belum Dijurnal', d.jumlah_tertunda]];
+  document.getElementById('jr-tab').innerHTML = tabs.map(t => `<button type="button" class="${jrTab === t[0] ? 'on' : ''}" onclick="jrTab='${t[0]}';jrGambar()">${t[1]}${t[2] != null ? `<small>${t[2]}</small>` : ''}</button>`).join('');
+  document.getElementById('jr-aksi-atas').innerHTML = `<button class="btn btn-outline btn-sm" type="button" onclick="jrMuat()">↻ Muat ulang</button>`
+    + (d.boleh_kelola && lengkap ? `<button class="btn btn-primary" type="button" onclick="jrTertunda(this)">⚡ Jurnalkan ${lengkap} BKK</button>` : '');
+  const isi = document.getElementById('jr-isi');
+  if (jrTab === 'bukubesar') { isi.innerHTML = jrBukuBesarForm(); if (jrBB.data) jrBukuBesarTabel(); return; }
+  if (jrTab === 'tertunda') { isi.innerHTML = jrTabelTertunda(); return; }
+  isi.innerHTML = jrFilter() + (d.data.length ? `<div style="overflow:auto">${jrRegister(d.data)}</div>` + (d.lebih ? `<p class="hint">${d.lebih} jurnal lain tidak ditampilkan — persempit periode.</p>` : '')
+    : `<div class="ns-kosong"><div style="font-size:36px">📒</div><b>Belum ada jurnal</b><p>Jurnal terbentuk otomatis saat BKK dibuat/dilengkapi akunnya${d.coa_ada ? '' : ' (setelah CoA diimpor)'}.</p></div>`);
+}
+function jrFilter() {
+  return `<div class="jr-per"><div class="jr-per-l">Periode Jurnal</div>
+    <label>Dari <input type="date" id="jr-f-dari" value="${nsE(jrF.dari)}" min="2026-01-01"></label><label>s.d. <input type="date" id="jr-f-smp" value="${nsE(jrF.sampai)}" min="2026-01-01"></label>
+    <select id="jr-f-jb"><option value="">Semua bukti</option>${Object.keys(jrD.bukti || {}).map(k => `<option value="${k}" ${k === jrF.jenis_bukti ? 'selected' : ''}>${k} — ${nsE(jrD.bukti[k])}</option>`).join('')}</select>
+    <input id="jr-f-akun" inputmode="numeric" placeholder="Awalan akun, mis. 1101" value="${nsE(jrF.akun)}">
+    <input id="jr-f-cari" placeholder="Cari no. bukti / keterangan" value="${nsE(jrF.cari)}" onkeydown="if(event.key==='Enter')jrTampilkan()">
+    <button class="btn btn-primary btn-sm" type="button" onclick="jrTampilkan()">🔎 Tampilkan</button>
+    <button class="btn btn-outline btn-sm" type="button" onclick="jrCetak()" ${jrD.data.length ? '' : 'disabled'}>🖨 Cetak</button></div>`;
+}
+function jrTampilkan() {
+  const v = id => document.getElementById(id).value;
+  Object.assign(jrF, { dari: v('jr-f-dari'), sampai: v('jr-f-smp'), jenis_bukti: v('jr-f-jb'), akun: v('jr-f-akun').replace(/\D/g, ''), cari: v('jr-f-cari').trim() });
+  if (jrF.dari) jrF.tahun = jrF.dari.slice(0, 4); jrMuat();
+}
+// Register jurnal (format Buku Bukti Kas): No · Tanggal · No. Bukti Transaksi · Kode Akun · Nama Akun · Debit · Kredit; baris keterangan di bawah tiap jurnal.
+function jrRegister(L) {
+  let no = 0, td = 0, tk = 0;
+  const badan = L.map(g => { no++;
+    const ket = (g.jenis_bukti === 'REV' ? '↩ Jurnal balik ' + (g.reversal_dari || '') + ' — ' : '') + (g.uraian || '');
+    const tanda = g.status === 'dibalik' ? `<span class="jr-tanda">dibalik oleh ${nsE(g.reversal_oleh)}</span>` : '';
+    return `<tbody class="jr-g ${g.status === 'dibalik' ? 'dibalik' : ''} ${g.jenis_bukti === 'REV' ? 'rev' : ''}" data-no="${nsE(g.no_jurnal)}">` + g.baris.map((b, i) => { td += b.debet; tk += b.kredit;
+      return `<tr>${i === 0 ? `<td class="c" rowspan="${g.baris.length + 1}">${no}</td><td rowspan="${g.baris.length + 1}">${jrTglP(g.tanggal)}</td><td rowspan="${g.baris.length + 1}"><span class="jr-kode jr-nb">${nsE(g.no_bukti || g.no_jurnal)}</span><div class="jr-jb">${nsE(g.jenis_bukti)}</div></td>` : ''}
+        <td class="jr-kode">${nsE(b.akun)}</td><td>${nsE(b.nama || '')}</td><td class="r">${b.debet ? jrUang(b.debet) : ''}</td><td class="r">${b.kredit ? jrUang(b.kredit) : ''}</td></tr>`; }).join('')
+      + `<tr class="jr-ket"><td></td><td colspan="3"><i>${nsE(ket)}</i>${tanda}<span class="jr-nojr">${nsE(g.no_jurnal)}${g.dibuat_oleh ? ' · ' + nsE(g.dibuat_oleh) : ''}</span></td></tr></tbody>`; }).join('');
+  return `<table class="jr-tbl jr-reg" id="jr-reg"><colgroup><col style="width:44px"><col style="width:96px"><col style="width:220px"><col style="width:96px"><col><col style="width:130px"><col style="width:130px"></colgroup>
+    <thead><tr><th class="c">No</th><th>Tanggal</th><th>No. Bukti Transaksi</th><th>Kode Akun</th><th>Nama Akun</th><th class="r">Debit</th><th class="r">Kredit</th></tr></thead>${badan}
+    <tfoot><tr><td colspan="5">Jumlah ${td === tk ? '<span class="jr-seimbang">✓ Seimbang</span>' : '<span class="jr-tdk">✖ Tidak seimbang</span>'}</td><td class="r">${jrUang(td)}</td><td class="r">${jrUang(tk)}</td></tr></tfoot></table>`;
+}
+function jrTabelTertunda() {
+  const d = jrD;
+  if (!d.tertunda.length) return '<div class="ns-kosong"><div style="font-size:36px">✅</div><b>Semua BKK sudah dijurnal</b></div>';
+  return `<div class="ns-info">BKK sejak ${nsTgl(d.buku_mulai)} yang belum punya jurnal. Yang akunnya lengkap dapat dijurnalkan sekaligus${d.boleh_kelola ? ' dengan tombol ⚡ di atas' : ' oleh Wakil Ketua III'}; yang belum lengkap → buka menu BKK, isi akun debet/kredit (otomatis terjurnal).</div>
+    <div style="overflow:auto"><table class="jr-tbl"><colgroup><col class="c-no"><col class="c-tg"><col class="c-akun"><col class="c-uang"><col style="width:170px"></colgroup>
+    <thead><tr><th>No. BKK</th><th>Tanggal</th><th>Uraian</th><th class="r">Nilai</th><th>Status akun</th></tr></thead><tbody>
+    ${d.tertunda.map(t => `<tr><td class="jr-kode">${nsE(t.no_bkk)}</td><td>${nsTgl(t.tanggal)}</td><td>${nsE(t.uraian || '')}</td><td class="r">${jrUang(t.nilai)}</td>
+      <td>${t.akun_lengkap ? '<span class="jr-seimbang">✓ siap dijurnal</span>' : '<span style="color:#92400e">⚠ lengkapi akun di BKK</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+}
+async function jrTertunda(btn) {
+  btn.disabled = true; const t = btn.textContent; btn.textContent = 'Memproses…';
+  try { const r = await dbApi('jurnal_bkk_tertunda', {}); if (r.ok) await jrMuat(); jrPesan((r.ok ? '✅ ' : '✖ ') + r.pesan, r.ok); }
+  catch (e) { jrPesan('✖ Gagal terhubung ke server.'); } finally { btn.disabled = false; btn.textContent = t; }
+}
+function jrPesan(t, ok) { const i = document.getElementById('jr-isi'); i && i.insertAdjacentHTML('afterbegin', `<div class="ns-info" id="jr-pesan" style="${ok ? '' : 'background:#fef2f2;color:#991b1b'}">${nsE(t)}</div>`); }
+function jrCetak() {
+  const d = jrD, w = document.createElement('div'); w.id = 'jr-cetak';
+  w.innerHTML = `<div style="text-align:center;margin-bottom:8px"><b style="font-size:15px">BAZNAS KOTA LUBUKLINGGAU</b><br><b>DAFTAR JURNAL</b><br><span style="font-size:12px">Periode ${d.dari ? nsTgl(d.dari) + ' s.d. ' + nsTgl(d.sampai) : nsE(d.tahun)}${jrF.jenis_bukti ? ' · Bukti ' + nsE(jrF.jenis_bukti) : ''}${jrF.akun ? ' · Akun ' + nsE(jrF.akun) + '…' : ''}</span></div>` + jrRegister(d.data)
+    + `<div style="font-size:10px;margin-top:6px;color:#555">Dicetak ${new Date().toLocaleString('id-ID')} dari aplikasi Data Mustahik.</div>`;
+  document.body.appendChild(w); window.print(); setTimeout(() => w.remove(), 500);
+}
+// ── buku besar ──
+function jrBukuBesarForm() {
+  return `<div class="jr-fil"><input id="jr-bb-akun" list="jr-bb-dl" inputmode="numeric" placeholder="Kode akun / awalan (mis. 11010104 atau 1101)" value="${nsE(jrBB.akun)}" style="min-width:280px">
+    <datalist id="jr-bb-dl">${jrAkunDipakai().map(a => `<option value="${nsE(a.kode)}">${nsE(a.nama)}</option>`).join('')}</datalist>
+    <select id="jr-bb-th">${[...new Set([jrF.tahun, String(new Date().getFullYear()), '2026'])].sort().reverse().map(t => `<option ${t === jrF.tahun ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <button class="btn btn-primary btn-sm" type="button" onclick="jrBukuBesar()">Tampilkan</button></div><div id="jr-bb-isi">${jrBB.data ? '' : '<div class="ns-kosong">Pilih akun untuk melihat buku besarnya — saldo awal tahun, mutasi, dan saldo berjalan.</div>'}</div>`;
+}
+function jrAkunDipakai() { const m = {}; (jrD.data || []).forEach(g => g.baris.forEach(b => { m[b.akun] = b.nama; })); return Object.keys(m).sort().map(k => ({ kode: k, nama: m[k] })); }
+async function jrBukuBesar() {
+  const akun = document.getElementById('jr-bb-akun').value.replace(/\D/g, ''), th = document.getElementById('jr-bb-th').value; jrBB.akun = akun;
+  const el = document.getElementById('jr-bb-isi'); el.innerHTML = '<div class="hint">Memuat…</div>';
+  try { const r = await dbApi('jurnal_bukubesar', { akun, tahun: th }); if (!r.ok) { el.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; jrBB.data = null; return; } jrBB.data = r; jrBukuBesarTabel(); }
+  catch (e) { el.innerHTML = '<div class="ns-kosong">Gagal terhubung ke server.</div>'; }
+}
+function jrBukuBesarTabel() {
+  const r = jrBB.data, el = document.getElementById('jr-bb-isi'); if (!el) return;
+  el.innerHTML = `<div class="ns-ringkas"><div class="ns-kartu"><small>Akun</small><b class="jr-kode" style="font-size:16px">${nsE(r.akun)}</b><span>${nsE(r.nama)} · saldo normal ${r.normal === 'D' ? 'Debet' : 'Kredit'}</span></div>
+    <div class="ns-kartu abu"><small>Saldo awal ${nsE(r.tahun)}</small><b>Rp ${jrUang(r.saldo_awal)}</b><span>dari periode sebelumnya</span></div>
+    <div class="ns-kartu"><small>Mutasi</small><b style="font-size:15px">D ${jrUang(r.total_debet)} · K ${jrUang(r.total_kredit)}</b><span>${r.data.length} baris</span></div>
+    <div class="ns-kartu ${r.saldo_akhir < 0 ? 'emas' : ''}"><small>Saldo akhir</small><b>Rp ${jrUang(r.saldo_akhir)}</b><span>${r.saldo_akhir < 0 ? '⚠ berlawanan dengan saldo normal' : 'per akhir data'}</span></div></div>
+    <div style="overflow:auto"><table class="jr-tbl" id="jr-bb-tbl"><colgroup><col class="c-tg"><col class="c-no"><col class="c-akun"><col class="c-uang"><col class="c-uang"><col class="c-uang"></colgroup>
+    <thead><tr><th>Tanggal</th><th>No. jurnal / bukti</th><th>Uraian</th><th class="r">Debet</th><th class="r">Kredit</th><th class="r">Saldo</th></tr></thead><tbody>
+    <tr><td></td><td></td><td><i>Saldo awal</i></td><td></td><td></td><td class="r">${jrUang(r.saldo_awal)}</td></tr>
+    ${r.data.map(b => `<tr><td>${nsTgl(b.tanggal)}</td><td><span class="jr-kode">${nsE(b.no_jurnal)}</span><div class="hint" style="font-size:11px">${nsE(b.jenis_bukti)} ${nsE(b.no_bukti || '')}</div></td>
+      <td>${nsE(b.uraian || '')}${r.akun.length < 8 ? ` <span class="jr-kode hint" style="font-size:11px">${nsE(b.akun)}</span>` : ''}</td><td class="r">${b.debet ? jrUang(b.debet) : ''}</td><td class="r">${b.kredit ? jrUang(b.kredit) : ''}</td><td class="r">${jrUang(b.saldo)}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td></td><td></td><td>Jumlah</td><td class="r">${jrUang(r.total_debet)}</td><td class="r">${jrUang(r.total_kredit)}</td><td class="r">${jrUang(r.saldo_akhir)}</td></tr></tfoot></table></div>`;
+}
+
+// ════════════════════════════════════════════
 // v136 — PETA MENU KEUANGAN, PELAPORAN & AKUNTANSI: seluruh menu yang direncanakan dipasang lebih dulu.
 // Menu yang belum dikerjakan bertanda "segera" dan bila diklik menampilkan catatan rencana (isi, tahap, status) — bukan halaman kosong.
 // Ditampilkan hanya bagi pengguna yang melihat salah satu menu keuangan (RKAT / Buku Kas Keluar / CoA).
@@ -10217,7 +10372,6 @@ const KEU_RENCANA = {
   hakamil: { ik: '⚖️', nama: 'Hak Amil & Hak UPZ', tahap: 3, isi: ['Hak amil terbentuk otomatis setiap penerimaan (zakat 12,5%, infak 20%, fitrah 10%, kurban 0%, APBD/APBN tanpa amil — mengikuti Tarif Hak Amil).', 'Hak UPZ per UPZ: kewajiban, pembayaran, sisa.', 'Pemantauan penggunaan Dana Amil & pinjaman antardana.'] },
   susut: { ik: '🏗', nama: 'Aset & Penyusutan', tahap: 5, isi: ['Aset tetap (garis lurus, PMK 72/2023 & PSAK 216) dan aset kelolaan (Z-Chicken: peralatan 4 th, Z-Auto: kendaraan 8 th).', 'Jurnal penyusutan bulanan otomatis per aset.'] },
   tutup: { ik: '🔒', nama: 'Tutup Periode & Tutup Buku', tahap: 2, isi: ['Kunci bulan setelah tutup; buka kunci hanya Wakil Ketua III dengan alasan.', 'Tutup tahun: jurnal penutup per dana, saldo pindah ke tahun baru (Tahap 5).'] },
-  bukubesar: { ik: '📒', nama: 'Jurnal & Buku Besar', tahap: 2, isi: ['Daftar jurnal semua bukti, filter periode/akun/dana/bukti.', 'Buku besar per akun dengan saldo berjalan; telusur ke bukti asal.'] },
   neraca: { ik: '⚖', nama: 'Neraca Saldo', tahap: 2, isi: ['Saldo awal + mutasi debet/kredit + saldo akhir per akun, per tanggal posisi; status seimbang.', 'Ringkasan saldo per akun per bulan diperbarui setiap transaksi agar laporan setahun tetap cepat.'] },
   rekon: { ik: '🧮', nama: 'Rekonsiliasi Bank', tahap: 3, isi: ['Pencocokan buku bank dengan rekening koran per bulan; daftar selisih & penyebabnya.', 'Berita acara rekonsiliasi tercetak.'] },
   lapkeu: { ik: '📑', nama: 'Laporan Keuangan PSAK 109', tahap: 4, isi: ['Laporan Posisi Keuangan, Perubahan Dana (Zakat, Infak/Sedekah, Amil, Hibah APBD/APBN, Non-Halal), Perubahan Aset Kelolaan, Arus Kas, data CaLK.', 'Real-time dari jurnal; pembanding periode lalu.'] },
@@ -10250,7 +10404,7 @@ const KEU_TAHAP = { 2: 'Tahap 2 — mesin jurnal, saldo awal & pengaturan', 3: '
 .kr-st{display:inline-block;background:#fef3c7;color:#92400e;font-weight:700;font-size:12px;border-radius:8px;padding:2px 10px;margin-right:6px}`;
     document.head.appendChild(st);
     // tampil hanya bagi pengguna yang melihat menu keuangan
-    const atur = () => { const lihat = ['#tab-rkat-btn', '#tab-bkk-btn', '#tab-coa-btn', '#tab-nisab-btn', '#tab-tarifamil-btn'].some(s => { const e = document.querySelector(s); return e && e.style.display !== 'none' && !e.hidden && !e.classList.contains('hk-kunci'); });   // menu terkunci (🔒) = tidak berhak
+    const atur = () => { const lihat = ['#tab-rkat-btn', '#tab-bkk-btn', '#tab-coa-btn', '#tab-nisab-btn', '#tab-tarifamil-btn', '#tab-jurnal-btn'].some(s => { const e = document.querySelector(s); return e && e.style.display !== 'none' && !e.hidden && !e.classList.contains('hk-kunci'); });   // menu terkunci (🔒) = tidak berhak
       document.querySelectorAll('.kr-btn, .tab-bar .sb-sub').forEach(e => { e.style.display = lihat ? '' : 'none'; }); };
     atur(); setInterval(atur, 1500);
   };
@@ -10276,7 +10430,7 @@ function krTampil(k) {
     {ik:'📊',nama:'Keuangan, Pelaporan & Akuntansi',isi:['!Perencanaan','#tab-rkat-btn',   // v136: peta menu lengkap; '#tab-r-*' = menu rencana (segera)
       '!Transaksi','#tab-r-terima-btn','#tab-r-kas-btn','#tab-r-bank-btn','#tab-r-kaskecil-btn','#tab-bkk-btn','#tab-r-mutasi-btn','#tab-r-jurnal-btn','#tab-r-reversal-btn',
       '!Proses','#tab-r-hakamil-btn','#tab-r-susut-btn','#tab-r-tutup-btn',
-      '!Buku','#tab-r-bukubesar-btn','#tab-r-neraca-btn','#tab-r-rekon-btn',
+      '!Buku','#tab-jurnal-btn','#tab-r-neraca-btn','#tab-r-rekon-btn',
       '!Laporan','#tab-r-lapkeu-btn','#tab-r-laphakamil-btn','#tab-r-lapasnaf-btn','#tab-r-lapinfak-btn','#tab-r-lapupz-btn','#tab-r-rasio-btn',
       '!Pengaturan','#tab-coa-btn','#tab-r-saldoawal-btn','#tab-tarifamil-btn','#tab-nisab-btn','#tab-r-asnafpersen-btn','#tab-r-program-btn','#tab-r-rekening-btn','#tab-r-periode-btn']},
     {ik:'🗂',nama:'Administrasi, SDM, Umum & Komunikasi',isi:['#tab-ppid-btn','#tab-pegawai-btn','#tab-gaji-btn','#tab-kasbon-btn','#tab-import-btn','#tab-atur-btn']}
@@ -14077,7 +14231,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='138 · 4 Des 2026';
+const APP_VERSI='139 · 4 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
