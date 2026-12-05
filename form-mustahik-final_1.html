@@ -10385,7 +10385,17 @@ table.sa-tbl th.r,table.sa-tbl td.r{text-align:right!important;font-variant-nume
 table.sa-tbl tr.sa-kel td{background:var(--g50)!important;font-weight:700!important;color:var(--g700,#334155)!important;font-size:12px!important;text-transform:uppercase;letter-spacing:.3px}
 table.sa-tbl tr.sa-sub td{font-weight:700!important;border-bottom:1px solid var(--g200)!important}table.sa-tbl tfoot td{font-weight:700!important;border-top:2px solid var(--g300,#cbd5e1)!important}
 table.sa-tbl input,table.sa-tbl select{width:100%!important;box-sizing:border-box;margin:0!important;padding:5px 7px;border:1px solid var(--g200);border-radius:7px;font:inherit;font-size:12.5px;background:#fff}
-table.sa-tbl input.r{text-align:right;font-variant-numeric:tabular-nums}table.sa-tbl input.kd{font-family:'IBM Plex Mono',monospace}
+table.sa-tbl input.r{text-align:right;font-variant-numeric:tabular-nums}
+.sa-pilih{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;border:1px solid var(--g200);border-radius:7px;background:#fff;font:inherit;font-size:12.5px;cursor:pointer;text-align:left;color:var(--g700,#334155);min-height:30px}
+.sa-pilih:hover,.sa-pilih:focus{border-color:var(--primary,#0f6b4f)}.sa-pilih .sa-kode{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sa-pilih.kosong{color:var(--g500);border-color:#f59e0b;background:#fffbeb}.sa-pilih.kosong .sa-kode{font-family:inherit}
+#sa-pop{position:fixed;z-index:9999;background:#fff;border:1px solid var(--g200,#e2e8f0);border-radius:10px;box-shadow:0 12px 30px -8px rgba(15,23,42,.3);padding:8px;display:flex;flex-direction:column;gap:6px}
+#sa-pop input{width:100%!important;box-sizing:border-box;margin:0!important;padding:8px 10px;border:1px solid var(--g200,#e2e8f0);border-radius:8px;font:inherit;font-size:13px;outline:0}
+#sa-pop input:focus{border-color:var(--primary,#0f6b4f);box-shadow:0 0 0 3px rgba(15,107,79,.12)}
+.sa-pop-daftar{max-height:260px;overflow:auto}
+.sa-op{padding:7px 10px;border-radius:6px;font-size:13px;cursor:pointer;color:var(--g700,#334155);line-height:1.35}
+.sa-op.aktif{background:#3b82f6;color:#fff}.sa-op.aktif small{color:#dbeafe}.sa-op.pilih:not(.aktif){background:#ecfdf5;font-weight:600}
+.sa-op.pakai:not(.aktif){color:var(--g500,#64748b)}.sa-op small{font-size:11px;color:var(--g500,#64748b)}
+.sa-op-ket{padding:8px 10px;font-size:12px;color:var(--g500,#64748b)}
 table.sa-tbl tr.salah td{background:#fef2f2!important}table.sa-tbl select.kosong{border-color:#f59e0b;background:#fffbeb}
 .sa-kode{font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:12.5px}.sa-x{border:0;background:none;color:var(--red);cursor:pointer;font-size:15px}
 .sa-masalah{border:1px solid #fecaca;background:#fef2f2;color:#991b1b;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:13px}.sa-masalah ul{margin:4px 0 0 18px;padding:0}
@@ -10439,6 +10449,7 @@ function saSaran() {
 }
 function saTerapkanSaran() { saSaran().forEach(s => s.akun.forEach(k => { const b = saB.find(x => x.akun === k); if (b) b.dana = s.dana; })); saUbah = true; saGambar(); }
 function saGambar() {
+  saPilihTutup();
   const d = saD, kunci = d.status === 'terkunci', ubah = !kunci && d.coa_ada, P = saPeriksa(saB), K = d.boleh_kelola;
   document.getElementById('sa-tgl').textContent = nsTgl(d.tanggal);
   document.getElementById('sa-ringkas').innerHTML = `
@@ -10465,7 +10476,7 @@ function saGambar() {
       <div><span>Aset</span><span>${saFmt(x.aset) || 0}</span></div><div><span>Kewajiban</span><span>${saFmt(x.kewajiban) || 0}</span></div><div><span>Saldo dana</span><span>${saFmt(x.saldo_dana) || 0}</span></div>
       ${Math.abs(x.selisih) > 0.005 ? `<div style="color:#b91c1c;font-weight:700"><span>Selisih</span><span>${saFmt(x.selisih)}</span></div>` : ''}</div>`).join('')}</div>`;
   if (!saB.length) { isi.innerHTML = h + `<div class="ns-kosong"><div style="font-size:36px">🧾</div><b>Belum ada saldo awal</b><p>Klik <b>📥 Ambil dari Buku Bukti Kas</b> lalu pilih file Buku_Bukti_Kas (.xlsm) — tabel Saldo Awal di sheet PENGATURAN dibaca otomatis. Bisa juga diisi manual dengan + Baris.</p></div>`; return; }
-  isi.innerHTML = h + `<datalist id="sa-dl">${d.akun.map(a => `<option value="${nsE(a.kode)}">${nsE(a.nama)}</option>`).join('')}</datalist><div style="overflow:auto">${saTabel(ubah)}</div>`;
+  isi.innerHTML = h + `<div style="overflow:auto">${saTabel(ubah)}</div>`;
 }
 function saTabel(ubah, cetak) {
   const L = saB.map((b, i) => ({ ...b, i })).sort((a, b) => a.akun === b.akun ? a.i - b.i : !a.akun ? 1 : !b.akun ? -1 : a.akun < b.akun ? -1 : 1);
@@ -10475,7 +10486,7 @@ function saTabel(ubah, cetak) {
     no++; sd += Number(b.debet) || 0; sk += Number(b.kredit) || 0; td += Number(b.debet) || 0; tk += Number(b.kredit) || 0;
     const a = saAkun(b.akun), salah = b.akun && !a;
     rows += ubah ? `<tr class="${salah || (b.debet && b.kredit) ? 'salah' : ''}"><td class="c">${no}</td>
-      <td><input class="kd" list="sa-dl" maxlength="8" inputmode="numeric" value="${nsE(b.akun)}" onchange="saSet(${b.i},'akun',this.value)"></td>
+      <td><button type="button" class="sa-pilih ${b.akun ? '' : 'kosong'}" data-i="${b.i}" aria-haspopup="listbox" onclick="saPilihBuka(this,${b.i})"><span class="sa-kode">${b.akun ? nsE(b.akun) : '-- Pilih Akun --'}</span><svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M5.2 7.2a.8.8 0 011.1 0L10 11.2l3.7-4a.8.8 0 111.1 1.1l-4.2 4.5a.8.8 0 01-1.1 0L5.2 8.3a.8.8 0 010-1.1z"/></svg></button></td>
       <td>${nsE(a ? a.nama : b.akun ? 'tidak ada di CoA' : '')}</td>
       <td><select class="${b.dana ? '' : 'kosong'}" onchange="saSet(${b.i},'dana',this.value)"><option value="">— pilih —</option>${saD.pilihan_dana.map(x => `<option ${x === b.dana ? 'selected' : ''}>${x}</option>`).join('')}</select></td>
       <td><input class="r" inputmode="decimal" value="${saFmt(b.debet)}" onchange="saSet(${b.i},'debet',this.value)"></td>
@@ -10485,7 +10496,7 @@ function saTabel(ubah, cetak) {
       : `<tr><td class="c">${no}</td><td class="sa-kode">${nsE(b.akun)}</td><td>${nsE(a ? a.nama : b.nama_akun || '')}</td><td>${nsE(b.dana || '—')}</td>
       <td class="r">${saFmt(b.debet)}</td><td class="r">${saFmt(b.kredit)}</td>${cetak ? '' : `<td style="font-size:12px!important;color:var(--g500)!important">${nsE(b.keterangan || '')}</td>`}</tr>`; });
   rows += sub();
-  const cols = ubah ? '<col style="width:42px"><col style="width:112px"><col><col style="width:140px"><col style="width:140px"><col style="width:140px"><col style="width:22%"><col style="width:34px">'
+  const cols = ubah ? '<col style="width:42px"><col style="width:132px"><col><col style="width:140px"><col style="width:140px"><col style="width:140px"><col style="width:22%"><col style="width:34px">'
     : `<col style="width:42px"><col style="width:96px"><col><col style="width:120px"><col style="width:140px"><col style="width:140px">${cetak ? '' : '<col style="width:24%">'}`;
   return `<table class="sa-tbl" id="sa-tbl"><colgroup>${cols}</colgroup><thead><tr><th class="c">No</th><th>Kode Akun</th><th>Nama Akun</th><th>Dana</th><th class="r">Debit</th><th class="r">Kredit</th>${cetak ? '' : '<th>Keterangan</th>'}${ubah ? '<th></th>' : ''}</tr></thead>
     <tbody>${rows}</tbody><tfoot><tr><td></td><td colspan="3">JUMLAH ${td === tk ? '<span class="jr-seimbang">✓ Seimbang</span>' : '<span class="jr-tdk">✖ Tidak seimbang</span>'}</td><td class="r">${saFmt(td)}</td><td class="r">${saFmt(tk)}</td>${cetak ? '' : `<td colspan="${ubah ? 2 : 1}"></td>`}</tr></tfoot></table>`;
@@ -10497,7 +10508,44 @@ function saSet(i, k, v) {
   else b[k] = v;
   saUbah = true; saGambar();
 }
-function saTambah() { saB.push({ akun: '', nama_akun: '', dana: '', debet: 0, kredit: 0, keterangan: '' }); saUbah = true; saGambar(); const ins = document.querySelectorAll('#sa-tbl input.kd'); ins.length && ins[ins.length - 1].focus(); }
+function saTambah() { saB.push({ akun: '', nama_akun: '', dana: '', debet: 0, kredit: 0, keterangan: '' }); saUbah = true; saGambar(); const bt = document.querySelector(`#sa-tbl .sa-pilih[data-i="${saB.length - 1}"]`); if (bt) { bt.scrollIntoView({ block: 'center' }); saPilihBuka(bt, saB.length - 1); } }
+// v142: pilih Kode Akun dengan kotak cari (seperti pilihan berpencarian) — cari kode atau nama, ↑↓ Enter Esc
+function saPilihTutup() { const x = document.getElementById('sa-pop'); if (x) x.remove(); document.removeEventListener('mousedown', saPilihLuar, true); window.removeEventListener('scroll', saPilihGulir, true); window.removeEventListener('resize', saPilihTutup); }
+function saPilihGulir(e) { const x = document.getElementById('sa-pop'); if (x && !x.contains(e.target)) saPilihTutup(); }
+function saPilihLuar(e) { const x = document.getElementById('sa-pop'); if (x && !x.contains(e.target) && !e.target.closest('.sa-pilih')) saPilihTutup(); }
+function saPilihBuka(btn, i) {
+  const ada = document.getElementById('sa-pop'); if (ada && ada.dataset.i === String(i)) return saPilihTutup(); saPilihTutup();
+  const pop = document.createElement('div'); pop.id = 'sa-pop'; pop.dataset.i = i; pop.setAttribute('role', 'dialog');
+  pop.innerHTML = `<input type="search" id="sa-pop-cari" placeholder="Cari kode atau nama akun…" autocomplete="off" aria-label="Cari akun"><div class="sa-pop-daftar" role="listbox" id="sa-pop-daftar"></div>`;
+  document.body.appendChild(pop);
+  const r = btn.getBoundingClientRect(), lebar = Math.min(420, window.innerWidth - 16);
+  pop.style.width = lebar + 'px'; pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - lebar - 8)) + 'px';
+  const bawah = window.innerHeight - r.bottom; if (bawah < 300 && r.top > bawah) { pop.style.bottom = (window.innerHeight - r.top + 4) + 'px'; } else pop.style.top = (r.bottom + 4) + 'px';
+  const dipakai = new Set(saB.filter((b, j) => j !== i && b.akun).map(b => b.akun)), kini = saB[i] && saB[i].akun;
+  let aktif = 0, L = [];
+  const gambar = () => {
+    const q = document.getElementById('sa-pop-cari').value.trim().toLowerCase();
+    L = [{ kode: '', nama: '-- Pilih Akun --' }].concat(saD.akun.filter(a => !q || a.kode.indexOf(q) === 0 || (a.kode + ' ' + a.nama + ' ' + (a.nama_lengkap || '')).toLowerCase().indexOf(q) >= 0));
+    if (q) L.shift();
+    if (aktif >= L.length) aktif = Math.max(0, L.length - 1);
+    const daftar = document.getElementById('sa-pop-daftar');
+    daftar.innerHTML = L.length ? L.slice(0, 300).map((a, j) => `<div role="option" class="sa-op${j === aktif ? ' aktif' : ''}${a.kode && a.kode === kini ? ' pilih' : ''}${dipakai.has(a.kode) ? ' pakai' : ''}" data-j="${j}" aria-selected="${j === aktif}">${a.kode ? `<b class="sa-kode">${nsE(a.kode)}</b> ` : ''}${nsE(a.nama)}${dipakai.has(a.kode) ? ' <small>(sudah ada)</small>' : ''}</div>`).join('') + (L.length > 300 ? `<div class="sa-op-ket">${L.length - 300} akun lain — ketik lebih spesifik</div>` : '') : '<div class="sa-op-ket">Akun tidak ditemukan</div>';
+    const ak = daftar.querySelector('.aktif'); ak && ak.scrollIntoView({ block: 'nearest' });
+  };
+  const pilih = j => { const a = L[j]; if (!a) return; saPilihTutup(); if (a.kode !== (saB[i] && saB[i].akun)) saSet(i, 'akun', a.kode); };
+  const cari = document.getElementById('sa-pop-cari');
+  cari.addEventListener('input', () => { aktif = 0; gambar(); });
+  cari.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); aktif = Math.min(L.length - 1, aktif + 1); gambar(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); aktif = Math.max(0, aktif - 1); gambar(); }
+    else if (e.key === 'Enter') { e.preventDefault(); pilih(aktif); }
+    else if (e.key === 'Escape' || e.key === 'Tab') { saPilihTutup(); btn.focus(); }
+  });
+  document.getElementById('sa-pop-daftar').addEventListener('mousedown', e => { const o = e.target.closest('.sa-op'); if (o) { e.preventDefault(); pilih(+o.dataset.j); } });
+  if (kini) { const j = saD.akun.findIndex(a => a.kode === kini); if (j >= 0) aktif = j + 1; }
+  gambar(); cari.focus();
+  setTimeout(() => { document.addEventListener('mousedown', saPilihLuar, true); window.addEventListener('scroll', saPilihGulir, true); window.addEventListener('resize', saPilihTutup); }, 50);
+}
 function saHapus(i) { saB.splice(i, 1); saUbah = true; saGambar(); }
 /** Baca tabel "SALDO AWAL (NERACA PEMBUKA)" sheet PENGATURAN: kolom A kode, C saldo (sisi normal), D keterangan. Akumulasi penyusutan diisi positif → kredit. */
 async function saAmbil(inp) {
@@ -14426,7 +14474,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='141 · 5 Des 2026';
+const APP_VERSI='142 · 5 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
