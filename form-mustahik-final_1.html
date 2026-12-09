@@ -10269,12 +10269,12 @@ function jrGambar() {
     <div class="ns-kartu"><small>Total kredit</small><b>Rp ${jrUang(d.total_kredit)}</b><span>selisih ${jrUang(d.total_debet - d.total_kredit)}</span></div>
     <div class="ns-kartu ${d.jumlah_tertunda ? 'emas' : 'abu'}"><small>BKK belum dijurnal</small><b>${d.jumlah_tertunda}</b><span>${d.jumlah_tertunda ? lengkap + ' siap dijurnal · ' + (d.jumlah_tertunda - lengkap) + ' perlu dilengkapi akunnya' : 'semua BKK sudah terjurnal'}</span></div>
     ${d.coa_ada ? '' : '<div class="ns-kartu abu"><small>CoA</small><b style="font-size:15px">Belum diimpor</b><span>jurnal belum dapat dibuat</span></div>'}`;
-  const tabs = [['daftar', '📋 Daftar Jurnal', d.jumlah], ['umum', '✍️ Jurnal Umum', typeof juD !== 'undefined' && juD ? (juD.menunggu || juD.daftar.length) : null], ['bukubesar', '📒 Buku Besar'], ['tertunda', '⏳ Belum Dijurnal', d.jumlah_tertunda]];   // v147 B5
+  const tabs = [['daftar', '📋 Daftar Jurnal', d.jumlah], ['bukubesar', '📒 Buku Besar'], ['tertunda', '⏳ Belum Dijurnal', d.jumlah_tertunda]];   // v148: Jurnal Umum pindah ke menu sendiri
   document.getElementById('jr-tab').innerHTML = tabs.map(t => `<button type="button" class="${jrTab === t[0] ? 'on' : ''}" onclick="jrTab='${t[0]}';jrGambar()">${t[1]}${t[2] != null ? `<small>${t[2]}</small>` : ''}</button>`).join('');
   document.getElementById('jr-aksi-atas').innerHTML = `<button class="btn btn-outline btn-sm" type="button" onclick="jrMuat()">↻ Muat ulang</button>`
     + (d.boleh_kelola && lengkap ? `<button class="btn btn-primary" type="button" onclick="jrTertunda(this)">⚡ Jurnalkan ${lengkap} BKK</button>` : '');
   const isi = document.getElementById('jr-isi');
-  if (jrTab === 'umum') { juMuat(!!juD); return; }   // v147 B5
+  if (jrTab === 'umum') jrTab = 'daftar';   // v148
   if (jrTab === 'bukubesar') { isi.innerHTML = jrBukuBesarForm(); if (jrBB.data) jrBukuBesarTabel(); return; }
   if (jrTab === 'tertunda') { isi.innerHTML = jrTabelTertunda(); return; }
   isi.innerHTML = jrFilter() + (d.data.length ? `<div style="overflow:auto">${jrRegister(d.data)}</div>` + (d.lebih ? `<p class="hint">${d.lebih} jurnal lain tidak ditampilkan — persempit periode.</p>` : '')
@@ -11008,24 +11008,25 @@ async function qbJurnalTertunda() {
 }
 
 // ════════════════════════════════════════════
-// v147 (B5) — JURNAL UMUM (MEMORIAL) di menu 📒 Jurnal & Buku Besar: draf → ajukan → WK3 setujui & posting (BM/tahun/nnnn) / tolak.
+// v147 (B5) — JURNAL UMUM (MEMORIAL); v148: menu sendiri 📝 Jurnal Umum (Memorial) (satu pintu, tidak lagi tab di Jurnal & Buku Besar): draf → ajukan → WK3 setujui & posting (BM/tahun/nnnn) / tolak.
 // Pilih akun dengan kotak cari (gaya v142), cek seimbang & per dana langsung, peringatan kas/bank, cetak Bukti Memorial.
 // ════════════════════════════════════════════
 let juD = null, juE = null, juStat = '';
 const JU_STAT = { draf: ['Draf', '#f1f5f9', '#475569'], diajukan: ['Menunggu persetujuan', '#fef3c7', '#92400e'], ditolak: ['Ditolak', '#fee2e2', '#991b1b'], diposting: ['Diposting', '#dcfce7', '#166534'], batal: ['Batal', '#f1f5f9', '#94a3b8'] };
 const JU_TPL_BARIS = { penyusutan: ['Beban penyusutan (D)', 'Akumulasi penyusutan (K)'], hak_amil: ['Dana sumber (D)', 'Dana Amil (K)'], reklas: ['Akun tujuan (D)', 'Akun asal (K)'],
   antardana: ['Piutang antardana — dana pemberi pinjaman (D)', 'Akun kas/sumber — dana pemberi (K)', 'Akun tujuan — dana peminjam (D)', 'Utang antardana — dana peminjam (K)'], lain: ['', ''] };
+const juIsi = () => document.getElementById('ju-isi') || document.getElementById('jr-isi');   // v148
 const juChip = s => { const c = JU_STAT[s] || [s, '#f1f5f9', '#475569']; return `<span class="ns-chip" style="background:${c[1]};color:${c[2]}">${nsE(c[0])}</span>`; };
 async function juMuat(pertahankan) {
-  const isi = document.getElementById('jr-isi'); if (!pertahankan || !juD) isi.innerHTML = '<div class="hint">Memuat jurnal umum…</div>';
+  const isi = juIsi(); if (!pertahankan || !juD) isi.innerHTML = '<div class="hint">Memuat jurnal umum…</div>';
   try { const r = await dbApi('ju_daftar', { tahun: jrF.tahun }); if (!r.ok) { isi.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; } juD = r;
-    const t = document.querySelector('#jr-tab button.on small'); if (t) t.textContent = r.menunggu || r.daftar.length;
+    const t = document.querySelector('#tab-ju-btn .ju-badge'); if (t) t.textContent = r.menunggu ? r.menunggu : '';   // v148: lencana menunggu persetujuan
     if (juE && juE.id) { const x = r.daftar.find(j => j.id === juE.id); if (x) juE = juSalin(x); } juTampil(); }
   catch (e) { isi.innerHTML = '<div class="ns-kosong">Gagal terhubung ke server.</div>'; }
 }
 const juSalin = j => ({ id: j.id, no_bukti: j.no_bukti, no_jurnal: j.no_jurnal, tanggal: j.tanggal, uraian: j.uraian, dok_ref: j.dok_ref, templat: j.templat, status: j.status, j,
   baris: j.baris.map(b => ({ akun: b.akun, nama: b.nama_akun, dana: b.dana, debet: b.debet || 0, kredit: b.kredit || 0, keterangan: b.keterangan || '' })) });
-function juTampil() { const isi = document.getElementById('jr-isi'); if (!juD) return juMuat(); isi.innerHTML = juE ? juEditorHtml() : juDaftarHtml(); }
+function juTampil() { const isi = juIsi(); if (!juD) return juMuat(); isi.innerHTML = juE ? juEditorHtml() : juDaftarHtml(); }
 function juDaftarHtml() {
   const L = juD.daftar.filter(j => !juStat || j.status === juStat);
   return `<div class="jr-fil"><button class="btn btn-primary btn-sm" type="button" onclick="juBaru()">+ Jurnal Umum</button>
@@ -11163,12 +11164,21 @@ const KEU_TAHAP = { 2: 'Tahap 2 — mesin jurnal, saldo awal & pengaturan', 3: '
   const pasang = () => {
     const bar = document.querySelector('.tab-bar'); if (!bar || document.getElementById('t-rencana')) return;
     Object.keys(KEU_RENCANA).forEach(k => {
+      if (k === 'jurnal') {   // v148: menu aktif (B5) — satu pintu Jurnal Umum (Memorial)
+        const r = KEU_RENCANA[k], b = document.createElement('button'); b.className = 'tab-btn'; b.id = 'tab-ju-btn'; b.type = 'button';
+        b.innerHTML = `${r.ik} ${r.nama}<small class="ju-badge"></small>`; b.onclick = function () { switchTab('t-ju', this); juMuat(typeof juD !== 'undefined' && !!juD); }; bar.appendChild(b);
+        return;
+      }
       const r = KEU_RENCANA[k], b = document.createElement('button'); b.className = 'tab-btn kr-btn'; b.id = 'tab-r-' + k + '-btn'; b.type = 'button';
       b.innerHTML = `${r.ik} ${r.nama}<small class="kr-segera">segera</small>`; b.onclick = function () { switchTab('t-rencana', this); krTampil(k); }; bar.appendChild(b);
     });
     const p = document.createElement('div'); p.id = 't-rencana'; p.className = 'tab-pane'; p.innerHTML = '<div class="main" id="kr-isi"></div>';
     const imp = document.getElementById('t-import'); (imp ? imp.parentNode : document.body).insertBefore(p, imp || null);
+    const pj = document.createElement('div'); pj.id = 't-ju'; pj.className = 'tab-pane';   // v148
+    pj.innerHTML = '<div class="main"><div class="pg-title">📝 Jurnal Umum (Memorial)</div><div class="pg-sub" style="margin-bottom:12px">Draf → diajukan → disetujui &amp; diposting WK3 (No. Bukti BM/tahun/nnnn)</div><div id="ju-isi"></div></div>';
+    (imp ? imp.parentNode : document.body).insertBefore(pj, imp || null);
     const st = document.createElement('style'); st.textContent = `.tab-bar .kr-btn{opacity:.72}.tab-bar .kr-btn.active{opacity:1}
+.tab-bar .ju-badge:not(:empty){margin-left:auto;font-size:10px;font-weight:700;background:#fef3c7;color:#92400e;border-radius:6px;padding:1px 6px}
 .tab-bar .kr-segera{margin-left:auto;font-size:10px;font-weight:600;background:#fef3c7;color:#92400e;border-radius:6px;padding:1px 6px}
 .tab-bar .sb-sub{font-size:10.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--g400,#94a3b8);padding:8px 14px 2px 22px}
 .kr-kartu{background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:18px 20px;max-width:760px}.kr-kartu ul{margin:8px 0 0 18px;padding:0;line-height:1.6}
@@ -11176,7 +11186,9 @@ const KEU_TAHAP = { 2: 'Tahap 2 — mesin jurnal, saldo awal & pengaturan', 3: '
     document.head.appendChild(st);
     // tampil hanya bagi pengguna yang melihat menu keuangan
     const atur = () => { const lihat = ['#tab-rkat-btn', '#tab-bkk-btn', '#tab-coa-btn', '#tab-nisab-btn', '#tab-tarifamil-btn', '#tab-jurnal-btn', '#tab-saldoawal-btn'].some(s => { const e = document.querySelector(s); return e && e.style.display !== 'none' && !e.hidden && !e.classList.contains('hk-kunci'); });   // menu terkunci (🔒) = tidak berhak
-      document.querySelectorAll('.kr-btn, .tab-bar .sb-sub').forEach(e => { e.style.display = lihat ? '' : 'none'; }); };
+      document.querySelectorAll('.kr-btn, .tab-bar .sb-sub').forEach(e => { e.style.display = lihat ? '' : 'none'; });
+      const jb = document.querySelector('#tab-jurnal-btn'), boleh = !!jb && jb.style.display !== 'none' && !jb.hidden && !jb.classList.contains('hk-kunci'), ju = document.getElementById('tab-ju-btn');   // v148: ikut hak menu jurnal
+      if (ju) ju.style.display = boleh ? '' : 'none'; };
     atur(); setInterval(atur, 1500);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang); else pasang();
@@ -15002,7 +15014,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='147 · 9 Des 2026';
+const APP_VERSI='148 · 9 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
