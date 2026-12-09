@@ -11012,7 +11012,7 @@ async function qbJurnalTertunda() {
 // Pilih akun dengan kotak cari (gaya v142), cek seimbang & per dana langsung, peringatan kas/bank, cetak Bukti Memorial.
 // ════════════════════════════════════════════
 let juD = null, juE = null, juStat = '';
-const JU_STAT = { draf: ['Draf', '#f1f5f9', '#475569'], diajukan: ['Menunggu persetujuan', '#fef3c7', '#92400e'], ditolak: ['Ditolak', '#fee2e2', '#991b1b'], diposting: ['Diposting', '#dcfce7', '#166534'], batal: ['Batal', '#f1f5f9', '#94a3b8'] };
+const JU_STAT = { draf: ['Draf', '#f1f5f9', '#475569'], diajukan: ['Menunggu persetujuan', '#fef3c7', '#92400e'], ditolak: ['Ditolak', '#fee2e2', '#991b1b'], diposting: ['Diposting', '#dcfce7', '#166534'], batal: ['Batal', '#f1f5f9', '#94a3b8'], dibalik: ['Dibalik (reversal)', '#ede9fe', '#5b21b6'] };
 const JU_TPL_BARIS = { penyusutan: ['Beban penyusutan (D)', 'Akumulasi penyusutan (K)'], hak_amil: ['Dana sumber (D)', 'Dana Amil (K)'], reklas: ['Akun tujuan (D)', 'Akun asal (K)'],
   antardana: ['Piutang antardana — dana pemberi pinjaman (D)', 'Akun kas/sumber — dana pemberi (K)', 'Akun tujuan — dana peminjam (D)', 'Utang antardana — dana peminjam (K)'], lain: ['', ''] };
 const juIsi = () => document.getElementById('ju-isi') || document.getElementById('jr-isi');   // v148
@@ -11073,7 +11073,7 @@ function juEditorHtml() {
       ${e.status === 'diajukan' && juD.boleh_setuju ? `<button class="btn btn-primary" type="button" onclick="juSetujui()">✔ Setujui &amp; Posting</button><button class="btn btn-outline" type="button" onclick="juTolakForm()">Tolak</button>` : ''}
       ${e.status === 'diajukan' && !juD.boleh_setuju ? '<span class="hint">Menunggu persetujuan Wakil Ketua III.</span>' : ''}
       ${e.id ? `<button class="btn btn-outline" type="button" onclick="juCetak()">🖨 Cetak Bukti Memorial</button>` : ''}
-      ${e.status === 'diposting' ? '<span class="hint">Jurnal terposting tidak dapat diubah — koreksi lewat Reversal.</span>' : ''}</div>`;
+      ${e.status === 'diposting' ? '<span class="hint">Jurnal terposting tidak dapat diubah — koreksi lewat menu ↩️ Reversal Transaksi.</span>' : ''}</div>`;
 }
 const juIngat = h => [h.kas.length ? `⚠ Akun kas/bank (${h.kas.join(', ')}): transaksi kas sebaiknya lewat BKM/BKK.` : '', h.dana.length ? `⚠ Dana tidak seimbang (${h.dana.join(' · ')}) — gunakan templat Pinjaman antardana.` : ''].filter(Boolean).join('<br>');
 function juAngka(el, i, k) { const v = el.value.replace(/[^\d,]/g, '').replace(',', '.'), n = Math.round((parseFloat(v) || 0) * 100) / 100; juE.baris[i][k] = n; if (n) juE.baris[i][k === 'debet' ? 'kredit' : 'debet'] = 0; juTotal(); }
@@ -11129,6 +11129,165 @@ function juCetak() {
 }
 
 // ════════════════════════════════════════════
+// v149 (B6) — REVERSAL TRANSAKSI di menu ↩️ Reversal Transaksi (satu pintu).
+// Keuangan mencari jurnal → ajukan dengan alasan (opsi balik & koreksi) → WK3 setujui (jurnal REV) / tolak. Pengaju/WK3 dapat membatalkan pengajuan.
+// Jurnal BKK / Qurban / jurnal balik ditandai & diarahkan ke menu asalnya. Cetak Bukti Jurnal Balik.
+// ════════════════════════════════════════════
+let rvD = null, rvLihat = null, rvMode = 'daftar', rvHasil = null, rvPilih = null, rvStat = '';
+const RV_STAT = { diajukan: ['Menunggu persetujuan', '#fef3c7', '#92400e'], ditolak: ['Ditolak', '#fee2e2', '#991b1b'], disetujui: ['Dibalik', '#dcfce7', '#166534'], batal: ['Batal', '#f1f5f9', '#94a3b8'] };
+const rvChip = s => { const c = RV_STAT[s] || [s, '#f1f5f9', '#475569']; return `<span class="ns-chip" style="background:${c[1]};color:${c[2]}">${nsE(c[0])}</span>`; };
+const rvIsi = () => document.getElementById('rv-isi');
+const rvThn = () => (typeof jrF !== 'undefined' && jrF.tahun) || String(new Date().getFullYear());
+async function rvMuat(pertahankan) {
+  const isi = rvIsi(); if (!isi) return; if (!pertahankan || !rvD) isi.innerHTML = '<div class="hint">Memuat reversal…</div>';
+  try { const r = await dbApi('rv_daftar', { tahun: rvThn() }); if (!r.ok) { isi.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; } rvD = r;
+    const t = document.querySelector('#tab-rv-btn .ju-badge'); if (t) t.textContent = r.menunggu ? r.menunggu : '';
+    if (rvLihat) rvLihat = r.daftar.find(v => v.id === rvLihat.id) || null; rvTampil(); }
+  catch (e) { isi.innerHTML = '<div class="ns-kosong">Gagal terhubung ke server.</div>'; }
+}
+function rvTampil() { const isi = rvIsi(); if (!rvD) return rvMuat(); isi.innerHTML = rvMode === 'ajukan' ? rvAjukanHtml() : rvLihat ? rvDetailHtml(rvLihat) : rvDaftarHtml(); }
+const rvTabelBaris = (baris, balik) => `<table class="jr-tbl" style="table-layout:auto"><thead><tr><th>Kode</th><th>Nama akun</th><th>Dana</th><th style="text-align:right">Debet</th><th style="text-align:right">Kredit</th></tr></thead><tbody>${baris.map(b => {
+  const d = balik ? b.kredit : b.debet, k = balik ? b.debet : b.kredit;
+  return `<tr><td><b class="jr-kode">${nsE(b.akun)}</b></td><td>${nsE(b.nama_akun || '')}</td><td>${nsE(b.dana || '')}</td><td style="text-align:right">${d ? jrUang(d) : ''}</td><td style="text-align:right">${k ? jrUang(k) : ''}</td></tr>`; }).join('')}</tbody></table>`;
+function rvDaftarHtml() {
+  const L = rvD.daftar.filter(v => !rvStat || v.status === rvStat);
+  return `<div class="jr-fil"><button class="btn btn-primary btn-sm" type="button" onclick="rvMode='ajukan';rvHasil=null;rvPilih=null;rvTampil()">+ Ajukan Reversal</button>
+    <select onchange="rvStat=this.value;rvTampil()"><option value="">Semua status</option>${Object.keys(RV_STAT).map(k => `<option value="${k}" ${k === rvStat ? 'selected' : ''}>${RV_STAT[k][0]}</option>`).join('')}</select>
+    <span class="hint" style="align-self:center">Koreksi jurnal terposting tanpa menghapus data asli: jurnal asli ditandai <i>dibalik</i> & dibuat Jurnal Balik (debet ↔ kredit). Diajukan Keuangan, disetujui WK3.${rvD.boleh_setuju && rvD.menunggu ? ` <b style="color:#92400e">${rvD.menunggu} menunggu persetujuan Anda.</b>` : ''}</span></div>
+    ${L.length ? `<div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto"><thead><tr><th>ID</th><th>Jurnal asal</th><th>Tgl asal</th><th>Uraian asal</th><th style="text-align:right">Jumlah</th><th>Alasan</th><th>Status</th><th>Pengaju</th><th></th></tr></thead><tbody>${L.map(v =>
+      `<tr><td><b class="jr-kode">${nsE(v.id)}</b></td><td>${nsE(v.no_bukti_asal || '')}<div class="hint">${nsE(v.no_jurnal)}</div></td><td>${jrTglP(v.tanggal_asal)}</td><td>${nsE(v.uraian_asal)}</td>
+      <td style="text-align:right">Rp ${jrUang(v.total)}</td><td>${nsE(v.alasan)}${v.status === 'ditolak' ? `<div class="hint" style="color:var(--red)">Ditolak: ${nsE(v.ditolak_alasan)}</div>` : ''}</td><td>${rvChip(v.status)}${v.no_jurnal_balik ? `<div class="hint">${nsE(v.no_jurnal_balik)}</div>` : ''}</td>
+      <td>${nsE(v.diajukan_oleh)}</td><td><button class="btn btn-outline btn-sm" type="button" onclick="rvBuka('${v.id}')">Buka</button></td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="ns-kosong"><div style="font-size:36px">↩️</div><b>Belum ada pengajuan reversal</b><p>Klik <b>+ Ajukan Reversal</b>, cari jurnal yang salah, tulis alasannya, lalu ajukan ke WK3.</p></div>'}`;
+}
+function rvBuka(id) { rvLihat = rvD.daftar.find(v => v.id === id) || null; rvMode = 'daftar'; rvTampil(); }
+function rvDetailHtml(v) {
+  const j = v.jurnal || { baris: [] }, saya = rvD.saya, bisaBatal = v.status === 'diajukan' && (v.diajukan_oleh === saya || rvD.boleh_setuju);
+  return `<div class="jr-fil"><button class="btn btn-outline btn-sm" type="button" onclick="rvLihat=null;rvTampil()">← Kembali</button><span style="align-self:center"><b>${nsE(v.id)}</b> ${rvChip(v.status)}</span></div>
+    <div class="kr-kartu" style="max-width:none">
+    <p style="margin:0 0 6px"><b>Jurnal asal:</b> ${nsE(v.no_bukti_asal || '-')} · ${nsE(v.no_jurnal)} · ${jrTglP(v.tanggal_asal)} · sumber ${nsE(v.sumber_asal || 'manual')}<br><b>Uraian:</b> ${nsE(v.uraian_asal)}</p>
+    <p style="margin:0 0 6px"><b>Alasan:</b> ${nsE(v.alasan)}${v.koreksi ? '<br><b>Balik & koreksi:</b> ya — draf Jurnal Umum dibuat setelah disetujui' : ''}<br><span class="hint">Diajukan ${nsE(v.diajukan_oleh)} · ${nsTgl(String(v.diajukan_pada).slice(0, 10))}${v.disetujui_oleh ? ' · disetujui ' + nsE(v.disetujui_oleh) : ''}${v.ditolak_oleh ? ' · ditolak ' + nsE(v.ditolak_oleh) + ': ' + nsE(v.ditolak_alasan) : ''}${v.batal_oleh ? ' · dibatalkan ' + nsE(v.batal_oleh) + ': ' + nsE(v.batal_alasan) : ''}</span></p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-top:10px">
+      <div><b>Jurnal asli</b>${rvTabelBaris(j.baris, false)}</div>
+      <div><b>${v.status === 'disetujui' ? 'Jurnal balik ' + nsE(v.no_jurnal_balik) + ' · ' + jrTglP(v.tanggal_balik) : 'Akan dibalik menjadi'}</b>${rvTabelBaris(j.baris, true)}</div></div>
+    <div class="jr-fil" style="margin-top:14px">
+      ${rvD.boleh_setuju && v.status === 'diajukan' ? `<button class="btn btn-primary" type="button" onclick="rvSetujui()">✔ Setujui & Balik</button><button class="btn btn-outline" type="button" onclick="rvTolakForm()">✖ Tolak</button>` : ''}
+      ${bisaBatal ? `<button class="btn btn-outline" type="button" onclick="rvBatalForm()">Batalkan pengajuan</button>` : ''}
+      ${v.status === 'disetujui' ? `<button class="btn btn-outline" type="button" onclick="rvCetak()">🖨 Cetak Bukti Jurnal Balik</button>` : ''}
+      ${v.id_ju_koreksi ? `<button class="btn btn-outline" type="button" onclick="rvKeKoreksi('${v.id_ju_koreksi}')">✍️ Buka draf koreksi ${nsE(v.id_ju_koreksi)}</button>` : ''}</div></div>`;
+}
+function rvAjukanHtml() {
+  const p = rvPilih;
+  return `<div class="jr-fil"><button class="btn btn-outline btn-sm" type="button" onclick="rvMode='daftar';rvTampil()">← Kembali</button>
+    <input type="search" id="rv-q" placeholder="No. Jurnal / No. Bukti / kata uraian (min. 3 huruf)" style="min-width:300px" onkeydown="if(event.key==='Enter')rvCari()">
+    <button class="btn btn-primary btn-sm" type="button" onclick="rvCari()">Cari</button></div>
+    ${p ? `<div class="kr-kartu" style="max-width:none"><b>${nsE(p.no_bukti || p.no_jurnal)}</b> · ${nsE(p.no_jurnal)} · ${jrTglP(p.tanggal)} · Rp ${jrUang(p.total)}<div class="hint">${nsE(p.uraian)}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-top:10px"><div><b>Jurnal asli</b>${rvTabelBaris(p.baris, false)}</div><div><b>Akan dibalik menjadi</b>${rvTabelBaris(p.baris, true)}</div></div>
+      <label style="display:block;margin-top:12px;font-size:12px;font-weight:600">Alasan reversal * <span class="hint">(min. 10 huruf, sebut dokumen pendukung)</span></label><textarea id="rv-alasan" rows="3" maxlength="400" style="width:100%"></textarea>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px"><input type="checkbox" id="rv-koreksi" checked> Balik & koreksi — setelah disetujui, buat draf Jurnal Umum berisi baris asli untuk diperbaiki</label>
+      <div class="jr-fil" style="margin-top:10px"><button class="btn btn-primary" type="button" onclick="rvAjukan()">Ajukan ke WK3</button><button class="btn btn-outline" type="button" onclick="rvPilih=null;rvTampil()">Pilih jurnal lain</button></div></div>`
+    : rvHasil ? (rvHasil.length ? `<div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto"><thead><tr><th>No. Bukti / Jurnal</th><th>Tanggal</th><th>Uraian</th><th style="text-align:right">Jumlah</th><th></th></tr></thead><tbody>${rvHasil.map((j, i) =>
+      `<tr><td><b class="jr-kode">${nsE(j.no_bukti || '-')}</b><div class="hint">${nsE(j.no_jurnal)} · ${nsE(j.jenis_bukti)}</div></td><td>${jrTglP(j.tanggal)}</td><td>${nsE(j.uraian)}</td><td style="text-align:right">Rp ${jrUang(j.total)}</td>
+      <td>${j.cegah ? `<span class="hint" style="color:#92400e">${nsE(j.cegah)}</span>` : j.pengajuan ? `<span class="hint">Sudah diajukan (${nsE(j.pengajuan)})</span>` : `<button class="btn btn-outline btn-sm" type="button" onclick="rvPilih=rvHasil[${i}];rvTampil()">Pilih</button>`}</td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="ns-kosong">Jurnal tidak ditemukan.</div>') : '<p class="hint">Cari jurnal terposting yang akan dikoreksi. Jurnal BKK & Qurban dibatalkan dari menu asalnya.</p>'}`;
+}
+async function rvCari() {
+  const q = document.getElementById('rv-q').value; try { const r = await dbApi('rv_cari', { q }); if (!r.ok) return nsGalat(r.pesan); rvHasil = r.daftar; rvPilih = null; rvTampil(); document.getElementById('rv-q').value = q; }
+  catch (e) { nsGalat('Gagal terhubung ke server.'); }
+}
+async function rvAjukan() {
+  try { const r = await dbApi('rv_ajukan', { no_jurnal: rvPilih.no_jurnal, alasan: document.getElementById('rv-alasan').value, koreksi: document.getElementById('rv-koreksi').checked });
+    if (!r.ok) return nsGalat(r.pesan); typeof toast === 'function' && toast(r.pesan + (r.tanggal_balik && r.tanggal_balik.catatan ? ' ' + r.tanggal_balik.catatan : ''));
+    rvMode = 'daftar'; rvPilih = null; rvHasil = null; rvLihat = { id: r.id }; await rvMuat(true); }
+  catch (e) { nsGalat('Gagal terhubung ke server.'); }
+}
+async function rvSetujui() {
+  try { const r = await dbApi('rv_setujui', { id: rvLihat.id }); if (!r.ok) return nsGalat(r.pesan); typeof toast === 'function' && toast(r.pesan); if (typeof juD !== 'undefined') juD = null; await rvMuat(true); }
+  catch (e) { nsGalat('Gagal terhubung ke server.'); }
+}
+function rvTolakForm() { nsModal('Tolak ' + rvLihat.id, `<label style="font-size:12px;font-weight:600">Alasan penolakan *</label><textarea id="rv-tolak" rows="3" maxlength="300" style="width:100%"></textarea>`, `<button class="btn btn-primary" type="button" onclick="rvAksi('rv_tolak','rv-tolak')">Tolak</button>`); }
+function rvBatalForm() { nsModal('Batalkan ' + rvLihat.id, `<label style="font-size:12px;font-weight:600">Alasan *</label><textarea id="rv-batal" rows="3" maxlength="300" style="width:100%"></textarea>`, `<button class="btn btn-primary" type="button" onclick="rvAksi('rv_batal','rv-batal')">Batalkan</button>`); }
+async function rvAksi(aksi, el) { try { const r = await dbApi(aksi, { id: rvLihat.id, alasan: document.getElementById(el).value }); if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); await rvMuat(true); } catch (e) { nsGalat('Gagal terhubung ke server.'); } }
+async function rvKeKoreksi(id) { const b = document.getElementById('tab-ju-btn'); if (!b) return; b.click(); await juMuat(); if (typeof juBuka === 'function') juBuka(id); }
+function rvCetak() {
+  const v = rvLihat, j = v.jurnal || { baris: [] }, w = document.createElement('div'); w.id = 'qb-cetak';
+  w.innerHTML = `<div style="text-align:center;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:10px"><b style="font-size:15px">BADAN AMIL ZAKAT NASIONAL KOTA LUBUKLINGGAU</b><br><b style="font-size:14px">BUKTI JURNAL BALIK (REVERSAL)</b><br>
+    <span>${nsE(v.id)} · Jurnal ${nsE(v.no_jurnal_balik)} · Tanggal ${jrTglP(v.tanggal_balik)}</span></div>
+    <p><b>Membalik:</b> ${nsE(v.no_bukti_asal || '')} / ${nsE(v.no_jurnal)} tanggal ${jrTglP(v.tanggal_asal)} — ${nsE(v.uraian_asal)}<br><b>Alasan:</b> ${nsE(v.alasan)}</p>
+    <table border="1" style="border-collapse:collapse;width:100%"><tr><th>Kode Akun</th><th>Nama Akun</th><th>Dana</th><th>Debet</th><th>Kredit</th></tr>
+    ${j.baris.map(b => `<tr><td>${nsE(b.akun)}</td><td>${nsE(b.nama_akun || '')}</td><td>${nsE(b.dana || '')}</td><td style="text-align:right">${b.kredit ? jrUang(b.kredit) : ''}</td><td style="text-align:right">${b.debet ? jrUang(b.debet) : ''}</td></tr>`).join('')}
+    <tr><td colspan="3"><b>Jumlah</b></td><td style="text-align:right"><b>${jrUang(v.total)}</b></td><td style="text-align:right"><b>${jrUang(v.total)}</b></td></tr></table>
+    <table style="margin-top:24px;width:100%;text-align:center"><tr><td>Diajukan oleh<br><br><br><br>( ${nsE(v.diajukan_oleh || '')} )</td><td>Disetujui oleh<br>Wakil Ketua III<br><br><br>( ${nsE(v.disetujui_oleh || '')} )</td></tr></table>`;
+  document.body.appendChild(w); window.print(); setTimeout(() => w.remove(), 500);
+}
+
+// ════════════════════════════════════════════
+// v150 (B7) — TUTUP PERIODE (EOM) di menu yang sudah ada 🔒 Tutup Periode & Tutup Buku (diaktifkan, bukan menu baru).
+// Daftar bulan (terkunci/terbuka/buka sementara), Periksa pra-kunci, Kunci & Buka kunci khusus WK3 (alasan, sementara 3 hari / tetap),
+// riwayat & cetak Berita Acara Tutup Periode. Tutup Tahun (EOY) = Tahap 5.
+// ════════════════════════════════════════════
+let tpD = null;
+const TP_BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const tpNama = p => TP_BLN[+p.slice(5, 7) - 1] + ' ' + p.slice(0, 4);
+const tpWaktu = iso => { try { return new Date(iso).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return iso; } };
+const TP_STAT = { terkunci: ['🔒 Terkunci', '#dcfce7', '#166534'], terbuka: ['Terbuka', '#fef3c7', '#92400e'], buka_sementara: ['🔓 Buka sementara', '#ffedd5', '#9a3412'], berjalan: ['Bulan berjalan', '#e0f2fe', '#075985'] };
+const tpChip = s => { const c = TP_STAT[s] || [s, '#f1f5f9', '#475569']; return `<span class="ns-chip" style="background:${c[1]};color:${c[2]}">${c[0]}</span>`; };
+async function tpMuat(pertahankan) {
+  const isi = document.getElementById('tp-isi'); if (!isi) return; if (!pertahankan || !tpD) isi.innerHTML = '<div class="hint">Memuat periode…</div>';
+  try { const r = await dbApi('tp_daftar', {}); if (!r.ok) { isi.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; } tpD = r; tpTampil(); }
+  catch (e) { isi.innerHTML = '<div class="ns-kosong">Gagal terhubung ke server.</div>'; }
+}
+function tpTampil() {
+  const isi = document.getElementById('tp-isi'), d = tpD;
+  isi.innerHTML = `<div class="kr-kartu" style="max-width:none;margin-bottom:12px"><b>Tutup Periode (EOM)</b> — membekukan transaksi satu bulan setelah laporannya final. Transaksi bertanggal bulan terkunci ditolak; koreksi lewat Jurnal Umum/Reversal di bulan berjalan. Kunci berurutan; kunci & buka kunci khusus Wakil Ketua III.${d.berikut_kunci ? `<br><b>Berikutnya dikunci: ${tpNama(d.berikut_kunci)}</b>` : ''}</div>
+    <div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto"><thead><tr><th>Periode</th><th>Status</th><th>Terakhir</th><th></th></tr></thead><tbody>${d.bulan.map(b => {
+      const st = b.berjalan ? 'berjalan' : b.status, t = b.terakhir;
+      const tombol = b.berjalan ? '' : [`<button class="btn btn-outline btn-sm" type="button" onclick="tpCek('${b.periode}')">Periksa</button>`,
+        d.boleh && (b.status === 'buka_sementara' || b.periode === d.berikut_kunci) ? `<button class="btn btn-primary btn-sm" type="button" onclick="tpCek('${b.periode}', true)">🔒 ${b.status === 'buka_sementara' ? 'Kunci ulang' : 'Kunci'}</button>` : '',
+        d.boleh && (b.status === 'terkunci' || b.status === 'buka_sementara') ? `<button class="btn btn-outline btn-sm" type="button" onclick="tpBukaForm('${b.periode}')">🔓 Buka kunci</button>` : ''].join(' ');
+      return `<tr><td><b>${tpNama(b.periode)}</b></td><td>${tpChip(st)}${b.sampai ? `<div class="hint">terkunci lagi otomatis ${tpWaktu(b.sampai)}</div>` : ''}</td>
+        <td>${t ? `${t.aksi === 'kunci' ? 'Dikunci' : 'Dibuka ' + (t.mode === 'tetap' ? '' : 'sementara')} · ${nsE(t.oleh)} · ${tpWaktu(t.pada)}${t.alasan ? `<div class="hint">${nsE(t.alasan)}</div>` : ''}` : '<span class="hint">—</span>'}</td><td style="white-space:nowrap">${tombol}</td></tr>`; }).join('')}</tbody></table></div>
+    <h4 style="margin:18px 0 6px">Riwayat kunci & buka kunci</h4>
+    ${d.riwayat.length ? `<div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto"><thead><tr><th>ID</th><th>Periode</th><th>Aksi</th><th>Alasan / catatan</th><th>Oleh</th><th>Waktu</th><th></th></tr></thead><tbody>${d.riwayat.map((h, i) =>
+      `<tr><td><b class="jr-kode">${nsE(h.id)}</b></td><td>${tpNama(h.periode)}</td><td>${h.aksi === 'kunci' ? '🔒 Kunci' + (h.mode ? ' (' + nsE(h.mode) + ')' : '') : '🔓 Buka ' + (h.mode === 'tetap' ? 'sampai dikunci ulang' : 'sementara s.d. ' + tpWaktu(h.sampai))}</td>
+      <td>${nsE(h.alasan || h.catatan || '')}</td><td>${nsE(h.oleh)}</td><td>${tpWaktu(h.pada)}</td><td><button class="btn btn-outline btn-sm" type="button" onclick="tpCetak(${i})">🖨 BA</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">Belum ada riwayat.</p>'}
+    <div class="kr-kartu" style="max-width:none;margin-top:16px;opacity:.85"><b>Tutup Tahun (EOY)</b> <span class="ns-chip" style="background:#f1f5f9;color:#475569">segera · Tahap 5</span><br>Jurnal penutup per dana dan pemindahan saldo ke tahun baru.</div>`;
+}
+async function tpCek(p, kunci) {
+  try { const c = await dbApi('tp_cek', { periode: p }); if (!c.ok) return nsGalat(c.pesan);
+    const isi = `<p style="margin:0 0 8px">${c.jumlah_jurnal} jurnal di ${tpNama(p)}.</p>
+      ${c.penghalang.length ? `<b style="color:var(--red)">❌ Penghalang (harus diselesaikan):</b><ul>${c.penghalang.map(s => `<li>${nsE(s)}</li>`).join('')}</ul>` : '<p style="color:#166534">✅ Tidak ada penghalang.</p>'}
+      ${c.peringatan.length ? `<b style="color:#92400e">⚠️ Peringatan:</b><ul>${c.peringatan.map(s => `<li>${nsE(s)}</li>`).join('')}</ul>` : ''}`;
+    nsModal('Periksa ' + tpNama(p), isi, kunci && tpD.boleh && !c.penghalang.length ? `<button class="btn btn-primary" type="button" onclick="tpKunci('${p}')">🔒 Kunci ${tpNama(p)}</button>` : ''); }
+  catch (e) { nsGalat('Gagal terhubung ke server.'); }
+}
+async function tpKunci(p) {
+  try { const r = await dbApi('tp_kunci', { periode: p }); closeModal('modal-nsb'); if (!r.ok) return nsGalat(r.pesan); typeof toast === 'function' && toast(r.pesan); await tpMuat(true); }
+  catch (e) { nsGalat('Gagal terhubung ke server.'); }
+}
+function tpBukaForm(p) {
+  nsModal('Buka kunci ' + tpNama(p), `<label style="font-size:12px;font-weight:600">Alasan * <span class="hint">(min. 10 huruf, mis. nomor temuan audit)</span></label><textarea id="tp-alasan" rows="3" maxlength="300" style="width:100%"></textarea>
+    <label style="display:flex;gap:8px;margin-top:8px;font-size:13px"><input type="radio" name="tp-mode" value="sementara" checked> Buka sementara — terkunci lagi otomatis setelah ${tpD.hari_sementara} hari</label>
+    <label style="display:flex;gap:8px;margin-top:4px;font-size:13px"><input type="radio" name="tp-mode" value="tetap"> Buka sampai dikunci ulang</label>`,
+    `<button class="btn btn-primary" type="button" onclick="tpBuka('${p}')">🔓 Buka kunci</button>`);
+}
+async function tpBuka(p) {
+  try { const r = await dbApi('tp_buka', { periode: p, alasan: document.getElementById('tp-alasan').value, mode: (document.querySelector('input[name="tp-mode"]:checked') || {}).value });
+    if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); await tpMuat(true); }
+  catch (e) { nsGalat('Gagal terhubung ke server.'); }
+}
+function tpCetak(i) {
+  const h = tpD.riwayat[i], w = document.createElement('div'); w.id = 'qb-cetak'; const kunci = h.aksi === 'kunci';
+  w.innerHTML = `<div style="text-align:center;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:12px"><b style="font-size:15px">BADAN AMIL ZAKAT NASIONAL KOTA LUBUKLINGGAU</b><br>
+    <b style="font-size:14px">BERITA ACARA ${kunci ? 'TUTUP PERIODE' : 'PEMBUKAAN KUNCI PERIODE'}</b><br><span>Nomor: ${nsE(h.id)}</span></div>
+    <p>Pada ${tpWaktu(h.pada)}, Wakil Ketua III Bidang Perencanaan, Keuangan, dan Pelaporan BAZNAS Kota Lubuklinggau ${kunci ? 'menutup (mengunci) pencatatan' : 'membuka kunci pencatatan'} periode <b>${tpNama(h.periode)}</b> pada aplikasi keuangan BAZNAS Kota Lubuklinggau.</p>
+    ${kunci ? `<p>Sejak saat itu transaksi bertanggal ${tpNama(h.periode)} tidak dapat dicatat, diubah, atau dibatalkan. Koreksi dilakukan melalui Jurnal Umum/Reversal pada periode berjalan.</p>${h.catatan ? `<p><b>Catatan pemeriksaan:</b> ${nsE(h.catatan)}</p>` : ''}`
+      : `<p><b>Alasan:</b> ${nsE(h.alasan)}<br><b>Jangka waktu:</b> ${h.mode === 'tetap' ? 'sampai dikunci ulang' : 'sementara, terkunci kembali otomatis ' + tpWaktu(h.sampai)}</p>`}
+    <table style="margin-top:36px;width:100%;text-align:center"><tr><td style="width:50%"></td><td>Wakil Ketua III<br><br><br><br>( ${nsE(h.oleh)} )</td></tr></table>`;
+  document.body.appendChild(w); window.print(); setTimeout(() => w.remove(), 500);
+}
+
+// ════════════════════════════════════════════
 // v136 — PETA MENU KEUANGAN, PELAPORAN & AKUNTANSI: seluruh menu yang direncanakan dipasang lebih dulu.
 // Menu yang belum dikerjakan bertanda "segera" dan bila diklik menampilkan catatan rencana (isi, tahap, status) — bukan halaman kosong.
 // Ditampilkan hanya bagi pengguna yang melihat salah satu menu keuangan (RKAT / Buku Kas Keluar / CoA).
@@ -11158,15 +11317,22 @@ const KEU_RENCANA = {
   rekening: { ik: '🏦', nama: 'Rekening & Kas', tahap: 3, isi: ['Rekening riil & kas per dana, plafon kas kecil, pemegang kas, rekening penerima online.'] },
   periode: { ik: '🗓', nama: 'Periode, Penomoran & Wewenang', tahap: 2, isi: ['Tahun buku, status kunci tiap bulan, format & nomor terakhir BKK/BKM/BM/Mutasi (lanjut dari Buku Bukti Kas).', 'Pembuat–pemeriksa–penyetuju per jenis bukti dan batas nominal persetujuan.'] }
 };
+// v148/v149/v150: menu yang sudah jadi — tombol aktif (tanpa "segera"), halaman sendiri, hak mengikuti menu 📒 Jurnal & Buku Besar
+const KEU_AKTIF = {
+  jurnal: { btn: 'tab-ju-btn', pane: 't-ju', isi: 'ju-isi', sub: 'Draf → diajukan → disetujui &amp; diposting WK3 (No. Bukti BM/tahun/nnnn)', muat: () => juMuat(typeof juD !== 'undefined' && !!juD) },
+  tutup: { btn: 'tab-tp-btn', pane: 't-tp', isi: 'tp-isi', sub: 'Kunci bulan (EOM) berurutan, buka kunci oleh WK3 dengan alasan · Tutup Tahun (EOY) Tahap 5', muat: () => tpMuat(typeof tpD !== 'undefined' && !!tpD) },
+  reversal: { btn: 'tab-rv-btn', pane: 't-rv', isi: 'rv-isi', sub: 'Diajukan Keuangan → disetujui WK3 → Jurnal Balik (jurnal asli tidak dihapus)', muat: () => rvMuat(typeof rvD !== 'undefined' && !!rvD) }
+};
 const KEU_TAHAP = { 2: 'Tahap 2 — mesin jurnal, saldo awal & pengaturan', 3: 'Tahap 3 — penerimaan & kas/bank harian', 4: 'Tahap 4 — laporan & dasbor', 5: 'Tahap 5 — aset, tutup buku & migrasi' };
 (function () {
   if (typeof document === 'undefined') return;
   const pasang = () => {
     const bar = document.querySelector('.tab-bar'); if (!bar || document.getElementById('t-rencana')) return;
     Object.keys(KEU_RENCANA).forEach(k => {
-      if (k === 'jurnal') {   // v148: menu aktif (B5) — satu pintu Jurnal Umum (Memorial)
-        const r = KEU_RENCANA[k], b = document.createElement('button'); b.className = 'tab-btn'; b.id = 'tab-ju-btn'; b.type = 'button';
-        b.innerHTML = `${r.ik} ${r.nama}<small class="ju-badge"></small>`; b.onclick = function () { switchTab('t-ju', this); juMuat(typeof juD !== 'undefined' && !!juD); }; bar.appendChild(b);
+      const ak = KEU_AKTIF[k];
+      if (ak) {   // v148/v149: menu yang sudah jadi (satu pintu)
+        const r = KEU_RENCANA[k], b = document.createElement('button'); b.className = 'tab-btn ku-aktif'; b.id = ak.btn; b.type = 'button';
+        b.innerHTML = `${r.ik} ${r.nama}<small class="ju-badge"></small>`; b.onclick = function () { switchTab(ak.pane, this); ak.muat(); }; bar.appendChild(b);
         return;
       }
       const r = KEU_RENCANA[k], b = document.createElement('button'); b.className = 'tab-btn kr-btn'; b.id = 'tab-r-' + k + '-btn'; b.type = 'button';
@@ -11174,9 +11340,9 @@ const KEU_TAHAP = { 2: 'Tahap 2 — mesin jurnal, saldo awal & pengaturan', 3: '
     });
     const p = document.createElement('div'); p.id = 't-rencana'; p.className = 'tab-pane'; p.innerHTML = '<div class="main" id="kr-isi"></div>';
     const imp = document.getElementById('t-import'); (imp ? imp.parentNode : document.body).insertBefore(p, imp || null);
-    const pj = document.createElement('div'); pj.id = 't-ju'; pj.className = 'tab-pane';   // v148
-    pj.innerHTML = '<div class="main"><div class="pg-title">📝 Jurnal Umum (Memorial)</div><div class="pg-sub" style="margin-bottom:12px">Draf → diajukan → disetujui &amp; diposting WK3 (No. Bukti BM/tahun/nnnn)</div><div id="ju-isi"></div></div>';
-    (imp ? imp.parentNode : document.body).insertBefore(pj, imp || null);
+    Object.keys(KEU_AKTIF).forEach(k => { const ak = KEU_AKTIF[k], r = KEU_RENCANA[k], pj = document.createElement('div'); pj.id = ak.pane; pj.className = 'tab-pane';   // v148/v149
+      pj.innerHTML = `<div class="main"><div class="pg-title">${r.ik} ${r.nama}</div><div class="pg-sub" style="margin-bottom:12px">${ak.sub}</div><div id="${ak.isi}"></div></div>`;
+      (imp ? imp.parentNode : document.body).insertBefore(pj, imp || null); });
     const st = document.createElement('style'); st.textContent = `.tab-bar .kr-btn{opacity:.72}.tab-bar .kr-btn.active{opacity:1}
 .tab-bar .ju-badge:not(:empty){margin-left:auto;font-size:10px;font-weight:700;background:#fef3c7;color:#92400e;border-radius:6px;padding:1px 6px}
 .tab-bar .kr-segera{margin-left:auto;font-size:10px;font-weight:600;background:#fef3c7;color:#92400e;border-radius:6px;padding:1px 6px}
@@ -11187,8 +11353,8 @@ const KEU_TAHAP = { 2: 'Tahap 2 — mesin jurnal, saldo awal & pengaturan', 3: '
     // tampil hanya bagi pengguna yang melihat menu keuangan
     const atur = () => { const lihat = ['#tab-rkat-btn', '#tab-bkk-btn', '#tab-coa-btn', '#tab-nisab-btn', '#tab-tarifamil-btn', '#tab-jurnal-btn', '#tab-saldoawal-btn'].some(s => { const e = document.querySelector(s); return e && e.style.display !== 'none' && !e.hidden && !e.classList.contains('hk-kunci'); });   // menu terkunci (🔒) = tidak berhak
       document.querySelectorAll('.kr-btn, .tab-bar .sb-sub').forEach(e => { e.style.display = lihat ? '' : 'none'; });
-      const jb = document.querySelector('#tab-jurnal-btn'), boleh = !!jb && jb.style.display !== 'none' && !jb.hidden && !jb.classList.contains('hk-kunci'), ju = document.getElementById('tab-ju-btn');   // v148: ikut hak menu jurnal
-      if (ju) ju.style.display = boleh ? '' : 'none'; };
+      const jb = document.querySelector('#tab-jurnal-btn'), boleh = !!jb && jb.style.display !== 'none' && !jb.hidden && !jb.classList.contains('hk-kunci');   // v148/v149: ikut hak menu jurnal
+      document.querySelectorAll('.tab-bar .ku-aktif').forEach(e => { e.style.display = boleh ? '' : 'none'; }); };
     atur(); setInterval(atur, 1500);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang); else pasang();
@@ -15014,7 +15180,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='148 · 9 Des 2026';
+const APP_VERSI='150 · 9 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
