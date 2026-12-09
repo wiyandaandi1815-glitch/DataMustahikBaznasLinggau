@@ -10784,13 +10784,15 @@ function qbHargaForm() {
   const d = qbD;
   nsModal('Harga Paket Qurban ' + d.tahun, `<div class="hint" style="margin-bottom:8px">Sesuai Lampiran SK Penetapan Harga Paket Qurban. Harga paket = harga hewan + biaya operasional (jagal, pengulitan, kemasan, distribusi). Pendaftar yang sudah terdaftar tetap memakai harga saat ia mendaftar.</div>
     <table class="qb-tbl"><thead><tr><th>Paket</th><th class="r">Harga hewan</th><th class="r">Biaya operasional</th><th class="r">Harga paket</th></tr></thead><tbody>${d.paket.map(p => `<tr><td>${nsE(p.nama)}</td>
-      <td>${p.kode.indexOf('TITIP') === 0 ? '<span class="hint">—</span>' : nsRpIn('qb-h-' + p.kode, p.harga_hewan)}</td><td>${nsRpIn('qb-o-' + p.kode, p.biaya_ops)}</td><td class="r" id="qb-t-${p.kode}">${p.harga_paket ? qbRp(p.harga_paket) : '—'}</td></tr>`).join('')}</tbody></table>`,
+      <td>${p.kode.indexOf('TITIP') === 0 ? '<span class="hint">—</span>' : nsRpIn('qb-h-' + p.kode, p.harga_hewan)}</td><td>${nsRpIn('qb-o-' + p.kode, p.biaya_ops)}</td><td class="r" id="qb-t-${p.kode}">${p.harga_paket ? qbRp(p.harga_paket) : '—'}</td></tr>`).join('')}</tbody></table>
+    <label style="display:block;font-size:12px;font-weight:600;margin:12px 0 3px">Rekening khusus qurban (tampil di halaman publik)</label><input id="qb-rek" maxlength="300" style="width:100%" value="${nsE(d.rekening || '')}" placeholder="mis. BSI 7xxxxxxxxx a.n. BAZNAS Kota Lubuklinggau (Qurban)">
+    <div class="hint">Pendaftaran mandiri di kabar.html terbuka otomatis setelah harga Kambing atau 1/7 Sapi diisi.</div>`,
     `<button class="btn btn-primary" type="button" onclick="qbHargaSimpan()">Simpan Harga</button>`);
   document.querySelectorAll('[id^="qb-h-"],[id^="qb-o-"]').forEach(e => e.addEventListener('input', () => d.paket.forEach(p => { const t = qbAngka('qb-h-' + p.kode) + qbAngka('qb-o-' + p.kode); document.getElementById('qb-t-' + p.kode).textContent = t ? qbRp(t) : '—'; })));
 }
 async function qbHargaSimpan() {
   const paket = qbD.paket.map(p => ({ kode: p.kode, harga_hewan: qbAngka('qb-h-' + p.kode), biaya_ops: qbAngka('qb-o-' + p.kode) })).filter(p => p.harga_hewan || p.biaya_ops);
-  try { const r = await dbApi('qurban_paket_simpan', { tahun: qbD.tahun, paket }); if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); await qbMuat(); }
+  try { const r = await dbApi('qurban_paket_simpan', { tahun: qbD.tahun, paket, rekening: document.getElementById('qb-rek').value }); if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); await qbMuat(); }
   catch (e) { nsGalat('Gagal terhubung ke server.'); }
 }
 // ── setoran (Keuangan) ──
@@ -14713,7 +14715,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='143 · 9 Des 2026';
+const APP_VERSI='144 · 9 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
