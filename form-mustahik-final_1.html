@@ -10701,10 +10701,11 @@ function qbSapiHtml() {
       <div class="qb-aksi" style="margin-top:8px"><button class="btn btn-outline" type="button" onclick="qbSapiForm('${h.kode}')">Ubah</button>${h.sisa_slot && h.status_hitung !== 'batal' ? `<button class="btn btn-primary" type="button" onclick="qbForm('','${h.kode}')">+ Isi slot</button>` : ''}</div></div>`; }).join('')}</div>`;
 }
 function qbSetoranHtml() {
-  const d = qbD, nm = {}; d.pendaftar.forEach(p => nm[p.kode] = p.nama);
-  if (!d.setoran.length) return '<div class="ns-kosong">Belum ada setoran tercatat.</div>';
+  const d = qbD, nm = {}; d.pendaftar.forEach(p => nm[p.kode] = p.nama); setTimeout(qbJurnalMuat, 0);
+  const pj = '<div id="qb-jurnal" class="qb-unit" style="margin-bottom:12px;border-top-color:#7c3aed"><div class="hint">Memuat pengaturan jurnal…</div></div>';
+  if (!d.setoran.length) return pj + '<div class="ns-kosong">Belum ada setoran tercatat.</div>';
   const L = d.setoran.slice().sort((a, b) => a.no < b.no ? 1 : -1);
-  return `<div class="qb-wrap"><table class="qb-tbl"><thead><tr><th>No. Kuitansi</th><th>Tanggal</th><th>Pekurban</th><th>Jenis</th><th>Cara</th><th class="r">Jumlah</th><th>Dicatat</th><th></th></tr></thead><tbody>${L.map(s =>
+  return pj + `<div class="qb-wrap"><table class="qb-tbl"><thead><tr><th>No. Kuitansi</th><th>Tanggal</th><th>Pekurban</th><th>Jenis</th><th>Cara</th><th class="r">Jumlah</th><th>Dicatat</th><th></th></tr></thead><tbody>${L.map(s =>
     `<tr class="${s.batal ? 'qb-mati' : ''}"><td>${nsE(s.no)}${s.batal ? `<small>BATAL: ${nsE(s.batal_alasan)}</small>` : ''}</td><td>${nsTgl(s.tanggal)}</td><td>${nsE(nm[s.kode_daftar] || '')}<small>${nsE(s.kode_daftar)}</small></td>
     <td>${s.jenis === 'kembali' ? 'Pengembalian' : 'Setoran'}</td><td>${nsE(s.cara)}</td><td class="r">${s.jenis === 'kembali' ? '−' : ''}${qbRp(s.jumlah)}</td><td>${nsE(s.dicatat_oleh)}</td>
     <td><div class="qb-aksi">${s.batal ? '' : `<button class="btn btn-outline" type="button" onclick="qbKuitansiNo('${s.no}')">🖨 Kuitansi</button><button class="btn btn-outline" type="button" onclick="qbSetorBatalForm('${s.no}')">Batal</button>`}</div></td></tr>`).join('')}</tbody></table></div>`;
@@ -10809,7 +10810,7 @@ function qbSetorForm(kode, jenis) {
 async function qbSetor(kode, jenis) {
   const g = id => document.getElementById(id);
   try { const r = await dbApi('qurban_setor', { kode_daftar: kode, jenis, tanggal: g('qb-k-tgl').value, jumlah: qbAngka('qb-k-jml'), cara: g('qb-k-cara').value, catatan: g('qb-k-cat').value });
-    if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); await qbMuat(); qbKuitansi(r.kuitansi); }
+    if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan + (r.jurnal ? ' Jurnal ' + r.jurnal + '.' : r.jurnal_ket ? ' Jurnal tertunda: ' + r.jurnal_ket + '.' : '')); await qbMuat(); qbKuitansi(r.kuitansi); }
   catch (e) { nsGalat('Gagal terhubung ke server.'); }
 }
 function qbSetorBatalForm(no) {
@@ -10981,6 +10982,27 @@ async function qbRealisasiYa(tahun) {
 }
 async function qbSiklusHapus() {
   try { const r = await dbApi('qurban_siklus_hapus', { kode: qbSik }); if (!r.ok) return nsGalat(r.pesan); typeof toast === 'function' && toast(r.pesan); qbSik = ''; await qbArisan(true); }
+  catch (e) { nsGalat('Gagal terhubung ke server.'); }
+}
+
+// ── v146: pengaturan & status jurnal otomatis qurban (tab Setoran & Kuitansi, Keuangan) ──
+async function qbJurnalMuat() {
+  const w = document.getElementById('qb-jurnal'); if (!w) return;
+  try { const r = await dbApi('qurban_jurnal_info', {}); if (!r.ok) { w.remove(); return; }
+    const inp = (k, lbl) => `<div><label>${lbl}</label><input id="qb-ak-${k}" maxlength="8" value="${nsE(r.akun[k])}" style="width:100%"><div class="hint">${nsE(r.nama[k] || '— belum ada di CoA')}</div></div>`;
+    w.innerHTML = `<h4 style="margin:0 0 6px">📒 Jurnal otomatis qurban</h4><div class="hint" style="margin-bottom:8px">Setoran: D Bank Qurban / K Titipan Pekurban · Pengembalian: sebaliknya · Iuran arisan: D Bank Qurban / K Titipan Kas Arisan · Giliran arisan: D Titipan Kas Arisan / K Titipan Pekurban (memorial). Dana baris: <b>Qurban</b> (bukan ZIS). Pembelian hewan dicatat lewat BKK: D Titipan Pekurban / K Bank Qurban.</div>
+      <div class="qb-form" style="grid-template-columns:1fr 1fr 1fr">${inp('bank', 'Bank Qurban')}${inp('titipan', 'Titipan Pekurban')}${inp('arisan', 'Titipan Kas Arisan')}</div>
+      ${r.kurang.length ? `<div class="hint" style="color:var(--red);margin-top:6px">Akun ${r.kurang.join(', ')} belum ada di CoA — tambahkan di menu CoA &amp; Peta Akun. Setoran tetap tercatat; jurnalnya tertunda.</div>` : ''}
+      <div class="qb-aksi" style="margin-top:8px"><button class="btn btn-outline" type="button" onclick="qbAkunSimpan()">Simpan akun</button>${r.tertunda ? `<button class="btn btn-primary" type="button" ${r.kurang.length ? 'disabled' : ''} onclick="qbJurnalTertunda()">⚡ Jurnalkan ${r.tertunda} catatan tertunda</button>` : '<span class="hint" style="align-self:center">✓ Semua catatan qurban sudah dijurnal.</span>'}</div>`; }
+  catch (e) { w.innerHTML = '<div class="hint">Gagal memuat pengaturan jurnal.</div>'; }
+}
+async function qbAkunSimpan() {
+  const g = k => document.getElementById('qb-ak-' + k).value;
+  try { const r = await dbApi('qurban_akun_simpan', { bank: g('bank'), titipan: g('titipan'), arisan: g('arisan') }); if (!r.ok) return nsGalat(r.pesan); typeof toast === 'function' && toast(r.pesan); qbJurnalMuat(); }
+  catch (e) { nsGalat('Gagal terhubung ke server.'); }
+}
+async function qbJurnalTertunda() {
+  try { const r = await dbApi('qurban_jurnal_tertunda', {}); if (!r.ok) return nsGalat(r.pesan); typeof toast === 'function' && toast(r.pesan); qbJurnalMuat(); }
   catch (e) { nsGalat('Gagal terhubung ke server.'); }
 }
 
@@ -14859,7 +14881,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='145 · 9 Des 2026';
+const APP_VERSI='146 · 9 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
