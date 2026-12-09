@@ -8393,7 +8393,7 @@ const HK_DOM = {
   survei: ['a.tab-btn[href="survei.html"]', ''], monitoring: ['a.tab-btn[href="survei.html#monitoring"]', ''],
   mustahik_daftar: ['[onclick^="switchTab(\'t-daftar\'"]', 't-daftar'], mustahik_input: ['[onclick^="switchTab(\'t-form\'"]', 't-form'],
   beasiswa: ['#tab-lb-btn', 't-beasiswa'], rkat: ['#tab-rkat-btn', 't-rkat'], ppid: ['#tab-ppid-btn', 't-ppid'], pegawai: ['#tab-pegawai-btn', 't-pegawai'],
-  gaji: ['#tab-gaji-btn', 't-gaji'], kasbon: ['#tab-kasbon-btn', 't-kasbon'], import: ['#tab-import-btn', 't-import'], pengaturan: ['#tab-atur-btn', 't-atur'], bkk: ['#tab-bkk-btn', 't-bkk'], coa: ['#tab-coa-btn', 't-coa'], nisab: ['#tab-nisab-btn', 't-nisab'], tarifamil: ['#tab-tarifamil-btn', 't-tarifamil'], jurnal: ['#tab-jurnal-btn', 't-jurnal'], saldoawal: ['#tab-saldoawal-btn', 't-saldoawal'], lembaga: ['#tab-lmb-btn', 't-lembaga']
+  gaji: ['#tab-gaji-btn', 't-gaji'], kasbon: ['#tab-kasbon-btn', 't-kasbon'], import: ['#tab-import-btn', 't-import'], pengaturan: ['#tab-atur-btn', 't-atur'], bkk: ['#tab-bkk-btn', 't-bkk'], coa: ['#tab-coa-btn', 't-coa'], nisab: ['#tab-nisab-btn', 't-nisab'], tarifamil: ['#tab-tarifamil-btn', 't-tarifamil'], jurnal: ['#tab-jurnal-btn', 't-jurnal'], saldoawal: ['#tab-saldoawal-btn', 't-saldoawal'], qurban: ['#tab-qb-btn', 't-qurban'], lembaga: ['#tab-lmb-btn', 't-lembaga']
 };
 let HK = null;   // {menu:[...], semua:[...]}
 const hkE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -10600,6 +10600,245 @@ function saCetak() {
 }
 
 // ════════════════════════════════════════════
+// v143 — PROGRAM QURBAN (menu petugas, Pengumpulan). Pendaftar per tahun, unit sapi 7 slot (tahan 3×24 jam sampai setoran
+// pertama), harga paket (Lampiran SK Harga, Bidang Keuangan), setoran/pengembalian + kuitansi per pekurban, batal (alasan),
+// hapus khusus WK3 bila belum ada dana. Dana qurban = titipan, bukan ZIS, tanpa hak amil.
+// Memakai helper nisab-block.js (nsE, nsTgl, nsModal, nsGalat, nsRpIn, nsFmt).
+// ════════════════════════════════════════════
+let qbD = null, qbTab = 'pekurban', qbCari = '', qbStat = '';
+const QB_PAKET_LBL = { KAMBING: 'Kambing', SAPI17: '1/7 Sapi', TITIP_KAMBING: 'Titip Sembelih kambing', TITIP_SAPI: 'Titip Sembelih sapi', SAPI: 'Sapi utuh' };
+const QB_STAT = { lunas: ['Lunas', '#dcfce7', '#166534'], mencicil: ['Mencicil', '#dbeafe', '#1e40af'], 'menunggu setoran': ['Menunggu setoran', '#fef3c7', '#92400e'],
+  'menunggu harga': ['Menunggu harga', '#f1f5f9', '#475569'], kedaluwarsa: ['Tahan habis', '#fee2e2', '#991b1b'], batal: ['Batal', '#f1f5f9', '#64748b'] };
+(function () {
+  if (typeof document === 'undefined') return;
+  const pasang = () => {
+    const bar = document.querySelector('.tab-bar'); if (!bar || document.getElementById('tab-qb-btn')) return;
+    const b = document.createElement('button'); b.className = 'tab-btn'; b.id = 'tab-qb-btn'; b.type = 'button'; b.innerHTML = '🐄 Program Qurban';
+    b.onclick = function () { switchTab('t-qurban', this); qbMuat(); };
+    const hl = document.getElementById('tab-hl-btn'); hl && hl.parentNode === bar ? hl.after(b) : bar.appendChild(b);
+    const p = document.createElement('div'); p.id = 't-qurban'; p.className = 'tab-pane';
+    p.innerHTML = `<div class="main"><div class="ns-kepala"><div><div class="pg-title">Program Qurban</div>
+      <div class="pg-sub">Pendaftaran pekurban (tunai, tabungan, kelompok sapi 7, kelompok mitra, titip sembelih), unit sapi 7 slot, setoran &amp; kuitansi per pekurban. Dana qurban adalah <b>dana titipan</b> — terpisah dari ZIS dan tanpa potongan hak amil.</div></div>
+      <div class="ns-aksi"><select id="qb-th" onchange="qbMuat(this.value)" style="width:auto"></select><span id="qb-aksi-atas" class="ns-aksi"></span></div></div>
+      <div id="qb-ringkas" class="ns-ringkas"></div><div id="qb-tab" class="ns-tabbar"></div><div id="qb-isi"><div class="hint">Memuat…</div></div></div>`;
+    const imp = document.getElementById('t-import'); (imp ? imp.parentNode : document.body).insertBefore(p, imp || null);
+    const st = document.createElement('style'); st.textContent = `
+table.qb-tbl{width:100%;border-collapse:collapse;font-size:13px;min-width:0!important;background:#fff!important;border:1px solid var(--g200)!important}
+table.qb-tbl th{font-family:inherit!important;font-size:11px!important;color:var(--g500)!important;background:var(--g50)!important;text-transform:uppercase;letter-spacing:.3px;font-weight:700;padding:7px 8px;border:0!important;border-bottom:1px solid var(--g200)!important;text-align:left;white-space:nowrap}
+table.qb-tbl td{font-family:inherit!important;font-size:13px!important;font-weight:400!important;color:var(--g700,#334155)!important;background:#fff!important;padding:7px 8px;border:0!important;border-bottom:1px solid var(--g100)!important;vertical-align:top;white-space:normal!important}
+table.qb-tbl td.r,table.qb-tbl th.r{text-align:right!important;font-variant-numeric:tabular-nums;white-space:nowrap!important}
+table.qb-tbl td small{display:block;color:var(--g500);font-size:11.5px}table.qb-tbl tr.qb-mati td{color:var(--g400,#94a3b8)!important}
+.qb-fil{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.qb-fil input,.qb-fil select{width:auto!important;margin:0!important}
+.qb-wrap{overflow-x:auto}.qb-aksi{display:flex;gap:4px;flex-wrap:wrap}.qb-aksi .btn{padding:3px 8px;font-size:12px}
+.qb-sapi{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.qb-unit{background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:12px 14px;border-top:3px solid var(--teal)}.qb-unit.lengkap{border-top-color:#16a34a}.qb-unit.batal{opacity:.55;border-top-color:var(--g300)}
+.qb-unit h4{margin:0 0 2px;font-size:15px;display:flex;justify-content:space-between;gap:6px;align-items:center}.qb-unit .qb-ket{font-size:12px;color:var(--g500);margin-bottom:8px}
+.qb-slot{display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px dashed var(--g100);font-size:13px}.qb-slot b{width:22px;height:22px;border-radius:50%;background:var(--g100);display:inline-flex;align-items:center;justify-content:center;font-size:11px;flex:none}
+.qb-slot.kosong{color:var(--g400,#94a3b8);font-style:italic}.qb-slot.isi b{background:#ccfbf1;color:#115e59}
+.qb-form{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}.qb-form label{font-size:12px;font-weight:600;color:var(--g600,#475569);display:block;margin-bottom:3px}.qb-form .lebar{grid-column:1/-1}
+.qb-form input,.qb-form select,.qb-form textarea{width:100%!important;margin:0!important;box-sizing:border-box}
+@media(max-width:640px){.qb-form{grid-template-columns:1fr}}
+#qb-cetak{display:none}@media print{body>*:not(#qb-cetak){display:none!important}#qb-cetak{display:block!important;font-family:Arial,sans-serif;font-size:12px;color:#000;padding:10mm}}
+#qb-cetak table{border-collapse:collapse;width:100%}#qb-cetak td{padding:3px 4px;vertical-align:top}`;
+    document.head.appendChild(st);
+  };
+  document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', pasang) : pasang();
+})();
+const qbRp = v => 'Rp' + Number(v || 0).toLocaleString('id-ID', { maximumFractionDigits: 2 });
+const qbAngka = id => { const e = document.getElementById(id); return e ? Number(String(e.value).replace(/\D/g, '')) || 0 : 0; };
+const qbChip = s => { const c = QB_STAT[s] || [s, '#f1f5f9', '#475569']; return `<span class="ns-chip" style="background:${c[1]};color:${c[2]}">${nsE(c[0])}</span>`; };
+async function qbMuat(th) {
+  const isi = document.getElementById('qb-isi'); if (!isi) return;
+  try { const r = await dbApi('qurban_daftar', { tahun: th || (qbD && qbD.tahun) || '' }); if (!r.ok) { isi.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; } qbD = r; qbGambar(); }
+  catch (e) { isi.innerHTML = '<div class="ns-kosong">Gagal terhubung ke server. <button class="btn btn-outline btn-sm" type="button" onclick="qbMuat()">Coba lagi</button></div>'; }
+}
+function qbGambar() {
+  const d = qbD, rk = d.ringkas;
+  document.getElementById('qb-th').innerHTML = d.daftar_tahun.map(t => `<option value="${t}" ${t === d.tahun ? 'selected' : ''}>Qurban ${t}</option>`).join('');
+  document.getElementById('qb-aksi-atas').innerHTML = `<button class="btn btn-primary btn-sm" type="button" onclick="qbForm()">+ Pekurban</button>
+    <button class="btn btn-outline btn-sm" type="button" onclick="qbSapiForm()">+ Sapi baru</button>` + (d.boleh_setor ? `<button class="btn btn-outline btn-sm" type="button" onclick="qbHargaForm()">💰 Harga Paket</button>` : '');
+  const hargaKosong = d.paket.filter(p => Q_TAMPIL_PAKET.includes(p.kode) && !p.harga_paket).length;
+  document.getElementById('qb-ringkas').innerHTML = `
+    <div class="ns-kartu"><small>Pekurban</small><b>${rk.pendaftar}</b><span>${rk.lunas} lunas · ${rk.mencicil} mencicil · ${rk.menunggu} menunggu</span></div>
+    <div class="ns-kartu emas"><small>Dana titipan terkumpul</small><b>${qbRp(rk.terkumpul)}</b><span>dari kewajiban ${qbRp(rk.target)}</span></div>
+    <div class="ns-kartu"><small>Unit sapi</small><b>${rk.sapi}</b><span>${rk.slot_kosong} slot kosong</span></div>
+    <div class="ns-kartu abu"><small>Harga paket ${d.tahun}</small><b>${hargaKosong ? 'Belum lengkap' : 'Ditetapkan'}</b><span>${d.paket.filter(p => p.kode === 'KAMBING' || p.kode === 'SAPI17').map(p => QB_PAKET_LBL[p.kode] + ' ' + (p.harga_paket ? qbRp(p.harga_paket) : '—')).join(' · ')}</span></div>`;
+  const tabs = [['pekurban', 'Pekurban', d.pendaftar.length], ['sapi', 'Unit Sapi', d.hewan.length]].concat(d.boleh_setor ? [['setoran', 'Setoran & Kuitansi', d.setoran.length]] : []);
+  if (!tabs.some(t => t[0] === qbTab)) qbTab = 'pekurban';
+  document.getElementById('qb-tab').innerHTML = tabs.map(t => `<button type="button" class="${t[0] === qbTab ? 'on' : ''}" onclick="qbTab='${t[0]}';qbGambar()">${t[1]}<small>${t[2]}</small></button>`).join('');
+  document.getElementById('qb-isi').innerHTML = qbTab === 'sapi' ? qbSapiHtml() : qbTab === 'setoran' ? qbSetoranHtml() : qbPekurbanHtml();
+}
+const Q_TAMPIL_PAKET = ['KAMBING', 'SAPI17', 'TITIP_KAMBING', 'TITIP_SAPI'];
+function qbPekurbanHtml() {
+  const d = qbD, q = qbCari.toLowerCase();
+  const L = d.pendaftar.filter(p => (!q || [p.kode, p.nama, p.atas_nama, p.kelompok, p.wa, p.kode_hewan].join(' ').toLowerCase().includes(q)) && (!qbStat || p.status_hitung === qbStat));
+  const fil = `<div class="qb-fil"><input id="qb-cari" placeholder="Cari nama, kode, kelompok, WA…" value="${nsE(qbCari)}" oninput="qbCari=this.value;qbIsiUlang()" style="min-width:260px">
+    <select onchange="qbStat=this.value;qbGambar()"><option value="">Semua status</option>${Object.keys(QB_STAT).map(k => `<option value="${k}" ${k === qbStat ? 'selected' : ''}>${QB_STAT[k][0]}</option>`).join('')}</select></div>`;
+  if (!d.pendaftar.length) return fil + '<div class="ns-kosong">Belum ada pekurban untuk tahun ini. Klik <b>+ Pekurban</b> untuk mendaftarkan.</div>';
+  return fil + `<div class="qb-wrap"><table class="qb-tbl"><thead><tr><th>Kode</th><th>Pekurban</th><th>Paket</th><th>Sapi/Slot</th><th class="r">Harga</th><th class="r">Terbayar</th><th class="r">Sisa</th><th>Status</th><th></th></tr></thead><tbody>${
+    L.map(p => { const mati = p.status_hitung === 'batal';
+      return `<tr class="${mati ? 'qb-mati' : ''}"><td>${nsE(p.kode)}<small>${p.sumber === 'publik' ? 'daftar mandiri' : 'petugas'}</small></td>
+      <td><b>${nsE(p.nama)}</b>${p.atas_nama && p.atas_nama !== p.nama ? `<small>a.n. ${nsE(p.atas_nama)}</small>` : ''}<small>${nsE(p.wa || '-')}${p.kelompok ? ' · ' + nsE(p.kelompok) : ''}</small></td>
+      <td>${nsE(QB_PAKET_LBL[p.paket] || p.paket)}<small>${p.cara_bayar === 'tabungan' ? 'Tabungan' : 'Tunai'}</small></td>
+      <td>${p.kode_hewan ? nsE(p.kode_hewan) + ' · slot ' + p.slot : '-'}${p.status_hitung === 'menunggu setoran' && p.tahan_sampai ? `<small>ditahan s.d. ${new Date(p.tahan_sampai).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })}</small>` : ''}</td>
+      <td class="r">${p.harga_paket ? qbRp(p.harga_paket) : '—'}</td><td class="r">${qbRp(p.terbayar)}</td><td class="r">${p.harga_paket ? qbRp(p.sisa) : '—'}</td>
+      <td>${qbChip(p.status_hitung)}${mati && p.alasan_batal ? `<small>${nsE(p.alasan_batal)}</small>` : ''}</td>
+      <td><div class="qb-aksi">${mati ? '' : `<button class="btn btn-outline" type="button" onclick="qbForm('${p.kode}')">Ubah</button>`
+        + (d.boleh_setor && !mati && p.sisa > 0 ? `<button class="btn btn-primary" type="button" onclick="qbSetorForm('${p.kode}','setor')">💰 Setor</button>` : '')
+        + (d.boleh_setor && !mati && p.terbayar > 0 ? `<button class="btn btn-outline" type="button" onclick="qbSetorForm('${p.kode}','kembali')">↩ Kembalikan</button>` : '')
+        + (!mati && p.terbayar <= 0 ? `<button class="btn btn-outline" type="button" onclick="qbBatalForm('${p.kode}')">Batal</button>` : '')
+        + (d.boleh_hapus && p.terbayar <= 0 && !p.disetor ? `<button class="btn btn-outline" type="button" style="color:var(--red)" onclick="qbHapus('${p.kode}')">Hapus</button>` : '')}</div></td></tr>`; }).join('')
+    || '<tr><td colspan="9" class="hint">Tidak ada yang cocok.</td></tr>'}</tbody></table></div>`;
+}
+function qbIsiUlang() { const c = document.getElementById('qb-cari'), pos = c ? c.selectionStart : 0; document.getElementById('qb-isi').innerHTML = qbPekurbanHtml(); const n = document.getElementById('qb-cari'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }
+function qbSapiHtml() {
+  const d = qbD; if (!d.hewan.length) return '<div class="ns-kosong">Belum ada unit sapi. Unit dibuat lewat <b>+ Sapi baru</b> atau saat mendaftarkan pekurban 1/7 sapi dengan pilihan "Sapi baru".</div>';
+  return `<div class="qb-sapi">${d.hewan.map(h => { const m = {}; h.isi.forEach(s => m[s.slot] = s);
+    let sl = ''; for (let i = 1; i <= h.slot_maks; i++) sl += m[i] ? `<div class="qb-slot isi"><b>${i}</b><span>${nsE(m[i].nama)} <small style="color:var(--g500)">${nsE(m[i].kode)}</small></span><span style="margin-left:auto">${qbChip(m[i].status)}</span></div>` : `<div class="qb-slot kosong"><b>${i}</b>kosong</div>`;
+    return `<div class="qb-unit ${h.status_hitung}"><h4><span>🐄 ${nsE(h.kode)}</span><span class="ns-chip" style="background:${h.sifat === 'tertutup' ? '#fef3c7;color:#92400e' : '#ecfdf5;color:#166534'}">${h.sifat === 'tertutup' ? '🔒 Tertutup' : 'Terbuka'}</span></h4>
+      <div class="qb-ket">${nsE(h.koordinator || 'Tanpa koordinator')} · ${h.terisi}/${h.slot_maks} terisi · ${nsE(h.status_hitung)}${h.catatan ? '<br>' + nsE(h.catatan) : ''}</div>${sl}
+      <div class="qb-aksi" style="margin-top:8px"><button class="btn btn-outline" type="button" onclick="qbSapiForm('${h.kode}')">Ubah</button>${h.sisa_slot && h.status_hitung !== 'batal' ? `<button class="btn btn-primary" type="button" onclick="qbForm('','${h.kode}')">+ Isi slot</button>` : ''}</div></div>`; }).join('')}</div>`;
+}
+function qbSetoranHtml() {
+  const d = qbD, nm = {}; d.pendaftar.forEach(p => nm[p.kode] = p.nama);
+  if (!d.setoran.length) return '<div class="ns-kosong">Belum ada setoran tercatat.</div>';
+  const L = d.setoran.slice().sort((a, b) => a.no < b.no ? 1 : -1);
+  return `<div class="qb-wrap"><table class="qb-tbl"><thead><tr><th>No. Kuitansi</th><th>Tanggal</th><th>Pekurban</th><th>Jenis</th><th>Cara</th><th class="r">Jumlah</th><th>Dicatat</th><th></th></tr></thead><tbody>${L.map(s =>
+    `<tr class="${s.batal ? 'qb-mati' : ''}"><td>${nsE(s.no)}${s.batal ? `<small>BATAL: ${nsE(s.batal_alasan)}</small>` : ''}</td><td>${nsTgl(s.tanggal)}</td><td>${nsE(nm[s.kode_daftar] || '')}<small>${nsE(s.kode_daftar)}</small></td>
+    <td>${s.jenis === 'kembali' ? 'Pengembalian' : 'Setoran'}</td><td>${nsE(s.cara)}</td><td class="r">${s.jenis === 'kembali' ? '−' : ''}${qbRp(s.jumlah)}</td><td>${nsE(s.dicatat_oleh)}</td>
+    <td><div class="qb-aksi">${s.batal ? '' : `<button class="btn btn-outline" type="button" onclick="qbKuitansiNo('${s.no}')">🖨 Kuitansi</button><button class="btn btn-outline" type="button" onclick="qbSetorBatalForm('${s.no}')">Batal</button>`}</div></td></tr>`).join('')}</tbody></table></div>`;
+}
+// ── form pekurban ──
+function qbForm(kode, kodeHewan) {
+  const d = qbD, p = kode ? d.pendaftar.find(x => x.kode === kode) : null, sudahBayar = p && p.terbayar > 0;
+  const paket = p ? p.paket : (kodeHewan ? 'SAPI17' : 'KAMBING');
+  const unit = d.hewan.filter(h => h.status_hitung !== 'batal' && (!h.status || h.status === 'aktif') && (h.sisa_slot > 0 || (p && p.kode_hewan === h.kode)));
+  const hp = k => { const x = d.paket.find(q => q.kode === k); return x && x.harga_paket ? ' — ' + qbRp(x.harga_paket) : ' — harga belum ditetapkan'; };
+  nsModal(p ? 'Ubah Pekurban ' + p.kode : 'Pekurban Baru — Qurban ' + d.tahun, `<div class="qb-form">
+    <div><label>Paket</label><select id="qb-f-paket" onchange="qbFormSapi()" ${sudahBayar ? 'disabled' : ''}>${Q_TAMPIL_PAKET.map(k => `<option value="${k}" ${k === paket ? 'selected' : ''}>${QB_PAKET_LBL[k]}${hp(k)}</option>`).join('')}</select>${sudahBayar ? '<div class="hint">Paket terkunci karena sudah ada setoran.</div>' : ''}</div>
+    <div><label>Cara bayar</label><select id="qb-f-cara"><option value="tunai">Tunai (sekaligus)</option><option value="tabungan" ${p && p.cara_bayar === 'tabungan' ? 'selected' : ''}>Tabungan (cicilan)</option></select></div>
+    <div><label>Nama pekurban *</label><input id="qb-f-nama" maxlength="80" value="${nsE(p ? p.nama : '')}"></div>
+    <div><label>Nomor WA</label><input id="qb-f-wa" inputmode="tel" maxlength="16" placeholder="08…" value="${nsE(p ? p.wa : '')}"></div>
+    <div class="lebar"><label>Qurban atas nama (bila berbeda)</label><input id="qb-f-atas" maxlength="120" value="${nsE(p && p.atas_nama !== p.nama ? p.atas_nama : '')}" placeholder="mis. Almarhum Bapak Fulan bin Fulan"></div>
+    <div class="lebar"><label>Alamat singkat</label><input id="qb-f-alamat" maxlength="200" value="${nsE(p ? p.alamat : '')}"></div>
+    <div class="lebar"><label>Kelompok / mitra (opsional)</label><input id="qb-f-kel" maxlength="80" value="${nsE(p ? p.kelompok : '')}" placeholder="mis. Majelis Taklim Al-Ikhlas, Arisan RT 05"></div>
+    <div class="lebar" id="qb-f-sapi-w"><label>Unit sapi</label><select id="qb-f-sapi" onchange="qbFormSapi()"><option value="">— pilih unit —</option>${unit.map(h => `<option value="${h.kode}" ${(p && p.kode_hewan === h.kode) || kodeHewan === h.kode ? 'selected' : ''}>${h.kode} · ${nsE(h.koordinator || 'tanpa koordinator')} · sisa ${h.sisa_slot} slot${h.sifat === 'tertutup' ? ' · tertutup' : ''}</option>`).join('')}
+      <option value="BARU">+ Sapi baru (pekurban ini jadi slot pertama)</option></select>
+      <div style="display:flex;gap:10px;margin-top:6px;align-items:center"><span id="qb-f-slot-w">Slot <select id="qb-f-slot" style="width:auto"></select></span>
+      <span id="qb-f-sifat-w">Sisa slot <select id="qb-f-sifat" style="width:auto"><option value="terbuka">terbuka untuk umum</option><option value="tertutup">tertutup (hanya lewat kode kelompok)</option></select></span></div>
+      <div class="hint">Slot ditahan ${d.tahan_jam} jam sampai setoran pertama; lewat dari itu slot dilepas untuk orang lain.</div></div>
+    <div class="lebar"><label>Catatan</label><textarea id="qb-f-cat" rows="2" maxlength="300">${nsE(p ? p.catatan : '')}</textarea></div></div>`,
+    `<button class="btn btn-primary" type="button" onclick="qbSimpan('${kode || ''}')">Simpan</button>`);
+  qbFormSapi(p);
+}
+function qbFormSapi(p) {
+  const pk = document.getElementById('qb-f-paket').value, w = document.getElementById('qb-f-sapi-w'); w.style.display = pk === 'SAPI17' ? '' : 'none';
+  const u = document.getElementById('qb-f-sapi').value, h = qbD.hewan.find(x => x.kode === u);
+  document.getElementById('qb-f-sifat-w').style.display = u === 'BARU' ? '' : 'none'; document.getElementById('qb-f-slot-w').style.display = h ? '' : 'none';
+  if (h) { const isi = {}; h.isi.forEach(s => isi[s.slot] = s.kode); const self = p && p.kode_hewan === h.kode ? p.slot : '';
+    let o = '<option value="">otomatis</option>'; for (let i = 1; i <= h.slot_maks; i++) if (!isi[i] || isi[i] === (p && p.kode)) o += `<option value="${i}" ${i === self ? 'selected' : ''}>${i}</option>`;
+    document.getElementById('qb-f-slot').innerHTML = o; }
+}
+async function qbSimpan(kode) {
+  const g = id => document.getElementById(id), pk = g('qb-f-paket').value;
+  const data = { kode, tahun: qbD.tahun, paket: pk, cara_bayar: g('qb-f-cara').value, nama: g('qb-f-nama').value, wa: g('qb-f-wa').value, atas_nama: g('qb-f-atas').value,
+    alamat: g('qb-f-alamat').value, kelompok: g('qb-f-kel').value, catatan: g('qb-f-cat').value };
+  if (pk === 'SAPI17') { data.kode_hewan = g('qb-f-sapi').value; data.slot = g('qb-f-slot').value; data.sifat_baru = g('qb-f-sifat').value; }
+  if (data.nama.trim().length < 3) return nsGalat('Nama pekurban wajib diisi.');
+  try { const r = await dbApi('qurban_simpan', data); if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); await qbMuat(); }
+  catch (e) { nsGalat('Gagal terhubung ke server.'); }
+}
+function qbSapiForm(kode) {
+  const h = kode ? qbD.hewan.find(x => x.kode === kode) : null;
+  nsModal(h ? 'Ubah Unit ' + h.kode : 'Unit Sapi Baru — Qurban ' + qbD.tahun, `<div class="qb-form">
+    <div class="lebar"><label>Koordinator / nama kelompok</label><input id="qb-s-koor" maxlength="80" value="${nsE(h ? h.koordinator : '')}"></div>
+    <div><label>Sisa slot</label><select id="qb-s-sifat"><option value="terbuka">Terbuka untuk umum</option><option value="tertutup" ${h && h.sifat === 'tertutup' ? 'selected' : ''}>Tertutup (lewat kode kelompok)</option></select></div>
+    ${h ? `<div><label>Status unit</label><select id="qb-s-status">${['aktif', 'dibeli', 'disembelih', 'batal'].map(s => `<option ${s === (h.status || 'aktif') ? 'selected' : ''}>${s}</option>`).join('')}</select></div>` : '<div></div>'}
+    <div class="lebar"><label>Catatan</label><textarea id="qb-s-cat" rows="2" maxlength="300">${nsE(h ? h.catatan : '')}</textarea></div></div>`,
+    `<button class="btn btn-primary" type="button" onclick="qbSapiSimpan('${kode || ''}')">Simpan</button>`);
+}
+async function qbSapiSimpan(kode) {
+  const g = id => document.getElementById(id), data = { kode, tahun: qbD.tahun, koordinator: g('qb-s-koor').value, sifat: g('qb-s-sifat').value, catatan: g('qb-s-cat').value };
+  if (g('qb-s-status')) data.status = g('qb-s-status').value;
+  try { const r = await dbApi('qurban_hewan_simpan', data); if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); qbTab = 'sapi'; await qbMuat(); }
+  catch (e) { nsGalat('Gagal terhubung ke server.'); }
+}
+function qbBatalForm(kode) {
+  nsModal('Batalkan Pendaftaran ' + kode, `<label style="font-size:12px;font-weight:600">Alasan pembatalan *</label><textarea id="qb-b-alasan" rows="3" maxlength="200" style="width:100%"></textarea>
+    <div class="hint">Slot sapi (bila ada) dilepas. Pendaftaran yang masih memiliki dana harus dikembalikan dulu oleh Bidang Keuangan.</div>`,
+    `<button class="btn btn-primary" type="button" onclick="qbBatal('${kode}')">Batalkan</button>`);
+}
+async function qbBatal(kode) {
+  try { const r = await dbApi('qurban_batal', { kode, alasan: document.getElementById('qb-b-alasan').value }); if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); await qbMuat(); }
+  catch (e) { nsGalat('Gagal terhubung ke server.'); }
+}
+function qbHapus(kode) {
+  nsModal('Hapus Pendaftar ' + kode, '<p>Pendaftar yang belum pernah menyetor akan dihapus dari daftar. Lanjutkan?</p>', `<button class="btn btn-primary" type="button" style="background:var(--red)" onclick="qbHapusYa('${kode}')">Hapus</button>`);
+}
+async function qbHapusYa(kode) {
+  try { const r = await dbApi('qurban_hapus', { kode }); if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); await qbMuat(); }
+  catch (e) { nsGalat('Gagal terhubung ke server.'); }
+}
+// ── harga paket (Keuangan) ──
+function qbHargaForm() {
+  const d = qbD;
+  nsModal('Harga Paket Qurban ' + d.tahun, `<div class="hint" style="margin-bottom:8px">Sesuai Lampiran SK Penetapan Harga Paket Qurban. Harga paket = harga hewan + biaya operasional (jagal, pengulitan, kemasan, distribusi). Pendaftar yang sudah terdaftar tetap memakai harga saat ia mendaftar.</div>
+    <table class="qb-tbl"><thead><tr><th>Paket</th><th class="r">Harga hewan</th><th class="r">Biaya operasional</th><th class="r">Harga paket</th></tr></thead><tbody>${d.paket.map(p => `<tr><td>${nsE(p.nama)}</td>
+      <td>${p.kode.indexOf('TITIP') === 0 ? '<span class="hint">—</span>' : nsRpIn('qb-h-' + p.kode, p.harga_hewan)}</td><td>${nsRpIn('qb-o-' + p.kode, p.biaya_ops)}</td><td class="r" id="qb-t-${p.kode}">${p.harga_paket ? qbRp(p.harga_paket) : '—'}</td></tr>`).join('')}</tbody></table>`,
+    `<button class="btn btn-primary" type="button" onclick="qbHargaSimpan()">Simpan Harga</button>`);
+  document.querySelectorAll('[id^="qb-h-"],[id^="qb-o-"]').forEach(e => e.addEventListener('input', () => d.paket.forEach(p => { const t = qbAngka('qb-h-' + p.kode) + qbAngka('qb-o-' + p.kode); document.getElementById('qb-t-' + p.kode).textContent = t ? qbRp(t) : '—'; })));
+}
+async function qbHargaSimpan() {
+  const paket = qbD.paket.map(p => ({ kode: p.kode, harga_hewan: qbAngka('qb-h-' + p.kode), biaya_ops: qbAngka('qb-o-' + p.kode) })).filter(p => p.harga_hewan || p.biaya_ops);
+  try { const r = await dbApi('qurban_paket_simpan', { tahun: qbD.tahun, paket }); if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); await qbMuat(); }
+  catch (e) { nsGalat('Gagal terhubung ke server.'); }
+}
+// ── setoran (Keuangan) ──
+function qbSetorForm(kode, jenis) {
+  const p = qbD.pendaftar.find(x => x.kode === kode), kembali = jenis === 'kembali', hari = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  nsModal((kembali ? 'Pengembalian Dana — ' : 'Setoran Qurban — ') + p.nama, `<div class="hint" style="margin-bottom:8px">${nsE(p.kode)} · ${nsE(QB_PAKET_LBL[p.paket])}${p.kode_hewan ? ' · ' + p.kode_hewan + ' slot ' + p.slot : ''}<br>Harga ${qbRp(p.harga_paket)} · terbayar ${qbRp(p.terbayar)} · <b>sisa ${qbRp(p.sisa)}</b></div>
+    <div class="qb-form"><div><label>Tanggal</label><input id="qb-k-tgl" type="date" value="${hari}" max="${hari}"></div>
+    <div><label>Jumlah *</label>${nsRpIn('qb-k-jml', kembali ? p.terbayar : p.sisa)}</div>
+    <div><label>Cara</label><select id="qb-k-cara"><option value="tunai">Tunai</option><option value="transfer">Transfer ke rekening qurban</option></select></div><div></div>
+    <div class="lebar"><label>Catatan</label><input id="qb-k-cat" maxlength="200" placeholder="${kembali ? 'alasan pengembalian' : 'mis. cicilan ke-2'}"></div></div>`,
+    `<button class="btn btn-primary" type="button" onclick="qbSetor('${kode}','${kembali ? 'kembali' : 'setor'}')">${kembali ? 'Catat Pengembalian' : 'Catat & Cetak Kuitansi'}</button>`);
+}
+async function qbSetor(kode, jenis) {
+  const g = id => document.getElementById(id);
+  try { const r = await dbApi('qurban_setor', { kode_daftar: kode, jenis, tanggal: g('qb-k-tgl').value, jumlah: qbAngka('qb-k-jml'), cara: g('qb-k-cara').value, catatan: g('qb-k-cat').value });
+    if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); await qbMuat(); qbKuitansi(r.kuitansi); }
+  catch (e) { nsGalat('Gagal terhubung ke server.'); }
+}
+function qbSetorBatalForm(no) {
+  nsModal('Batalkan Catatan ' + no, `<label style="font-size:12px;font-weight:600">Alasan *</label><textarea id="qb-sb-alasan" rows="3" maxlength="200" style="width:100%"></textarea><div class="hint">Catatan tidak dihapus — ditandai BATAL dan tidak dihitung.</div>`,
+    `<button class="btn btn-primary" type="button" onclick="qbSetorBatal('${no}')">Batalkan</button>`);
+}
+async function qbSetorBatal(no) {
+  try { const r = await dbApi('qurban_setor_batal', { no, alasan: document.getElementById('qb-sb-alasan').value }); if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); await qbMuat(); }
+  catch (e) { nsGalat('Gagal terhubung ke server.'); }
+}
+function qbKuitansiNo(no) {
+  const s = qbD.setoran.find(x => x.no === no), p = qbD.pendaftar.find(x => x.kode === s.kode_daftar) || {};
+  qbKuitansi({ no: s.no, tanggal: s.tanggal, jenis: s.jenis, jumlah: s.jumlah, cara: s.cara, kode: s.kode_daftar, nama: p.nama, atas_nama: p.atas_nama, paket: p.paket, kode_hewan: p.kode_hewan, slot: p.slot,
+    harga_paket: p.harga_paket, terbayar: p.terbayar, sisa: p.sisa, status: p.status_hitung, petugas: s.dicatat_oleh, tahun: qbD.tahun, cetak_ulang: true });
+}
+function qbKuitansi(k) {
+  if (!k) return; const kembali = k.jenis === 'kembali', w = document.createElement('div'); w.id = 'qb-cetak';
+  w.innerHTML = `<div style="text-align:center;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:10px"><b style="font-size:15px">BADAN AMIL ZAKAT NASIONAL KOTA LUBUKLINGGAU</b><br>
+    <b style="font-size:14px">${kembali ? 'BUKTI PENGEMBALIAN DANA QURBAN' : 'KUITANSI SETORAN QURBAN'} ${k.tahun}</b><br><span>No. ${nsE(k.no)}${k.cetak_ulang ? ' (cetak ulang)' : ''}</span></div>
+    <table><tr><td style="width:34%">${kembali ? 'Dibayarkan kepada' : 'Telah terima dari'}</td><td>: <b>${nsE(k.nama)}</b> (${nsE(k.kode)})</td></tr>
+    <tr><td>Qurban atas nama</td><td>: ${nsE(k.atas_nama || k.nama)}</td></tr>
+    <tr><td>Paket</td><td>: ${nsE(QB_PAKET_LBL[k.paket] || k.paket)}${k.kode_hewan ? ' — unit ' + nsE(k.kode_hewan) + ' slot ' + k.slot : ''}</td></tr>
+    <tr><td>Uang sejumlah</td><td>: <b style="font-size:14px">${qbRp(k.jumlah)}</b> (${nsE(k.cara)})</td></tr>
+    <tr><td>Untuk</td><td>: ${kembali ? 'Pengembalian dana titipan qurban' : 'Setoran dana titipan qurban (akad wakalah pembelian & penyembelihan hewan qurban)'}</td></tr>
+    <tr><td>Posisi dana</td><td>: harga paket ${qbRp(k.harga_paket)} · terbayar ${qbRp(k.terbayar)} · sisa ${qbRp(k.sisa)} · <b>${nsE((QB_STAT[k.status] || [k.status])[0])}</b></td></tr></table>
+    <p style="font-size:11px;margin-top:10px">Dana qurban adalah dana titipan, dicatat terpisah dari zakat, infak, dan sedekah, dan tidak dipotong hak amil. Upah penyembelih tidak diambil dari bagian hewan qurban.</p>
+    <table style="margin-top:18px"><tr><td style="width:50%;text-align:center">${kembali ? 'Penerima' : 'Penyetor'}<br><br><br><br>( ${nsE(k.nama)} )</td>
+    <td style="text-align:center">Lubuklinggau, ${nsTgl(k.tanggal)}<br>Petugas Keuangan<br><br><br>( ${nsE(k.petugas)} )</td></tr></table>`;
+  document.body.appendChild(w); window.print(); setTimeout(() => w.remove(), 500);
+}
+
+// ════════════════════════════════════════════
 // v136 — PETA MENU KEUANGAN, PELAPORAN & AKUNTANSI: seluruh menu yang direncanakan dipasang lebih dulu.
 // Menu yang belum dikerjakan bertanda "segera" dan bila diklik menampilkan catatan rencana (isi, tahap, status) — bukan halaman kosong.
 // Ditampilkan hanya bagi pengguna yang melihat salah satu menu keuangan (RKAT / Buku Kas Keluar / CoA).
@@ -10668,7 +10907,7 @@ function krTampil(k) {
 // ════════════════════════════════════════════
 (function(){
   const SB_GRUP=[
-    {ik:'💰',nama:'Pengumpulan',isi:['#tab-mz-btn','#tab-ol-btn','#tab-pg-btn','#tab-kt-btn','#tab-hl-btn']},
+    {ik:'💰',nama:'Pengumpulan',isi:['#tab-mz-btn','#tab-ol-btn','#tab-pg-btn','#tab-kt-btn','#tab-hl-btn','#tab-qb-btn']},
     {ik:'🤲',nama:'Pendistribusian & Pendayagunaan',isi:['#tab-pj-btn','#tab-us-btn','@survei','@monitoring','[onclick^="switchTab(\'t-daftar\'"]','[onclick^="switchTab(\'t-form\'"]','#tab-lb-btn','#tab-lmb-btn']},
     {ik:'📊',nama:'Keuangan, Pelaporan & Akuntansi',isi:['!Perencanaan','#tab-rkat-btn',   // v136: peta menu lengkap; '#tab-r-*' = menu rencana (segera)
       '!Transaksi','#tab-r-terima-btn','#tab-r-kas-btn','#tab-r-bank-btn','#tab-r-kaskecil-btn','#tab-bkk-btn','#tab-r-mutasi-btn','#tab-r-jurnal-btn','#tab-r-reversal-btn',
@@ -14474,7 +14713,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='142 · 5 Des 2026';
+const APP_VERSI='143 · 9 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
