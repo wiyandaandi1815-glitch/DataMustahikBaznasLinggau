@@ -10339,7 +10339,7 @@ function jrBukuBesarForm() {   // v152 (B8): akun dari seluruh CoA (cari kode/na
     <button class="btn btn-primary btn-sm" type="button" onclick="jrBukuBesar()">Tampilkan</button></div><div id="jr-bb-isi">${jrBB.data ? '' : '<div class="ns-kosong">Pilih akun (ketik kode atau nama) untuk melihat buku besarnya — saldo awal, mutasi, dan saldo berjalan.</div>'}</div>`;
 }
 async function jrAkunMuat() {   // v152: daftar akun CoA lengkap untuk pemilih
-  if (jrAkunCoa) return; try { const r = await dbApi('akun_daftar', {}); if (!r.ok) return; jrAkunCoa = r.akun; jrAkunCoa.dana = r.dana;
+  if (jrAkunCoa) return; try { const r = await dbApi('coa_pilih', {}); if (!r.ok || !Array.isArray(r.akun)) return; jrAkunCoa = r.akun; jrAkunCoa.dana = r.dana;
     const dl = document.getElementById('jr-bb-dl'); if (dl) dl.innerHTML = r.akun.map(a => `<option value="${nsE(a.kode)}">${nsE(a.kode + ' ' + a.nama)}</option>`).join('');
     const ds = document.getElementById('jr-bb-dana'); if (ds) ds.innerHTML = '<option value="">Semua dana</option>' + r.dana.map(d => `<option ${d === jrBB.dana ? 'selected' : ''}>${nsE(d)}</option>`).join(''); } catch (e) { }
 }
@@ -10354,10 +10354,10 @@ async function jrBukuBesar() {
 const jrBln = p => { const b = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']; return b[+p.slice(5, 7) - 1] + ' ' + p.slice(0, 4); };
 const jrTandaRev = b => b.status === 'dibalik' ? ` <span class="ns-chip" style="background:#ede9fe;color:#5b21b6" title="Dibalik oleh ${nsE(b.reversal_oleh)}">dibalik</span>` : b.jenis_bukti === 'REV' ? ` <span class="ns-chip" style="background:#f1f5f9;color:#475569" title="Membalik ${nsE(b.reversal_dari)}">jurnal balik</span>` : '';
 async function jrDetail(no, tanggal) {   // v152: rincian satu jurnal
-  try { const r = await dbApi('jurnal_daftar', { tahun: String(tanggal).slice(0, 4), cari: no }); const g = r.ok && r.data.find(x => x.no_jurnal === no); if (!g) return nsGalat('Jurnal ' + no + ' tidak ditemukan.');
+  try { const r = await dbApi('jurnal_daftar', { tahun: String(tanggal).slice(0, 4), cari: no }); const g = r.ok && r.data.find(x => x.no_jurnal === no); if (!g) return kuGalat('Jurnal ' + no + ' tidak ditemukan.');
     nsModal('Jurnal ' + no, `<p style="margin:0 0 6px">${nsTgl(g.tanggal)} · ${nsE(g.jenis_bukti)} ${nsE(g.no_bukti || '')} · sumber ${nsE(g.sumber || '-')}${g.status === 'dibalik' ? ' · <b>dibalik oleh ' + nsE(g.reversal_oleh) + '</b>' : ''}${g.reversal_dari ? ' · membalik ' + nsE(g.reversal_dari) : ''}<br>${nsE(g.uraian || '')}</p>
       <table class="jr-tbl" style="table-layout:auto"><thead><tr><th>Akun</th><th>Nama</th><th>Dana</th><th class="r">Debet</th><th class="r">Kredit</th></tr></thead><tbody>${g.baris.map(b => `<tr><td><b class="jr-kode">${nsE(b.akun)}</b></td><td>${nsE(b.nama || '')}</td><td>${nsE(b.dana || '')}</td><td class="r">${b.debet ? jrUang(b.debet) : ''}</td><td class="r">${b.kredit ? jrUang(b.kredit) : ''}</td></tr>`).join('')}</tbody></table>`, ''); }
-  catch (e) { nsGalat('Gagal terhubung ke server.'); }
+  catch (e) { kuGalat('Gagal terhubung ke server.'); }
 }
 function jrBBCetak() {
   const r = jrBB.data, w = document.createElement('div'); w.id = 'qb-cetak';
@@ -11048,6 +11048,12 @@ async function qbJurnalTertunda() {
 // v147 (B5) — JURNAL UMUM (MEMORIAL); v148: menu sendiri 📝 Jurnal Umum (Memorial) (satu pintu, tidak lagi tab di Jurnal & Buku Besar): draf → ajukan → WK3 setujui & posting (BM/tahun/nnnn) / tolak.
 // Pilih akun dengan kotak cari (gaya v142), cek seimbang & per dana langsung, peringatan kas/bank, cetak Bukti Memorial.
 // ════════════════════════════════════════════
+// v153: pesan galat yang selalu terlihat — di dalam modal bila modal terbuka, selain itu dialog sendiri (nsGalat hanya tampil di dalam modal)
+function kuGalat(t) {
+  const m = document.getElementById('modal-nsb'), aman = String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]).replace(/&lt;br&gt;/g, '<br>');
+  if (m && m.classList.contains('open') && document.getElementById('ns-m-galat')) { const g = document.getElementById('ns-m-galat'); g.innerHTML = aman; g.style.display = t ? 'block' : 'none'; if (t) g.scrollIntoView({ block: 'nearest' }); return; }
+  if (t) nsModal('⚠ Tidak dapat diproses', `<div style="color:var(--red);background:#fee2e2;padding:10px 12px;border-radius:8px;line-height:1.5">${aman}</div>`, '');
+}
 let juD = null, juE = null, juStat = '';
 const JU_STAT = { draf: ['Draf', '#f1f5f9', '#475569'], diajukan: ['Menunggu persetujuan', '#fef3c7', '#92400e'], ditolak: ['Ditolak', '#fee2e2', '#991b1b'], diposting: ['Diposting', '#dcfce7', '#166534'], batal: ['Batal', '#f1f5f9', '#94a3b8'], dibalik: ['Dibalik (reversal)', '#ede9fe', '#5b21b6'] };
 const JU_TPL_BARIS = { penyusutan: ['Beban penyusutan (D)', 'Akumulasi penyusutan (K)'], hak_amil: ['Dana sumber (D)', 'Dana Amil (K)'], reklas: ['Akun tujuan (D)', 'Akun asal (K)'],
@@ -11117,23 +11123,23 @@ function juAngka(el, i, k) { const v = el.value.replace(/[^\d,]/g, '').replace('
 function juTotal() { const h = juHitung(), s = h.td === h.tk && h.td > 0; document.getElementById('ju-td').textContent = jrUang(h.td); document.getElementById('ju-tk').textContent = jrUang(h.tk);
   document.getElementById('ju-seimbang').innerHTML = s ? '<span class="jr-seimbang">✓ Seimbang</span>' : `<span class="jr-tdk">✖ selisih ${jrUang(h.td - h.tk)}</span>`; document.getElementById('ju-ingat').innerHTML = juIngat(h); }
 async function juSimpan(ajukan) {
-  const e = juE; if ((e.uraian || '').trim().length < 5) return nsGalat('Uraian jurnal wajib diisi.');
+  const e = juE; if ((e.uraian || '').trim().length < 5) return kuGalat('Uraian jurnal wajib diisi.');
   try { const r = await dbApi('ju_simpan', { id: e.id, tanggal: e.tanggal, uraian: e.uraian, dok_ref: e.dok_ref, templat: e.templat, baris: e.baris });
-    if (!r.ok) return nsGalat(r.pesan); e.id = r.id;
-    if (ajukan) { if (r.galat.length) { await juMuat(true); return nsGalat('Draf tersimpan, tetapi belum dapat diajukan:<br>• ' + r.galat.map(nsE).join('<br>• ')); }
-      const a = await dbApi('ju_ajukan', { id: r.id }); if (!a.ok) { await juMuat(true); return nsGalat(a.pesan); } typeof toast === 'function' && toast(a.pesan); }
+    if (!r.ok) return kuGalat(r.pesan); e.id = r.id;
+    if (ajukan) { if (r.galat.length) { await juMuat(true); return kuGalat('Draf tersimpan, tetapi belum dapat diajukan:<br>• ' + r.galat.map(nsE).join('<br>• ')); }
+      const a = await dbApi('ju_ajukan', { id: r.id }); if (!a.ok) { await juMuat(true); return kuGalat(a.pesan); } typeof toast === 'function' && toast(a.pesan); }
     else typeof toast === 'function' && toast(r.pesan);
     await juMuat(true); }
-  catch (er) { nsGalat('Gagal terhubung ke server.'); }
+  catch (er) { kuGalat('Gagal terhubung ke server.'); }
 }
 async function juSetujui() {
-  try { const r = await dbApi('ju_setujui', { id: juE.id }); if (!r.ok) return nsGalat(r.pesan); typeof toast === 'function' && toast(r.pesan); await juMuat(true); }
-  catch (e) { nsGalat('Gagal terhubung ke server.'); }
+  try { const r = await dbApi('ju_setujui', { id: juE.id }); if (!r.ok) return kuGalat(r.pesan); typeof toast === 'function' && toast(r.pesan); await juMuat(true); }
+  catch (e) { kuGalat('Gagal terhubung ke server.'); }
 }
 function juTolakForm() { nsModal('Tolak ' + juE.id, `<label style="font-size:12px;font-weight:600">Alasan penolakan *</label><textarea id="ju-tolak" rows="3" maxlength="300" style="width:100%"></textarea>`, `<button class="btn btn-primary" type="button" onclick="juTolak()">Tolak</button>`); }
-async function juTolak() { try { const r = await dbApi('ju_tolak', { id: juE.id, alasan: document.getElementById('ju-tolak').value }); if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); await juMuat(true); } catch (e) { nsGalat('Gagal terhubung ke server.'); } }
+async function juTolak() { try { const r = await dbApi('ju_tolak', { id: juE.id, alasan: document.getElementById('ju-tolak').value }); if (!r.ok) return kuGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); await juMuat(true); } catch (e) { kuGalat('Gagal terhubung ke server.'); } }
 function juBatalForm() { nsModal('Batalkan ' + juE.id, `<label style="font-size:12px;font-weight:600">Alasan *</label><textarea id="ju-batal" rows="3" maxlength="300" style="width:100%"></textarea>`, `<button class="btn btn-primary" type="button" onclick="juBatal()">Batalkan</button>`); }
-async function juBatal() { try { const r = await dbApi('ju_batal', { id: juE.id, alasan: document.getElementById('ju-batal').value }); if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); await juMuat(true); } catch (e) { nsGalat('Gagal terhubung ke server.'); } }
+async function juBatal() { try { const r = await dbApi('ju_batal', { id: juE.id, alasan: document.getElementById('ju-batal').value }); if (!r.ok) return kuGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); await juMuat(true); } catch (e) { kuGalat('Gagal terhubung ke server.'); } }
 // pilih akun berpencarian (memakai gaya #sa-pop dari saldoawal-block.js)
 function juPilihBuka(btn, i) {
   saPilihTutup(); const pop = document.createElement('div'); pop.id = 'sa-pop'; pop.dataset.i = 'ju' + i;
@@ -11229,22 +11235,22 @@ function rvAjukanHtml() {
       : '<div class="ns-kosong">Jurnal tidak ditemukan.</div>') : '<p class="hint">Cari jurnal terposting yang akan dikoreksi. Jurnal BKK & Qurban dibatalkan dari menu asalnya.</p>'}`;
 }
 async function rvCari() {
-  const q = document.getElementById('rv-q').value; try { const r = await dbApi('rv_cari', { q }); if (!r.ok) return nsGalat(r.pesan); rvHasil = r.daftar; rvPilih = null; rvTampil(); document.getElementById('rv-q').value = q; }
-  catch (e) { nsGalat('Gagal terhubung ke server.'); }
+  const q = document.getElementById('rv-q').value; try { const r = await dbApi('rv_cari', { q }); if (!r.ok) return kuGalat(r.pesan); rvHasil = r.daftar; rvPilih = null; rvTampil(); document.getElementById('rv-q').value = q; }
+  catch (e) { kuGalat('Gagal terhubung ke server.'); }
 }
 async function rvAjukan() {
   try { const r = await dbApi('rv_ajukan', { no_jurnal: rvPilih.no_jurnal, alasan: document.getElementById('rv-alasan').value, koreksi: document.getElementById('rv-koreksi').checked });
-    if (!r.ok) return nsGalat(r.pesan); typeof toast === 'function' && toast(r.pesan + (r.tanggal_balik && r.tanggal_balik.catatan ? ' ' + r.tanggal_balik.catatan : ''));
+    if (!r.ok) return kuGalat(r.pesan); typeof toast === 'function' && toast(r.pesan + (r.tanggal_balik && r.tanggal_balik.catatan ? ' ' + r.tanggal_balik.catatan : ''));
     rvMode = 'daftar'; rvPilih = null; rvHasil = null; rvLihat = { id: r.id }; await rvMuat(true); }
-  catch (e) { nsGalat('Gagal terhubung ke server.'); }
+  catch (e) { kuGalat('Gagal terhubung ke server.'); }
 }
 async function rvSetujui() {
-  try { const r = await dbApi('rv_setujui', { id: rvLihat.id }); if (!r.ok) return nsGalat(r.pesan); typeof toast === 'function' && toast(r.pesan); if (typeof juD !== 'undefined') juD = null; await rvMuat(true); }
-  catch (e) { nsGalat('Gagal terhubung ke server.'); }
+  try { const r = await dbApi('rv_setujui', { id: rvLihat.id }); if (!r.ok) return kuGalat(r.pesan); typeof toast === 'function' && toast(r.pesan); if (typeof juD !== 'undefined') juD = null; await rvMuat(true); }
+  catch (e) { kuGalat('Gagal terhubung ke server.'); }
 }
 function rvTolakForm() { nsModal('Tolak ' + rvLihat.id, `<label style="font-size:12px;font-weight:600">Alasan penolakan *</label><textarea id="rv-tolak" rows="3" maxlength="300" style="width:100%"></textarea>`, `<button class="btn btn-primary" type="button" onclick="rvAksi('rv_tolak','rv-tolak')">Tolak</button>`); }
 function rvBatalForm() { nsModal('Batalkan ' + rvLihat.id, `<label style="font-size:12px;font-weight:600">Alasan *</label><textarea id="rv-batal" rows="3" maxlength="300" style="width:100%"></textarea>`, `<button class="btn btn-primary" type="button" onclick="rvAksi('rv_batal','rv-batal')">Batalkan</button>`); }
-async function rvAksi(aksi, el) { try { const r = await dbApi(aksi, { id: rvLihat.id, alasan: document.getElementById(el).value }); if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); await rvMuat(true); } catch (e) { nsGalat('Gagal terhubung ke server.'); } }
+async function rvAksi(aksi, el) { try { const r = await dbApi(aksi, { id: rvLihat.id, alasan: document.getElementById(el).value }); if (!r.ok) return kuGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); await rvMuat(true); } catch (e) { kuGalat('Gagal terhubung ke server.'); } }
 async function rvKeKoreksi(id) { const b = document.getElementById('tab-ju-btn'); if (!b) return; b.click(); await juMuat(); if (typeof juBuka === 'function') juBuka(id); }
 function rvCetak() {
   const v = rvLihat, j = v.jurnal || { baris: [] }, w = document.createElement('div'); w.id = 'qb-cetak';
@@ -11291,16 +11297,16 @@ function tpTampil() {
     <div class="kr-kartu" style="max-width:none;margin-top:16px;opacity:.85"><b>Tutup Tahun (EOY)</b> <span class="ns-chip" style="background:#f1f5f9;color:#475569">segera · Tahap 5</span><br>Jurnal penutup per dana dan pemindahan saldo ke tahun baru.</div>`;
 }
 async function tpCek(p, kunci) {
-  try { const c = await dbApi('tp_cek', { periode: p }); if (!c.ok) return nsGalat(c.pesan);
+  try { const c = await dbApi('tp_cek', { periode: p }); if (!c.ok) return kuGalat(c.pesan);
     const isi = `<p style="margin:0 0 8px">${c.jumlah_jurnal} jurnal di ${tpNama(p)}.</p>
       ${c.penghalang.length ? `<b style="color:var(--red)">❌ Penghalang (harus diselesaikan):</b><ul>${c.penghalang.map(s => `<li>${nsE(s)}</li>`).join('')}</ul>` : '<p style="color:#166534">✅ Tidak ada penghalang.</p>'}
       ${c.peringatan.length ? `<b style="color:#92400e">⚠️ Peringatan:</b><ul>${c.peringatan.map(s => `<li>${nsE(s)}</li>`).join('')}</ul>` : ''}`;
     nsModal('Periksa ' + tpNama(p), isi, kunci && tpD.boleh && !c.penghalang.length ? `<button class="btn btn-primary" type="button" onclick="tpKunci('${p}')">🔒 Kunci ${tpNama(p)}</button>` : ''); }
-  catch (e) { nsGalat('Gagal terhubung ke server.'); }
+  catch (e) { kuGalat('Gagal terhubung ke server.'); }
 }
 async function tpKunci(p) {
-  try { const r = await dbApi('tp_kunci', { periode: p }); closeModal('modal-nsb'); if (!r.ok) return nsGalat(r.pesan); typeof toast === 'function' && toast(r.pesan); await tpMuat(true); }
-  catch (e) { nsGalat('Gagal terhubung ke server.'); }
+  try { const r = await dbApi('tp_kunci', { periode: p }); closeModal('modal-nsb'); if (!r.ok) return kuGalat(r.pesan); typeof toast === 'function' && toast(r.pesan); await tpMuat(true); }
+  catch (e) { kuGalat('Gagal terhubung ke server.'); }
 }
 function tpBukaForm(p) {
   nsModal('Buka kunci ' + tpNama(p), `<label style="font-size:12px;font-weight:600">Alasan * <span class="hint">(min. 10 huruf, mis. nomor temuan audit)</span></label><textarea id="tp-alasan" rows="3" maxlength="300" style="width:100%"></textarea>
@@ -11310,8 +11316,8 @@ function tpBukaForm(p) {
 }
 async function tpBuka(p) {
   try { const r = await dbApi('tp_buka', { periode: p, alasan: document.getElementById('tp-alasan').value, mode: (document.querySelector('input[name="tp-mode"]:checked') || {}).value });
-    if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); await tpMuat(true); }
-  catch (e) { nsGalat('Gagal terhubung ke server.'); }
+    if (!r.ok) return kuGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); await tpMuat(true); }
+  catch (e) { kuGalat('Gagal terhubung ke server.'); }
 }
 function tpCetak(i) {
   const h = tpD.riwayat[i], w = document.createElement('div'); w.id = 'qb-cetak'; const kunci = h.aksi === 'kunci';
@@ -11398,6 +11404,99 @@ function nrEkspor() {
 }
 
 // ════════════════════════════════════════════
+// v153 (B9) — ALOKASI ZAKAT 8 ASNAF: menu yang sudah ada 🕌 Alokasi 8 Asnaf (Pengaturan) & 🕌 Alokasi Zakat 8 Asnaf (Laporan) diaktifkan.
+// Pengaturan: % per asnaf (Maal/Fitrah) total 100%, SK, basis tambahan, Draf → Kunci WK3 → koreksi 1×. Laporan: alokasi vs realisasi, sisa, serapan.
+// Penyaluran zakat yang melebihi sisa kuota / tahun belum dikunci DIBLOKIR di server (jurnal, BKK, Jurnal Umum).
+// ════════════════════════════════════════════
+let asD = null, asTh = String(new Date().getFullYear()), alD = null;
+const alF = { tahun: String(new Date().getFullYear()), bulan: new Date().getMonth() + 1 };
+const AS_STAT = { baru: ['Belum disimpan (isian awal)', '#f1f5f9', '#475569'], draf: ['Draf — penyaluran diblokir', '#fef3c7', '#92400e'], kunci: ['🔒 Terkunci & berlaku', '#dcfce7', '#166534'] };
+const asChip = s => { const c = AS_STAT[s] || [s, '#f1f5f9', '#475569']; return `<span class="ns-chip" style="background:${c[1]};color:${c[2]}">${c[0]}</span>`; };
+const asTahunOpsi = sel => { const L = []; for (let t = new Date().getFullYear() + 1; t >= 2026; t--) L.push(`<option ${String(t) === sel ? 'selected' : ''}>${t}</option>`); return L.join(''); };
+async function asMuat() {
+  const isi = document.getElementById('asp-isi'); if (!isi) return; isi.innerHTML = '<div class="hint">Memuat alokasi…</div>';
+  try { const r = await dbApi('asnaf_daftar', { tahun: asTh }); if (!r.ok) { isi.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; } asD = r; asTampil(); }
+  catch (e) { isi.innerHTML = '<div class="ns-kosong">Gagal terhubung ke server.</div>'; }
+}
+function asTampil() {
+  const d = asD, isi = document.getElementById('asp-isi');
+  isi.innerHTML = `<div class="jr-fil"><select onchange="asTh=this.value;asMuat()">${asTahunOpsi(asTh)}</select>
+    <span class="hint" style="align-self:center">Kuota asnaf = (penerimaan zakat tahun berjalan + basis tambahan) × persen. Penyaluran zakat <b>diblokir</b> bila alokasi tahunnya belum dikunci atau melebihi sisa kuota.</span></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px">${d.atur.map(o => asKartu(o, d)).join('')}</div>`;
+  d.atur.forEach(o => asHitung(o.jenis));
+}
+function asKartu(o, d) {
+  const ubah = d.boleh && o.status !== 'kunci', j = o.jenis;
+  return `<div class="kr-kartu" style="max-width:none" id="as-k-${j}"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:15px">${nsE(o.nama_jenis)} ${nsE(o.tahun)}</b>${asChip(o.status)}</div>
+    ${o.koreksi_ke ? `<div class="hint">Sudah dikoreksi 1× — ${nsE(o.alasan_koreksi || '')}</div>` : ''}
+    <table class="jr-tbl" style="table-layout:auto;margin-top:8px"><thead><tr><th>Asnaf</th><th class="r">Persen</th></tr></thead><tbody>
+    ${d.asnaf.map(a => `<tr><td>${nsE(a.nama)}</td><td class="r">${ubah ? `<input type="number" step="0.01" min="0" max="100" id="as-${j}-${a.kode}" value="${o[a.kode]}" style="width:90px;text-align:right" oninput="asHitung('${j}')"> %` : `<b>${o[a.kode]}%</b>`}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td>Total</td><td class="r" id="as-tot-${j}"></td></tr></tfoot></table>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+      <label style="font-size:12px">Nomor SK dasar *<input id="as-${j}-sk" value="${nsE(o.no_sk || '')}" ${ubah ? '' : 'disabled'} style="width:100%"></label>
+      <label style="font-size:12px">Tanggal SK<input type="date" id="as-${j}-tgl" value="${nsE(o.tgl_sk || '')}" ${ubah ? '' : 'disabled'} style="width:100%"></label>
+      <label style="font-size:12px;grid-column:1/-1">Basis tambahan (Rp) <span class="hint">— penerimaan/saldo zakat yang belum tercatat di jurnal web</span><input type="number" min="0" id="as-${j}-basis" value="${o.basis_tambahan || 0}" ${ubah ? '' : 'disabled'} style="width:100%"></label></div>
+    ${d.boleh ? `<div class="jr-fil" style="margin-top:10px">${ubah ? `<button class="btn btn-outline btn-sm" type="button" onclick="asSimpan('${j}')">Simpan draf</button><button class="btn btn-primary btn-sm" type="button" onclick="asKunci('${j}')">🔒 Simpan & Kunci</button>`
+      : !o.koreksi_ke ? `<button class="btn btn-outline btn-sm" type="button" onclick="asKoreksiForm('${j}')">Koreksi (hanya 1×)</button>` : '<span class="hint">Koreksi sudah dipakai.</span>'}</div>` : ''}</div>`;
+}
+function asHitung(j) {
+  const el = document.getElementById('as-tot-' + j); if (!el) return; const o = asD.atur.find(x => x.jenis === j);
+  const t = Math.round(asD.asnaf.reduce((n, a) => { const i = document.getElementById(`as-${j}-${a.kode}`); return n + (i ? Number(i.value) || 0 : o[a.kode]); }, 0) * 100) / 100;
+  el.innerHTML = `<b style="color:${Math.abs(t - 100) < 0.001 ? '#166534' : 'var(--red)'}">${t}% ${Math.abs(t - 100) < 0.001 ? '✅' : '❌ harus 100%'}</b>`;
+}
+function asData(j) { const o = { tahun: asTh, jenis: j, no_sk: document.getElementById(`as-${j}-sk`).value, tgl_sk: document.getElementById(`as-${j}-tgl`).value, basis_tambahan: document.getElementById(`as-${j}-basis`).value };
+  asD.asnaf.forEach(a => { o[a.kode] = document.getElementById(`as-${j}-${a.kode}`).value; }); return o; }
+async function asSimpan(j, lanjut) {
+  try { const r = await dbApi('asnaf_simpan', asData(j)); if (!r.ok) return kuGalat(r.pesan);
+    if (lanjut) { const k = await dbApi('asnaf_kunci', { tahun: asTh, jenis: j }); if (!k.ok) { await asMuat(); return kuGalat(k.pesan); } typeof toast === 'function' && toast(k.pesan); }
+    else typeof toast === 'function' && toast(r.pesan); await asMuat(); }
+  catch (e) { kuGalat('Gagal terhubung ke server.'); }
+}
+function asKunci(j) { nsModal('Kunci alokasi', '<p>Setelah dikunci, persentase berlaku untuk pemblokiran kuota penyaluran zakat dan hanya dapat dikoreksi <b>satu kali</b> dengan alasan. Lanjutkan?</p>', `<button class="btn btn-primary" type="button" onclick="closeModal('modal-nsb');asSimpan('${j}', true)">🔒 Kunci</button>`); }
+function asKoreksiForm(j) { nsModal('Koreksi alokasi (hanya 1×)', `<label style="font-size:12px;font-weight:600">Alasan koreksi *</label><textarea id="as-alasan" rows="3" maxlength="300" style="width:100%"></textarea><p class="hint">Selama draf, penyaluran zakat jenis ini diblokir sampai dikunci kembali.</p>`, `<button class="btn btn-primary" type="button" onclick="asKoreksi('${j}')">Buka untuk koreksi</button>`); }
+async function asKoreksi(j) { try { const r = await dbApi('asnaf_koreksi', { tahun: asTh, jenis: j, alasan: document.getElementById('as-alasan').value }); if (!r.ok) return kuGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); await asMuat(); } catch (e) { kuGalat('Gagal terhubung ke server.'); } }
+
+// ── Laporan Alokasi Zakat 8 Asnaf
+const AL_BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+async function alMuat() {
+  const isi = document.getElementById('asl-isi'); if (!isi) return;
+  if (!isi.dataset.siap) { isi.dataset.siap = '1'; isi.innerHTML = `<div class="jr-fil"><select onchange="alF.tahun=this.value">${asTahunOpsi(alF.tahun)}</select>
+    <select onchange="alF.bulan=+this.value">${AL_BLN.map((b, i) => `<option value="${i + 1}" ${i + 1 === alF.bulan ? 'selected' : ''}>s.d. ${b}</option>`).join('')}</select>
+    <button class="btn btn-primary btn-sm" type="button" onclick="alMuat()">Tampilkan</button></div><div id="asl-hasil"></div>`; }
+  const el = document.getElementById('asl-hasil'); el.innerHTML = '<div class="hint">Memuat laporan…</div>';
+  try { const r = await dbApi('asnaf_laporan', alF); if (!r.ok) { el.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; } alD = r; alTabel(); }
+  catch (e) { el.innerHTML = '<div class="ns-kosong">Gagal terhubung ke server.</div>'; }
+}
+function alTabel() {
+  const r = alD, el = document.getElementById('asl-hasil');
+  el.innerHTML = `<div class="jr-fil"><button class="btn btn-outline btn-sm" type="button" onclick="alCetak()">🖨 Cetak</button>${r.boleh_ekspor ? '<button class="btn btn-outline btn-sm" type="button" onclick="alEkspor()">⬇ Ekspor Excel</button>' : ''}<span class="hint" style="align-self:center">Januari s.d. ${AL_BLN[r.bulan - 1]} ${r.tahun} · realisasi dari jurnal penyaluran zakat per asnaf.</span></div>
+    ${r.jenis.map(J => `<div class="kr-kartu" style="max-width:none;margin-bottom:14px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b style="font-size:15px">${nsE(J.nama)}</b>${asChip(J.status)}</div>
+      <div class="hint">Penerimaan Rp ${jrUang(J.penerimaan)}${J.basis_tambahan ? ' + basis tambahan Rp ' + jrUang(J.basis_tambahan) : ''} = basis alokasi <b>Rp ${jrUang(J.basis)}</b>${J.no_sk ? ' · ' + nsE(J.no_sk) : ''}</div>
+      <div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto;margin-top:6px"><thead><tr><th>Asnaf</th><th class="r">%</th><th class="r">Alokasi</th><th class="r">Realisasi</th><th class="r">Sisa</th><th style="min-width:140px">Serapan</th></tr></thead><tbody>
+      ${J.data.map(a => `<tr${a.lebih ? ' style="background:#fef2f2"' : ''}><td>${nsE(a.nama)}${a.lebih ? ' ⚠' : ''}</td><td class="r">${a.persen}</td><td class="r">${jrUang(a.alokasi)}</td><td class="r">${jrUang(a.realisasi)}</td><td class="r">${jrUang(a.sisa)}</td>
+        <td><div style="background:#e5e7eb;border-radius:6px;height:8px;overflow:hidden"><div style="width:${Math.min(100, a.serapan)}%;height:8px;background:${a.lebih ? '#dc2626' : '#0f766e'}"></div></div><small>${a.serapan}%</small></td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>Jumlah</td><td></td><td class="r">${jrUang(J.total_alokasi)}</td><td class="r">${jrUang(J.total_realisasi)}</td><td class="r">${jrUang(J.sisa)}</td><td></td></tr></tfoot></table></div></div>`).join('')}`;
+}
+function alCetak() {
+  const r = alD, w = document.createElement('div'); w.id = 'qb-cetak';
+  w.innerHTML = `<div style="text-align:center;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:10px"><b style="font-size:15px">BADAN AMIL ZAKAT NASIONAL KOTA LUBUKLINGGAU</b><br><b style="font-size:14px">LAPORAN ALOKASI ZAKAT 8 ASNAF</b><br><span>Januari s.d. ${AL_BLN[r.bulan - 1]} ${r.tahun}</span></div>
+    ${r.jenis.map(J => `<p style="margin:10px 0 4px"><b>${nsE(J.nama)}</b> — basis alokasi Rp ${jrUang(J.basis)} (penerimaan Rp ${jrUang(J.penerimaan)}${J.basis_tambahan ? ' + basis tambahan Rp ' + jrUang(J.basis_tambahan) : ''})${J.no_sk ? ' · ' + nsE(J.no_sk) : ''}</p>
+      <table border="1" style="border-collapse:collapse;width:100%;font-size:11px"><tr><th>Asnaf</th><th>%</th><th>Alokasi</th><th>Realisasi</th><th>Sisa</th><th>Serapan</th></tr>
+      ${J.data.map(a => `<tr><td>${nsE(a.nama)}${a.lebih ? ' (melebihi)' : ''}</td><td style="text-align:right">${a.persen}</td><td style="text-align:right">${jrUang(a.alokasi)}</td><td style="text-align:right">${jrUang(a.realisasi)}</td><td style="text-align:right">${jrUang(a.sisa)}</td><td style="text-align:right">${a.serapan}%</td></tr>`).join('')}
+      <tr><td colspan="2"><b>Jumlah</b></td><td style="text-align:right"><b>${jrUang(J.total_alokasi)}</b></td><td style="text-align:right"><b>${jrUang(J.total_realisasi)}</b></td><td style="text-align:right"><b>${jrUang(J.sisa)}</b></td><td></td></tr></table>`).join('')}
+    <table style="margin-top:24px;width:100%;text-align:center"><tr><td style="width:50%">Disiapkan oleh<br><br><br><br>( ............................ )</td><td>Wakil Ketua III<br><br><br><br>( ............................ )</td></tr></table>`;
+  document.body.appendChild(w); window.print(); setTimeout(() => w.remove(), 500);
+}
+function alEkspor() {
+  if (typeof XLSX === 'undefined') return toast('Pustaka Excel belum termuat, coba lagi.', true);
+  const r = alD, aoa = [['LAPORAN ALOKASI ZAKAT 8 ASNAF BAZNAS KOTA LUBUKLINGGAU — Januari s.d. ' + AL_BLN[r.bulan - 1] + ' ' + r.tahun], []];
+  r.jenis.forEach(J => { aoa.push([J.nama, 'Basis', J.basis, 'Penerimaan', J.penerimaan, 'Basis tambahan', J.basis_tambahan]); aoa.push(['Asnaf', 'Persen', 'Alokasi', 'Realisasi', 'Sisa', 'Serapan %']);
+    J.data.forEach(a => aoa.push([a.nama, a.persen, a.alokasi, a.realisasi, a.sisa, a.serapan])); aoa.push(['JUMLAH', '', J.total_alokasi, J.total_realisasi, J.sisa, '']); aoa.push([]); });
+  const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [18, 10, 16, 16, 16, 12, 16].map(w => ({ wch: w }));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Alokasi 8 Asnaf'); XLSX.writeFile(wb, `alokasi-asnaf-${r.sampai}.xlsx`);
+}
+
+// ════════════════════════════════════════════
 // v136 — PETA MENU KEUANGAN, PELAPORAN & AKUNTANSI: seluruh menu yang direncanakan dipasang lebih dulu.
 // Menu yang belum dikerjakan bertanda "segera" dan bila diklik menampilkan catatan rencana (isi, tahap, status) — bukan halaman kosong.
 // Ditampilkan hanya bagi pengguna yang melihat salah satu menu keuangan (RKAT / Buku Kas Keluar / CoA).
@@ -11432,6 +11531,8 @@ const KEU_AKTIF = {
   jurnal: { btn: 'tab-ju-btn', pane: 't-ju', isi: 'ju-isi', sub: 'Draf → diajukan → disetujui &amp; diposting WK3 (No. Bukti BM/tahun/nnnn)', muat: () => juMuat(typeof juD !== 'undefined' && !!juD) },
   tutup: { btn: 'tab-tp-btn', pane: 't-tp', isi: 'tp-isi', sub: 'Kunci bulan (EOM) berurutan, buka kunci oleh WK3 dengan alasan · Tutup Tahun (EOY) Tahap 5', muat: () => tpMuat(typeof tpD !== 'undefined' && !!tpD) },
   neraca: { btn: 'tab-nr-btn', pane: 't-nr', isi: 'nr-isi', sub: 'Saldo awal + mutasi + saldo akhir per akun; status seimbang · klik akun → Buku Besar', muat: () => nrMuat() },
+  asnafpersen: { btn: 'tab-asp-btn', pane: 't-asp', isi: 'asp-isi', sub: 'Persentase per asnaf (Zakat Maal & Fitrah) sesuai SK · dikunci WK3 · dasar pemblokiran kuota penyaluran', muat: () => asMuat() },
+  lapasnaf: { btn: 'tab-asl-btn', pane: 't-asl', isi: 'asl-isi', sub: 'Alokasi vs realisasi penyaluran zakat per asnaf · sisa & serapan', muat: () => alMuat() },
   reversal: { btn: 'tab-rv-btn', pane: 't-rv', isi: 'rv-isi', sub: 'Diajukan Keuangan → disetujui WK3 → Jurnal Balik (jurnal asli tidak dihapus)', muat: () => rvMuat(typeof rvD !== 'undefined' && !!rvD) }
 };
 const KEU_TAHAP = { 2: 'Tahap 2 — mesin jurnal, saldo awal & pengaturan', 3: 'Tahap 3 — penerimaan & kas/bank harian', 4: 'Tahap 4 — laporan & dasbor', 5: 'Tahap 5 — aset, tutup buku & migrasi' };
@@ -11491,8 +11592,8 @@ function krTampil(k) {
       '!Transaksi','#tab-r-terima-btn','#tab-r-kas-btn','#tab-r-bank-btn','#tab-r-kaskecil-btn','#tab-bkk-btn','#tab-r-mutasi-btn','#tab-ju-btn','#tab-r-jurnal-btn','#tab-rv-btn','#tab-r-reversal-btn',   // v151: menu jadi B5/B6 di tempatnya
       '!Proses','#tab-r-hakamil-btn','#tab-r-susut-btn','#tab-tp-btn','#tab-r-tutup-btn',
       '!Buku','#tab-jurnal-btn','#tab-nr-btn','#tab-r-neraca-btn','#tab-r-rekon-btn',
-      '!Laporan','#tab-r-lapkeu-btn','#tab-r-laphakamil-btn','#tab-r-lapasnaf-btn','#tab-r-lapinfak-btn','#tab-r-lapupz-btn','#tab-r-rasio-btn',
-      '!Pengaturan','#tab-coa-btn','#tab-saldoawal-btn','#tab-tarifamil-btn','#tab-nisab-btn','#tab-r-asnafpersen-btn','#tab-r-program-btn','#tab-r-rekening-btn','#tab-r-periode-btn']},
+      '!Laporan','#tab-r-lapkeu-btn','#tab-r-laphakamil-btn','#tab-asl-btn','#tab-r-lapasnaf-btn','#tab-r-lapinfak-btn','#tab-r-lapupz-btn','#tab-r-rasio-btn',
+      '!Pengaturan','#tab-coa-btn','#tab-saldoawal-btn','#tab-tarifamil-btn','#tab-nisab-btn','#tab-asp-btn','#tab-r-asnafpersen-btn','#tab-r-program-btn','#tab-r-rekening-btn','#tab-r-periode-btn']},
     {ik:'🗂',nama:'Administrasi, SDM, Umum & Komunikasi',isi:['#tab-ppid-btn','#tab-pegawai-btn','#tab-gaji-btn','#tab-kasbon-btn','#tab-import-btn','#tab-atur-btn']}
   ];
   const LABEL={'#tab-pg-btn':'Penggalang & UPZ'};
@@ -15360,7 +15461,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='152 · 9 Des 2026';
+const APP_VERSI='153 · 9 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
