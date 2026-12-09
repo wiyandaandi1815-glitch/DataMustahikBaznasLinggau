@@ -288,3 +288,22 @@ body.kb-beranda.kb-mode-detail #kabar-app{max-width:none;margin:0}
 .kb-qb-riw{list-style:none;padding:0;margin:0 0 12px;font-size:13px}.kb-qb-riw li{display:flex;gap:10px;padding:6px 0;border-bottom:1px dashed #e2e8f0}.kb-qb-riw li span:nth-child(2){flex:1;color:var(--lp-muted,#5B6878)}
 .kb-qb-rek{background:var(--lp-emas-lembut,#FBF3DC);border-radius:14px;padding:12px 14px;margin:0 0 10px}.kb-qb-rek p{margin:6px 0 10px;font-size:14px}
 .lp-menu a[hidden],[data-qb-nav][hidden]{display:none!important}
+
+/* v154: daftar UPZ bersinergi */
+.lp-row-btn{width:100%;background:none;border:0;border-top:1px dashed var(--lp-line);font:inherit;cursor:pointer;text-align:left;color:inherit}
+.lp-row-btn:hover b,.lp-tcard-klik:hover .lp-lihat{text-decoration:underline}
+.lp-tcard-klik{cursor:pointer}.lp-lihat{display:block;margin-top:4px;font-weight:700;color:#0B7A44;font-size:.85em}
+.kb-upz-dlg{border:0;border-radius:18px;padding:0;width:min(640px,94vw);max-height:86vh;box-shadow:0 24px 60px rgba(0,0,0,.25);display:flex;flex-direction:column}
+.kb-upz-dlg:not([open]){display:none}.kb-upz-dlg::backdrop{background:rgba(6,40,25,.45)}
+.kb-upz-kepala{display:flex;justify-content:space-between;gap:12px;padding:18px 20px 8px;background:#06422A;color:#fff}
+.kb-upz-kepala h3{margin:0;font-size:1.1rem}.kb-upz-kepala p{margin:4px 0 8px;opacity:.85;font-size:.9rem}
+.kb-upz-kepala button{background:none;border:0;color:#fff;font-size:28px;line-height:1;cursor:pointer}
+#kb-upz-cari{margin:12px 20px 6px;padding:10px 12px;border:1px solid #d6e5dc;border-radius:10px;font:inherit}
+.kb-upz-kat{display:flex;flex-wrap:wrap;gap:6px;padding:0 20px 6px}
+.kb-upz-kat button{border:1px solid #cfe3d7;background:#fff;border-radius:999px;padding:4px 10px;font-size:.8rem;cursor:pointer}
+.kb-upz-kat button.aktif{background:#0B7A44;color:#fff;border-color:#0B7A44}
+.kb-upz-isi{overflow:auto;padding:4px 20px 8px;flex:1}
+.kb-upz-isi h4{margin:12px 0 6px;color:#06422A;font-size:.92rem}.kb-upz-isi h4 small{background:#e8f3ec;border-radius:9px;padding:1px 8px;margin-left:4px}
+.kb-upz-isi ul{list-style:none;margin:0;padding:0}.kb-upz-isi li{display:flex;flex-wrap:wrap;gap:2px 10px;padding:8px 0;border-bottom:1px solid #eef3ef}
+.kb-upz-isi li span{color:#5b6b62;font-size:.85rem}.kb-upz-isi li i{font-style:normal;font-size:.75rem;background:#fef3c7;color:#92400e;border-radius:8px;padding:1px 7px}
+.kb-upz-cat{margin:0;padding:10px 20px 16px;font-size:.85rem;color:#4b5b52;border-top:1px solid #eef3ef}.kb-upz-kosong{color:#6b7280}

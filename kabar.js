@@ -349,16 +349,38 @@
         <div class="lp-float lp-impact"><h4>Ringkasan dampak ${esc(data.dampak.tahun)}</h4>
           <div class="lp-row"><span>Mustahik terbantu</span><b>${data.dampak.penerima.toLocaleString('id-ID')}</b></div>
           <div class="lp-row"><span>Kampanye aktif</span><b>${tayang.length}</b></div>
-          ${upz ? `<div class="lp-row"><span>UPZ bersinergi</span><b>${upz.toLocaleString('id-ID')}</b></div>` : `<div class="lp-row"><span>Dana tersalurkan</span><b>${rpRingkas(data.dampak.tersalurkan)}</b></div>`}</div>
+          ${upz ? `<button type="button" class="lp-row lp-row-btn" data-upz title="Lihat daftar UPZ"><span>UPZ bersinergi</span><b>${upz.toLocaleString('id-ID')} ›</b></button>` : `<div class="lp-row"><span>Dana tersalurkan</span><b>${rpRingkas(data.dampak.tersalurkan)}</b></div>`}</div>
       </div></div></section>`;
+  }
+  // v154: dialog daftar UPZ bersinergi (nama lembaga, kategori, wilayah; tanpa kontak/rekening). Penggalang perorangan: angka saja.
+  function upzBuka() {
+    const U = (data && data.upz_publik) || { daftar: [], perorangan: 0 }, L = U.daftar || [];
+    let d = document.getElementById('kb-upz-dlg');
+    if (!d) { d = document.createElement('dialog'); d.id = 'kb-upz-dlg'; d.className = 'kb-upz-dlg'; document.body.appendChild(d);
+      d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-upz-tutup]')) d.close(); const k = e.target.closest('[data-upz-kat]'); if (k) { d.dataset.kat = k.dataset.upzKat; isi(); } });
+      d.addEventListener('input', e => { if (e.target.id === 'kb-upz-cari') isi(); }); }
+    const kat = [...new Set(L.map(u => u.kategori))];
+    function isi() {
+      const q = ((document.getElementById('kb-upz-cari') || {}).value || '').toLowerCase(), kk = d.dataset.kat || '';
+      const S = L.filter(u => (!kk || u.kategori === kk) && (!q || (u.nama + ' ' + u.kecamatan + ' ' + u.kelurahan).toLowerCase().includes(q)));
+      const g = {}; S.forEach(u => (g[u.kategori] = g[u.kategori] || []).push(u));
+      document.getElementById('kb-upz-isi').innerHTML = S.length ? Object.keys(g).map(k => `<h4>${esc(k)} <small>${g[k].length}</small></h4><ul>${g[k].map(u => `<li><b>${esc(u.nama)}</b><span>${esc([u.kelurahan, u.kecamatan].filter(Boolean).join(', ') || 'Kota Lubuklinggau')}</span>${u.status !== 'Aktif' ? `<i>${esc(u.status)}</i>` : ''}</li>`).join('')}</ul>`).join('') : '<p class="kb-upz-kosong">Tidak ditemukan.</p>';
+      d.querySelectorAll('[data-upz-kat]').forEach(b => b.classList.toggle('aktif', (b.dataset.upzKat || '') === kk));
+    }
+    d.innerHTML = `<div class="kb-upz-kepala"><div><h3>UPZ Bersinergi se-Kota Lubuklinggau</h3><p>${L.length.toLocaleString('id-ID')} Unit Pengumpul Zakat${U.perorangan ? ` · ${U.perorangan.toLocaleString('id-ID')} penggalang perorangan` : ''}</p></div><button type="button" data-upz-tutup aria-label="Tutup">×</button></div>
+      <input type="search" id="kb-upz-cari" placeholder="Cari nama UPZ atau kecamatan…" autocomplete="off">
+      ${kat.length > 1 ? `<div class="kb-upz-kat"><button type="button" data-upz-kat="">Semua</button>${kat.map(k => `<button type="button" data-upz-kat="${esc(k)}">${esc(k.replace(/^UPZ /, ''))}</button>`).join('')}</div>` : ''}
+      <div id="kb-upz-isi" class="kb-upz-isi"></div>
+      <p class="kb-upz-cat">${U.perorangan ? `Ditambah <b>${U.perorangan.toLocaleString('id-ID')} penggalang perorangan</b> terverifikasi — namanya tidak ditampilkan untuk melindungi data pribadi. ` : ''}Lembaga Anda ingin menjadi UPZ? <a href="penggalang.html">Daftar di sini</a>.</p>`;
+    d.dataset.kat = ''; isi(); if (d.showModal) d.showModal(); else d.setAttribute('open', '');
   }
   function lpTrust(tayang) {
     const upz = +data.upz_aktif || 0, bln = new Date(data.bulan_ini.bulan + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long' });
-    const kartu = (ik, angka, ket, kls) => `<div class="lp-tcard lp-rv${kls ? ' ' + kls : ''}"><div class="lp-ti">${ikonSvg(ik)}</div><div class="lp-num">${angka}</div><p>${ket}</p></div>`;
+    const kartu = (ik, angka, ket, kls, atr) => `<div class="lp-tcard lp-rv${kls ? ' ' + kls : ''}"${atr || ''}><div class="lp-ti">${ikonSvg(ik)}</div><div class="lp-num">${angka}</div><p>${ket}</p></div>`;
     return `<section class="lp-trust kb-dampak" aria-label="Ringkasan penghimpunan & penyaluran"><div class="lp-wrap"><div class="lp-tgrid">
       ${kartu('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 20a6.5 6.5 0 0 0-2-4.7"/>', `<strong data-hitung="${data.dampak.penerima}">${data.dampak.penerima.toLocaleString('id-ID')}</strong>`, `Penerima manfaat (mustahik) terbantu tahun ${esc(data.dampak.tahun)}`)}
       ${kartu('<path d="M3 7h18v13H3z"/><path d="M16 13h2M3 10h18M7 3h10l2 4H5z"/>', `<strong>${rpRingkas(data.dampak.tersalurkan)}</strong>`, `Dana zakat, infak &amp; sedekah tersalurkan tahun ${esc(data.dampak.tahun)}`)}
-      ${upz ? kartu('<path d="M3 21h18M5 21V10l7-6 7 6v11M10 21v-6h4v6"/>', `<strong data-hitung="${upz}">${upz.toLocaleString('id-ID')}</strong>`, 'UPZ masjid, sekolah &amp; instansi bersinergi se-Kota Lubuklinggau')
+      ${upz ? kartu('<path d="M3 21h18M5 21V10l7-6 7 6v11M10 21v-6h4v6"/>', `<strong data-hitung="${upz}">${upz.toLocaleString('id-ID')}</strong>`, 'UPZ masjid, sekolah &amp; instansi bersinergi se-Kota Lubuklinggau <span class="lp-lihat">Lihat daftar ›</span>', 'lp-tcard-klik', ' data-upz role="button" tabindex="0" aria-label="Lihat daftar UPZ bersinergi"')
         : kartu('<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>', `<strong>${tayang.length}</strong>`, 'Kampanye kebaikan sedang berjalan')}
       ${data.himpun_bulan_ini && +data.himpun_bulan_ini.nilai ? kartu('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/>', `<strong>${rpRingkas(+data.himpun_bulan_ini.nilai)}</strong>`, `Donasi online bulan ${esc(bln)} · ${(+data.himpun_bulan_ini.transaksi || 0).toLocaleString('id-ID')} transaksi`, 'kb-himpun')
         : kartu('<path d="M12 21s-7-6.3-7-11.5A7 7 0 0 1 19 9.5C19 14.7 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', '<strong>8</strong>', 'Kecamatan di Kota Lubuklinggau dilayani penyaluran')}
@@ -711,6 +733,7 @@
     catch (e) { if (lama) return; app.innerHTML = '<div class="lp-wrap" style="padding-top:28px"><div class="kb-kosong" style="background:var(--kb-kartu);border-radius:14px">Gagal memuat data. Periksa koneksi internet lalu <a href="javascript:location.reload()">muat ulang</a>.</div></div>'; }
   }
 
+  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('div[data-upz]')) { e.preventDefault(); upzBuka(); } });   // v154
   document.addEventListener('click', e => {
     const g = e.target.closest('[data-geser],[data-ke]');
     if (g) { slKe(g.dataset.geser ? slAktif + +g.dataset.geser : +g.dataset.ke); slJeda = true; return; }
@@ -728,6 +751,7 @@
       isiKabar(); return;
     }
     const fk = e.target.closest('[data-fkmp]'); if (fk) { fKmp = fk.dataset.fkmp || ''; isiKmp(); return; }   // v141
+    if (e.target.closest('[data-upz]')) { upzBuka(); return; }   // v154: daftar UPZ bersinergi
     const zt = e.target.closest('[data-ztab]'); if (zt) { ZT = zt.dataset.ztab; const P = zP();
       if (ZT === 'penghasilan' && !ZK_PENGHASILAN.includes(ZS.kode)) { const j = P.jenis.find(x => ZK_PENGHASILAN.includes(x.kode)); if (j) { ZS.kode = j.kode; ZS.v = {}; } }
       if (ZT === 'mal' && ZK_PENGHASILAN.includes(ZS.kode)) { const j = P.jenis.find(x => x.kode === 'tabungan') || P.jenis.find(x => !ZK_PENGHASILAN.includes(x.kode)); if (j) { ZS.kode = j.kode; ZS.v = {}; } }
