@@ -10269,11 +10269,12 @@ function jrGambar() {
     <div class="ns-kartu"><small>Total kredit</small><b>Rp ${jrUang(d.total_kredit)}</b><span>selisih ${jrUang(d.total_debet - d.total_kredit)}</span></div>
     <div class="ns-kartu ${d.jumlah_tertunda ? 'emas' : 'abu'}"><small>BKK belum dijurnal</small><b>${d.jumlah_tertunda}</b><span>${d.jumlah_tertunda ? lengkap + ' siap dijurnal · ' + (d.jumlah_tertunda - lengkap) + ' perlu dilengkapi akunnya' : 'semua BKK sudah terjurnal'}</span></div>
     ${d.coa_ada ? '' : '<div class="ns-kartu abu"><small>CoA</small><b style="font-size:15px">Belum diimpor</b><span>jurnal belum dapat dibuat</span></div>'}`;
-  const tabs = [['daftar', '📋 Daftar Jurnal', d.jumlah], ['bukubesar', '📒 Buku Besar'], ['tertunda', '⏳ Belum Dijurnal', d.jumlah_tertunda]];
+  const tabs = [['daftar', '📋 Daftar Jurnal', d.jumlah], ['umum', '✍️ Jurnal Umum', typeof juD !== 'undefined' && juD ? (juD.menunggu || juD.daftar.length) : null], ['bukubesar', '📒 Buku Besar'], ['tertunda', '⏳ Belum Dijurnal', d.jumlah_tertunda]];   // v147 B5
   document.getElementById('jr-tab').innerHTML = tabs.map(t => `<button type="button" class="${jrTab === t[0] ? 'on' : ''}" onclick="jrTab='${t[0]}';jrGambar()">${t[1]}${t[2] != null ? `<small>${t[2]}</small>` : ''}</button>`).join('');
   document.getElementById('jr-aksi-atas').innerHTML = `<button class="btn btn-outline btn-sm" type="button" onclick="jrMuat()">↻ Muat ulang</button>`
     + (d.boleh_kelola && lengkap ? `<button class="btn btn-primary" type="button" onclick="jrTertunda(this)">⚡ Jurnalkan ${lengkap} BKK</button>` : '');
   const isi = document.getElementById('jr-isi');
+  if (jrTab === 'umum') { juMuat(!!juD); return; }   // v147 B5
   if (jrTab === 'bukubesar') { isi.innerHTML = jrBukuBesarForm(); if (jrBB.data) jrBukuBesarTabel(); return; }
   if (jrTab === 'tertunda') { isi.innerHTML = jrTabelTertunda(); return; }
   isi.innerHTML = jrFilter() + (d.data.length ? `<div style="overflow:auto">${jrRegister(d.data)}</div>` + (d.lebih ? `<p class="hint">${d.lebih} jurnal lain tidak ditampilkan — persempit periode.</p>` : '')
@@ -11004,6 +11005,126 @@ async function qbAkunSimpan() {
 async function qbJurnalTertunda() {
   try { const r = await dbApi('qurban_jurnal_tertunda', {}); if (!r.ok) return nsGalat(r.pesan); typeof toast === 'function' && toast(r.pesan); qbJurnalMuat(); }
   catch (e) { nsGalat('Gagal terhubung ke server.'); }
+}
+
+// ════════════════════════════════════════════
+// v147 (B5) — JURNAL UMUM (MEMORIAL) di menu 📒 Jurnal & Buku Besar: draf → ajukan → WK3 setujui & posting (BM/tahun/nnnn) / tolak.
+// Pilih akun dengan kotak cari (gaya v142), cek seimbang & per dana langsung, peringatan kas/bank, cetak Bukti Memorial.
+// ════════════════════════════════════════════
+let juD = null, juE = null, juStat = '';
+const JU_STAT = { draf: ['Draf', '#f1f5f9', '#475569'], diajukan: ['Menunggu persetujuan', '#fef3c7', '#92400e'], ditolak: ['Ditolak', '#fee2e2', '#991b1b'], diposting: ['Diposting', '#dcfce7', '#166534'], batal: ['Batal', '#f1f5f9', '#94a3b8'] };
+const JU_TPL_BARIS = { penyusutan: ['Beban penyusutan (D)', 'Akumulasi penyusutan (K)'], hak_amil: ['Dana sumber (D)', 'Dana Amil (K)'], reklas: ['Akun tujuan (D)', 'Akun asal (K)'],
+  antardana: ['Piutang antardana — dana pemberi pinjaman (D)', 'Akun kas/sumber — dana pemberi (K)', 'Akun tujuan — dana peminjam (D)', 'Utang antardana — dana peminjam (K)'], lain: ['', ''] };
+const juChip = s => { const c = JU_STAT[s] || [s, '#f1f5f9', '#475569']; return `<span class="ns-chip" style="background:${c[1]};color:${c[2]}">${nsE(c[0])}</span>`; };
+async function juMuat(pertahankan) {
+  const isi = document.getElementById('jr-isi'); if (!pertahankan || !juD) isi.innerHTML = '<div class="hint">Memuat jurnal umum…</div>';
+  try { const r = await dbApi('ju_daftar', { tahun: jrF.tahun }); if (!r.ok) { isi.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; } juD = r;
+    const t = document.querySelector('#jr-tab button.on small'); if (t) t.textContent = r.menunggu || r.daftar.length;
+    if (juE && juE.id) { const x = r.daftar.find(j => j.id === juE.id); if (x) juE = juSalin(x); } juTampil(); }
+  catch (e) { isi.innerHTML = '<div class="ns-kosong">Gagal terhubung ke server.</div>'; }
+}
+const juSalin = j => ({ id: j.id, no_bukti: j.no_bukti, no_jurnal: j.no_jurnal, tanggal: j.tanggal, uraian: j.uraian, dok_ref: j.dok_ref, templat: j.templat, status: j.status, j,
+  baris: j.baris.map(b => ({ akun: b.akun, nama: b.nama_akun, dana: b.dana, debet: b.debet || 0, kredit: b.kredit || 0, keterangan: b.keterangan || '' })) });
+function juTampil() { const isi = document.getElementById('jr-isi'); if (!juD) return juMuat(); isi.innerHTML = juE ? juEditorHtml() : juDaftarHtml(); }
+function juDaftarHtml() {
+  const L = juD.daftar.filter(j => !juStat || j.status === juStat);
+  return `<div class="jr-fil"><button class="btn btn-primary btn-sm" type="button" onclick="juBaru()">+ Jurnal Umum</button>
+    <select onchange="juStat=this.value;juTampil()"><option value="">Semua status</option>${Object.keys(JU_STAT).map(k => `<option value="${k}" ${k === juStat ? 'selected' : ''}>${JU_STAT[k][0]}</option>`).join('')}</select>
+    <span class="hint" style="align-self:center">Bukti Memorial untuk transaksi non-kas (penyusutan, alokasi, reklasifikasi, antardana). Posting oleh WK3 setelah diajukan.${juD.boleh_setuju && juD.menunggu ? ` <b style="color:#92400e">${juD.menunggu} menunggu persetujuan Anda.</b>` : ''}</span></div>
+    ${L.length ? `<div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto"><thead><tr><th>ID / No. Bukti</th><th>Tanggal</th><th>Uraian</th><th style="text-align:right">Jumlah</th><th>Status</th><th>Dibuat</th><th></th></tr></thead><tbody>${L.map(j =>
+      `<tr><td><b class="jr-kode">${nsE(j.no_bukti || j.id)}</b>${j.no_bukti ? `<div class="hint">${nsE(j.id)}</div>` : ''}</td><td>${jrTglP(j.tanggal)}</td><td>${nsE(j.uraian)}${j.status === 'ditolak' ? `<div class="hint" style="color:var(--red)">Ditolak: ${nsE(j.ditolak_alasan)}</div>` : ''}</td>
+      <td style="text-align:right">Rp ${jrUang(j.total)}</td><td>${juChip(j.status)}</td><td>${nsE(j.dibuat_oleh)}</td><td><button class="btn btn-outline btn-sm" type="button" onclick="juBuka('${j.id}')">Buka</button></td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="ns-kosong"><div style="font-size:36px">✍️</div><b>Belum ada jurnal umum</b><p>Klik <b>+ Jurnal Umum</b> untuk membuat bukti memorial.</p></div>'}`;
+}
+function juBaru() { const hari = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  juE = { id: '', status: 'draf', tanggal: hari, uraian: '', dok_ref: '', templat: 'lain', baris: [{ akun: '', dana: '', debet: 0, kredit: 0, keterangan: '' }, { akun: '', dana: '', debet: 0, kredit: 0, keterangan: '' }] }; juTampil(); }
+function juBuka(id) { juE = juSalin(juD.daftar.find(j => j.id === id)); juTampil(); }
+function juTemplat(t) { juE.templat = t; const L = JU_TPL_BARIS[t] || ['', ''];
+  if (!juE.baris.some(b => b.akun || b.debet || b.kredit)) juE.baris = L.map(k => ({ akun: '', dana: '', debet: 0, kredit: 0, keterangan: k }));
+  if (!juE.uraian && t !== 'lain') juE.uraian = juD.templat[t] + ' '; juTampil(); }
+function juHitung() {
+  const peta = {}; juD.akun.forEach(a => peta[a.kode] = a); let td = 0, tk = 0; const dana = {}, kas = [];
+  juE.baris.forEach(b => { const d = +b.debet || 0, k = +b.kredit || 0; td += d; tk += k; const dn = b.dana || (peta[b.akun] || {}).dana || 'Umum'; dana[dn] = (dana[dn] || 0) + d - k; if (peta[b.akun] && peta[b.akun].kas_bank) kas.push(b.akun); });
+  return { td: Math.round(td * 100) / 100, tk: Math.round(tk * 100) / 100, dana: Object.keys(dana).filter(k => Math.abs(dana[k]) > 0.005).map(k => k + ' ' + jrUang(dana[k])), kas };
+}
+function juEditorHtml() {
+  const e = juE, ubah = e.status === 'draf' || e.status === 'ditolak', h = juHitung(), seimbang = h.td === h.tk && h.td > 0, j = e.j || {};
+  const baris = e.baris.map((b, i) => `<tr><td>${ubah ? `<button type="button" class="sa-pilih ${b.akun ? '' : 'kosong'}" onclick="juPilihBuka(this,${i})"><span class="sa-kode">${b.akun ? nsE(b.akun) : '-- Pilih Akun --'}</span></button>` : `<b class="jr-kode">${nsE(b.akun)}</b>`}</td>
+    <td>${nsE(b.nama || (juD.akun.find(a => a.kode === b.akun) || {}).nama || '')}</td>
+    <td>${ubah ? `<input value="${nsE(b.dana || '')}" placeholder="${nsE((juD.akun.find(a => a.kode === b.akun) || {}).dana || 'dana')}" oninput="juE.baris[${i}].dana=this.value;juTotal()" style="width:100%">` : nsE(b.dana)}</td>
+    <td>${ubah ? `<input inputmode="decimal" value="${b.debet ? jrUang(b.debet) : ''}" oninput="juAngka(this,${i},'debet')" style="width:100%;text-align:right">` : (b.debet ? jrUang(b.debet) : '')}</td>
+    <td>${ubah ? `<input inputmode="decimal" value="${b.kredit ? jrUang(b.kredit) : ''}" oninput="juAngka(this,${i},'kredit')" style="width:100%;text-align:right">` : (b.kredit ? jrUang(b.kredit) : '')}</td>
+    <td>${ubah ? `<input value="${nsE(b.keterangan)}" maxlength="200" oninput="juE.baris[${i}].keterangan=this.value" style="width:100%">` : nsE(b.keterangan)}</td>
+    <td>${ubah && e.baris.length > 2 ? `<button class="btn btn-outline btn-sm" type="button" onclick="juE.baris.splice(${i},1);juTampil()">✕</button>` : ''}</td></tr>`).join('');
+  return `<div class="jr-fil"><button class="btn btn-outline btn-sm" type="button" onclick="juE=null;juTampil()">← Daftar jurnal umum</button>
+      <span style="align-self:center"><b class="jr-kode">${nsE(e.no_bukti || e.id || 'Baru')}</b> ${juChip(e.status)}${e.no_jurnal ? ` <span class="hint">jurnal ${nsE(e.no_jurnal)}</span>` : ''}</span></div>
+    ${e.status === 'ditolak' ? `<div class="ns-info" style="background:#fee2e2;color:#991b1b">Ditolak oleh ${nsE(j.ditolak_oleh)}: ${nsE(j.ditolak_alasan)} — perbaiki lalu ajukan ulang.</div>` : ''}
+    <div class="qb-form" style="display:grid;grid-template-columns:160px 1fr 1fr;gap:10px;margin-bottom:10px">
+      <div><label class="hint">Tanggal</label><input type="date" id="ju-tgl" value="${nsE(e.tanggal)}" ${ubah ? '' : 'disabled'} onchange="juE.tanggal=this.value" style="width:100%"></div>
+      <div><label class="hint">Templat</label><select ${ubah ? '' : 'disabled'} onchange="juTemplat(this.value)" style="width:100%">${Object.keys(juD.templat).map(k => `<option value="${k}" ${k === e.templat ? 'selected' : ''}>${nsE(juD.templat[k])}</option>`).join('')}</select></div>
+      <div><label class="hint">No. dokumen pendukung</label><input id="ju-dok" value="${nsE(e.dok_ref || '')}" maxlength="120" ${ubah ? '' : 'disabled'} oninput="juE.dok_ref=this.value" style="width:100%" placeholder="mis. BA penyusutan, SK, memo"></div>
+      <div style="grid-column:1/-1"><label class="hint">Uraian *</label><input id="ju-ur" value="${nsE(e.uraian)}" maxlength="400" ${ubah ? '' : 'disabled'} oninput="juE.uraian=this.value" style="width:100%"></div></div>
+    <div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto"><thead><tr><th style="width:130px">Kode Akun</th><th>Nama Akun</th><th style="width:110px">Dana</th><th style="width:140px;text-align:right">Debet</th><th style="width:140px;text-align:right">Kredit</th><th>Keterangan</th><th></th></tr></thead>
+      <tbody>${baris}</tbody><tfoot><tr><td colspan="3"><b>Jumlah</b> <span id="ju-seimbang">${seimbang ? '<span class="jr-seimbang">✓ Seimbang</span>' : `<span class="jr-tdk">✖ selisih ${jrUang(h.td - h.tk)}</span>`}</span></td>
+      <td style="text-align:right"><b id="ju-td">${jrUang(h.td)}</b></td><td style="text-align:right"><b id="ju-tk">${jrUang(h.tk)}</b></td><td colspan="2">${ubah ? '<button class="btn btn-outline btn-sm" type="button" onclick="juE.baris.push({akun:\'\',dana:\'\',debet:0,kredit:0,keterangan:\'\'});juTampil()">+ Baris</button>' : ''}</td></tr></tfoot></table></div>
+    <div id="ju-ingat" class="hint" style="margin:8px 0;color:#92400e">${juIngat(h)}</div>
+    <div class="qb-aksi" style="margin-top:10px">${ubah ? `<button class="btn btn-outline" type="button" onclick="juSimpan(false)">💾 Simpan draf</button><button class="btn btn-primary" type="button" onclick="juSimpan(true)">Simpan &amp; Ajukan ke WK3</button>${e.id ? `<button class="btn btn-outline" type="button" onclick="juBatalForm()">Batalkan</button>` : ''}` : ''}
+      ${e.status === 'diajukan' && juD.boleh_setuju ? `<button class="btn btn-primary" type="button" onclick="juSetujui()">✔ Setujui &amp; Posting</button><button class="btn btn-outline" type="button" onclick="juTolakForm()">Tolak</button>` : ''}
+      ${e.status === 'diajukan' && !juD.boleh_setuju ? '<span class="hint">Menunggu persetujuan Wakil Ketua III.</span>' : ''}
+      ${e.id ? `<button class="btn btn-outline" type="button" onclick="juCetak()">🖨 Cetak Bukti Memorial</button>` : ''}
+      ${e.status === 'diposting' ? '<span class="hint">Jurnal terposting tidak dapat diubah — koreksi lewat Reversal.</span>' : ''}</div>`;
+}
+const juIngat = h => [h.kas.length ? `⚠ Akun kas/bank (${h.kas.join(', ')}): transaksi kas sebaiknya lewat BKM/BKK.` : '', h.dana.length ? `⚠ Dana tidak seimbang (${h.dana.join(' · ')}) — gunakan templat Pinjaman antardana.` : ''].filter(Boolean).join('<br>');
+function juAngka(el, i, k) { const v = el.value.replace(/[^\d,]/g, '').replace(',', '.'), n = Math.round((parseFloat(v) || 0) * 100) / 100; juE.baris[i][k] = n; if (n) juE.baris[i][k === 'debet' ? 'kredit' : 'debet'] = 0; juTotal(); }
+function juTotal() { const h = juHitung(), s = h.td === h.tk && h.td > 0; document.getElementById('ju-td').textContent = jrUang(h.td); document.getElementById('ju-tk').textContent = jrUang(h.tk);
+  document.getElementById('ju-seimbang').innerHTML = s ? '<span class="jr-seimbang">✓ Seimbang</span>' : `<span class="jr-tdk">✖ selisih ${jrUang(h.td - h.tk)}</span>`; document.getElementById('ju-ingat').innerHTML = juIngat(h); }
+async function juSimpan(ajukan) {
+  const e = juE; if ((e.uraian || '').trim().length < 5) return nsGalat('Uraian jurnal wajib diisi.');
+  try { const r = await dbApi('ju_simpan', { id: e.id, tanggal: e.tanggal, uraian: e.uraian, dok_ref: e.dok_ref, templat: e.templat, baris: e.baris });
+    if (!r.ok) return nsGalat(r.pesan); e.id = r.id;
+    if (ajukan) { if (r.galat.length) { await juMuat(true); return nsGalat('Draf tersimpan, tetapi belum dapat diajukan:<br>• ' + r.galat.map(nsE).join('<br>• ')); }
+      const a = await dbApi('ju_ajukan', { id: r.id }); if (!a.ok) { await juMuat(true); return nsGalat(a.pesan); } typeof toast === 'function' && toast(a.pesan); }
+    else typeof toast === 'function' && toast(r.pesan);
+    await juMuat(true); }
+  catch (er) { nsGalat('Gagal terhubung ke server.'); }
+}
+async function juSetujui() {
+  try { const r = await dbApi('ju_setujui', { id: juE.id }); if (!r.ok) return nsGalat(r.pesan); typeof toast === 'function' && toast(r.pesan); await juMuat(true); }
+  catch (e) { nsGalat('Gagal terhubung ke server.'); }
+}
+function juTolakForm() { nsModal('Tolak ' + juE.id, `<label style="font-size:12px;font-weight:600">Alasan penolakan *</label><textarea id="ju-tolak" rows="3" maxlength="300" style="width:100%"></textarea>`, `<button class="btn btn-primary" type="button" onclick="juTolak()">Tolak</button>`); }
+async function juTolak() { try { const r = await dbApi('ju_tolak', { id: juE.id, alasan: document.getElementById('ju-tolak').value }); if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); await juMuat(true); } catch (e) { nsGalat('Gagal terhubung ke server.'); } }
+function juBatalForm() { nsModal('Batalkan ' + juE.id, `<label style="font-size:12px;font-weight:600">Alasan *</label><textarea id="ju-batal" rows="3" maxlength="300" style="width:100%"></textarea>`, `<button class="btn btn-primary" type="button" onclick="juBatal()">Batalkan</button>`); }
+async function juBatal() { try { const r = await dbApi('ju_batal', { id: juE.id, alasan: document.getElementById('ju-batal').value }); if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); await juMuat(true); } catch (e) { nsGalat('Gagal terhubung ke server.'); } }
+// pilih akun berpencarian (memakai gaya #sa-pop dari saldoawal-block.js)
+function juPilihBuka(btn, i) {
+  saPilihTutup(); const pop = document.createElement('div'); pop.id = 'sa-pop'; pop.dataset.i = 'ju' + i;
+  pop.innerHTML = `<input type="search" id="sa-pop-cari" placeholder="Cari kode atau nama akun…" autocomplete="off" aria-label="Cari akun"><div class="sa-pop-daftar" role="listbox" id="sa-pop-daftar"></div>`; document.body.appendChild(pop);
+  const r = btn.getBoundingClientRect(), lebar = Math.min(440, window.innerWidth - 16); pop.style.width = lebar + 'px'; pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - lebar - 8)) + 'px';
+  const bawah = window.innerHeight - r.bottom; if (bawah < 300 && r.top > bawah) pop.style.bottom = (window.innerHeight - r.top + 4) + 'px'; else pop.style.top = (r.bottom + 4) + 'px';
+  let aktif = 0, L = [];
+  const gambar = () => { const q = document.getElementById('sa-pop-cari').value.trim().toLowerCase();
+    L = juD.akun.filter(a => !q || a.kode.indexOf(q) === 0 || (a.kode + ' ' + a.nama + ' ' + (a.nama_lengkap || '')).toLowerCase().indexOf(q) >= 0); if (aktif >= L.length) aktif = Math.max(0, L.length - 1);
+    const d = document.getElementById('sa-pop-daftar'); d.innerHTML = L.length ? L.slice(0, 300).map((a, j) => `<div role="option" class="sa-op${j === aktif ? ' aktif' : ''}" data-j="${j}"><b class="sa-kode">${nsE(a.kode)}</b> ${nsE(a.nama)}${a.kas_bank ? ' <small>(kas/bank)</small>' : ''}</div>`).join('') : '<div class="sa-op kosong">Akun tidak ditemukan</div>';
+    const ak = d.querySelector('.aktif'); ak && ak.scrollIntoView({ block: 'nearest' }); };
+  const pilih = j => { const a = L[j]; if (!a) return; juE.baris[i].akun = a.kode; juE.baris[i].nama = a.nama; saPilihTutup(); juTampil(); };
+  const c = document.getElementById('sa-pop-cari'); c.addEventListener('input', () => { aktif = 0; gambar(); });
+  c.addEventListener('keydown', ev => { if (ev.key === 'ArrowDown') { aktif = Math.min(L.length - 1, aktif + 1); gambar(); ev.preventDefault(); } else if (ev.key === 'ArrowUp') { aktif = Math.max(0, aktif - 1); gambar(); ev.preventDefault(); }
+    else if (ev.key === 'Enter') { pilih(aktif); ev.preventDefault(); } else if (ev.key === 'Escape' || ev.key === 'Tab') saPilihTutup(); });
+  document.getElementById('sa-pop-daftar').addEventListener('mousedown', ev => { const o = ev.target.closest('[data-j]'); if (o) { ev.preventDefault(); pilih(+o.dataset.j); } });
+  gambar(); c.focus(); setTimeout(() => { document.addEventListener('mousedown', saPilihLuar, true); window.addEventListener('scroll', saPilihGulir, true); window.addEventListener('resize', saPilihTutup); }, 0);
+}
+function juCetak() {
+  const e = juE, j = e.j || {}, h = juHitung(), w = document.createElement('div'); w.id = 'qb-cetak';
+  w.innerHTML = `<div style="text-align:center;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:10px"><b style="font-size:15px">BADAN AMIL ZAKAT NASIONAL KOTA LUBUKLINGGAU</b><br><b style="font-size:14px">BUKTI MEMORIAL (JURNAL UMUM)</b><br>
+    <span>No. ${nsE(e.no_bukti || '— (DRAF ' + e.id + ')')} · Tanggal ${jrTglP(e.tanggal)}${e.no_jurnal ? ' · Jurnal ' + nsE(e.no_jurnal) : ''}</span></div>
+    <p><b>Uraian:</b> ${nsE(e.uraian)}${e.dok_ref ? '<br><b>Dokumen pendukung:</b> ' + nsE(e.dok_ref) : ''}</p>
+    <table border="1" style="border-collapse:collapse;width:100%"><tr><th>Kode Akun</th><th>Nama Akun</th><th>Dana</th><th>Debet</th><th>Kredit</th><th>Keterangan</th></tr>
+    ${e.baris.map(b => `<tr><td>${nsE(b.akun)}</td><td>${nsE(b.nama || '')}</td><td>${nsE(b.dana || '')}</td><td style="text-align:right">${b.debet ? jrUang(b.debet) : ''}</td><td style="text-align:right">${b.kredit ? jrUang(b.kredit) : ''}</td><td>${nsE(b.keterangan || '')}</td></tr>`).join('')}
+    <tr><td colspan="3"><b>Jumlah</b></td><td style="text-align:right"><b>${jrUang(h.td)}</b></td><td style="text-align:right"><b>${jrUang(h.tk)}</b></td><td></td></tr></table>
+    <table style="margin-top:24px;width:100%;text-align:center"><tr><td>Dibuat oleh<br><br><br><br>( ${nsE(j.dibuat_oleh || '')} )</td><td>Diajukan oleh<br><br><br><br>( ${nsE(j.diajukan_oleh || '')} )</td>
+    <td>Disetujui oleh<br>Wakil Ketua III<br><br><br>( ${nsE(j.disetujui_oleh || '')} )</td></tr></table>`;
+  document.body.appendChild(w); window.print(); setTimeout(() => w.remove(), 500);
 }
 
 // ════════════════════════════════════════════
@@ -14881,7 +15002,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='146 · 9 Des 2026';
+const APP_VERSI='147 · 9 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){

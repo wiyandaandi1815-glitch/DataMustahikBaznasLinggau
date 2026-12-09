@@ -696,10 +696,19 @@
     pasangFoto(isi);
   }
 
-  async function muat() {
-    app.innerHTML = '<div class="lp-wrap" style="padding-top:28px"><div class="kb-skel" style="height:220px"></div><div class="kb-skel"></div><div class="kb-skel"></div></div>';
-    try { data = await api('daftar_publik'); if (!data.ok) throw new Error(data.pesan); render(); const h0 = location.hash.slice(1); if (SEKSI.includes(h0)) setTimeout(() => lpGulir(h0), 60); }
-    catch (e) { app.innerHTML = '<div class="lp-wrap" style="padding-top:28px"><div class="kb-kosong" style="background:var(--kb-kartu);border-radius:14px">Gagal memuat data. Periksa koneksi internet lalu <a href="javascript:location.reload()">muat ulang</a>.</div></div>'; }
+  async function muat() {   // v147: tampilkan salinan terakhir (≤24 jam) seketika, lalu segarkan dari server di belakang
+    const KC = 'kb_dpu_v1'; let lama = null;
+    try { const c = JSON.parse(localStorage.getItem(KC) || 'null'); if (c && c.d && c.d.ok && Date.now() - c.t < 864e5) lama = c.d; } catch (e0) { }
+    const gulirHash = () => { const h0 = location.hash.slice(1); if (SEKSI.includes(h0)) setTimeout(() => lpGulir(h0), 60); };
+    if (lama) { data = lama; render(); gulirHash(); }
+    else app.innerHTML = '<div class="lp-wrap" style="padding-top:28px"><div class="kb-skel" style="height:220px"></div><div class="kb-skel"></div><div class="kb-skel"></div></div>';
+    try { const baru = await api('daftar_publik'); if (!baru.ok) throw new Error(baru.pesan);
+      try { localStorage.setItem(KC, JSON.stringify({ t: Date.now(), d: baru })); } catch (e1) { }
+      if (!lama) { data = baru; render(); gulirHash(); return; }
+      if (JSON.stringify(lama) === JSON.stringify(baru)) return;
+      data = baru; const sibuk = document.body.classList.contains('kb-mode-detail') || (document.getElementById('kb-lembar') || {}).classList?.contains('buka') || (document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName));
+      if (!sibuk) { const y = window.scrollY; render(); window.scrollTo(0, y); } return; }
+    catch (e) { if (lama) return; app.innerHTML = '<div class="lp-wrap" style="padding-top:28px"><div class="kb-kosong" style="background:var(--kb-kartu);border-radius:14px">Gagal memuat data. Periksa koneksi internet lalu <a href="javascript:location.reload()">muat ulang</a>.</div></div>'; }
   }
 
   document.addEventListener('click', e => {
