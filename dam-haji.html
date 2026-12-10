@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DAM Haji — BAZNAS Kota Lubuk Linggau</title>
+<meta name="description" content="BAZNAS Kota Lubuk Linggau menerima DAM Haji: edukasi, konsultasi, petunjuk kanal bank resmi BAZNAS RI, dan saluran pengaduan.">
+<style>
+:root{--teal:#0d7c66;--teal-dark:#0a6654;--teal-light:#e6f4f1;--gold:#c9a227;--red:#c0392b;--g50:#f8fafb;--g100:#f1f4f6;--g300:#d3dae0;--g500:#6b7780;--g700:#36424a;--radius:10px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--g50);color:var(--g700);font-size:15px;line-height:1.5}
+header{background:var(--teal);color:#fff;padding:18px 16px;text-align:center}
+header h1{font-size:19px;font-weight:800}
+header p{font-size:13px;opacity:.9;margin-top:2px}
+.tabs{display:flex;max-width:760px;margin:0 auto;background:#fff;border-bottom:1px solid var(--g300);position:sticky;top:0;z-index:5}
+.tabs button{flex:1;padding:13px 8px;border:0;background:none;font-size:14px;font-weight:700;color:var(--g500);border-bottom:3px solid transparent;cursor:pointer}
+.tabs button.on{color:var(--teal);border-bottom-color:var(--teal)}
+@media(max-width:420px){.tabs button{font-size:12.5px;padding:12px 4px}}
+main{max-width:760px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:var(--radius);box-shadow:0 1px 4px rgba(0,0,0,.08);margin-bottom:16px;overflow:hidden}
+.card h2{font-size:14px;background:var(--teal);color:#fff;padding:10px 16px;letter-spacing:.3px}
+.card .body{padding:16px}
+.intro{background:var(--teal-light);border:1px solid #b2ddd6;border-radius:var(--radius);padding:14px 16px;font-size:13.5px;margin-bottom:16px}
+.intro ul{margin:6px 0 0 18px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.full{grid-column:1/-1}
+@media(max-width:560px){.grid{grid-template-columns:1fr}}
+label{display:block;font-size:13px;font-weight:700;margin-bottom:4px}
+label .req{color:var(--red)}
+label .hint{font-weight:400;color:var(--g500);font-size:12px}
+input,select,textarea{width:100%;padding:10px 12px;border:1.5px solid var(--g300);border-radius:8px;font-size:15px;font-family:inherit;background:#fff;color:inherit}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px rgba(13,124,102,.12)}
+textarea{min-height:80px;resize:vertical}
+.radio{display:flex;gap:16px;flex-wrap:wrap}
+.radio label{font-weight:400;display:flex;align-items:center;gap:6px;cursor:pointer}
+.radio input{width:auto}
+.upl{border:2px dashed var(--g300);border-radius:8px;padding:12px;text-align:center;font-size:13px;color:var(--g500)}
+.upl img{max-width:100%;max-height:160px;margin-top:8px;border-radius:6px}
+.upl .ok{color:var(--teal);font-weight:700}
+.consent{display:flex;gap:10px;align-items:flex-start;font-size:13.5px}
+.consent input{width:20px;height:20px;margin-top:2px;flex:none}
+.btn{display:inline-flex;justify-content:center;align-items:center;gap:6px;width:100%;padding:14px;border:0;border-radius:8px;background:var(--teal);color:#fff;font-size:16px;font-weight:800;cursor:pointer}
+.btn:disabled{opacity:.6;cursor:wait}
+.btn.ghost{background:#fff;color:var(--teal);border:1.5px solid var(--teal)}
+.err{background:#fdecea;border:1px solid #f5c6c0;color:var(--red);border-radius:8px;padding:10px 14px;font-size:13.5px;margin-bottom:12px;display:none}
+.hasil{text-align:center;padding:24px 16px}
+.hasil .no{font-family:ui-monospace,Consolas,monospace;font-size:26px;font-weight:800;color:var(--teal-dark);letter-spacing:1px;background:var(--teal-light);border-radius:8px;padding:12px;margin:12px 0}
+.st{display:inline-block;padding:6px 14px;border-radius:20px;font-weight:800;font-size:14px;margin:8px 0}
+.st.Berkas{background:#fdecea;color:var(--red)}.st.Menunggu{background:#fff4d6;color:#7c5c00}.st.Dijadwalkan{background:#e3efff;color:#1d4e9e}.st.Diterima{background:var(--teal-light);color:var(--teal-dark)}.st.Tidak{background:#fdecea;color:var(--red)}
+.riw{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:10px;text-align:left}
+.riw th,.riw td{padding:7px 6px;border-bottom:1px solid var(--g100)}
+.riw th{font-size:12px;color:var(--g500);font-weight:700}
+.riw td.n,.riw th.n{text-align:right;white-space:nowrap}
+.riw tfoot td{font-weight:800;border-top:2px solid var(--teal);border-bottom:0}
+.info{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;text-align:left;font-size:14px;margin-top:10px}
+.info div:nth-child(odd){color:var(--g500)}
+.info div:nth-child(even){font-weight:700}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+footer{text-align:center;font-size:12px;color:var(--g500);padding:20px 16px 32px}
+.hidden{display:none}
+.berkas{background:#fffaf0;border:1px solid #f0d78c;border-radius:8px;padding:12px 14px;font-size:13.5px;text-align:left}
+.berkas h4{font-size:14px;color:#7c5c00;margin-bottom:6px}
+.berkas ol{margin:4px 0 6px 20px}.berkas li{margin-bottom:3px}
+.berkas .sub{font-weight:700;font-size:12.5px;color:var(--g500);margin-top:8px}
+.kantor{background:var(--teal-light);border:1px solid #b2ddd6;border-radius:8px;padding:12px 14px;font-size:13.5px;text-align:left;margin-top:12px}
+.kantor b{color:var(--teal-dark)}
+.batas{display:inline-block;background:#fdecea;color:var(--red);font-weight:800;border-radius:6px;padding:2px 8px}
+.cetak-saja{display:none}
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff;font-size:12pt}
+  header,nav.tabs,footer,#form-wrap,.no-print,#sec-s,#sec-z{display:none!important}
+  main{max-width:none;padding:0}.card{box-shadow:none}
+  .hasil{padding:0}.cetak-saja{display:block}
+  .berkas,.kantor{break-inside:avoid}
+}
+
+.pilih{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.pilih label{font-weight:600;border:1.5px solid var(--g300);border-radius:8px;padding:10px;display:flex;gap:8px;align-items:center;cursor:pointer;margin:0}
+.pilih input{width:auto}
+.pilih label:has(input:checked){border-color:var(--teal);background:var(--teal-light);color:var(--teal-dark)}
+.draf-info{background:#eef6ff;border:1px solid #b9d4f5;color:#1d4e9e;border-radius:8px;padding:10px 14px;font-size:13.5px;margin-bottom:12px}
+.draf-info button{border:1px solid #1d4e9e;background:#fff;color:#1d4e9e;border-radius:6px;padding:3px 10px;font-weight:700;margin-left:4px;cursor:pointer}
+
+.hero{background:linear-gradient(135deg,#0d7c66,#06382e);color:#fff;border-radius:var(--radius);padding:20px 18px;margin-bottom:16px}
+.hero h2{font-size:20px;line-height:1.3}.hero p{font-size:14px;opacity:.95;margin-top:6px}
+.hero .ajak{background:rgba(201,162,39,.18);border-left:4px solid var(--gold);padding:8px 12px;border-radius:6px;margin-top:12px;font-weight:700;font-size:14px}
+.peringatan{background:#fff8e1;border:1px solid #f0d78c;border-radius:8px;padding:10px 14px;font-size:13.5px;margin-top:10px}
+.kanal{white-space:pre-wrap;font-size:14px}
+details.faq{border:1px solid var(--g300);border-radius:8px;margin-bottom:8px;background:#fff}
+details.faq summary{cursor:pointer;padding:11px 14px;font-weight:700;font-size:14.5px}
+details.faq div{padding:0 14px 12px;font-size:14px;white-space:pre-wrap}
+details.faq .belum{color:var(--g500);font-style:italic}
+.kontak{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}.kontak div:nth-child(odd){color:var(--g500)}
+.tutup{text-align:center;padding:30px 16px;color:var(--g500)}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="situs.css">
+</head>
+<body data-hal="dam-haji" class="st">
+<script>
+/* v16: penjaga browser lama / mode hemat data (ES5 — tetap jalan di browser yang sangat lama) */
+(function(){
+  var U='https://script.google.com/macros/s/AKfycbwcFWag2lgTgaaV5lKBWU_YDrhSHEAgPgXyrfFR9tq6uRyzrg5t_158fHzSBX6183me/exec',ua=navigator.userAgent||'',hemat=/Opera Mini|OPiOS|UCBrowser|UCWEB|UBrowser/i.test(ua);
+  function kirim(j){try{var x=new XMLHttpRequest();x.open('POST',U,true);x.setRequestHeader('Content-Type','text/plain;charset=utf-8');
+    x.send(JSON.stringify({aksi:'klien_log',data:{hal:document.body.getAttribute('data-hal')||'publik',jenis:'browser',ket:j,br:ua.slice(0,160)}}));}catch(e){}}
+  function pita(t){var d=document.createElement('div');d.id='pita-browser';
+    d.setAttribute('style','position:sticky;top:0;z-index:99;background:#fff4d6;color:#7c5c00;border-bottom:2px solid #e0b84a;padding:10px 14px;font:600 14px/1.5 sans-serif;text-align:center');
+    d.innerHTML=t+'<br><span style="font-weight:400">Salin alamat ini lalu buka di <b>Google Chrome</b>:</span> <span style="font-family:monospace;word-break:break-all;-webkit-user-select:all;user-select:all">'+String(location.href).split('#')[0].split('?')[0]+'</span>';
+    document.body.insertBefore(d,document.body.firstChild);}
+  window.addEventListener('load',function(){
+    if(!window.__utamaOk){pita('⚠️ Browser di HP ini terlalu lama sehingga formulir tidak dapat dipakai.');kirim('script utama tidak jalan');}
+    else if(hemat){pita('⚠️ Anda memakai Opera Mini / UC Browser (mode hemat data). Formulir bisa gagal terkirim.');kirim('browser hemat data');}
+  });
+})();
+</script>
+<header class="kb-nav">
+  <div class="kb-wrap kb-nav-isi">
+    <a class="kb-merek" href="kabar.html"><img src="logo-baznas.jpg" alt="Logo BAZNAS Kota Lubuklinggau" width="42" height="42"><span><b>DAM Haji</b><small>BAZNAS Kota Lubuklinggau</small></span></a>
+    <button type="button" class="kb-burger" id="kb-burger" aria-expanded="false" aria-controls="kb-menu" aria-label="Buka menu">☰</button>
+    <nav class="kb-menu" id="kb-menu" aria-label="Menu utama">
+      <a href="kabar.html#kampanye">Kampanye</a><a href="kabar.html#kabar">Kabar</a><a href="kabar.html#beasiswa">Beasiswa</a>
+      <div class="kb-dd" id="kb-dd">
+        <button type="button" class="kb-dd-btn" aria-expanded="false" aria-haspopup="true">PPID <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M5.2 7.2a.8.8 0 011.1 0L10 11.2l3.7-4a.8.8 0 111.1 1.1l-4.2 4.5a.8.8 0 01-1.1 0L5.2 8.3a.8.8 0 010-1.1z"/></svg></button>
+        <div class="kb-dd-isi" role="menu">
+          <a role="menuitem" href="ppid.html#profil">Profil PPID<small>Dasar hukum, struktur &amp; kontak</small></a>
+          <a role="menuitem" href="ppid.html#berkala">Informasi Berkala<small>Laporan keuangan, kinerja, rencana kerja</small></a>
+          <a role="menuitem" href="ppid.html#setiap-saat">Informasi Setiap Saat<small>Regulasi, SOP, keputusan</small></a>
+          <a role="menuitem" href="ppid.html#dip">Daftar Informasi Publik<small>Semua dokumen &amp; status keterbukaan</small></a>
+          <a role="menuitem" href="ppid.html#permohonan">Permohonan Informasi<small>Formulir &amp; cek status</small></a>
+          <a role="menuitem" href="ppid.html#keberatan">Pengajuan Keberatan<small>Alur &amp; formulir keberatan</small></a>
+          <a role="menuitem" href="ppid.html#faq">FAQ PPID<small>Pertanyaan yang sering diajukan</small></a>
+        </div>
+      </div>
+      <a href="dam-haji.html">DAM Haji</a><a href="pengajuan.html#setoran">Cek setoran</a></nav>
+    <a class="kb-cta kb-cta-nav" href="kabar.html#zakat">Tunaikan Zakat</a>
+  </div>
+</header>
+<header class="st-judul">
+  <h1>DAM Haji</h1>
+  <p>BAZNAS Kota Lubuk Linggau</p>
+</header>
+<nav class="tabs"><button type="button" class="on" data-tab="info">Informasi</button><button type="button" data-tab="kons">Minta Konsultasi</button><button type="button" data-tab="adu">Pengaduan</button></nav>
+<main>
+<div id="muat" class="tutup">Memuat…</div>
+<div id="tutup" class="tutup hidden"><b>Layanan DAM Haji BAZNAS Kota Lubuk Linggau segera dibuka.</b><br>Silakan kunjungi kantor BAZNAS Kota Lubuk Linggau untuk informasi.</div>
+<section id="sec-info" class="hidden">
+  <div class="hero"><h2>BAZNAS Kota Lubuk Linggau Menerima DAM Haji</h2>
+    <p>Jemaah yang memilih pelaksanaan DAM di Tanah Air dapat memilih BAZNAS melalui kanal bank yang ditetapkan. Pilihan sepenuhnya ada pada jemaah — sadar, sukarela, tanpa paksaan.</p>
+    <div class="ajak">“Pilih BAZNAS sebagai lembaga pelaksana DAM haji Anda melalui bank yang telah ditetapkan.”</div></div>
+  <div class="card"><h2>KANAL PEMBAYARAN RESMI</h2><div class="body"><div class="kanal" id="kanal"></div>
+    <div class="peringatan">⚠ BAZNAS Kota Lubuk Linggau <b>tidak membuat kanal pembayaran sendiri</b> dan petugas tidak menerima uang DAM secara tunai/pribadi. KBIHU bukan perantara pembayaran. Peran kami: menginformasikan, mengarahkan, dan mendampingi Anda.</div></div></div>
+  <div class="card"><h2>6 PERTANYAAN DASAR</h2><div class="body" id="faq"></div></div>
+  <div class="card"><h2>MEJA KONSULTASI DAM HAJI</h2><div class="body"><div class="kontak" id="kontak"></div>
+    <div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="btn" onclick="tab('kons')">Minta konsultasi</button><button type="button" class="btn ghost" onclick="tab('adu')">Pengaduan</button></div></div></div>
+</section>
+<section id="sec-kons" class="hidden">
+  <div class="card"><h2>MINTA KONSULTASI (BUKAN PEMBAYARAN)</h2><div class="body">
+    <div class="err" id="k-err"></div>
+    <div id="k-form" class="grid">
+      <div><label>Nama <span class="req">*</span></label><input id="k-nama" maxlength="80" autocomplete="name"></div>
+      <div><label>No. WhatsApp <span class="req">*</span></label><input id="k-wa" inputmode="tel" maxlength="16" placeholder="08…"></div>
+      <div class="full"><label>KBIHU <span class="hint">(bila ada)</span></label><select id="k-kbihu"><option value="">— tidak / belum ada —</option></select></div>
+      <div><input id="k-provinsi"></div><div><input id="k-kota"></div><div><input id="k-kecamatan"></div><div><input id="k-kelurahan"></div>
+      <div class="full"><label>Alamat (jalan)</label><input id="k-alamat" maxlength="200"></div><input type="hidden" id="k-kodeWilayah">
+      <div class="full"><label>Pertanyaan <span class="hint">(opsional)</span></label><textarea id="k-tanya" maxlength="500"></textarea></div>
+      <div class="hp"><label>Website</label><input id="k-website" tabindex="-1" autocomplete="off"></div>
+      <div class="full"><button type="button" class="btn" id="k-kirim" onclick="kirimKons()">Kirim permintaan konsultasi</button></div>
+    </div>
+    <div id="k-hasil" class="hasil hidden"></div></div></div>
+</section>
+<section id="sec-adu" class="hidden">
+  <div class="card"><h2>SAMPAIKAN PENGADUAN</h2><div class="body">
+    <div class="err" id="a-err"></div>
+    <div id="a-form" class="grid">
+      <div><label>Nama <span class="req">*</span></label><input id="a-nama" maxlength="80"></div>
+      <div><label>No. WhatsApp <span class="req">*</span></label><input id="a-wa" inputmode="tel" maxlength="16" placeholder="08…"></div>
+      <div><label>Kategori <span class="req">*</span></label><select id="a-kat"><option value="">— pilih —</option></select></div>
+      <div><label>Kode jemaah <span class="hint">(bila ada, mis. DAM27-0012)</span></label><input id="a-kj" maxlength="12"></div>
+      <div class="full"><label>Uraian pengaduan <span class="req">*</span></label><textarea id="a-isi" maxlength="2000"></textarea></div>
+      <div class="full"><label>Lampiran <span class="hint">(opsional: foto/PDF bukti, maks. 5 MB)</span></label><input id="a-lamp" type="file" accept="application/pdf,image/jpeg,image/png"></div>
+      <div class="hp"><label>Website</label><input id="a-website" tabindex="-1" autocomplete="off"></div>
+      <div class="full"><button type="button" class="btn" id="a-kirim" onclick="kirimAdu()">Kirim pengaduan</button></div>
+    </div>
+    <div id="a-hasil" class="hasil hidden"></div></div></div>
+  <div class="card"><h2>CEK STATUS PENGADUAN</h2><div class="body">
+    <div class="grid"><div><label>Nomor tiket</label><input id="c-kode" maxlength="12" placeholder="ADU27-0001"></div><div><label>4 digit akhir No. WA</label><input id="c-wa4" inputmode="numeric" maxlength="4"></div>
+    <div class="full"><button type="button" class="btn ghost" onclick="cekAdu()">Cek status</button></div></div><div id="c-hasil" style="margin-top:12px"></div></div></div>
+</section>
+</main>
+<footer class="st-kaki">
+  <div class="st-catatan">BAZNAS Kota Lubuk Linggau · Keputusan Rapat Pleno 10 Desember 2026 tentang Program Fundraising, Kemitraan, dan Pelayanan DAM Haji. Data Anda hanya digunakan untuk layanan DAM.</div>
+  <img src="logo-baznas.jpg" alt="Logo BAZNAS Kota Lubuklinggau" width="44" height="44"><br>
+  <b>Badan Amil Zakat Nasional (BAZNAS) Kota Lubuklinggau</b><br>
+  Jl. Letkol Sukirno Kompleks Ex. Pemda, Air Kuti, Lubuklinggau Timur I · 0812-7144-8282<br>
+  <a href="kabar.html">Kabar Kebaikan</a> · <a href="ppid.html">PPID &amp; keterbukaan informasi</a> · <a href="pengajuan.html#setoran">Cek setoran &amp; verifikasi BSZ</a> · <a href="https://kotalubuklinggau.baznas.go.id/" target="_blank" rel="noopener noreferrer">Laporan keuangan ↗</a> · <a href="pengajuan.html">Ajukan bantuan</a> · <a href="muzaki.html">Daftar muzaki/donatur</a> · <a href="penggalang.html">Penggalang &amp; UPZ</a>
+</footer>
+
+<script>
+const DB_URL='https://script.google.com/macros/s/AKfycbwcFWag2lgTgaaV5lKBWU_YDrhSHEAgPgXyrfFR9tq6uRyzrg5t_158fHzSBX6183me/exec';
+// ── v16: catat penyebab gagal di HP (tanpa data pribadi), simpan isian sementara, batas waktu kirim ──
+window.__utamaOk=true;
+const HAL=document.body.dataset.hal||'publik';
+function brInfo(){
+  const u=navigator.userAgent||'',m=(r)=>{const x=r.exec(u);return x?x[1]:'';};
+  let b=/OPR\/|Opera/.test(u)?'Opera '+m(/(?:OPR|Version)\/(\d+)/):/SamsungBrowser/.test(u)?'Samsung '+m(/SamsungBrowser\/(\d+)/):
+    /UCBrowser/.test(u)?'UC '+m(/UCBrowser\/(\d+)/):/Edg\//.test(u)?'Edge '+m(/Edg\/(\d+)/):/Firefox\//.test(u)?'Firefox '+m(/Firefox\/(\d+)/):
+    /Chrome\//.test(u)?'Chrome '+m(/Chrome\/(\d+)/):/Safari\//.test(u)?'Safari '+m(/Version\/(\d+)/):'lain';
+  const app=/FBAN|FBAV/.test(u)?' (Facebook)':/Instagram/.test(u)?' (Instagram)':/WhatsApp/.test(u)?' (WhatsApp)':/; wv\)/.test(u)?' (WebView)':'';
+  const os=/Android/.test(u)?'Android '+m(/Android (\d+)/):/iPhone|iPad/.test(u)?'iOS '+m(/OS (\d+)_/):/Windows/.test(u)?'Windows':/Mac OS/.test(u)?'Mac':'lain';
+  return b+app+' · '+os+' · '+innerWidth+'px'+(navigator.onLine===false?' · offline':'');
+}
+let _lapN=0,_galat='';const _lapSdh={};
+function lapor(jenis,ket){
+  try{
+    ket=String(ket||'').replace(/<[^>]+>/g,' ').replace(/\d[\d\s.\-]{5,}\d/g,'#').replace(/\s+/g,' ').trim().slice(0,250);
+    const k=jenis+ket;if(_lapSdh[k]||_lapN>=8)return;_lapSdh[k]=1;_lapN++;
+    const body=JSON.stringify({aksi:'klien_log',data:{hal:HAL,jenis,ket,br:brInfo()}});
+    if(navigator.sendBeacon&&navigator.sendBeacon(DB_URL,new Blob([body],{type:'text/plain;charset=utf-8'})))return;
+    fetch(DB_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body,keepalive:true}).catch(()=>{});
+  }catch(e){}
+}
+window.addEventListener('error',e=>lapor('error',(e.message||'')+' baris '+(e.lineno||'')));
+window.addEventListener('unhandledrejection',e=>lapor('error',String((e.reason&&e.reason.message)||e.reason)));
+/** fetch ke server dengan batas waktu; kegagalan dicatat jenisnya (koneksi / timeout). */
+async function kirimApi(aksi,data,detik){
+  const ac=window.AbortController?new AbortController():null,t=ac?setTimeout(()=>ac.abort(),(detik||45)*1000):0;
+  _galat='';
+  try{
+    const r=await fetch(DB_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({aksi,data}),signal:ac?ac.signal:undefined});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const j=await r.json();
+    if(j&&j.ok&&(aksi==='ajukan'||aksi==='daftar_muzaki_online'))drafHapus();
+    return j;
+  }catch(e){
+    _galat=(e&&e.name==='AbortError')?'timeout':'koneksi';
+    lapor(_galat,aksi+': '+(_galat==='timeout'?'tidak ada jawaban '+(detik||45)+' detik':(e&&e.message)||e));
+    throw e;
+  }finally{if(t)clearTimeout(t);}
+}
+/** Bungkus fungsi penampil pesan galat halaman → ikut dicatat (isi angka panjang dibuang). */
+function laporPesan(namaFn){
+  const asli=window[namaFn];if(typeof asli!=='function')return;
+  window[namaFn]=function(){const r=asli.apply(this,arguments);const m=arguments[arguments.length-1];
+    // hanya kegagalan yang tidak sampai ke server (penolakan server sudah dicatat oleh server sendiri)
+    if(m){const t=String(m).replace(/<[^>]+>/g,' ');
+      if(/Mohon lengkapi|Isi ID/i.test(t))lapor('validasi',t);else if(/Gagal terhubung|koneksi/i.test(t))lapor(_galat||'koneksi',t);}
+    return r;};
+}
+// ── Draf isian: tersimpan di tab ini saja (sessionStorage), hilang saat tab ditutup atau setelah berhasil dikirim ──
+let _drafKunci='';
+function drafHapus(){try{if(_drafKunci)sessionStorage.removeItem(_drafKunci);}catch(e){}}
+function drafPasang(formId){
+  const f=document.getElementById(formId);if(!f)return;_drafKunci='draf_'+formId;
+  const medan=()=>[...f.querySelectorAll('input,select,textarea')].filter(el=>!['file','button','submit'].includes(el.type)&&el.id!=='website'&&el.id!=='persetujuan'&&!/^t3-/.test(el.className)&&(el.id||el.name));
+  let tunda=0;
+  const simpan=()=>{clearTimeout(tunda);tunda=setTimeout(()=>{const o={};
+    medan().forEach(el=>{if(el.type==='radio'){if(el.checked)o['r:'+el.name]=el.value;}else if(el.type==='checkbox'){if(el.id)o['c:'+el.id]=el.checked;}else if(el.id&&el.value)o[el.id]=el.value;});
+    try{if(Object.keys(o).length)sessionStorage.setItem(_drafKunci,JSON.stringify(o));}catch(e){}},400);};
+  f.addEventListener('input',simpan);f.addEventListener('change',simpan);
+  let o=null;try{o=JSON.parse(sessionStorage.getItem(_drafKunci)||'null');}catch(e){}
+  if(!o||!Object.keys(o).length)return;
+  const picu=el=>{el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));};
+  Object.keys(o).forEach(k=>{
+    if(k.startsWith('r:')){const el=f.querySelector('input[type=radio][name="'+k.slice(2)+'"][value="'+String(o[k]).replace(/"/g,'')+'"]');if(el&&!el.disabled){el.checked=true;picu(el);}}
+    else if(k.startsWith('c:')){const el=document.getElementById(k.slice(2));if(el){el.checked=!!o[k];picu(el);}}
+    else{const el=document.getElementById(k);if(el&&f.contains(el)){el.value=o[k];picu(el);}}
+  });
+  const n=document.createElement('div');n.className='draf-info';
+  n.innerHTML='📝 <b>Isian Anda sebelumnya dipulihkan.</b> Periksa kembali'+(f.querySelector('input[type=file]')?', lalu pilih ulang foto/berkas':'')+'. <button type="button">Mulai dari kosong</button>';
+  n.querySelector('button').onclick=()=>{drafHapus();location.reload();};
+  f.insertBefore(n,f.firstChild);
+}
+/* v97 — Alamat berjenjang (Provinsi → Kab/Kota → Kecamatan → Desa/Kelurahan) + Jalan/No, RT, RW.
+   Data: Kepmendagri No. 300.2.2-2430 Tahun 2025 (cahyadsn/wilayah, MIT), file statis /wilayah/*.json di situs sendiri.
+   Pakai: const w = Wil.pasang({ prov:'id', kota:'id', kec:'id', kel:'id', jalan:'id', kode:'id', rt:'id', rw:'id', pos:'id', bawaan:'16.73' });
+   Isian asli (prov/kota/kec/kel) tetap ada (disembunyikan) dan diisi NAMA resmi → kode lama yang membaca isian itu tetap jalan.
+   w.muat() = selaraskan pilihan dari isian asli/kode (setelah form diisi program); w.valid() = sudah memilih sampai kelurahan. */
+(function () {
+  if (window.Wil) return;
+  const AKAR = (document.currentScript && document.currentScript.src ? document.currentScript.src.replace(/[^/]*$/, '') : '') || 'wilayah/';
+  const cache = {}, muat = (f) => cache[f] || (cache[f] = fetch(AKAR + f, { cache: 'force-cache' }).then(r => { if (!r.ok) throw new Error('wilayah ' + f); return r.json(); }).catch(e => { delete cache[f]; throw e; }));
+  const ROMAWI = { '1': 'i', '2': 'ii', '3': 'iii', '4': 'iv', '5': 'v' };
+  const norm = s => String(s || '').toLowerCase().replace(/^(kota|kabupaten|kab\.?|kecamatan|kec\.?|kelurahan|kel\.?|desa|provinsi|prov\.?)\s+/, '')
+    .replace(/\b([1-5])\b/g, (m, d) => ROMAWI[d]).replace(/[^a-z]/g, '');
+  const cari = (arr, nama, idx) => { const n = norm(nama); if (!n) return null; return arr.find(x => norm(x[idx]) === n) || null; };
+  const css = document.createElement('style');
+  css.textContent = `.wl-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.wl-grid label{display:block;font-size:12px;color:#64748b;margin-bottom:3px}
+.wl-grid select,.wl-grid input{width:100%;box-sizing:border-box}.wl-rt{display:grid;grid-template-columns:1fr 90px 90px;gap:10px;margin-top:10px}
+.wl-lama{font-size:12px;color:#b45309;margin-top:4px}.wl-sumber{font-size:11px;color:#94a3b8;margin-top:4px}@media(max-width:560px){.wl-grid{grid-template-columns:1fr}.wl-rt{grid-template-columns:1fr 80px 80px}}`;
+  document.head.appendChild(css);
+  const el = id => id ? document.getElementById(id) : null;
+  const tulis = (e, v) => { if (!e || e.value === v) return;
+    if (e.tagName === 'SELECT' && v && ![...e.options].some(o => o.value === v)) { const op = document.createElement('option'); op.value = op.textContent = v; e.append(op); }
+    e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); };
+  // v101: kode pos resmi per desa/kelurahan (cahyadsn/wilayah_kodepos, MIT) — tersedia untuk provinsi berikut
+  const POS_PROV = ['16'];
+  const kodePos = async k => { const m = /^(\d{2})\.\d{2}\.\d{2}\.\d{4}$/.exec(k || ''); if (!m || POS_PROV.indexOf(m[1]) < 0) return '';
+    try { return (await muat('pos-' + m[1] + '.json'))[k] || ''; } catch (e) { return ''; } };
+  const pad3 = v => { v = String(v || '').replace(/\D/g, '').slice(0, 3); return v ? ('00' + v).slice(-3) : ''; };
+
+  function pasang(o) {
+    const asli = { prov: el(o.prov), kota: el(o.kota), kec: el(o.kec), kel: el(o.kel) };
+    if (!asli.kec || !asli.kel || asli.kel.dataset.wl) return null;
+    const bawaan = o.bawaan || '16.73', idp = (o.awalan || asli.kel.id) + '-wl';
+    // simpan isian kode/rt/rw: pakai elemen yang ada, atau buat
+    const buat = (id, tipe) => { let e = el(id); if (!e) { e = document.createElement('input'); e.type = tipe; e.id = id; } return e; };
+    const kode = buat(o.kode || idp + '-kode', 'hidden');
+    const rt = buat(o.rt || idp + '-rt', 'text'), rw = buat(o.rw || idp + '-rw', 'text');
+    [rt, rw].forEach(e => { e.inputMode = 'numeric'; e.maxLength = 3; e.placeholder = '000'; e.addEventListener('blur', () => { e.value = pad3(e.value); }); });
+    // kotak pilihan
+    const box = document.createElement('div'); box.className = 'wl-box';
+    const s = { prov: document.createElement('select'), kota: document.createElement('select'), kec: document.createElement('select'), kel: document.createElement('select') };
+    const label = { prov: 'Provinsi', kota: 'Kabupaten/Kota', kec: 'Kecamatan', kel: 'Desa/Kelurahan' };
+    const g = document.createElement('div'); g.className = 'wl-grid';
+    Object.keys(s).forEach(k => { s[k].id = idp + '-' + k; s[k].setAttribute('aria-label', label[k]); const d = document.createElement('div'); const l = document.createElement('label'); l.htmlFor = s[k].id; l.textContent = label[k] + (k === 'kec' || k === 'kel' ? ' *' : ''); d.append(l, s[k]); g.append(d); });
+    const lama = document.createElement('div'); lama.className = 'wl-lama'; lama.hidden = true;
+    box.append(g, lama);
+    // sembunyikan isian asli (beserta pembungkus .field bila ada) lalu sisipkan kotak sebelum isian kelurahan
+    const sembunyi = e => { if (!e) return; e.dataset.wl = '1'; const f = e.closest('.field') || e.closest('div'); (f && f !== document.body && !f.contains(box) && f.querySelectorAll('input,select,textarea').length === 1 ? f : e).style.display = 'none'; };
+    const jalan = el(o.jalan);
+    const fJalan = jalan ? (jalan.closest('.field') || jalan.parentElement) : null;
+    const jangkar = fJalan || asli.kel.closest('.field') || asli.kel.parentElement;
+    const wadah = document.createElement('div'); wadah.className = 'wl-wadah'; wadah.style.gridColumn = '1/-1';
+    wadah.append(box);
+    if (!kode.parentNode) wadah.append(kode);
+    const sumber = document.createElement('div'); sumber.className = 'wl-sumber'; sumber.textContent = 'Daftar wilayah: Kepmendagri No. 300.2.2-2430 Tahun 2025.'; wadah.append(sumber);
+    jangkar.parentNode.insertBefore(wadah, jangkar);
+    if (jalan) {
+      jalan.placeholder = 'Contoh: Jl. Jend. Sudirman No. 15A'; if (jalan.tagName === 'TEXTAREA') jalan.rows = 1;
+      const lbJ = fJalan && fJalan.querySelector('label'); if (lbJ) lbJ.innerHTML = 'Jalan / Gang / No. Rumah' + (lbJ.querySelector('.req') ? ' <span class="req">*</span>' : '');
+    }
+    const lbl = (t, e) => { const d = document.createElement('div'); const l = document.createElement('label'); l.textContent = t; l.htmlFor = e.id; l.style.cssText = 'display:block;font-size:12px;color:#64748b;margin-bottom:3px'; d.append(l, e); return d; };
+    const baris = document.createElement('div'); baris.className = 'wl-rt2'; baris.style.cssText = 'grid-column:1/-1;display:grid;grid-template-columns:110px 110px;gap:10px';
+    if (!rt.parentNode) baris.append(lbl('RT', rt)); if (!rw.parentNode) baris.append(lbl('RW', rw));
+    if (baris.children.length) (jangkar.nextSibling ? jangkar.parentNode.insertBefore(baris, jangkar.nextSibling) : jangkar.parentNode.append(baris));
+    Object.values(asli).forEach(sembunyi);
+
+    let P = null, D = null, siap = Promise.resolve(), sibuk = 0, jepret = null;
+    const potret = () => ({ t: [asli.prov, asli.kota, asli.kec, asli.kel].map(e => e ? e.value : '').join('|'), k: kode.value });
+    const opsi = (sel, arr, kdIdx, nmIdx, kosong, pilih) => { sel.innerHTML = `<option value="">${kosong}</option>` + arr.map(x => `<option value="${x[kdIdx]}">${String(x[nmIdx]).replace(/</g, '&lt;')}</option>`).join(''); sel.value = pilih || ''; sel.disabled = !arr.length; };
+    const kabArr = () => D || [], kecArr = () => { const k = kabArr().find(x => x[0] === (s.kota.value || '').slice(3)); return k ? k[2] : []; };
+    const kelArr = () => { const c = kecArr().find(x => x[0] === (s.kec.value || '').slice(6)); return c ? c[2] : []; };
+    const tampKab = v => opsi(s.kota, kabArr().map(x => [s.prov.value + '.' + x[0], x[1]]), 0, 1, '— pilih kab/kota —', v);
+    const tampKec = v => opsi(s.kec, kecArr().map(x => [s.kota.value + '.' + x[0], x[1]]), 0, 1, '— pilih kecamatan —', v);
+    const tampKel = v => opsi(s.kel, kelArr().map(x => [s.kec.value + '.' + x[0], x[1]]), 0, 1, '— pilih desa/kelurahan —', v);
+    const nama = sel => sel.value ? sel.options[sel.selectedIndex].text : '';
+    // kode pos: pilihan kelurahan oleh pengguna → kode pos resmi dipasang; saat memuat data lama → hanya bila kosong
+    const isiPos = async (paksa) => { const pe = el(o.pos); if (!pe) return; const k = s.kel.value;
+      if (!k) { if (pe.dataset.wlPos && pe.value === pe.dataset.wlPos) { tulis(pe, ''); pe.dataset.wlPos = ''; } return; }
+      const v = await kodePos(k); if (!v || s.kel.value !== k) return;
+      if (paksa || !String(pe.value || '').trim() || pe.value === pe.dataset.wlPos) { tulis(pe, v); pe.dataset.wlPos = v; } };
+    const salin = (ev) => {
+      tulis(asli.prov, nama(s.prov)); tulis(asli.kota, nama(s.kota)); tulis(asli.kec, nama(s.kec)); tulis(asli.kel, nama(s.kel));
+      tulis(kode, s.kel.value || ''); if (s.kel.value) lama.hidden = true; jepret = potret();
+      isiPos(!!(ev && ev.type));
+    };
+    const muatProv = async (pk) => { D = pk ? await muat(pk + '.json') : null; };
+    s.prov.addEventListener('change', async () => { await muatProv(s.prov.value); tampKab(''); tampKec(''); tampKel(''); salin(); });
+    s.kota.addEventListener('change', () => { tampKec(''); tampKel(''); salin(); });
+    s.kec.addEventListener('change', () => { tampKel(''); salin(); });
+    s.kel.addEventListener('change', salin);
+
+    /** Selaraskan pilihan dengan isian asli: utamakan kode; bila tidak ada, cocokkan nama (data lama). Kosong = bawaan. */
+    async function sinkron() { sibuk++; try { await sinkron1(); } finally { sibuk--; jepret = potret(); } }
+    async function sinkron1() {
+      try { P = P || await muat('p.json'); } catch (e) { lama.hidden = false; lama.textContent = '⚠️ Daftar wilayah gagal dimuat — periksa internet lalu muat ulang halaman.'; return; }
+      let k = String(kode.value || ''), pk = '', kab = '', kec = '', kel = '';
+      const adaTeks = (asli.kec.value || asli.kel.value || '').trim();
+      if (/^\d{2}\.\d{2}\.\d{2}\.\d{4}$/.test(k)) { pk = k.slice(0, 2); kab = k.slice(0, 5); kec = k.slice(0, 8); kel = k; }
+      else {
+        const pv = asli.prov && asli.prov.value ? cari(P, asli.prov.value, 1) : null;
+        pk = pv ? pv[0] : bawaan.slice(0, 2);
+        await muatProv(pk);
+        let kb = asli.kota && asli.kota.value ? cari(D, asli.kota.value, 1) : null;
+        if (!kb && (!asli.kota || !asli.kota.value || norm(asli.kota.value) === 'lubuklinggau') && bawaan.slice(0, 2) === pk) kb = D.find(x => pk + '.' + x[0] === bawaan);
+        if (kb) { kab = pk + '.' + kb[0]; const c = cari(kb[2], asli.kec.value, 1); if (c) { kec = kab + '.' + c[0]; const d = cari(c[2], asli.kel.value, 1); if (d) kel = kec + '.' + d[0]; } }
+      }
+      opsi(s.prov, P, 0, 1, '— pilih provinsi —', pk);
+      if (pk) await muatProv(pk);
+      tampKab(kab); tampKec(kec); tampKel(kel);
+      if (kel) isiPos(false);   // v101
+      if (kel) { if (!k) { tulis(kode, kel); salin(); } lama.hidden = true; }   // data lama cocok → nama resmi ikut dipakai saat disimpan
+      else if (adaTeks) { lama.hidden = false; lama.textContent = `Data lama: "${[asli.kel.value, asli.kec.value].filter(Boolean).join(', ')}" belum cocok dengan daftar resmi — pilih ulang kecamatan & kelurahan.`; tulis(kode, ''); }
+      else { lama.hidden = true; tulis(kode, ''); }
+    }
+    const api = {
+      muat: () => (siap = siap.then(sinkron, sinkron)),
+      valid: () => !!s.kel.value,
+      kosongkan: () => { tulis(kode, ''); rt.value = ''; rw.value = ''; [asli.kec, asli.kel].forEach(e => tulis(e, '')); if (asli.kota) tulis(asli.kota, ''); if (asli.prov) tulis(asli.prov, ''); return api.muat(); },
+      fokus: () => { (s.kec.value ? s.kel : s.kec).focus(); },
+      nilai: () => ({ kodeWilayah: kode.value || '', rt: pad3(rt.value), rw: pad3(rw.value) }),
+      isi: (d) => { kode.value = (d && d.kodeWilayah) || ''; rt.value = (d && d.rt) || ''; rw.value = (d && d.rw) || ''; return api.muat(); },
+      el: { kode, rt, rw, s }
+    };
+    asli.kel.dataset.wl = '1';
+    api.muat();
+    // isian asli diubah program lain (salin dari pengajuan/survei/KK) → selaraskan; kode lama dibuang bila tidak ikut berubah
+    setInterval(() => {
+      if (sibuk || !jepret || !box.isConnected || box.offsetParent === null) return;
+      const n = potret(); if (n.t === jepret.t) return;
+      if (n.k === jepret.k) kode.value = '';
+      api.muat();
+    }, 700);
+    return api;
+  }
+  /** Nama resmi dari kode desa 'pp.kk.cc.dddd' (dddd boleh 0000 untuk tingkat kecamatan). */
+  async function nama(k) {
+    const m = /^(\d{2})\.(\d{2})\.(\d{2})\.(\d{4})$/.exec(k || ''); if (!m) return null;
+    const P = await muat('p.json'), D = await muat(m[1] + '.json'), p = P.find(x => x[0] === m[1]), kb = D.find(x => x[0] === m[2]);
+    const c = kb && kb[2].find(x => x[0] === m[3]), d = c && c[2].find(x => x[0] === m[4]);
+    return { prov: p ? p[1] : '', kota: kb ? kb[1] : '', kec: c ? c[1] : '', kel: d ? d[1] : '' };
+  }
+  window.Wil = { pasang, norm, muat, nama, kodePos };
+})();
+async function api(aksi,data){return kirimApi(aksi,data,45);}
+const $=id=>document.getElementById(id), v=id=>($(id).value||'').trim();
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const tglId=t=>{if(!t)return '—';const d=new Date(String(t).slice(0,10)+'T00:00:00');return isNaN(d)?esc(t):d.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});};
+let WL=null, INFO=null;
+function tab(t){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));['info','kons','adu'].forEach(x=>$('sec-'+x).classList.toggle('hidden',x!==t||!INFO));
+  if(t==='kons'&&!WL&&window.Wil)WL=Wil.pasang({prov:'k-provinsi',kota:'k-kota',kec:'k-kecamatan',kel:'k-kelurahan',jalan:'k-alamat',kode:'k-kodeWilayah',rt:'k-rt',rw:'k-rw'});
+  if(location.hash!=='#'+t)history.replaceState(null,'','#'+t);}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+function err(p,m){const e=$(p+'-err');e.textContent=m||'';e.style.display=m?'block':'none';if(m)e.scrollIntoView({behavior:'smooth',block:'center'});}
+const waOk=w=>/^08\d{7,12}$/.test(String(w).replace(/\D/g,'').replace(/^62/,'0'));
+async function muat(){
+  let r; try{r=await api('dam_publik',{});}catch(e){r=null;}
+  $('muat').classList.add('hidden');
+  if(!r||!r.ok){$('tutup').classList.remove('hidden');$('tutup').innerHTML='Gagal memuat. <button class="btn ghost" style="width:auto;padding:6px 14px" onclick="location.reload()">Coba lagi</button>';return;}
+  if(!r.aktif){$('tutup').classList.remove('hidden');document.querySelector('.tabs').classList.add('hidden');return;}
+  INFO=r;
+  $('kanal').textContent=r.kanal_bank;
+  $('faq').innerHTML=r.faq.map((f,i)=>`<details class="faq"${i===0?' open':''}><summary>${i+1}. ${esc(f.t)}</summary><div>${f.j?esc(f.j):'<span class="belum">Silakan konsultasi di Meja Konsultasi DAM Haji — petugas kami akan menjelaskan.</span>'}</div></details>`).join('')
+    +'<p class="hint" style="font-size:12px;color:var(--g500)">Penjelasan berdasarkan fikih yang kompeten, ketentuan pemerintah, dan prosedur resmi.</p>';
+  const wa=r.nomor_layanan, waI=wa?'62'+wa.slice(1):'';
+  $('kontak').innerHTML=`<div>Petugas</div><div>${esc(r.petugas||'—')}</div><div>Nomor layanan</div><div>${wa?`<a href="https://wa.me/${waI}" target="_blank" rel="noopener noreferrer">${esc(wa)}</a>`:'—'}</div>`
+    +`<div>Lokasi</div><div>${esc(r.alamat_meja||'Kantor BAZNAS Kota Lubuk Linggau')}</div><div>Jam layanan</div><div>${esc(r.jam_layanan||'—')}</div>`;
+  $('k-kbihu').innerHTML='<option value="">— tidak / belum ada —</option>'+r.kbihu.map(k=>`<option>${esc(k)}</option>`).join('');
+  $('a-kat').innerHTML='<option value="">— pilih —</option>'+r.kategori.map(k=>`<option>${esc(k)}</option>`).join('');
+  const h=(location.hash||'').slice(1); tab(['kons','adu'].includes(h)?h:'info');
+}
+async function kirimKons(){
+  err('k','');const s=[];if(v('k-nama').length<3)s.push('Isi nama.');if(!waOk(v('k-wa')))s.push('Nomor WhatsApp tidak sah (contoh 0812xxxxxxx).');
+  if(v('k-kecamatan')&&WL&&!WL.valid())s.push('Pilih alamat sampai desa/kelurahan, atau kosongkan kecamatan.');if(s.length)return err('k',s.join(' '));
+  const b=$('k-kirim');b.disabled=true;b.textContent='Mengirim…';
+  const n=WL?WL.nilai():{kodeWilayah:'',rt:'',rw:''};
+  let r;try{r=await api('dam_konsultasi',{nama:v('k-nama'),wa:v('k-wa'),kbihu:v('k-kbihu'),provinsi:v('k-provinsi'),kota:v('k-kota'),kecamatan:v('k-kecamatan'),kelurahan:v('k-kelurahan'),alamat:v('k-alamat'),
+    kodeWilayah:n.kodeWilayah,rt:n.rt,rw:n.rw,pertanyaan:v('k-tanya'),website:v('k-website')});}catch(e){r={ok:false,pesan:'Gagal terhubung. Coba lagi.'};}
+  b.disabled=false;b.textContent='Kirim permintaan konsultasi';
+  if(!r.ok)return err('k',r.pesan);
+  $('k-form').classList.add('hidden');$('k-hasil').classList.remove('hidden');$('k-hasil').innerHTML=`<div>Permintaan diterima</div><div class="no">${esc(r.kode)}</div><p>${esc(r.pesan)}</p>`;
+}
+const fileB64=f=>new Promise(ok=>{if(!f)return ok(null);const rd=new FileReader();rd.onload=()=>ok({mime:f.type,base64:String(rd.result).split(',')[1]});rd.readAsDataURL(f);});
+async function kirimAdu(){
+  err('a','');const s=[],f=($('a-lamp').files||[])[0];if(v('a-nama').length<3)s.push('Isi nama.');if(!waOk(v('a-wa')))s.push('Nomor WhatsApp tidak sah.');if(!v('a-kat'))s.push('Pilih kategori.');
+  if(v('a-isi').length<15)s.push('Uraikan pengaduan (minimal 15 karakter).');if(f&&f.size>5*1024*1024)s.push('Lampiran melebihi 5 MB.');if(s.length)return err('a',s.join(' '));
+  const b=$('a-kirim');b.disabled=true;b.textContent='Mengirim…';
+  let r;try{r=await api('dam_aduan_kirim',{nama:v('a-nama'),wa:v('a-wa'),kategori:v('a-kat'),kode_jemaah:v('a-kj'),isi:v('a-isi'),lampiran:await fileB64(f),website:v('a-website')});}catch(e){r={ok:false,pesan:'Gagal terhubung. Coba lagi.'};}
+  b.disabled=false;b.textContent='Kirim pengaduan';
+  if(!r.ok)return err('a',r.pesan);
+  $('a-form').classList.add('hidden');$('a-hasil').classList.remove('hidden');
+  $('a-hasil').innerHTML=`<div>Nomor tiket pengaduan</div><div class="no">${esc(r.kode)}</div><p>${esc(r.pesan)}</p><p class="hint">Ditangani petugas paling lambat <b>${tglId(r.batas)}</b>. Bila belum tuntas, dinaikkan ke Penanggung Jawab Program, lalu ke BAZNAS RI.</p>`;
+  $('c-kode').value=r.kode;$('c-wa4').value=v('a-wa').replace(/\D/g,'').slice(-4);
+}
+async function cekAdu(){
+  const el=$('c-hasil');el.innerHTML='Memeriksa…';let r;try{r=await api('dam_aduan_cek',{kode:v('c-kode'),wa4:v('c-wa4')});}catch(e){r={ok:false,pesan:'Gagal terhubung.'};}
+  if(!r.ok){el.innerHTML=`<div class="err" style="display:block">${esc(r.pesan)}</div>`;return;}
+  const d=r.data;el.innerHTML=`<div class="info"><div>Tiket</div><div>${esc(d.kode)}</div><div>Atas nama</div><div>${esc(d.nama)}</div><div>Kategori</div><div>${esc(d.kategori)}</div>
+    <div>Status</div><div>${esc(d.status)} · ${esc(d.jenjang)}</div>${d.batas?`<div>Target tanggapan</div><div>${tglId(d.batas)}</div>`:''}${d.jawaban?`<div>Jawaban</div><div style="white-space:pre-wrap">${esc(d.jawaban)}</div>`:''}</div>
+    <table class="riw"><thead><tr><th>Tanggal</th><th>Status</th><th>Jenjang</th></tr></thead><tbody>${d.riwayat.map(h=>`<tr><td>${tglId(h.w)}</td><td>${esc(h.status)}</td><td>${esc(h.jenjang)}</td></tr>`).join('')}</tbody></table>`;
+}
+muat();
+</script>
+<script src="situs.js" defer></script>
+</body>
+</html>

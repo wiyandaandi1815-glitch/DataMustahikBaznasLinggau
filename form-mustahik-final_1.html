@@ -11201,7 +11201,9 @@ const dmhChip = s => { const c = DMH_WARNA[s] || ['#f1f5f9', '#475569']; return 
     p.innerHTML = `<div class="main"><div class="ns-kepala"><div><div class="pg-title">DAM Haji</div>
       <div class="pg-sub">Edukasi &amp; pendampingan jemaah (Keputusan Pleno 10 Des 2026). Peran BAZNAS Kota: <b>menginformasikan, mengarahkan, mendampingi</b>. Pembayaran DAM hanya lewat <b>kanal bank resmi BAZNAS RI</b> — aplikasi ini tidak menerima uang, hanya mencatat referensi transaksi.</div></div>
       <div class="ns-aksi"><select id="dmh-mus" onchange="dmhMuat(this.value)" style="width:auto"></select><button class="btn btn-primary btn-sm" type="button" onclick="dmhForm()">+ Jemaah</button></div></div>
-      <div class="ns-tabbar" id="dmh-tabbar"><button type="button" class="on" data-dmh-tab="jemaah" onclick="dmhTab('jemaah')">👤 Jemaah</button><button type="button" data-dmh-tab="kbihu" onclick="dmhTab('kbihu')">🤝 KBIHU &amp; Kemitraan</button></div>
+      <div class="ns-tabbar" id="dmh-tabbar"><button type="button" class="on" data-dmh-tab="jemaah" onclick="dmhTab('jemaah')">👤 Jemaah</button><button type="button" data-dmh-tab="kbihu" onclick="dmhTab('kbihu')">🤝 KBIHU &amp; Kemitraan</button><button type="button" data-dmh-tab="aduan" onclick="dmhTab('aduan')">📣 Pengaduan <small id="adu-jml"></small></button><button type="button" data-dmh-tab="atur" onclick="dmhTab('atur')">🌐 Halaman Publik</button></div>
+      <div id="dmh-v-aduan" style="display:none"><div id="adu-ringkas" class="ns-ringkas"></div><div id="adu-isi" class="qb-wrap"></div></div>
+      <div id="dmh-v-atur" style="display:none"><div id="atr-isi"></div></div>
       <div id="dmh-v-kbihu" style="display:none"><div id="kbh-ringkas" class="ns-ringkas"></div><div id="kbh-isi" class="qb-wrap"></div></div>
       <div id="dmh-v-jemaah"><div id="dmh-ringkas" class="ns-ringkas"></div>
       <div class="qb-fil"><input id="dmh-cari" placeholder="Cari nama / porsi / KBIHU / kode" oninput="dmhCari=this.value;dmhTabel()">
@@ -11215,8 +11217,9 @@ const dmhChip = s => { const c = DMH_WARNA[s] || ['#f1f5f9', '#475569']; return 
 async function dmhMuat(mus) {
   const isi = document.getElementById('dmh-isi'); if (!isi) return;
   try { const m = mus || (dmhD && dmhD.musim) || '';
-    const [r, k] = await Promise.all([dbApi('dam_daftar', { musim: m }), dbApi('dam_kbihu_daftar', { musim: m })]);
-    if (!r.ok) { isi.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; } dmhD = r; dmhK = k && k.ok ? k : null; dmhGambar(); kbhGambar(); }
+    const [r, k, a, t] = await Promise.all([dbApi('dam_daftar', { musim: m }), dbApi('dam_kbihu_daftar', { musim: m }), dbApi('dam_aduan_daftar', { musim: m }), dbApi('dam_atur_baca', {})]);
+    if (!r.ok) { isi.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; } dmhD = r; dmhK = k && k.ok ? k : null; dmhA = a && a.ok ? a : null; dmhT = t && t.ok ? t : null;
+    dmhGambar(); kbhGambar(); aduGambar(); atrGambar(); }
   catch (e) { isi.innerHTML = '<div class="ns-kosong">Gagal terhubung ke server. <button class="btn btn-outline btn-sm" type="button" onclick="dmhMuat()">Coba lagi</button></div>'; }
 }
 function dmhGambar() {
@@ -11236,7 +11239,7 @@ function dmhTabel() {
     && (!dmhStat || (dmhStat === 'tempo' ? (!o.selesai && o.sisa_hari !== null && o.sisa_hari <= 7) : dmhStat === 'BAZNAS' ? o.pilihan === 'BAZNAS' : o.status_bayar === dmhStat)));
   const bt = o => o.batas_tgl ? `${nsTgl(o.batas_tgl)}${o.selesai ? '' : `<small style="color:${o.sisa_hari <= 7 ? 'var(--red)' : 'inherit'}">${o.sisa_hari < 0 ? 'lewat ' + (-o.sisa_hari) + ' hari' : o.sisa_hari + ' hari lagi'}</small>`}` : '—';
   document.getElementById('dmh-isi').innerHTML = L.length ? `<table class="qb-tbl" id="dmh-tbl"><thead><tr><th>Kode</th><th>Jemaah</th><th>Jalur</th><th>Tahap</th><th>Pilihan</th><th>Batas</th><th>Transaksi</th><th>Kontak</th><th></th></tr></thead><tbody>
-    ${L.map(o => `<tr data-dmh="${o.kode}"><td class="mono">${o.kode}</td><td>${nsE(o.nama)}<small>${o.porsi ? 'Porsi ' + nsE(o.porsi) : 'Porsi —'}${o.ada_nik ? ' · NIK ' + nsE(o.nik) : ''}${o.wa ? ' · ' + nsE(o.wa) : ''}</small></td>
+    ${L.map(o => `<tr data-dmh="${o.kode}"><td class="mono">${o.kode}</td><td>${nsE(o.nama)}<small>${o.sumber === 'publik' ? '<b style="color:#0d7c66">🌐 dari halaman publik</b> · ' : ''}${o.porsi ? 'Porsi ' + nsE(o.porsi) : 'Porsi —'}${o.ada_nik ? ' · NIK ' + nsE(o.nik) : ''}${o.wa ? ' · ' + nsE(o.wa) : ''}</small></td>
       <td>${nsE(o.jalur)}${o.kbihu ? `<small>${nsE(o.kbihu)}${o.kbihu && !o.kbihu_kode ? ' (teks lama)' : ''}</small>` : ''}${o.kelurahan ? `<small>📍 ${nsE(o.kelurahan)}, ${nsE(o.kecamatan)}${o.rt ? ' RT ' + nsE(o.rt) + '/RW ' + nsE(o.rw) : ''}</small>` : ''}</td><td>${dmhChip(o.tahap)}</td><td>${dmhChip(o.pilihan)}${o.pilihan_tgl ? `<small>${nsTgl(o.pilihan_tgl)} · ${nsE(o.pilihan_oleh)}</small>` : ''}</td>
       <td>${bt(o)}</td><td>${dmhChip(o.status_bayar) || '—'}${o.ref_bank ? `<small>${nsE(o.bank)} · ${nsE(o.ref_bank)}</small>` : ''}</td><td>${o.kontak.length}×${o.kontak_terakhir ? `<small>${nsTgl(o.kontak_terakhir)}</small>` : ''}</td>
       <td><div class="qb-aksi"><button class="btn btn-outline" type="button" onclick="dmhForm('${o.kode}')">Ubah</button><button class="btn btn-outline" type="button" onclick="dmhKontak('${o.kode}')">Kontak</button>
@@ -11314,7 +11317,7 @@ async function dmhHapus(kode) {
 // ════════ v159 — DAM Haji A2: KBIHU & kegiatan kemitraan + alamat berjenjang (komponen Wil) ════════
 function dmhTab(t) {
   dmhAktif = t; document.querySelectorAll('#dmh-tabbar [data-dmh-tab]').forEach(b => b.classList.toggle('on', b.dataset.dmhTab === t));
-  document.getElementById('dmh-v-jemaah').style.display = t === 'jemaah' ? '' : 'none'; document.getElementById('dmh-v-kbihu').style.display = t === 'kbihu' ? '' : 'none';
+  ['jemaah', 'kbihu', 'aduan', 'atur'].forEach(v => { const e = document.getElementById('dmh-v-' + v); if (e) e.style.display = t === v ? '' : 'none'; });
 }
 // isian alamat: isian asli disembunyikan oleh Wil (nama resmi tetap terisi) + jalan, RT, RW
 function dmhWlIsian(p, o) {
@@ -11409,6 +11412,70 @@ async function kbhKegiatanSimpan(kode) {
   if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); toast(r.pesan); await dmhMuat(); dmhTab('kbihu');
 }
 async function kbhKegiatanHapus(kg) { if (!confirm('Hapus kegiatan ' + kg + '? (berkas tetap tersimpan di Drive)')) return; const r = await dbApi('dam_kegiatan_hapus', { kode: kg }); toast(r.pesan, !r.ok); if (r.ok) { closeModal('modal-nsb'); dmhMuat(); } }
+
+// ════════ v160 — DAM Haji A3 (pengaduan berjenjang) + A4 (pengaturan halaman publik dam-haji.html) ════════
+let dmhA = null, dmhT = null;
+const ADU_WARNA = { Diterima: ['#fef3c7', '#92400e'], Diproses: ['#dbeafe', '#1e40af'], Dieskalasi: ['#fee2e2', '#991b1b'], Selesai: ['#dcfce7', '#166534'] };
+const aduChip = s => { const c = ADU_WARNA[s] || ['#f1f5f9', '#475569']; return `<span class="ns-chip" style="background:${c[0]};color:${c[1]}">${nsE(s)}</span>`; };
+function aduGambar() {
+  const el = document.getElementById('adu-isi'); if (!el) return;
+  if (!dmhA) { el.innerHTML = '<div class="ns-kosong">Data pengaduan tidak dapat dimuat.</div>'; return; }
+  const k = dmhA.ringkas, kartu = (v, l, s) => `<div class="ns-kartu"><small>${l}</small><b style="font-size:18px">${v}</b><span>${s || ''}</span></div>`;
+  const j = document.getElementById('adu-jml'); if (j) j.textContent = k.terbuka || '';
+  document.getElementById('adu-ringkas').innerHTML = kartu(k.terbuka, 'Tiket terbuka') + kartu(`<span style="color:${k.lewat ? 'var(--red)' : 'inherit'}">${k.lewat}</span>`, 'Lewat batas', 'naikkan jenjang')
+    + kartu(k.ri, 'Di BAZNAS RI') + kartu(k.selesai, 'Selesai');
+  el.innerHTML = `<div class="hint" style="margin-bottom:8px">Jenjang: <b>Petugas</b> (2 hari kerja) → <b>Penanggung Jawab</b> (3 hari kerja) → <b>BAZNAS RI</b> (pusat pengaduan &amp; eskalasi).</div>`
+    + (dmhA.aduan.length ? `<table class="qb-tbl" id="adu-tbl"><thead><tr><th>Tiket</th><th>Pengadu</th><th>Kategori &amp; isi</th><th>Jenjang</th><th>Status</th><th>Batas</th><th></th></tr></thead><tbody>
+    ${dmhA.aduan.map(o => `<tr data-adu="${o.kode}"><td class="mono">${o.kode}<small>${nsTgl(String(o.waktu).slice(0, 10))}</small></td><td>${nsE(o.nama)}<small>${nsE(o.wa)}${o.kode_jemaah ? ' · ' + nsE(o.kode_jemaah) : ''}</small></td>
+      <td>${nsE(o.kategori)}<small>${nsE(String(o.isi).slice(0, 90))}${String(o.isi).length > 90 ? '…' : ''}</small></td><td>${nsE(o.jenjang)}${o.ri_rujukan ? `<small>${nsE(o.ri_rujukan)}</small>` : ''}</td><td>${aduChip(o.status)}</td>
+      <td>${o.batas ? `<span style="color:${o.lewat ? 'var(--red)' : 'inherit'}">${nsTgl(o.batas)}${o.lewat ? ' ⚠' : ''}</span>` : '—'}</td>
+      <td><button class="btn btn-${o.status === 'Selesai' ? 'outline' : 'primary'}" type="button" onclick="aduBuka('${o.kode}')">${o.status === 'Selesai' ? 'Lihat' : 'Tangani'}</button></td></tr>`).join('')}</tbody></table>`
+    : '<div class="ns-kosong">Belum ada pengaduan.</div>');
+}
+function aduBuka(kode) {
+  const o = dmhA.aduan.find(x => x.kode === kode), pj = dmhA.boleh_pj, bisa = o.status !== 'Selesai' && (o.jenjang === 'Petugas' || pj);
+  let isi = `<div class="hint" style="margin-bottom:8px"><b>${nsE(o.kategori)}</b> · ${nsE(o.nama)} (${nsE(o.wa)})${o.kode_jemaah ? ' · jemaah ' + nsE(o.kode_jemaah) : ''}</div>
+    <div style="white-space:pre-wrap;background:#f8fafb;border-radius:8px;padding:10px;margin-bottom:10px">${nsE(o.isi)}</div>
+    ${o.ada_lampiran ? `<button class="btn btn-outline btn-sm" type="button" onclick="dmhLihat('aduan','${o.kode}')">📎 Lampiran</button>` : ''}
+    <table class="qb-tbl" style="margin:10px 0"><thead><tr><th>Waktu</th><th>Status / jenjang</th><th>Oleh</th><th>Catatan</th></tr></thead><tbody>
+    ${o.riwayat.map(h => `<tr><td>${nsTgl(String(h.w).slice(0, 10))}<small>${String(h.w).slice(11, 16)}</small></td><td>${nsE(h.status)}<small>${nsE(h.jenjang)}</small></td><td>${nsE(h.oleh)}</td><td>${nsE(h.cat || '')}</td></tr>`).join('')}</tbody></table>
+    ${o.jawaban ? `<div class="hint"><b>Jawaban:</b> ${nsE(o.jawaban)}</div>` : ''}`, tombol = '';
+  if (bisa) {
+    isi += `<div class="qb-form" style="margin-top:10px"><div class="lebar">${nsF('Catatan / alasan eskalasi', `<input id="adu-cat">`)}</div>
+      ${o.jenjang === 'Penanggung Jawab' ? nsF('Rujukan ke BAZNAS RI', `<input id="adu-ref" placeholder="nomor surat / tiket pusat">`) + nsF('Tanggal disampaikan', `<input id="adu-rtg" type="date">`) : ''}
+      <div class="lebar">${nsF('Jawaban untuk pengadu (dibaca di cek status)', `<textarea id="adu-jaw" rows="3"></textarea>`)}</div></div>`;
+    tombol = (o.status === 'Diterima' ? `<button class="btn btn-outline" type="button" onclick="aduProses('${kode}','proses')">Mulai proses</button>` : '')
+      + (o.jenjang !== 'BAZNAS RI' ? `<button class="btn btn-outline" type="button" onclick="aduProses('${kode}','eskalasi')">Naikkan ke ${o.jenjang === 'Petugas' ? 'Penanggung Jawab' : 'BAZNAS RI'}</button>` : '')
+      + `<button class="btn btn-primary" type="button" onclick="aduProses('${kode}','selesai')">Selesaikan</button>`;
+  } else if (o.status !== 'Selesai') isi += '<div class="hint" style="margin-top:8px">Tiket di jenjang ' + nsE(o.jenjang) + ' ditangani Penanggung Jawab (WK I), WK III, atau Ketua.</div>';
+  nsModal('Pengaduan ' + kode, isi, tombol);
+}
+async function aduProses(kode, langkah) {
+  const v = id => ((document.getElementById(id) || {}).value || '').trim();
+  const r = await dbApi('dam_aduan_proses', { kode, langkah, catatan: v('adu-cat'), jawaban: v('adu-jaw'), ri_rujukan: v('adu-ref'), ri_tgl: v('adu-rtg') });
+  if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); toast(r.pesan); await dmhMuat(); dmhTab('aduan');
+}
+function atrGambar() {
+  const el = document.getElementById('atr-isi'); if (!el) return;
+  if (!dmhT) { el.innerHTML = '<div class="ns-kosong">Pengaturan tidak dapat dimuat.</div>'; return; }
+  const a = dmhT.atur, ro = dmhT.boleh_ubah ? '' : 'disabled', i = (id, v, x) => `<input id="atr-${id}" value="${nsE(v || '')}" ${ro} ${x || ''}>`;
+  el.innerHTML = `<div class="hint" style="margin-bottom:10px">Halaman publik: <a href="dam-haji.html" target="_blank" rel="noopener noreferrer">dam-haji.html</a> — status <b>${a.aktif ? '🟢 aktif' : '⚪ nonaktif'}</b>${a.diubah_oleh ? ` · diubah ${nsE(a.diubah_oleh)}, ${nsTgl(String(a.diubah_pada).slice(0, 10))}` : ''}.
+    ${dmhT.boleh_ubah ? '' : '<br>Hanya Penanggung Jawab (WK I), WK III, atau Ketua yang dapat mengubah.'}</div>
+    <div class="qb-form" id="atr-form"><div class="lebar"><label style="font-weight:600;display:flex;gap:8px;align-items:center"><input type="checkbox" id="atr-aktif" style="width:auto!important" ${a.aktif ? 'checked' : ''} ${ro}> Tampilkan halaman publik DAM Haji</label></div>
+    ${nsF('Nomor layanan Meja Konsultasi', i('nomor_layanan', a.nomor_layanan, 'inputmode="tel" placeholder="08…"'), true)}${nsF('Petugas layanan', i('petugas', a.petugas))}
+    ${nsF('Lokasi Meja Konsultasi', i('alamat_meja', a.alamat_meja))}${nsF('Jam layanan', i('jam_layanan', a.jam_layanan, 'placeholder="Senin–Jumat 08.00–15.00"'))}
+    <div class="lebar">${nsF('Petunjuk kanal bank resmi BAZNAS RI', `<textarea id="atr-kanal_bank" rows="3" ${ro} placeholder="Salin dari ketetapan BAZNAS RI: bank, cara bayar, nama rekening/kanal. BAZNAS daerah tidak membuat kanal sendiri.">${nsE(a.kanal_bank)}</textarea>`, true)}</div>
+    <div class="lebar"><b>6 pertanyaan dasar jemaah</b> <span class="hint">— jawaban tampil di publik hanya bila dicentang "Ditinjau DPS"; selain itu tampil "Silakan konsultasi di Meja Konsultasi".</span></div>
+    ${a.faq.map((f, n) => `<div class="lebar">${nsF((n + 1) + '. ' + nsE(f.t), `<textarea id="atr-faq-${n}" rows="2" ${ro}>${nsE(f.j)}</textarea><label style="font-weight:400;display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" id="atr-dps-${n}" style="width:auto!important" ${f.ditinjau ? 'checked' : ''} ${ro}> Ditinjau DPS — tampilkan</label>`)}</div>`).join('')}
+    </div>${dmhT.boleh_ubah ? `<div style="margin-top:12px"><button class="btn btn-primary" type="button" onclick="atrSimpan()">💾 Simpan pengaturan</button> <span id="atr-galat" style="color:var(--red)"></span></div>` : ''}`;
+}
+async function atrSimpan() {
+  const v = id => ((document.getElementById('atr-' + id) || {}).value || '').trim();
+  const d = { aktif: document.getElementById('atr-aktif').checked, nomor_layanan: v('nomor_layanan'), petugas: v('petugas'), alamat_meja: v('alamat_meja'), jam_layanan: v('jam_layanan'), kanal_bank: v('kanal_bank'),
+    faq: [0, 1, 2, 3, 4, 5].map(n => ({ j: v('faq-' + n), ditinjau: document.getElementById('atr-dps-' + n).checked })) };
+  const r = await dbApi('dam_atur_simpan', d); if (!r.ok) { document.getElementById('atr-galat').textContent = r.pesan; return; }
+  toast(r.pesan); await dmhMuat(); dmhTab('atur');
+}
 
 // ════════════════════════════════════════════
 // v147 (B5) — JURNAL UMUM (MEMORIAL); v148: menu sendiri 📝 Jurnal Umum (Memorial) (satu pintu, tidak lagi tab di Jurnal & Buku Besar): draf → ajukan → WK3 setujui & posting (BM/tahun/nnnn) / tolak.
@@ -15913,7 +15980,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.10-1409';
+const APP_VERSI='2026.12.10-1452';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
