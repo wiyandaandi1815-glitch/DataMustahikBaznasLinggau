@@ -11201,7 +11201,11 @@ const dmhChip = s => { const c = DMH_WARNA[s] || ['#f1f5f9', '#475569']; return 
     p.innerHTML = `<div class="main"><div class="ns-kepala"><div><div class="pg-title">DAM Haji</div>
       <div class="pg-sub">Edukasi &amp; pendampingan jemaah (Keputusan Pleno 10 Des 2026). Peran BAZNAS Kota: <b>menginformasikan, mengarahkan, mendampingi</b>. Pembayaran DAM hanya lewat <b>kanal bank resmi BAZNAS RI</b> — aplikasi ini tidak menerima uang, hanya mencatat referensi transaksi.</div></div>
       <div class="ns-aksi"><select id="dmh-mus" onchange="dmhMuat(this.value)" style="width:auto"></select><button class="btn btn-primary btn-sm" type="button" onclick="dmhForm()">+ Jemaah</button></div></div>
-      <div class="ns-tabbar" id="dmh-tabbar"><button type="button" class="on" data-dmh-tab="jemaah" onclick="dmhTab('jemaah')">👤 Jemaah</button><button type="button" data-dmh-tab="kbihu" onclick="dmhTab('kbihu')">🤝 KBIHU &amp; Kemitraan</button><button type="button" data-dmh-tab="aduan" onclick="dmhTab('aduan')">📣 Pengaduan <small id="adu-jml"></small></button><button type="button" data-dmh-tab="atur" onclick="dmhTab('atur')">🌐 Halaman Publik</button></div>
+      <div class="ns-tabbar" id="dmh-tabbar"><button type="button" class="on" data-dmh-tab="jemaah" onclick="dmhTab('jemaah')">👤 Jemaah</button><button type="button" data-dmh-tab="kbihu" onclick="dmhTab('kbihu')">🤝 KBIHU &amp; Kemitraan</button><button type="button" data-dmh-tab="aduan" onclick="dmhTab('aduan')">📣 Pengaduan <small id="adu-jml"></small></button><button type="button" data-dmh-tab="atur" onclick="dmhTab('atur')">🌐 Halaman Publik</button><button type="button" data-dmh-tab="dasbor" onclick="dmhTab('dasbor')">📊 Dasbor &amp; Laporan</button></div>
+      <div id="dmh-v-dasbor" style="display:none"><div class="qb-fil"><label class="hint">Periode aktivitas</label><input type="date" id="dsb-dari"><input type="date" id="dsb-sampai">
+        <button class="btn btn-outline btn-sm" type="button" onclick="dsbMuat()">Terapkan</button><button class="btn btn-outline btn-sm" type="button" onclick="document.getElementById('dsb-dari').value='';document.getElementById('dsb-sampai').value='';dsbMuat()">Seluruh musim</button>
+        <span style="flex:1"></span><button class="btn btn-outline btn-sm" type="button" id="dsb-target-btn" onclick="dsbTarget()" style="display:none">🎯 Atur target</button><button class="btn btn-primary btn-sm" type="button" onclick="dsbCetak()">🖨 Cetak laporan</button></div>
+        <div id="dsb-isi"><div class="hint">Memuat…</div></div></div>
       <div id="dmh-v-aduan" style="display:none"><div id="adu-ringkas" class="ns-ringkas"></div><div id="adu-isi" class="qb-wrap"></div></div>
       <div id="dmh-v-atur" style="display:none"><div id="atr-isi"></div></div>
       <div id="dmh-v-kbihu" style="display:none"><div id="kbh-ringkas" class="ns-ringkas"></div><div id="kbh-isi" class="qb-wrap"></div></div>
@@ -11317,7 +11321,8 @@ async function dmhHapus(kode) {
 // ════════ v159 — DAM Haji A2: KBIHU & kegiatan kemitraan + alamat berjenjang (komponen Wil) ════════
 function dmhTab(t) {
   dmhAktif = t; document.querySelectorAll('#dmh-tabbar [data-dmh-tab]').forEach(b => b.classList.toggle('on', b.dataset.dmhTab === t));
-  ['jemaah', 'kbihu', 'aduan', 'atur'].forEach(v => { const e = document.getElementById('dmh-v-' + v); if (e) e.style.display = t === v ? '' : 'none'; });
+  if (t === 'dasbor' && (!dsbD || dsbD.musim !== (dmhD && dmhD.musim))) dsbMuat();
+  ['jemaah', 'kbihu', 'aduan', 'atur', 'dasbor'].forEach(v => { const e = document.getElementById('dmh-v-' + v); if (e) e.style.display = t === v ? '' : 'none'; });
 }
 // isian alamat: isian asli disembunyikan oleh Wil (nama resmi tetap terisi) + jalan, RT, RW
 function dmhWlIsian(p, o) {
@@ -11509,6 +11514,75 @@ async function atrEditor(baca) {
 function atrSinkron() {
   Object.keys(atrQ).forEach(id => { const ta = document.getElementById(id), q = atrQ[id]; if (!ta || !q) return;
     ta.value = q.getText().trim() ? q.getSemanticHTML().replace(/&nbsp;|\u00a0/g, ' ') : ''; });   // Quill 2.0.3: getSemanticHTML mengubah spasi menjadi &nbsp;
+}
+
+// ════════ v161 — DAM Haji A5: dasbor target & laporan kegiatan (BAZNAS Provinsi/RI; target → RKAT/Renja) ════════
+let dsbD = null;
+const dsbN = n => Number(n || 0).toLocaleString('id-ID');
+async function dsbMuat() {
+  const el = document.getElementById('dsb-isi'); if (!el || !dmhD) return; el.innerHTML = '<div class="hint">Memuat…</div>';
+  const v = id => (document.getElementById(id) || {}).value || '';
+  const r = await dbApi('dam_dasbor', { musim: dmhD.musim, dari: v('dsb-dari'), sampai: v('dsb-sampai') });
+  if (!r.ok) { el.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; } dsbD = r; dsbGambar();
+}
+function dsbBar(v, maks, warna) { const p = maks ? Math.min(100, Math.round(v / maks * 100)) : 0; return `<div style="background:#eef2f1;border-radius:6px;height:10px;overflow:hidden"><div style="width:${p}%;height:100%;background:${warna || '#0d7c66'}"></div></div>`; }
+function dsbGambar() {
+  const d = dsbD, el = document.getElementById('dsb-isi'); document.getElementById('dsb-target-btn').style.display = d.boleh_target ? '' : 'none';
+  const per = d.dari || d.sampai ? `${d.dari ? nsTgl(d.dari) : 'awal'} – ${d.sampai ? nsTgl(d.sampai) : 'sekarang'}` : 'seluruh musim';
+  const ind = d.indikator.map(i => `<div class="ns-kartu" data-ind="${i.k}"><small>${nsE(i.l)}</small><b style="font-size:18px">${dsbN(i.real)}${i.s === '%' ? '%' : ''}</b>
+    <span>${i.target ? `target ${dsbN(i.target)}${i.s === '%' ? '%' : ''} · <b style="color:${i.capai >= 100 ? '#166534' : i.capai >= 60 ? '#92400e' : 'var(--red)'}">${i.capai}%</b>` : 'target belum ditetapkan'}</span>${i.target ? dsbBar(i.real, i.target, i.capai >= 100 ? '#16a34a' : i.capai >= 60 ? '#d97706' : '#dc2626') : ''}</div>`).join('');
+  const c = d.corong, cor = [['Teredukasi (tercatat)', c.jemaah], ['Tahap Tertarik + Bertindak', c.tertarik + c.bertindak], ['Tahap Bertindak', c.bertindak], ['Memilih BAZNAS', c.baznas], ['Terkonfirmasi', c.dikonfirmasi + c.dilaksanakan], ['Dilaksanakan (laporan)', c.dilaksanakan]];
+  const tbl = (h, rows) => `<table class="qb-tbl"><thead><tr>${h.map(x => `<th${/^(Jemaah|BAZNAS|Kegiatan|Kontak|Aduan|Calon|Manasik|Tercatat|Terkonfirmasi|Jumlah)/.test(x) ? ' class="r"' : ''}>${x}</th>`).join('')}</tr></thead><tbody>${rows || `<tr><td colspan="${h.length}" class="hint">—</td></tr>`}</tbody></table>`;
+  const kec = Object.entries(d.kecamatan).sort((a, b) => b[1].jemaah - a[1].jemaah);
+  const bln = Object.keys(d.bulan).sort();
+  el.innerHTML = `<div class="hint" style="margin-bottom:8px">Musim haji <b>${d.musim}</b> · periode <b>${per}</b>. Indikator edukasi &amp; pendampingan — bukan penerimaan dana (DAM dibayar jemaah langsung ke kanal bank resmi BAZNAS RI).</div>
+    <div class="ns-ringkas" id="dsb-ind">${ind}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-top:12px">
+    <div><b>Corong jemaah</b>${cor.map(([l, v]) => `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:13px"><span>${l}</span><b>${dsbN(v)}</b></div>${dsbBar(v, c.jemaah)}</div>`).join('')}
+      <div class="hint" style="font-size:12px">Lembaga lain ${dsbN(c.lain)} · belum memilih ${dsbN(c.belum)} · dari halaman publik ${dsbN(c.publik)} · didampingi ${dsbN(c.didampingi)}${c.nilai_tercatat ? ` · nilai transaksi tercatat Rp${dsbN(c.nilai_tercatat)} (informasi, bukan penerimaan BAZNAS Kota)` : ''}</div></div>
+    <div><b>Per jalur</b>${tbl(['Jalur', 'Jemaah', 'BAZNAS', 'Terkonfirmasi'], Object.entries(d.jalur).map(([k, v]) => `<tr><td>${nsE(k)}</td><td class="r">${v.jemaah}</td><td class="r">${v.baznas}</td><td class="r">${v.terkonfirmasi}</td></tr>`).join(''))}
+      <b style="display:block;margin-top:10px">Per kecamatan</b>${tbl(['Kecamatan', 'Jemaah', 'BAZNAS'], kec.map(([k, v]) => `<tr><td>${nsE(k)}</td><td class="r">${v.jemaah}</td><td class="r">${v.baznas}</td></tr>`).join(''))}</div>
+    <div><b>Per bulan</b>${tbl(['Bulan', 'Jemaah', 'Kontak', 'Kegiatan', 'Aduan'], bln.map(m => { const b = d.bulan[m]; return `<tr><td>${new Date(m + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</td><td class="r">${b.jemaah}</td><td class="r">${b.kontak}</td><td class="r">${b.kegiatan}</td><td class="r">${b.aduan}</td></tr>`; }).join(''))}
+      <b style="display:block;margin-top:10px">Pengaduan</b><div class="hint">Masuk ${d.aduan.total} · selesai ${d.aduan.selesai} (rata-rata ${String(d.aduan.rata_hari).replace('.', ',')} hari) · terbuka ${d.aduan.terbuka} · dieskalasi ke BAZNAS RI ${d.aduan.ri}</div></div></div>
+    <b style="display:block;margin-top:14px">KBIHU &amp; kemitraan</b>${tbl(['KBIHU', 'Status', 'Calon', 'Manasik', 'Tercatat', 'BAZNAS', 'Kegiatan', 'Dokumen'], d.kbihu.map(o => `<tr><td>${nsE(o.nama)}</td><td>${nsE(o.status)}</td><td class="r">${o.calon}</td><td class="r">${o.manasik}</td><td class="r">${o.tercatat}</td><td class="r">${o.baznas}</td><td class="r">${o.kegiatan}</td><td>${nsE(o.dok || '—')}</td></tr>`).join(''))}
+    <b style="display:block;margin-top:14px">Kegiatan edukasi &amp; kemitraan (${d.kegiatan.total} kegiatan, ${dsbN(d.kegiatan.peserta)} peserta)</b>${tbl(['Tanggal', 'KBIHU', 'Jenis', 'Peserta', 'Hasil'], d.daftar_kegiatan.map(g => `<tr><td>${nsTgl(g.tanggal)}</td><td>${nsE(g.kbihu)}</td><td>${nsE(g.jenis)}</td><td class="r">${g.peserta}</td><td>${nsE(g.hasil)}</td></tr>`).join(''))}`;
+}
+function dsbTarget() {
+  const d = dsbD; nsModal('Target DAM musim ' + d.musim, `<div class="hint" style="margin-bottom:8px">Target edukasi &amp; pendampingan (D6) — dasar usulan RKAT/Renja ${d.musim}. Kosong = 0 (belum ditetapkan).</div>
+    <div class="qb-form">${d.indikator.map(i => nsF(nsE(i.l) + (i.s === '%' ? ' (%)' : ''), `<input id="dsbt-${i.k}" type="number" min="0" ${i.s === '%' ? 'max="100"' : ''} step="1" value="${i.target || ''}">`)).join('')}</div>`,
+    `<button class="btn btn-primary" type="button" onclick="dsbTargetSimpan()">Simpan target</button>`);
+}
+async function dsbTargetSimpan() {
+  const t = {}; dsbD.indikator.forEach(i => { t[i.k] = document.getElementById('dsbt-' + i.k).value; });
+  const r = await dbApi('dam_target_simpan', { musim: dsbD.musim, target: t }); if (!r.ok) return nsGalat(r.pesan);
+  closeModal('modal-nsb'); toast(r.pesan); dsbMuat();
+}
+function dsbCetak() {
+  const d = dsbD; if (!d) return; const w = window.open('', '_blank'); if (!w) return alert('Izinkan pop-up untuk mencetak.');
+  const per = d.dari || d.sampai ? `${d.dari ? nsTgl(d.dari) : 'awal musim'} s.d. ${d.sampai ? nsTgl(d.sampai) : nsTgl(d.dibuat.slice(0, 10))}` : `Musim haji ${d.musim} s.d. ${nsTgl(d.dibuat.slice(0, 10))}`;
+  const t = (h, rows) => `<table><thead><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows || `<tr><td colspan="${h.length}">—</td></tr>`}</tbody></table>`;
+  const c = d.corong, kec = Object.entries(d.kecamatan).sort((a, b) => b[1].jemaah - a[1].jemaah);
+  const html = `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>Laporan DAM Haji ${d.musim}</title><base href="${location.href}"><style>
+    body{font-family:Arial,sans-serif;font-size:11.5px;color:#000;margin:14mm}h1{font-size:14px;text-align:center;margin:8px 0 2px}h2{font-size:12.5px;margin:14px 0 4px;border-bottom:1px solid #000}
+    .kop{display:flex;align-items:center;gap:12px;border-bottom:3px double #000;padding-bottom:6px}.kop img{height:58px}.kop div{flex:1;text-align:center}
+    table{border-collapse:collapse;width:100%;margin-top:4px}th,td{border:1px solid #000;padding:3px 5px;vertical-align:top}th{background:#e8f3ec}td.r,th.r{text-align:right}
+    .ttd{display:flex;justify-content:space-between;margin-top:26px}.ttd div{width:45%;text-align:center}.ttd .nm{margin-top:56px;font-weight:700;text-decoration:underline}
+    @media print{body{margin:10mm}}</style></head><body>
+    <div class="kop"><img src="logo-baznas.jpg" alt=""><div><b style="font-size:14px">BADAN AMIL ZAKAT NASIONAL KOTA LUBUK LINGGAU</b><br>Program Fundraising, Kemitraan, dan Pelayanan DAM Haji</div></div>
+    <h1>LAPORAN KEGIATAN EDUKASI, PENDAMPINGAN &amp; PELAYANAN DAM HAJI</h1><div style="text-align:center">Periode: ${per}</div>
+    <p>Dasar: Keputusan Rapat Pleno BAZNAS Kota Lubuk Linggau tanggal 10 Desember 2026. Peran BAZNAS Kota: menginformasikan, mengarahkan, dan mendampingi jemaah; pembayaran DAM dilakukan jemaah langsung melalui kanal bank resmi yang ditetapkan BAZNAS RI. Laporan ini memuat capaian edukasi &amp; pendampingan, bukan penerimaan dana.</p>
+    <h2>A. Capaian Indikator terhadap Target</h2>${t(['No', 'Indikator', 'Target', 'Realisasi', 'Capaian'], d.indikator.map((i, n) => `<tr><td>${n + 1}</td><td>${nsE(i.l)}</td><td class="r">${i.target ? dsbN(i.target) + (i.s === '%' ? '%' : '') : '—'}</td><td class="r">${dsbN(i.real)}${i.s === '%' ? '%' : ''}</td><td class="r">${i.capai == null ? '—' : String(i.capai).replace('.', ',') + '%'}</td></tr>`).join(''))}
+    <h2>B. Corong Jemaah</h2>${t(['Tahap', 'Jumlah'], [['Teredukasi (tercatat)', c.jemaah], ['Tahu', c.tahu], ['Tertarik', c.tertarik], ['Bertindak', c.bertindak], ['Memilih BAZNAS (sadar &amp; sukarela)', c.baznas], ['Memilih lembaga lain', c.lain], ['Belum memilih', c.belum], ['Transaksi dicek', c.dicek], ['Terkonfirmasi ke jemaah', c.dikonfirmasi], ['Dilaksanakan (laporan BAZNAS RI)', c.dilaksanakan], ['Didampingi (≥1 kontak)', c.didampingi], ['Permintaan dari halaman publik', c.publik]].map(([l, v]) => `<tr><td>${l}</td><td class="r">${dsbN(v)}</td></tr>`).join(''))}
+    <h2>C. Sebaran Jalur &amp; Wilayah</h2>${t(['Jalur', 'Jemaah', 'Memilih BAZNAS', 'Terkonfirmasi'], Object.entries(d.jalur).map(([k, v]) => `<tr><td>${nsE(k)}</td><td class="r">${v.jemaah}</td><td class="r">${v.baznas}</td><td class="r">${v.terkonfirmasi}</td></tr>`).join(''))}
+    ${t(['Kecamatan', 'Jemaah', 'Memilih BAZNAS'], kec.map(([k, v]) => `<tr><td>${nsE(k)}</td><td class="r">${v.jemaah}</td><td class="r">${v.baznas}</td></tr>`).join(''))}
+    <h2>D. Kemitraan KBIHU</h2>${t(['KBIHU', 'Status', 'Calon jemaah', 'Peserta manasik', 'Tercatat', 'Memilih BAZNAS', 'Kegiatan', 'Dokumen kerja sama'], d.kbihu.map(o => `<tr><td>${nsE(o.nama)}</td><td>${nsE(o.status)}</td><td class="r">${o.calon}</td><td class="r">${o.manasik}</td><td class="r">${o.tercatat}</td><td class="r">${o.baznas}</td><td class="r">${o.kegiatan}</td><td>${nsE(o.dok || '—')}</td></tr>`).join(''))}
+    <h2>E. Kegiatan Edukasi &amp; Kemitraan</h2>${t(['Tanggal', 'KBIHU', 'Jenis', 'Lokasi', 'Peserta', 'Hasil &amp; tindak lanjut'], d.daftar_kegiatan.map(g => `<tr><td>${nsTgl(g.tanggal)}</td><td>${nsE(g.kbihu)}</td><td>${nsE(g.jenis)}</td><td>${nsE(g.lokasi || '')}</td><td class="r">${g.peserta}</td><td>${nsE(g.hasil)}${g.tindak_lanjut ? ' — ' + nsE(g.tindak_lanjut) : ''}</td></tr>`).join(''))}
+    <h2>F. Layanan Pengaduan</h2><p>Pengaduan masuk ${d.aduan.total}; selesai ${d.aduan.selesai} (rata-rata ${String(d.aduan.rata_hari).replace('.', ',')} hari; tepat waktu ${d.indikator.find(i => i.k === 'aduan_tepat_waktu').real}%); masih terbuka ${d.aduan.terbuka}; dieskalasi ke BAZNAS RI ${d.aduan.ri}.</p>
+    ${t(['Kategori', 'Jumlah'], Object.entries(d.aduan.kategori).map(([k, v]) => `<tr><td>${nsE(k)}</td><td class="r">${v}</td></tr>`).join(''))}
+    <div class="ttd"><div>Mengetahui,<br>Ketua BAZNAS Kota Lubuk Linggau<div class="nm">${nsE((document.getElementById('dsb-ttd1') || {}).value || '……………………………')}</div></div>
+      <div>Lubuk Linggau, ${nsTgl(d.dibuat.slice(0, 10))}<br>Penanggung Jawab Program<div class="nm">H. Luthfi Ishak, S.Sos.</div></div></div>
+    <p style="font-size:10px;color:#555;margin-top:18px">Dicetak dari aplikasi Data Mustahik BAZNAS Kota Lubuk Linggau, ${new Date().toLocaleString('id-ID')}.</p></body></html>`;
+  w.document.open(); w.document.write(html); w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 700);
 }
 
 // ════════════════════════════════════════════
@@ -16014,7 +16088,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.10-1542';
+const APP_VERSI='2026.12.10-1836';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
