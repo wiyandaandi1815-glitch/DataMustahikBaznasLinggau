@@ -499,7 +499,7 @@ function tampilDaftar(){
     if(x.kecamatan!==kec){kec=x.kecamatan;h+='<div class="grup">Kec. '+esc(kec||'(tanpa kecamatan)')+' · '+urut.filter(y=>y.kecamatan===kec&&(!bagi||belum(y)===(b==='A'))).length+' kunjungan</div>';}
     const id=esc(x.id),milik=x.petugas===nama,selesai=x.status===sel,diAntre=!!antre[mode][x.id];
     h+='<div class="kartu" data-no="'+id+'"><div class="baris" style="justify-content:space-between"><b>'+esc(x.nama)+'</b>'+lencana(x)+'</div>'+
-      (mode==='survei'?'<div class="kecil">'+(x.jenis==='ulang'?'<b style="color:#7c3aed">🔁 Survei ulang</b> · ID '+esc(x.mustahikId)+' · ':id+' · ')+esc(x.jenis_bantuan)+' · NIK ••••'+esc(x.nik_akhir)+'</div>'
+      (mode==='survei'?'<div class="kecil">'+(x.jenis==='ulang'?'<b style="color:#7c3aed">🔁 Survei ulang</b> · ID '+esc(x.mustahikId)+' · ':id+' · ')+esc(x.jenis_bantuan)+' · NIK ••••'+esc(x.nik_akhir)+'</div>'+(x.kelayakan?'<div class="kecil" style="color:#9a3412">⚠ Kriteria program: '+esc(x.kelayakan)+'</div>':'')
         :'<div class="kecil"><b>Bulan ke-'+esc(x.tahap)+'</b> · '+esc(x.jenis_bantuan)+' · ID '+esc(x.mustahikId)+' · NIK ••••'+esc(x.nik_akhir)+'</div>'+
          '<div class="kecil">Disalurkan '+tglTeks(x.tgl_salur)+' · jatuh tempo <b>'+tglTeks(x.jatuh_tempo)+'</b>'+(x.rpd||x.idRpd?' · ada RPD':' · tanpa RPD')+'</div>')+
       '<div>'+esc(x.alamat)+', '+esc(x.kelurahan)+'</div>'+

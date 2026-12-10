@@ -3840,7 +3840,7 @@ function pjRenderLama(){
     <td>${pjTgl(p.waktu)}</td>
     <td style="font-weight:700">${pjEsc(p.nama)}</td>
     <td>${pjEsc(p.kelurahan)}, ${pjEsc(p.kecamatan)}</td>
-    <td>${pjEsc(p.kategoriBantuan)}${v12PjInfo(p)}</td>
+    <td>${pjEsc(p.kategoriBantuan)}${v12PjInfo(p)}${p.kelayakan?`<div title="${pjEsc(p.kelayakan)}" style="font-size:11px;color:#9a3412">⚠ di luar kriteria program</div>`:''}</td>
     <td class="mono">${pjEsc(p.telepon)}</td>
     <td>${pjBadge(p.status)}${p.jadwal_kunjungan&&p.status===PJ_ST.jadwal?`<div style="font-size:11px;color:var(--g500)">📅 ${pjEsc(p.jadwal_kunjungan)}</div>`:''}${pjBerkasMini(p)}</td>
     <td><button class="btn btn-primary btn-sm" onclick="pjDetail('${pjEsc(p.no_pengajuan)}')">Buka</button></td></tr>`).join('')
@@ -3869,6 +3869,7 @@ function pjDetail(no){
       ${p.statusKuliah?baris('Status kuliah',pjEsc(p.statusKuliah)):''}
       ${p.kelas?baris('Kelas',pjEsc(p.kelas)):''}${v12PjInfo(p)?baris('Penanda',v12PjInfo(p)):''}
       ${p.peringatan_wali?`<div style="background:#fff4d6;border:1px solid #f0d78c;border-radius:6px;padding:6px 8px;margin:6px 0;font-size:12.5px">⚠️ ${pjEsc(p.peringatan_wali)}</div>`:''}
+      ${p.kelayakan?`<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:6px;padding:6px 8px;margin:6px 0;font-size:12.5px">⚠ <b>Kriteria program:</b> ${pjEsc(p.kelayakan)}. Peringatan saja — tetap dapat diproses; catat alasan bila dilanjutkan.</div>`:''}
       ${(()=>{const t=kkCatatanUsia(p.tanggalLahir,p.kategoriBantuan,KK_BATAS_USIA||0);return t?`<div style="background:#fdecea;border:1px solid #f5c6c0;border-radius:6px;padding:6px 8px;margin:6px 0;font-size:12.5px">${pjEsc(t)}</div>`:'';})()}
       ${baris('Persetujuan data',pjEsc(p.persetujuan))}
     </div>
@@ -7553,6 +7554,8 @@ function atFormKatalog() {
   ${cek('at-sd', r.sumber.filter(s => s !== 'Dana Non-Halal'), k.sumber_boleh)}
   <div class="rk-h at-bag">Asnaf yang boleh <span class="rk-k">(tidak dicentang semua = tidak dibatasi)</span></div>
   ${cek('at-as', r.asnaf, k.asnaf_boleh)}
+  <div class="rk-h at-bag">Asnaf situasional <span class="rk-k">(v157 — bagian dari asnaf yang boleh; penerima yang HANYA ber-asnaf ini diberi peringatan "sertakan alasan". Kosong = ikut templat program prioritas)</span></div>
+  ${cek('at-sit', r.asnaf, k.asnaf_situasional || [])}
   <div class="rk-h at-bag">Kelayakan program <span class="rk-k">(v93 — kosong = tidak diatur; di luar kriteria → peringatan saat usulan, bukan blokir)</span></div>
   <div class="at-f"><label class="w6">Program Prioritas BAZNAS 2026–2031<select id="at-pp" onchange="atIsiTemplat(this.value)"><option value="">—</option>${opsi(AT_PRIORITAS, k.program_prioritas || '')}</select></label>
     <label>Sasaran<select id="at-sas"><option value="">—</option>${opsi(['Perorangan', 'Keluarga', 'Lembaga'], k.sasaran || '')}</select></label>
@@ -7573,7 +7576,7 @@ const atCentang = nm => [...document.querySelectorAll('input[name="' + nm + '"]:
 async function atSimpanItem() {
   const item = { kode: atEdit.kode, nama_program: document.getElementById('at-nama').value, kategori: document.getElementById('at-kat').value,
     pilar: document.getElementById('at-pilar').value, nilai_standar: atAngka('at-std'), nilai_maks: atAngka('at-maks'),
-    aktif: document.getElementById('at-aktif').value === '1', sumber_boleh: atCentang('at-sd'), asnaf_boleh: atCentang('at-as'),
+    aktif: document.getElementById('at-aktif').value === '1', sumber_boleh: atCentang('at-sd'), asnaf_boleh: atCentang('at-as'), asnaf_situasional: atCentang('at-sit'),
     berkas_wajib: atBaris('at-bw'), berkas_pendukung: atBaris('at-bp'),
     program_prioritas: document.getElementById('at-pp').value, sasaran: document.getElementById('at-sas').value, desil_dasar: document.getElementById('at-dd').value,   // v93
     desil_min: document.getElementById('at-dmin').value, desil_maks: document.getElementById('at-dmaks').value, usia_min: document.getElementById('at-umin').value, usia_maks: document.getElementById('at-umaks').value };
@@ -7748,13 +7751,14 @@ function atIsiTemplat(p) {
   if (t.desil_min || t.desil_maks) set('at-dd', 'Desil DTSEN');
   set('at-dmin', t.desil_min); set('at-dmaks', t.desil_maks); set('at-umin', t.usia_min); set('at-umaks', t.usia_maks);
   if (t.asnaf && t.asnaf.length && !document.querySelector('input[name="at-as"]:checked')) document.querySelectorAll('input[name="at-as"]').forEach(c => { c.checked = t.asnaf.includes(c.value); });
+  if (t.asnaf_situasional && !document.querySelector('input[name="at-sit"]:checked')) document.querySelectorAll('input[name="at-sit"]').forEach(c => { c.checked = t.asnaf_situasional.includes(c.value); });   // v157
   if (t.sumber && t.sumber.length && !document.querySelector('input[name="at-sd"]:checked')) document.querySelectorAll('input[name="at-sd"]').forEach(c => { c.checked = t.sumber.includes(c.value); });
   const tambah = (id, daftar) => { const el = document.getElementById(id); if (!el) return; const ada = el.value.split('\n').map(x => x.trim()).filter(Boolean); daftar.forEach(b => { if (!ada.some(a => a.toLowerCase() === b.toLowerCase())) ada.push(b); }); el.value = ada.join('\n'); };
   if (!document.getElementById('at-bw').value.trim()) tambah('at-bw', atData.berkas_umum_prioritas || []);
   tambah('at-bp', t.berkas || []);
   const pe = document.getElementById('at-pilar'), cocok = ((atData.pilar_info || {}).peta_pilar || []).filter(m => m.pilar_baznas.replace(/\W/g, '') === String(t.pilar_baznas || '').replace(/\W/g, ''));   // v120
   if (pe && !pe.value && cocok.length === 1) pe.value = cocok[0].pilar;
-  if (ket) ket.innerHTML = '📋 Terisi dari templat: pilar BAZNAS <b>' + atE(t.pilar_baznas) + '</b>' + (t.catatan ? ' · ' + atE(t.catatan) : '') + '. Dasar: ' + atE(atData.dasar_templat || '') + '. Periksa lalu Simpan.';
+  if (ket) ket.innerHTML = '📋 Terisi dari templat: pilar BAZNAS <b>' + atE(t.pilar_baznas) + '</b>' + (t.asnaf_utama ? ' · asnaf utama <b>' + atE(t.asnaf_utama.join(', ')) + '</b>' + (t.asnaf_situasional && t.asnaf_situasional.length ? ', situasional ' + atE(t.asnaf_situasional.join(', ')) : '') : '') + (t.indikator ? ' · indikator: ' + atE(t.indikator) : '') + (t.catatan ? ' · ' + atE(t.catatan) : '') + '. Dasar: ' + atE(atData.dasar_templat || '') + '. Periksa lalu Simpan.';
 }
 
 // v120: label pilar Linggau Juara + Pilar BAZNAS (peta di RKAT › Peta Pilar)
@@ -8806,6 +8810,83 @@ function dsHubungkan(p) {
   }
   if (typeof readForm === 'function') { const a = readForm; window.readForm = readForm = function () { const o = a.apply(this, arguments); const el = document.getElementById('f-desilDtsen'); if (o && el) o.desilDtsen = el.value; return o; }; }
   if (typeof fillForm === 'function') { const f = fillForm; window.fillForm = fillForm = function (d) { const r = f.apply(this, arguments); const el = document.getElementById('f-desilDtsen'); if (el) el.value = (d && d.desilDtsen) || ''; return r; }; }
+})();
+
+// ════════════════════════════════════════════
+// v157 — Saringan kelayakan program LANGSUNG di form mustahik (Input/Edit & Lengkapi & Terima) + kelengkapan Desil DTSEN.
+// Aturan = Katalog Bantuan (pengaturan_baca, semua petugas); mesin sama dengan server kelayakanObj_ (desil/usia/asnaf situasional).
+// Peringatan saja, bukan blokir.
+// ════════════════════════════════════════════
+let klyKat = null, klyMuatJalan = null;
+const KLY_DTSEN_STATUS = [['', '— belum dicek —'], ['Tidak terdata', 'Tidak terdata di DTSEN']], KLY_DTSEN_SUMBER = ['SIKS-NG / Dinsos', 'Cek Bansos Kemensos', 'Kelurahan', 'Lainnya'];
+const klyE = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function klyMuat() {
+  if (klyKat) return klyKat; if (klyMuatJalan) return klyMuatJalan;
+  klyMuatJalan = (async () => { try { const r = await dbApi('pengaturan_baca', {}); if (r && r.ok) klyKat = { item: (r.katalog || []).filter(k => k.aktif), templat: r.prioritas_templat || {} }; } catch (e) { } klyMuatJalan = null; return klyKat; })();
+  return klyMuatJalan;
+}
+function klyUmur(t) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(t || '')); if (!m) return null; const n = new Date(), u = n.getFullYear() - +m[1] - ((n.getMonth() + 1 < +m[2] || (n.getMonth() + 1 === +m[2] && n.getDate() < +m[3])) ? 1 : 0); return u >= 0 && u < 130 ? u : null; }
+function klyItem(program, kategori) {
+  if (!klyKat) return null; const p = String(program || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  return klyKat.item.find(k => p && k.nama_program.toLowerCase() === p) || klyKat.item.find(k => k.kategori === kategori && (k.program_prioritas || k.desil_min || k.desil_maks || k.usia_min || k.usia_maks)) || null;
+}
+function klySituasional(k) { if (!k) return []; if (k.asnaf_situasional && k.asnaf_situasional.length) return k.asnaf_situasional; const t = klyKat && klyKat.templat[k.program_prioritas]; return t && t.asnaf_situasional ? t.asnaf_situasional : []; }
+/** Sama dengan server kelayakanObj_: daftar pesan peringatan. */
+function klyCek(k, o, awal) {
+  const m = []; if (!k) return m; o = o || {};
+  if (k.desil_min || k.desil_maks || k.usia_min || k.usia_maks) {
+    const dt = parseInt(o.desilDtsen, 10); let dz, lbl;
+    if (k.desil_dasar === 'Desil DTSEN' && dt) { dz = dt; lbl = 'desil DTSEN'; }
+    else if (k.desil_dasar === 'Desil BAZNAS') { dz = parseInt(o.desilBaznas, 10); lbl = 'Desil BAZNAS'; }
+    else { dz = parseInt(o.desil, 10); lbl = k.desil_dasar === 'Desil DTSEN' ? (o.dtsenStatus === 'Tidak terdata' ? 'desil (tidak terdata DTSEN)' : 'desil (DTSEN belum diisi)') : 'desil'; }
+    if ((k.desil_min || k.desil_maks) && !dz) { if (!awal) m.push(lbl + ' belum terhitung'); }
+    else if (dz && ((k.desil_min && dz < k.desil_min) || (k.desil_maks && dz > k.desil_maks))) m.push(lbl + ' ' + dz + ' (syarat ' + (k.desil_min || 1) + '–' + (k.desil_maks || 10) + ')');
+    const u = klyUmur(o.tanggalLahir);
+    if ((k.usia_min || k.usia_maks) && u !== null && ((k.usia_min && u < k.usia_min) || (k.usia_maks && u > k.usia_maks))) m.push('usia ' + u + ' th (syarat ' + (k.usia_min || 0) + '–' + (k.usia_maks || '…') + ')');
+  }
+  const sit = klySituasional(k), as = String(o.asnaf || '').toLowerCase();
+  if (as && sit.length) { const kena = sit.filter(a => as.includes(a.toLowerCase())), utama = (k.asnaf_boleh || []).filter(a => !sit.includes(a) && as.includes(a.toLowerCase()));
+    if (kena.length && !utama.length) m.push('asnaf ' + kena.join('/') + ' situasional — sertakan alasan'); }
+  return m;
+}
+async function klyFormSegarkan() {
+  const box = document.getElementById('kly-form'); if (!box || typeof readForm !== 'function') return;
+  await klyMuat(); let o; try { o = readForm(); } catch (e) { return; }
+  const k = klyItem(o.program, o.kategoriBantuan);
+  if (!k) { box.style.display = 'none'; return; }
+  const m = klyCek(k, o, false), t = klyKat.templat[k.program_prioritas] || {};
+  box.style.display = '';
+  box.className = 'kly-box ' + (m.length ? 'kly-warn' : 'kly-ok');
+  box.innerHTML = (m.length ? '⚠ <b>Di luar kriteria ' + klyE(k.nama_program) + ':</b> ' + klyE(m.join('; ')) + '. Tetap dapat disimpan — catat alasannya di catatan survei.'
+    : '✅ Sesuai kriteria <b>' + klyE(k.nama_program) + '</b>') + (k.program_prioritas ? '<div class="kly-k">Program prioritas: ' + klyE(k.program_prioritas) + (t.asnaf_utama ? ' · asnaf utama ' + klyE(t.asnaf_utama.join(', ')) : '') + (t.indikator ? ' · output: ' + klyE(t.indikator) : '') + '</div>' : '');
+}
+(function () {
+  if (typeof document === 'undefined') return;
+  const st = document.createElement('style');
+  st.textContent = '.kly-box{border-radius:8px;padding:8px 10px;margin:8px 0;font-size:12.5px;line-height:1.45}.kly-warn{background:#fff7ed;border:1px solid #fed7aa;color:#7c2d12}.kly-ok{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46}.kly-k{font-size:11.5px;opacity:.85;margin-top:2px}';
+  document.head.appendChild(st);
+  const pasang = () => {
+    const pg = document.getElementById('f-program'), fp = pg && pg.closest('.field');
+    if (fp && !document.getElementById('kly-form')) { const b = document.createElement('div'); b.id = 'kly-form'; b.style.display = 'none'; (fp.parentNode.classList.contains('form-grid') ? fp.parentNode : fp).after(b); }
+    // DTSEN lengkap: status (bila desil kosong), sumber, tanggal cek — di bawah isian Desil DTSEN (v94)
+    const dt = document.getElementById('f-desilDtsen'), fd = dt && dt.closest('.field');
+    if (fd && !document.getElementById('f-dtsenStatus')) {
+      const d = document.createElement('div'); d.className = 'field'; d.id = 'kly-dtsen';
+      d.innerHTML = '<label>Status DTSEN <span class="hint">— desil terisi = Terdata</span></label><select id="f-dtsenStatus">' + KLY_DTSEN_STATUS.map(x => '<option value="' + x[0] + '">' + x[1] + '</option>').join('') + '</select>'
+        + '<label style="margin-top:6px">Sumber cek</label><select id="f-dtsenSumber"><option value="">—</option>' + KLY_DTSEN_SUMBER.map(x => '<option>' + x + '</option>').join('') + '</select>'
+        + '<label style="margin-top:6px">Tanggal cek</label><input type="date" id="f-dtsenTglCek">';
+      fd.after(d);
+      const sinkron = () => { const ada = !!dt.value, s = document.getElementById('f-dtsenStatus'); s.disabled = ada; if (ada) s.value = ''; const isi = ada || s.value; ['f-dtsenSumber', 'f-dtsenTglCek'].forEach(i => { const e = document.getElementById(i); e.disabled = !isi; if (!isi) e.value = ''; }); };
+      dt.addEventListener('change', sinkron); document.getElementById('f-dtsenStatus').addEventListener('change', sinkron); sinkron();
+      if (typeof readForm === 'function') { const a = readForm; window.readForm = readForm = function () { const o = a.apply(this, arguments); if (o) { const g = i => (document.getElementById(i) || {}).value || '';
+        o.dtsenStatus = o.desilDtsen ? 'Terdata' : g('f-dtsenStatus'); o.dtsenSumber = g('f-dtsenSumber'); o.dtsenTglCek = g('f-dtsenTglCek'); } return o; }; }
+      if (typeof fillForm === 'function') { const f = fillForm; window.fillForm = fillForm = function (dd) { const r = f.apply(this, arguments); const s = (i, v) => { const e = document.getElementById(i); if (e) e.value = v || ''; };
+        s('f-dtsenStatus', dd && dd.dtsenStatus === 'Tidak terdata' ? 'Tidak terdata' : ''); s('f-dtsenSumber', dd && dd.dtsenSumber); s('f-dtsenTglCek', dd && dd.dtsenTglCek); sinkron(); setTimeout(klyFormSegarkan, 50); return r; }; }
+    }
+    const form = document.getElementById('t-form');
+    if (form && !form.dataset.kly) { form.dataset.kly = '1'; let t = null; const j = () => { clearTimeout(t); t = setTimeout(klyFormSegarkan, 250); }; form.addEventListener('change', j); form.addEventListener('input', j); }
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang); else pasang();
 })();
 
 // ═════════ v114 — B2: PENERIMA LEMBAGA (menu Pendistribusian › 🏛️ Penerima Lembaga) ═════════
@@ -12223,13 +12304,15 @@ function dmSusun() {
   window.addEventListener('scroll', () => pop.classList.remove('buka'), true);
 }
 function dmBatalPilih() { (dataList || []).forEach(d => d._selected = false); renderTable(); }
+const dmDtsenBelum = d => d.isActive !== 'false' && !d.desilDtsen && d.dtsenStatus !== 'Tidak terdata';   // v157: belum dicek ke DTSEN
 function dmCepatSet(k) { dmCepat = dmCepat === k ? '' : k; applyFilter(); }
 function dmRingkasan() {
   const el = document.getElementById('dm-ring'); if (!el || typeof dataList === 'undefined') return;
   const L = dataList, kurang = typeof mhKurang === 'function' ? L.filter(d => mhKurang(d).length).length : 0;
   const K = [['', 'Total mustahik', L.length, ''], ['verif', 'Terverifikasi', L.filter(d => d.statusVerifikasi === 'terverifikasi').length, 'k-hijau'],
     ['belum', 'Belum diverifikasi', L.filter(d => !d.statusVerifikasi || d.statusVerifikasi === 'belum_verifikasi').length, 'k-kuning'],
-    ['nonaktif', 'Nonaktif', L.filter(d => d.isActive === 'false').length, 'k-abu'], ['kurang', 'Data belum lengkap', kurang, 'k-oranye']];
+    ['nonaktif', 'Nonaktif', L.filter(d => d.isActive === 'false').length, 'k-abu'], ['kurang', 'Data belum lengkap', kurang, 'k-oranye'],
+    ['dtsen', 'DTSEN belum dicek', L.filter(dmDtsenBelum).length, 'k-kuning']];   // v157
   el.innerHTML = K.map(([k, l, n, c]) => `<button type="button" class="${c}${dmCepat === k && k ? ' on' : ''}" onclick="dmCepatSet('${k}')" title="${k ? 'Klik untuk menyaring' : 'Tampilkan semua'}"><span>${l}</span><b>${n.toLocaleString('id-ID')}</b></button>`).join('');
 }
 // filter cepat ikut applyFilter
@@ -12239,7 +12322,7 @@ function dmRingkasan() {
     asli.apply(this, arguments);
     if (dmCepat) {
       filteredData = filteredData.filter(d => dmCepat === 'verif' ? d.statusVerifikasi === 'terverifikasi' : dmCepat === 'belum' ? (!d.statusVerifikasi || d.statusVerifikasi === 'belum_verifikasi')
-        : dmCepat === 'nonaktif' ? d.isActive === 'false' : dmCepat === 'kurang' ? (typeof mhKurang === 'function' && mhKurang(d).length > 0) : true);
+        : dmCepat === 'nonaktif' ? d.isActive === 'false' : dmCepat === 'kurang' ? (typeof mhKurang === 'function' && mhKurang(d).length > 0) : dmCepat === 'dtsen' ? dmDtsenBelum(d) : true);
       currentPage = 1; renderTable();
     }
   };
@@ -15601,7 +15684,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='156 · 10 Des 2026';
+const APP_VERSI='2026.12.10-1207';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
