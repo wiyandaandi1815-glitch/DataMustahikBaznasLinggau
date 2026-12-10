@@ -11055,7 +11055,7 @@ function kuGalat(t) {
   if (t) nsModal('⚠ Tidak dapat diproses', `<div style="color:var(--red);background:#fee2e2;padding:10px 12px;border-radius:8px;line-height:1.5">${aman}</div>`, '');
 }
 let juD = null, juE = null, juStat = '';
-const JU_STAT = { draf: ['Draf', '#f1f5f9', '#475569'], diajukan: ['Menunggu persetujuan', '#fef3c7', '#92400e'], ditolak: ['Ditolak', '#fee2e2', '#991b1b'], diposting: ['Diposting', '#dcfce7', '#166534'], batal: ['Batal', '#f1f5f9', '#94a3b8'], dibalik: ['Dibalik (reversal)', '#ede9fe', '#5b21b6'] };
+const JU_STAT = { draf: ['Draf', '#f1f5f9', '#475569'], diajukan: ['Menunggu persetujuan', '#fef3c7', '#92400e'], menunggu_ketua: ['Menunggu Ketua', '#ffedd5', '#9a3412'], ditolak: ['Ditolak', '#fee2e2', '#991b1b'], diposting: ['Diposting', '#dcfce7', '#166534'], batal: ['Batal', '#f1f5f9', '#94a3b8'], dibalik: ['Dibalik (reversal)', '#ede9fe', '#5b21b6'] };
 const JU_TPL_BARIS = { penyusutan: ['Beban penyusutan (D)', 'Akumulasi penyusutan (K)'], hak_amil: ['Dana sumber (D)', 'Dana Amil (K)'], reklas: ['Akun tujuan (D)', 'Akun asal (K)'],
   antardana: ['Piutang antardana — dana pemberi pinjaman (D)', 'Akun kas/sumber — dana pemberi (K)', 'Akun tujuan — dana peminjam (D)', 'Utang antardana — dana peminjam (K)'], lain: ['', ''] };
 const juIsi = () => document.getElementById('ju-isi') || document.getElementById('jr-isi');   // v148
@@ -11074,7 +11074,7 @@ function juDaftarHtml() {
   const L = juD.daftar.filter(j => !juStat || j.status === juStat);
   return `<div class="jr-fil"><button class="btn btn-primary btn-sm" type="button" onclick="juBaru()">+ Jurnal Umum</button>
     <select onchange="juStat=this.value;juTampil()"><option value="">Semua status</option>${Object.keys(JU_STAT).map(k => `<option value="${k}" ${k === juStat ? 'selected' : ''}>${JU_STAT[k][0]}</option>`).join('')}</select>
-    <span class="hint" style="align-self:center">Bukti Memorial untuk transaksi non-kas (penyusutan, alokasi, reklasifikasi, antardana). Posting oleh WK3 setelah diajukan.${juD.boleh_setuju && juD.menunggu ? ` <b style="color:#92400e">${juD.menunggu} menunggu persetujuan Anda.</b>` : ''}</span></div>
+    <span class="hint" style="align-self:center">Bukti Memorial untuk transaksi non-kas (penyusutan, alokasi, reklasifikasi, antardana). Posting oleh WK3 setelah diajukan.${(juD.boleh_setuju || juD.boleh_ketua) && juD.menunggu ? ` <b style="color:#92400e">${juD.menunggu} menunggu persetujuan Anda.</b>` : ''}${juD.batas_ketua ? ` Nilai ≥ Rp ${jrUang(juD.batas_ketua)} juga disetujui Ketua.` : ''}</span></div>
     ${L.length ? `<div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto"><thead><tr><th>ID / No. Bukti</th><th>Tanggal</th><th>Uraian</th><th style="text-align:right">Jumlah</th><th>Status</th><th>Dibuat</th><th></th></tr></thead><tbody>${L.map(j =>
       `<tr><td><b class="jr-kode">${nsE(j.no_bukti || j.id)}</b>${j.no_bukti ? `<div class="hint">${nsE(j.id)}</div>` : ''}</td><td>${jrTglP(j.tanggal)}</td><td>${nsE(j.uraian)}${j.status === 'ditolak' ? `<div class="hint" style="color:var(--red)">Ditolak: ${nsE(j.ditolak_alasan)}</div>` : ''}</td>
       <td style="text-align:right">Rp ${jrUang(j.total)}</td><td>${juChip(j.status)}</td><td>${nsE(j.dibuat_oleh)}</td><td><button class="btn btn-outline btn-sm" type="button" onclick="juBuka('${j.id}')">Buka</button></td></tr>`).join('')}</tbody></table></div>`
@@ -11115,6 +11115,8 @@ function juEditorHtml() {
     <div class="qb-aksi" style="margin-top:10px">${ubah ? `<button class="btn btn-outline" type="button" onclick="juSimpan(false)">💾 Simpan draf</button><button class="btn btn-primary" type="button" onclick="juSimpan(true)">Simpan &amp; Ajukan ke WK3</button>${e.id ? `<button class="btn btn-outline" type="button" onclick="juBatalForm()">Batalkan</button>` : ''}` : ''}
       ${e.status === 'diajukan' && juD.boleh_setuju ? `<button class="btn btn-primary" type="button" onclick="juSetujui()">✔ Setujui &amp; Posting</button><button class="btn btn-outline" type="button" onclick="juTolakForm()">Tolak</button>` : ''}
       ${e.status === 'diajukan' && !juD.boleh_setuju ? '<span class="hint">Menunggu persetujuan Wakil Ketua III.</span>' : ''}
+      ${e.status === 'menunggu_ketua' && juD.boleh_ketua ? `<button class="btn btn-primary" type="button" onclick="juSetujui()">✔ Setujui (Ketua) &amp; Posting</button><button class="btn btn-outline" type="button" onclick="juTolakForm()">Tolak</button>` : ''}
+      ${e.status === 'menunggu_ketua' && !juD.boleh_ketua ? `<span class="hint">Disetujui Wakil Ketua III (${nsE(j.wk3_oleh || '')}) — menunggu persetujuan Ketua (nilai ≥ Rp ${jrUang(juD.batas_ketua)}).</span>${juD.boleh_setuju ? '<button class="btn btn-outline" type="button" onclick="juTolakForm()">Tarik kembali (tolak)</button>' : ''}` : ''}
       ${e.id ? `<button class="btn btn-outline" type="button" onclick="juCetak()">🖨 Cetak Bukti Memorial</button>` : ''}
       ${e.status === 'diposting' ? '<span class="hint">Jurnal terposting tidak dapat diubah — koreksi lewat menu ↩️ Reversal Transaksi.</span>' : ''}</div>`;
 }
@@ -11167,7 +11169,7 @@ function juCetak() {
     ${e.baris.map(b => `<tr><td>${nsE(b.akun)}</td><td>${nsE(b.nama || '')}</td><td>${nsE(b.dana || '')}</td><td style="text-align:right">${b.debet ? jrUang(b.debet) : ''}</td><td style="text-align:right">${b.kredit ? jrUang(b.kredit) : ''}</td><td>${nsE(b.keterangan || '')}</td></tr>`).join('')}
     <tr><td colspan="3"><b>Jumlah</b></td><td style="text-align:right"><b>${jrUang(h.td)}</b></td><td style="text-align:right"><b>${jrUang(h.tk)}</b></td><td></td></tr></table>
     <table style="margin-top:24px;width:100%;text-align:center"><tr><td>Dibuat oleh<br><br><br><br>( ${nsE(j.dibuat_oleh || '')} )</td><td>Diajukan oleh<br><br><br><br>( ${nsE(j.diajukan_oleh || '')} )</td>
-    <td>Disetujui oleh<br>Wakil Ketua III<br><br><br>( ${nsE(j.disetujui_oleh || '')} )</td></tr></table>`;
+    <td>Disetujui oleh<br>Wakil Ketua III<br><br><br>( ${nsE(j.wk3_oleh || (j.ketua_oleh ? '' : j.disetujui_oleh) || '')} )</td>${j.ketua_oleh || j.status === 'menunggu_ketua' ? `<td>Disetujui oleh<br>Ketua<br><br><br>( ${nsE(j.ketua_oleh || '')} )</td>` : ''}</tr></table>`;
   document.body.appendChild(w); window.print(); setTimeout(() => w.remove(), 500);
 }
 
@@ -11177,7 +11179,7 @@ function juCetak() {
 // Jurnal BKK / Qurban / jurnal balik ditandai & diarahkan ke menu asalnya. Cetak Bukti Jurnal Balik.
 // ════════════════════════════════════════════
 let rvD = null, rvLihat = null, rvMode = 'daftar', rvHasil = null, rvPilih = null, rvStat = '';
-const RV_STAT = { diajukan: ['Menunggu persetujuan', '#fef3c7', '#92400e'], ditolak: ['Ditolak', '#fee2e2', '#991b1b'], disetujui: ['Dibalik', '#dcfce7', '#166534'], batal: ['Batal', '#f1f5f9', '#94a3b8'] };
+const RV_STAT = { diajukan: ['Menunggu persetujuan', '#fef3c7', '#92400e'], menunggu_ketua: ['Menunggu Ketua', '#ffedd5', '#9a3412'], ditolak: ['Ditolak', '#fee2e2', '#991b1b'], disetujui: ['Dibalik', '#dcfce7', '#166534'], batal: ['Batal', '#f1f5f9', '#94a3b8'] };
 const rvChip = s => { const c = RV_STAT[s] || [s, '#f1f5f9', '#475569']; return `<span class="ns-chip" style="background:${c[1]};color:${c[2]}">${nsE(c[0])}</span>`; };
 const rvIsi = () => document.getElementById('rv-isi');
 const rvThn = () => (typeof jrF !== 'undefined' && jrF.tahun) || String(new Date().getFullYear());
@@ -11196,7 +11198,7 @@ function rvDaftarHtml() {
   const L = rvD.daftar.filter(v => !rvStat || v.status === rvStat);
   return `<div class="jr-fil"><button class="btn btn-primary btn-sm" type="button" onclick="rvMode='ajukan';rvHasil=null;rvPilih=null;rvTampil()">+ Ajukan Reversal</button>
     <select onchange="rvStat=this.value;rvTampil()"><option value="">Semua status</option>${Object.keys(RV_STAT).map(k => `<option value="${k}" ${k === rvStat ? 'selected' : ''}>${RV_STAT[k][0]}</option>`).join('')}</select>
-    <span class="hint" style="align-self:center">Koreksi jurnal terposting tanpa menghapus data asli: jurnal asli ditandai <i>dibalik</i> & dibuat Jurnal Balik (debet ↔ kredit). Diajukan Keuangan, disetujui WK3.${rvD.boleh_setuju && rvD.menunggu ? ` <b style="color:#92400e">${rvD.menunggu} menunggu persetujuan Anda.</b>` : ''}</span></div>
+    <span class="hint" style="align-self:center">Koreksi jurnal terposting tanpa menghapus data asli: jurnal asli ditandai <i>dibalik</i> & dibuat Jurnal Balik (debet ↔ kredit). Diajukan Keuangan, disetujui WK3${rvD.batas_ketua ? ' (nilai ≥ Rp ' + jrUang(rvD.batas_ketua) + ' juga Ketua)' : ''}.${(rvD.boleh_setuju || rvD.boleh_ketua) && rvD.menunggu ? ` <b style="color:#92400e">${rvD.menunggu} menunggu persetujuan Anda.</b>` : ''}</span></div>
     ${L.length ? `<div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto"><thead><tr><th>ID</th><th>Jurnal asal</th><th>Tgl asal</th><th>Uraian asal</th><th style="text-align:right">Jumlah</th><th>Alasan</th><th>Status</th><th>Pengaju</th><th></th></tr></thead><tbody>${L.map(v =>
       `<tr><td><b class="jr-kode">${nsE(v.id)}</b></td><td>${nsE(v.no_bukti_asal || '')}<div class="hint">${nsE(v.no_jurnal)}</div></td><td>${jrTglP(v.tanggal_asal)}</td><td>${nsE(v.uraian_asal)}</td>
       <td style="text-align:right">Rp ${jrUang(v.total)}</td><td>${nsE(v.alasan)}${v.status === 'ditolak' ? `<div class="hint" style="color:var(--red)">Ditolak: ${nsE(v.ditolak_alasan)}</div>` : ''}</td><td>${rvChip(v.status)}${v.no_jurnal_balik ? `<div class="hint">${nsE(v.no_jurnal_balik)}</div>` : ''}</td>
@@ -11205,7 +11207,7 @@ function rvDaftarHtml() {
 }
 function rvBuka(id) { rvLihat = rvD.daftar.find(v => v.id === id) || null; rvMode = 'daftar'; rvTampil(); }
 function rvDetailHtml(v) {
-  const j = v.jurnal || { baris: [] }, saya = rvD.saya, bisaBatal = v.status === 'diajukan' && (v.diajukan_oleh === saya || rvD.boleh_setuju);
+  const j = v.jurnal || { baris: [] }, saya = rvD.saya, bisaBatal = (v.status === 'diajukan' || v.status === 'menunggu_ketua') && (v.diajukan_oleh === saya || rvD.boleh_setuju);
   return `<div class="jr-fil"><button class="btn btn-outline btn-sm" type="button" onclick="rvLihat=null;rvTampil()">← Kembali</button><span style="align-self:center"><b>${nsE(v.id)}</b> ${rvChip(v.status)}</span></div>
     <div class="kr-kartu" style="max-width:none">
     <p style="margin:0 0 6px"><b>Jurnal asal:</b> ${nsE(v.no_bukti_asal || '-')} · ${nsE(v.no_jurnal)} · ${jrTglP(v.tanggal_asal)} · sumber ${nsE(v.sumber_asal || 'manual')}<br><b>Uraian:</b> ${nsE(v.uraian_asal)}</p>
@@ -11215,6 +11217,8 @@ function rvDetailHtml(v) {
       <div><b>${v.status === 'disetujui' ? 'Jurnal balik ' + nsE(v.no_jurnal_balik) + ' · ' + jrTglP(v.tanggal_balik) : 'Akan dibalik menjadi'}</b>${rvTabelBaris(j.baris, true)}</div></div>
     <div class="jr-fil" style="margin-top:14px">
       ${rvD.boleh_setuju && v.status === 'diajukan' ? `<button class="btn btn-primary" type="button" onclick="rvSetujui()">✔ Setujui & Balik</button><button class="btn btn-outline" type="button" onclick="rvTolakForm()">✖ Tolak</button>` : ''}
+      ${rvD.boleh_ketua && v.status === 'menunggu_ketua' ? `<button class="btn btn-primary" type="button" onclick="rvSetujui()">✔ Setujui (Ketua) & Balik</button><button class="btn btn-outline" type="button" onclick="rvTolakForm()">✖ Tolak</button>` : ''}
+      ${!rvD.boleh_ketua && v.status === 'menunggu_ketua' ? `<span class="hint">Disetujui Wakil Ketua III (${nsE(v.wk3_oleh || '')}) — menunggu persetujuan Ketua.</span>` : ''}
       ${bisaBatal ? `<button class="btn btn-outline" type="button" onclick="rvBatalForm()">Batalkan pengajuan</button>` : ''}
       ${v.status === 'disetujui' ? `<button class="btn btn-outline" type="button" onclick="rvCetak()">🖨 Cetak Bukti Jurnal Balik</button>` : ''}
       ${v.id_ju_koreksi ? `<button class="btn btn-outline" type="button" onclick="rvKeKoreksi('${v.id_ju_koreksi}')">✍️ Buka draf koreksi ${nsE(v.id_ju_koreksi)}</button>` : ''}</div></div>`;
@@ -11260,7 +11264,7 @@ function rvCetak() {
     <table border="1" style="border-collapse:collapse;width:100%"><tr><th>Kode Akun</th><th>Nama Akun</th><th>Dana</th><th>Debet</th><th>Kredit</th></tr>
     ${j.baris.map(b => `<tr><td>${nsE(b.akun)}</td><td>${nsE(b.nama_akun || '')}</td><td>${nsE(b.dana || '')}</td><td style="text-align:right">${b.kredit ? jrUang(b.kredit) : ''}</td><td style="text-align:right">${b.debet ? jrUang(b.debet) : ''}</td></tr>`).join('')}
     <tr><td colspan="3"><b>Jumlah</b></td><td style="text-align:right"><b>${jrUang(v.total)}</b></td><td style="text-align:right"><b>${jrUang(v.total)}</b></td></tr></table>
-    <table style="margin-top:24px;width:100%;text-align:center"><tr><td>Diajukan oleh<br><br><br><br>( ${nsE(v.diajukan_oleh || '')} )</td><td>Disetujui oleh<br>Wakil Ketua III<br><br><br>( ${nsE(v.disetujui_oleh || '')} )</td></tr></table>`;
+    <table style="margin-top:24px;width:100%;text-align:center"><tr><td>Diajukan oleh<br><br><br><br>( ${nsE(v.diajukan_oleh || '')} )</td><td>Disetujui oleh<br>Wakil Ketua III<br><br><br>( ${nsE(v.wk3_oleh || (v.ketua_oleh ? '' : v.disetujui_oleh) || '')} )</td>${v.ketua_oleh || v.status === 'menunggu_ketua' ? `<td>Disetujui oleh<br>Ketua<br><br><br>( ${nsE(v.ketua_oleh || '')} )</td>` : ''}</tr></table>`;
   document.body.appendChild(w); window.print(); setTimeout(() => w.remove(), 500);
 }
 
@@ -11508,6 +11512,73 @@ function alEkspor() {
 }
 
 // ════════════════════════════════════════════
+// v155 (B10) — 🗓 PERIODE, PENOMORAN & WEWENANG (menu "segera" yang sudah ada, kini aktif lewat KEU_AKTIF.periode).
+// Periode (dibaca dari B7) · Penomoran semua bukti (WK3 isi nomor terakhir, tidak mundur) · Wewenang per jenis bukti
+// (Jurnal Umum & Reversal ≥ batas → WK3 lalu Ketua; keputusan WK III 10 Des 2026: batas Rp5 jt).
+// ════════════════════════════════════════════
+let pnwD = null, pnwTh = '';
+async function pnwMuat(pertahankan) {
+  const isi = document.getElementById('pnw-isi'); if (!isi) return; if (!pertahankan || !pnwD) isi.innerHTML = '<div class="hint">Memuat periode, penomoran &amp; wewenang…</div>';
+  try { const r = await dbApi('periode_daftar', { tahun: pnwTh }); if (!r.ok) { isi.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; } pnwD = r; pnwTh = r.tahun; pnwTampil(); }
+  catch (e) { isi.innerHTML = '<div class="ns-kosong">Gagal terhubung ke server.</div>'; }
+}
+function pnwTampil() {
+  const d = pnwD, isi = document.getElementById('pnw-isi'), thKini = new Date().getFullYear(), bl = d.bulan.slice(0, 12);
+  const thOps = [thKini - 1, thKini, thKini + 1].map(t => `<option ${String(t) === d.tahun ? 'selected' : ''}>${t}</option>`).join('');
+  isi.innerHTML = `<div class="kr-kartu" style="max-width:none;margin-bottom:14px"><b>📅 Periode</b> — buku web dimulai <b>${jrTglP(d.buku_mulai)}</b> (saldo awal sehari sebelumnya).
+      Kunci &amp; buka kunci bulan dilakukan di menu <a href="#" onclick="document.getElementById('tab-tp-btn')&&document.getElementById('tab-tp-btn').click();return false">🔒 Tutup Periode</a>${d.berikut_kunci ? ` · bulan berikut yang dapat dikunci: <b>${tpNama(d.berikut_kunci)}</b>` : ''}.
+      <div class="pnw-bulan">${bl.map(b => `<span><b>${tpNama(b.periode)}</b> ${tpChip(b.berjalan ? 'berjalan' : b.status)}</span>`).join('')}</div></div>
+    <div class="kr-kartu" style="max-width:none;margin-bottom:14px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>🔢 Penomoran bukti</b>
+      <label class="hint">Tahun <select id="pnw-th" onchange="pnwTh=this.value;pnwMuat()">${thOps}</select></label>
+      <span class="hint">Isi <b>nomor terakhir yang sudah terpakai</b> (mis. dari Buku Bukti Kas). Nomor tidak dapat dimundurkan. Sama dengan "⚙ Nomor dokumen" di menu Usulan.</span></div>
+      <div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto;margin-top:8px"><thead><tr><th>Jenis</th><th>Bukti</th><th>Dipakai di</th><th style="width:130px">Nomor terakhir</th><th>Nomor berikutnya</th></tr></thead><tbody>${d.nomor.map(n =>
+        `<tr><td><b class="jr-kode">${nsE(n.jenis)}</b></td><td>${nsE(n.nama)}${n.usulan ? ' <span class="ns-chip" style="background:#f1f5f9;color:#475569">format usulan · Tahap 3</span>' : ''}</td><td>${nsE(n.modul)}</td>
+        <td>${d.boleh && !n.sistem ? `<input type="number" min="${n.terakhir}" step="1" data-pnw-no="${nsE(n.jenis)}" value="${n.terakhir}" style="width:110px;text-align:right">` : `<b>${n.terakhir}</b>${n.sistem ? '<div class="hint">nomor sistem</div>' : ''}`}</td>
+        <td><code>${nsE(n.berikut)}</code></td></tr>`).join('')}</tbody></table></div>
+      ${d.boleh ? '<div class="qb-aksi" style="margin-top:8px"><button class="btn btn-primary" type="button" onclick="pnwNomorSimpan()">💾 Simpan nomor terakhir</button></div>' : ''}</div>
+    <div class="kr-kartu" style="max-width:none"><b>🛡 Wewenang per jenis bukti</b> <span class="hint">— pembuat · pemeriksa · penyetuju. <b>Diterapkan sistem</b>: Jurnal Umum &amp; Reversal; lainnya acuan (alurnya sudah tetap di menu masing-masing).</span>
+      <div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto;margin-top:8px"><thead><tr><th>Jenis</th><th>Bukti</th><th>Pembuat</th><th>Pemeriksa</th><th>Penyetuju</th><th style="text-align:right">Batas persetujuan Ketua</th><th>Pembuat = penyetuju</th><th>Penerapan / dasar</th><th></th></tr></thead><tbody>${d.wewenang.map((w, i) =>
+        `<tr><td><b class="jr-kode">${nsE(w.jenis)}</b></td><td>${nsE(w.nama)}</td><td>${nsE(w.pembuat)}</td><td>${nsE(w.pemeriksa)}</td><td>${nsE(w.penyetuju)}</td>
+        <td style="text-align:right">${w.sistem ? (w.batas_ketua ? '≥ Rp ' + jrUang(w.batas_ketua) : '<span class="hint">tanpa Ketua</span>') : '<span class="hint">—</span>'}</td>
+        <td>${w.sistem ? (w.pembuat_sama === 'tolak' ? '⛔ ditolak' : '⚠ boleh, dicatat') : '<span class="hint">—</span>'}</td>
+        <td><span class="ns-chip" style="background:${w.sistem ? '#dcfce7;color:#166534' : '#f1f5f9;color:#475569'}">${nsE(w.penerapan)}</span><div class="hint">${nsE(w.dasar || '')}${w.diubah_oleh ? ' · ' + nsE(w.diubah_oleh) : ''}</div></td>
+        <td>${d.boleh ? `<button class="btn btn-outline btn-sm" type="button" data-pnw-wwn="${nsE(w.jenis)}" onclick="pnwWwnForm(${i})">Ubah</button>` : ''}</td></tr>`).join('')}</tbody></table></div></div>`;
+}
+async function pnwNomorSimpan() {
+  const nilai = {}, ubah = [];
+  document.querySelectorAll('[data-pnw-no]').forEach(el => { const j = el.dataset.pnwNo, n = pnwD.nomor.find(x => x.jenis === j), v = el.value === '' ? n.terakhir : Number(el.value);
+    if (v !== n.terakhir) { nilai[j] = v; ubah.push(`${j}: ${n.terakhir} → ${v}`); } });
+  if (!ubah.length) return typeof toast === 'function' && toast('Tidak ada perubahan.');
+  nsModal('Simpan nomor terakhir ' + pnwD.tahun, `<p style="margin:0 0 6px">Nomor terakhir yang sudah terpakai akan diubah:</p><ul>${ubah.map(t => `<li>${nsE(t)}</li>`).join('')}</ul><p class="hint">Nomor tidak dapat dimundurkan setelah disimpan.</p>`,
+    `<button class="btn btn-primary" type="button" onclick="pnwNomorKirim()">💾 Simpan</button>`);
+  pnwNomorSimpan.nilai = nilai;
+}
+async function pnwNomorKirim() {
+  try { const r = await dbApi('nomor_atur', { tahun: pnwD.tahun, nilai: pnwNomorSimpan.nilai || {} }); if (!r.ok) return kuGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); await pnwMuat(true); }
+  catch (e) { kuGalat('Gagal terhubung ke server.'); }
+}
+function pnwWwnForm(i) {
+  const w = pnwD.wewenang[i], f = (id, lbl, v) => `<label style="font-size:12px;font-weight:600;display:block;margin-top:8px">${lbl}<input id="${id}" value="${nsE(v || '')}" maxlength="120" style="width:100%"></label>`;
+  nsModal('Wewenang ' + w.nama, `${f('pnw-w-pembuat', 'Pembuat', w.pembuat)}${f('pnw-w-periksa', 'Pemeriksa', w.pemeriksa)}${f('pnw-w-setuju', 'Penyetuju', w.penyetuju)}
+    ${w.sistem ? `<label style="font-size:12px;font-weight:600;display:block;margin-top:8px">Batas persetujuan Ketua (Rp) <span class="hint">— nilai ≥ batas: setelah WK3 wajib disetujui Ketua; 0 = tanpa Ketua</span>
+      <input id="pnw-w-batas" inputmode="numeric" value="${w.batas_ketua ? jrUang(w.batas_ketua) : '0'}" oninput="const v=this.value.replace(/\\D/g,'');this.value=v?(+v).toLocaleString('id-ID'):''" style="width:100%;text-align:right"></label>
+      <label style="font-size:12px;font-weight:600;display:block;margin-top:8px">Pembuat = penyetuju<select id="pnw-w-sama" style="width:100%"><option value="tanda" ${w.pembuat_sama !== 'tolak' ? 'selected' : ''}>Boleh, dicatat di Log (staf masih terbatas)</option><option value="tolak" ${w.pembuat_sama === 'tolak' ? 'selected' : ''}>Ditolak (pemisahan tugas penuh)</option></select></label>` : '<p class="hint" style="margin-top:8px">Jenis ini acuan — alur persetujuannya diatur di menu asalnya.</p>'}
+    <label style="font-size:12px;font-weight:600;display:block;margin-top:8px">Dasar perubahan * <span class="hint">(nomor SK / keputusan rapat)</span><input id="pnw-w-dasar" maxlength="200" style="width:100%"></label>
+    <label style="font-size:12px;font-weight:600;display:block;margin-top:8px">Catatan<input id="pnw-w-cat" value="${nsE(w.catatan || '')}" maxlength="300" style="width:100%"></label>`,
+    `<button class="btn btn-primary" type="button" onclick="pnwWwnSimpan(${i})">💾 Simpan</button>`);
+}
+async function pnwWwnSimpan(i) {
+  const w = pnwD.wewenang[i], g = id => (document.getElementById(id) || {}).value;
+  try { const r = await dbApi('wewenang_simpan', { jenis: w.jenis, pembuat: g('pnw-w-pembuat'), pemeriksa: g('pnw-w-periksa'), penyetuju: g('pnw-w-setuju'),
+      batas_ketua: w.sistem ? String(g('pnw-w-batas') || '0').replace(/\D/g, '') : '', pembuat_sama: g('pnw-w-sama'), dasar: g('pnw-w-dasar'), catatan: g('pnw-w-cat') });
+    if (!r.ok) return kuGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); juD = null; if (typeof rvD !== 'undefined') rvD = null; await pnwMuat(true); }
+  catch (e) { kuGalat('Gagal terhubung ke server.'); }
+}
+(function () { if (typeof document === 'undefined') return; const st = document.createElement('style');
+  st.textContent = '.pnw-bulan{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:13px}.pnw-bulan span{display:inline-flex;gap:6px;align-items:center}';
+  document.head.appendChild(st); })();
+
+// ════════════════════════════════════════════
 // v136 — PETA MENU KEUANGAN, PELAPORAN & AKUNTANSI: seluruh menu yang direncanakan dipasang lebih dulu.
 // Menu yang belum dikerjakan bertanda "segera" dan bila diklik menampilkan catatan rencana (isi, tahap, status) — bukan halaman kosong.
 // Ditampilkan hanya bagi pengguna yang melihat salah satu menu keuangan (RKAT / Buku Kas Keluar / CoA).
@@ -11544,6 +11615,7 @@ const KEU_AKTIF = {
   neraca: { btn: 'tab-nr-btn', pane: 't-nr', isi: 'nr-isi', sub: 'Saldo awal + mutasi + saldo akhir per akun; status seimbang · klik akun → Buku Besar', muat: () => nrMuat() },
   asnafpersen: { btn: 'tab-asp-btn', pane: 't-asp', isi: 'asp-isi', sub: 'Persentase per asnaf (Zakat Maal & Fitrah) sesuai SK · dikunci WK3 · dasar pemblokiran kuota penyaluran', muat: () => asMuat() },
   lapasnaf: { btn: 'tab-asl-btn', pane: 't-asl', isi: 'asl-isi', sub: 'Alokasi vs realisasi penyaluran zakat per asnaf · sisa & serapan', muat: () => alMuat() },
+  periode: { btn: 'tab-pnw-btn', pane: 't-pnw', isi: 'pnw-isi', sub: 'Status periode (dari Tutup Periode) · nomor terakhir semua bukti · wewenang pembuat–pemeriksa–penyetuju &amp; batas persetujuan Ketua', muat: () => pnwMuat(typeof pnwD !== 'undefined' && !!pnwD) },   // v155 B10
   reversal: { btn: 'tab-rv-btn', pane: 't-rv', isi: 'rv-isi', sub: 'Diajukan Keuangan → disetujui WK3 → Jurnal Balik (jurnal asli tidak dihapus)', muat: () => rvMuat(typeof rvD !== 'undefined' && !!rvD) }
 };
 const KEU_TAHAP = { 2: 'Tahap 2 — mesin jurnal, saldo awal & pengaturan', 3: 'Tahap 3 — penerimaan & kas/bank harian', 4: 'Tahap 4 — laporan & dasbor', 5: 'Tahap 5 — aset, tutup buku & migrasi' };
@@ -11604,7 +11676,7 @@ function krTampil(k) {
       '!Proses','#tab-r-hakamil-btn','#tab-r-susut-btn','#tab-tp-btn','#tab-r-tutup-btn',
       '!Buku','#tab-jurnal-btn','#tab-nr-btn','#tab-r-neraca-btn','#tab-r-rekon-btn',
       '!Laporan','#tab-r-lapkeu-btn','#tab-r-laphakamil-btn','#tab-asl-btn','#tab-r-lapasnaf-btn','#tab-r-lapinfak-btn','#tab-r-lapupz-btn','#tab-r-rasio-btn',
-      '!Pengaturan','#tab-coa-btn','#tab-saldoawal-btn','#tab-tarifamil-btn','#tab-nisab-btn','#tab-asp-btn','#tab-r-asnafpersen-btn','#tab-r-program-btn','#tab-r-rekening-btn','#tab-r-periode-btn']},
+      '!Pengaturan','#tab-coa-btn','#tab-saldoawal-btn','#tab-tarifamil-btn','#tab-nisab-btn','#tab-asp-btn','#tab-r-asnafpersen-btn','#tab-r-program-btn','#tab-r-rekening-btn','#tab-r-periode-btn','#tab-pnw-btn']},
     {ik:'🗂',nama:'Administrasi, SDM, Umum & Komunikasi',isi:['#tab-ppid-btn','#tab-pegawai-btn','#tab-gaji-btn','#tab-kasbon-btn','#tab-import-btn','#tab-atur-btn']}
   ];
   const LABEL={'#tab-pg-btn':'Penggalang & UPZ'};
@@ -15472,7 +15544,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='154 · 10 Des 2026';
+const APP_VERSI='155 · 10 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
