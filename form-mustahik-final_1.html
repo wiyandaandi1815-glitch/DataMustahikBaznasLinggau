@@ -11201,7 +11201,8 @@ const dmhChip = s => { const c = DMH_WARNA[s] || ['#f1f5f9', '#475569']; return 
     p.innerHTML = `<div class="main"><div class="ns-kepala"><div><div class="pg-title">DAM Haji</div>
       <div class="pg-sub">Edukasi &amp; pendampingan jemaah (Keputusan Pleno 10 Des 2026). Peran BAZNAS Kota: <b>menginformasikan, mengarahkan, mendampingi</b>. Pembayaran DAM hanya lewat <b>kanal bank resmi BAZNAS RI</b> — aplikasi ini tidak menerima uang, hanya mencatat referensi transaksi.</div></div>
       <div class="ns-aksi"><select id="dmh-mus" onchange="dmhMuat(this.value)" style="width:auto"></select><button class="btn btn-primary btn-sm" type="button" onclick="dmhForm()">+ Jemaah</button></div></div>
-      <div class="ns-tabbar" id="dmh-tabbar"><button type="button" class="on" data-dmh-tab="jemaah" onclick="dmhTab('jemaah')">👤 Jemaah</button><button type="button" data-dmh-tab="kbihu" onclick="dmhTab('kbihu')">🤝 KBIHU &amp; Kemitraan</button><button type="button" data-dmh-tab="aduan" onclick="dmhTab('aduan')">📣 Pengaduan <small id="adu-jml"></small></button><button type="button" data-dmh-tab="atur" onclick="dmhTab('atur')">🌐 Halaman Publik</button><button type="button" data-dmh-tab="dasbor" onclick="dmhTab('dasbor')">📊 Dasbor &amp; Laporan</button></div>
+      <div class="ns-tabbar" id="dmh-tabbar"><button type="button" class="on" data-dmh-tab="jemaah" onclick="dmhTab('jemaah')">👤 Jemaah</button><button type="button" data-dmh-tab="kbihu" onclick="dmhTab('kbihu')">🤝 KBIHU &amp; Kemitraan</button><button type="button" data-dmh-tab="aduan" onclick="dmhTab('aduan')">📣 Pengaduan <small id="adu-jml"></small></button><button type="button" data-dmh-tab="atur" onclick="dmhTab('atur')">🌐 Halaman Publik</button><button type="button" data-dmh-tab="dasbor" onclick="dmhTab('dasbor')">📊 Dasbor &amp; Laporan</button><button type="button" data-dmh-tab="keu" onclick="dmhTab('keu')">💰 Keuangan DAM <small id="keu-mode-chip"></small></button></div>
+      <div id="dmh-v-keu" style="display:none"><div id="keu-isi"><div class="hint">Memuat…</div></div></div>
       <div id="dmh-v-dasbor" style="display:none"><div class="qb-fil"><label class="hint">Periode aktivitas</label><input type="date" id="dsb-dari"><input type="date" id="dsb-sampai">
         <button class="btn btn-outline btn-sm" type="button" onclick="dsbMuat()">Terapkan</button><button class="btn btn-outline btn-sm" type="button" onclick="document.getElementById('dsb-dari').value='';document.getElementById('dsb-sampai').value='';dsbMuat()">Seluruh musim</button>
         <span style="flex:1"></span><button class="btn btn-outline btn-sm" type="button" id="dsb-target-btn" onclick="dsbTarget()" style="display:none">🎯 Atur target</button><button class="btn btn-primary btn-sm" type="button" onclick="dsbCetak()">🖨 Cetak laporan</button></div>
@@ -11322,7 +11323,8 @@ async function dmhHapus(kode) {
 function dmhTab(t) {
   dmhAktif = t; document.querySelectorAll('#dmh-tabbar [data-dmh-tab]').forEach(b => b.classList.toggle('on', b.dataset.dmhTab === t));
   if (t === 'dasbor' && (!dsbD || dsbD.musim !== (dmhD && dmhD.musim))) dsbMuat();
-  ['jemaah', 'kbihu', 'aduan', 'atur', 'dasbor'].forEach(v => { const e = document.getElementById('dmh-v-' + v); if (e) e.style.display = t === v ? '' : 'none'; });
+  if (t === 'keu') keuMuat();
+  ['jemaah', 'kbihu', 'aduan', 'atur', 'dasbor', 'keu'].forEach(v => { const e = document.getElementById('dmh-v-' + v); if (e) e.style.display = t === v ? '' : 'none'; });
 }
 // isian alamat: isian asli disembunyikan oleh Wil (nama resmi tetap terisi) + jalan, RT, RW
 function dmhWlIsian(p, o) {
@@ -11579,10 +11581,102 @@ function dsbCetak() {
     <h2>E. Kegiatan Edukasi &amp; Kemitraan</h2>${t(['Tanggal', 'KBIHU', 'Jenis', 'Lokasi', 'Peserta', 'Hasil &amp; tindak lanjut'], d.daftar_kegiatan.map(g => `<tr><td>${nsTgl(g.tanggal)}</td><td>${nsE(g.kbihu)}</td><td>${nsE(g.jenis)}</td><td>${nsE(g.lokasi || '')}</td><td class="r">${g.peserta}</td><td>${nsE(g.hasil)}${g.tindak_lanjut ? ' — ' + nsE(g.tindak_lanjut) : ''}</td></tr>`).join(''))}
     <h2>F. Layanan Pengaduan</h2><p>Pengaduan masuk ${d.aduan.total}; selesai ${d.aduan.selesai} (rata-rata ${String(d.aduan.rata_hari).replace('.', ',')} hari; tepat waktu ${d.indikator.find(i => i.k === 'aduan_tepat_waktu').real}%); masih terbuka ${d.aduan.terbuka}; dieskalasi ke BAZNAS RI ${d.aduan.ri}.</p>
     ${t(['Kategori', 'Jumlah'], Object.entries(d.aduan.kategori).map(([k, v]) => `<tr><td>${nsE(k)}</td><td class="r">${v}</td></tr>`).join(''))}
+    ${d.keu && d.keu.per.length ? `<h2>G. Keuangan DAM — Pengelolaan oleh BAZNAS Kota</h2><p>Dasar: ${nsE(d.keu.dasar || '—')}${d.keu.dasar_tgl ? ' tanggal ' + nsTgl(d.keu.dasar_tgl) : ''}. Setoran Rp${dsbN(d.keu.total.setor)}; pengembalian Rp${dsbN(d.keu.total.kembali)}; realisasi (pembelian hewan &amp; penyembelihan) Rp${dsbN(d.keu.total.realisasi)}; saldo titipan Rp${dsbN(d.keu.total.saldo)}.</p>
+    ${t(['Kode', 'Nama jemaah', 'Lokasi', 'Setoran', 'Pengembalian', 'Realisasi', 'Saldo', 'Status'], d.keu.per.map(o => `<tr><td>${nsE(o.kode)}</td><td>${nsE(o.nama)}</td><td>${nsE(o.lokasi || '')}</td><td class="r">${dsbN(o.setor)}</td><td class="r">${dsbN(o.kembali)}</td><td class="r">${dsbN(o.realisasi)}</td><td class="r">${dsbN(o.saldo)}</td><td>${nsE(o.status || '')}</td></tr>`).join(''))}` : ''}
     <div class="ttd"><div>Mengetahui,<br>Ketua BAZNAS Kota Lubuk Linggau<div class="nm">${nsE((document.getElementById('dsb-ttd1') || {}).value || '……………………………')}</div></div>
       <div>Lubuk Linggau, ${nsTgl(d.dibuat.slice(0, 10))}<br>Penanggung Jawab Program<div class="nm">H. Luthfi Ishak, S.Sos.</div></div></div>
     <p style="font-size:10px;color:#555;margin-top:18px">Dicetak dari aplikasi Data Mustahik BAZNAS Kota Lubuk Linggau, ${new Date().toLocaleString('id-ID')}.</p></body></html>`;
   w.document.open(); w.document.write(html); w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 700);
+}
+
+// ════════ v162 — DAM Haji A6: modul keuangan SIAGA (pengelola dana BAZNAS RI / BAZNAS Kota) ════════
+let keuD = null, keuCoa = null;
+const keuRp = v => 'Rp' + Number(v || 0).toLocaleString('id-ID');
+async function keuMuat() {
+  const el = document.getElementById('keu-isi'); if (!el || !dmhD) return; el.innerHTML = '<div class="hint">Memuat…</div>';
+  try { const r = await dbApi('dam_keu_info', { musim: dmhD.musim }); if (!r.ok) { el.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; } keuD = r; keuGambar(); }
+  catch (e) { el.innerHTML = '<div class="ns-kosong">Gagal terhubung ke server. <button class="btn btn-outline btn-sm" type="button" onclick="keuMuat()">Coba lagi</button></div>'; }
+}
+function keuGambar() {
+  const d = keuD, el = document.getElementById('keu-isi'), kota = d.mode === 'KOTA', ch = document.getElementById('keu-mode-chip');
+  if (ch) ch.textContent = kota ? '· Kota' : '· siaga';
+  const kartu = (v, l, s) => `<div class="ns-kartu"><small>${l}</small><b style="font-size:18px">${v}</b><span>${s || ''}</span></div>`;
+  const saklar = `<div class="qb-wrap" id="keu-saklar" style="border:2px solid ${kota ? '#16a34a' : '#94a3b8'};border-radius:10px;padding:10px 12px;margin-bottom:12px">
+    <b>Pengelola dana DAM: <span style="color:${kota ? '#166534' : '#475569'}">${kota ? 'BAZNAS Kota Lubuk Linggau' : 'BAZNAS RI'}</span></b>
+    <div class="hint">${kota ? `Aktif berdasarkan ${nsE(d.dasar)} tanggal ${nsTgl(d.dasar_tgl)}. Setoran, pengembalian & realisasi dicatat dan dijurnal (dana DAM, tanpa hak amil).`
+      : 'Modul siaga. Sesuai Keputusan Rapat Pleno 10 Des 2026, jemaah membayar langsung ke kanal resmi BAZNAS RI; semua pencatatan uang ditolak server sampai WK III mengubah saklar dengan dasar keputusan.'}</div>
+    ${d.boleh_mode ? `<button class="btn ${kota ? 'btn-outline' : 'btn-primary'} btn-sm" type="button" style="margin-top:6px" onclick="keuMode()">${kota ? '↩ Kembalikan ke BAZNAS RI' : '⇄ Ubah ke BAZNAS Kota'}</button>` : ''}
+    ${d.riwayat && d.riwayat.length ? `<details style="margin-top:6px"><summary class="hint">Riwayat saklar (${d.riwayat.length})</summary>${d.riwayat.map(x => `<div class="hint">${nsTgl(String(x.pada || '').slice(0, 10))} · ${x.dari === 'KOTA' ? 'Kota' : 'RI'} → ${x.ke === 'KOTA' ? 'Kota' : 'RI'} · ${nsE(x.dasar || '')} · ${nsE(x.oleh || '')}</div>`).join('')}</details>` : ''}</div>`;
+  const akun = `<div class="hint" style="margin-bottom:10px">Akun Bank DAM: <b>${d.akun.bank ? nsE(d.akun.bank + ' ' + d.nama_akun.bank) : '— belum dipilih'}</b> · Titipan DAM: <b>${d.akun.titipan ? nsE(d.akun.titipan + ' ' + d.nama_akun.titipan) : '— belum dipilih'}</b>
+    · Tarif: ${d.lokasi.map(l => `${l} ${keuRp(d.tarif[l])}`).join(' · ')} ${d.boleh_keu ? `<button class="btn btn-outline btn-sm" type="button" onclick="keuAtur()">⚙ Atur akun &amp; tarif</button>` : ''}
+    ${d.tertunda && d.boleh_keu ? ` <button class="btn btn-outline btn-sm" type="button" style="color:var(--red)" onclick="keuTertunda()">⚡ Jurnalkan ${d.tertunda} tertunda</button>` : ''}</div>`;
+  const t = d.total, tbl = `<table class="qb-tbl"><thead><tr><th>Kode</th><th>Nama</th><th>Lokasi</th><th class="r">Setoran</th><th class="r">Kembali</th><th class="r">Realisasi</th><th class="r">Saldo</th><th>Status A1</th><th></th></tr></thead><tbody>
+    ${d.jemaah.map(o => `<tr data-kode="${o.kode}"><td>${nsE(o.kode)}</td><td>${nsE(o.nama)}</td><td>${nsE(o.lokasi || '')}</td><td class="r">${dsbN(o.setor)}</td><td class="r">${dsbN(o.kembali)}</td><td class="r">${dsbN(o.realisasi)}</td><td class="r"><b>${dsbN(o.saldo)}</b></td><td>${nsE(o.status || '—')}</td>
+      <td>${kota && d.boleh_keu ? `<div class="qb-aksi"><button class="btn btn-primary" type="button" onclick="keuForm('${o.kode}','setor')">Setor</button>${o.saldo > 0 ? `<button class="btn btn-outline" type="button" onclick="keuForm('${o.kode}','realisasi')">Realisasi</button><button class="btn btn-outline" type="button" onclick="keuForm('${o.kode}','kembali')">Kembalikan</button>` : ''}</div>` : ''}</td></tr>`).join('') || '<tr><td colspan="9" class="hint">Belum ada jemaah yang memilih BAZNAS musim ini.</td></tr>'}</tbody></table>`;
+  const jn = { setor: 'Setoran', kembali: 'Pengembalian', realisasi: 'Realisasi' };
+  const trx = d.transaksi.length ? `<b style="display:block;margin-top:14px">Catatan transaksi</b><table class="qb-tbl"><thead><tr><th>No</th><th>Tanggal</th><th>Jemaah</th><th>Jenis</th><th class="r">Jumlah</th><th>Keterangan</th><th></th></tr></thead><tbody>
+    ${d.transaksi.map(x => `<tr style="${x.batal ? 'opacity:.5;text-decoration:line-through' : ''}"><td>${nsE(x.no)}</td><td>${nsTgl(x.tanggal)}</td><td>${nsE(x.kode_jemaah)}</td><td>${jn[x.jenis]}</td><td class="r">${dsbN(x.jumlah)}</td>
+      <td>${nsE(x.catatan || x.cara || '')}${x.batal ? ` <i>(batal: ${nsE(x.batal_alasan)})</i>` : ''}</td><td><div class="qb-aksi">${x.jenis === 'setor' && !x.batal && d.boleh_keu ? `<button class="btn btn-outline" type="button" onclick="keuKuitansi('${x.no}')">🖨 Kuitansi</button>` : ''}${!x.batal && d.boleh_keu ? `<button class="btn btn-outline" type="button" onclick="keuBatal('${x.no}')">Batal</button>` : ''}</div></td></tr>`).join('')}</tbody></table>` : '';
+  el.innerHTML = saklar + (kota || d.transaksi.length ? `<div class="ns-ringkas">${kartu(keuRp(t.setor), 'Setoran', 'musim ' + d.musim)}${kartu(keuRp(t.kembali), 'Pengembalian')}${kartu(keuRp(t.realisasi), 'Realisasi', 'hewan & penyembelihan')}${kartu(keuRp(t.saldo), 'Saldo titipan', 'semua musim ' + keuRp(d.saldo_semua))}</div>` : '')
+    + akun + tbl + trx;
+}
+function keuMode() {
+  const kota = keuD.mode === 'KOTA', ke = kota ? 'RI' : 'KOTA';
+  nsModal(kota ? 'Kembalikan pengelola dana DAM ke BAZNAS RI' : 'Ubah pengelola dana DAM ke BAZNAS Kota', `<div class="hint" style="margin-bottom:8px">${kota ? 'Hanya bisa bila saldo titipan DAM sudah 0 (semua direalisasi/dikembalikan).' : 'Lakukan hanya bila regulasi/keputusan resmi sudah menugaskan BAZNAS Kota mengelola dana DAM. Akun Bank DAM & Titipan DAM harus sudah dipilih Bidang Keuangan.'}</div>
+    <div class="qb-form">${nsF('Dasar keputusan (nomor SK/regulasi)', `<input id="keu-m-dasar" placeholder="mis. Keputusan Ketua BAZNAS RI No. …">`, true)}${nsF('Tanggal keputusan', `<input id="keu-m-tgl" type="date">`, true)}</div>`,
+    `<button class="btn btn-primary" type="button" onclick="keuModeSimpan('${ke}')">Simpan perubahan</button>`);
+}
+async function keuModeSimpan(mode) {
+  const r = await dbApi('dam_mode_simpan', { mode, dasar: document.getElementById('keu-m-dasar').value, dasar_tgl: document.getElementById('keu-m-tgl').value });
+  if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); toast(r.pesan); keuMuat();
+}
+async function keuAtur() {
+  if (!keuCoa) { try { const r = await dbApi('coa_pilih', {}); keuCoa = r.ok ? r.akun.filter(a => a.aktif !== false && a.aktif !== 'FALSE') : []; } catch (e) { keuCoa = []; } }
+  const d = keuD, pil = (id, v) => keuCoa.length ? `<select id="${id}"><option value="">— pilih akun —</option>${keuCoa.map(a => `<option value="${a.kode}" ${a.kode === v ? 'selected' : ''}>${a.kode} · ${nsE(a.nama)}</option>`).join('')}</select>` : `<input id="${id}" value="${nsE(v || '')}" placeholder="kode akun 8 digit">`;
+  nsModal('Akun & tarif DAM', `<div class="hint" style="margin-bottom:8px">Pilih dari CoA (tidak ada kode bawaan). Bank DAM = rekening khusus DAM (akun kas/bank); Titipan DAM = kewajiban titipan jemaah.</div>
+    <div class="qb-form">${nsF('Akun Bank DAM', pil('keu-a-bank', d.akun.bank), true)}${nsF('Akun Titipan DAM', pil('keu-a-tit', d.akun.titipan), true)}
+    ${d.lokasi.map((l, i) => nsF('Tarif pelaksanaan ' + l, nsRpIn('keu-a-t' + i, d.tarif[l]), true)).join('')}</div>`,
+    `<button class="btn btn-primary" type="button" onclick="keuAturSimpan()">Simpan</button>`);
+}
+async function keuAturSimpan() {
+  const v = id => (document.getElementById(id) || {}).value || '', tarif = {}; keuD.lokasi.forEach((l, i) => { tarif[l] = v('keu-a-t' + i); });
+  const r = await dbApi('dam_keu_atur', { bank: v('keu-a-bank'), titipan: v('keu-a-tit'), tarif }); if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); toast(r.pesan); keuMuat();
+}
+function keuForm(kode, jenis) {
+  const o = keuD.jemaah.find(x => x.kode === kode), nm = { setor: 'Setoran DAM', kembali: 'Pengembalian dana DAM', realisasi: 'Realisasi DAM (pembelian hewan & penyembelihan)' }[jenis], hari = new Date().toISOString().slice(0, 10);
+  const sisa = jenis === 'setor' ? (keuD.tarif[o.lokasi || 'Indonesia'] - (o.setor - o.kembali)) : o.saldo;
+  nsModal(nm + ' · ' + o.nama, `<div class="hint" style="margin-bottom:8px">${jenis === 'setor' ? `Sudah disetor ${keuRp(o.setor - o.kembali)}; sisa tarif ${keuRp(Math.max(0, sisa))}.` : `Saldo titipan jemaah ${keuRp(o.saldo)}.`}</div><div class="qb-form">
+    ${nsF('Tanggal', `<input id="keu-f-tgl" type="date" value="${hari}" max="${hari}">`, true)}${nsF('Jumlah', nsRpIn('keu-f-jml', Math.max(0, sisa)), true)}
+    ${jenis === 'setor' ? nsF('Lokasi pelaksanaan', `<select id="keu-f-lok">${keuD.lokasi.map(l => `<option ${l === (o.lokasi || 'Indonesia') ? 'selected' : ''}>${l}</option>`).join('')}</select>`, true) + nsF('Cara bayar', `<select id="keu-f-cara"><option value="transfer">Transfer</option><option value="tunai">Tunai</option></select>`, true) : ''}
+    ${nsF(jenis === 'setor' ? 'Catatan' : jenis === 'kembali' ? 'Alasan pengembalian' : 'Uraian (hewan, tempat, no. nota)', `<input id="keu-f-cat">`, jenis !== 'setor')}</div>`,
+    `<button class="btn btn-primary" type="button" onclick="keuKirim('${kode}','${jenis}')">Simpan &amp; jurnal</button>`);
+}
+async function keuKirim(kode, jenis) {
+  const v = id => (document.getElementById(id) || {}).value || '';
+  const r = await dbApi('dam_setor', { kode_jemaah: kode, jenis, tanggal: v('keu-f-tgl'), jumlah: v('keu-f-jml'), lokasi: v('keu-f-lok'), cara: v('keu-f-cara'), catatan: v('keu-f-cat') });
+  if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); toast(r.pesan); if (jenis === 'setor' && r.kuitansi) keuCetak(r.kuitansi); await keuMuat(); dmhMuat();
+}
+async function keuBatal(no) {
+  const al = prompt('Alasan pembatalan ' + no + ' (jurnal akan dibalik):'); if (!al) return;
+  const r = await dbApi('dam_setor_batal', { no, alasan: al }); if (!r.ok) return nsGalat(r.pesan); toast(r.pesan); keuMuat();
+}
+async function keuTertunda() { const r = await dbApi('dam_jurnal_tertunda', {}); toast(r.pesan, !r.ok); keuMuat(); }
+function keuKuitansi(no) {
+  const x = keuD.transaksi.find(t => t.no === no), o = keuD.jemaah.find(j => j.kode === x.kode_jemaah) || { nama: x.kode_jemaah };
+  keuCetak({ no: x.no, tanggal: x.tanggal, jumlah: x.jumlah, cara: x.cara, lokasi: x.lokasi, kode: x.kode_jemaah, nama: o.nama, porsi: o.porsi, tarif: keuD.tarif[x.lokasi], catatan: x.catatan, petugas: x.dicatat_oleh, salinan: true });
+}
+function keuCetak(k) {
+  const w = window.open('', '_blank'); if (!w) return alert('Izinkan pop-up untuk mencetak kuitansi.');
+  w.document.open(); w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>Kuitansi ${nsE(k.no)}</title><base href="${location.href}"><style>body{font-family:Arial,sans-serif;font-size:12px;margin:12mm;max-width:180mm}
+    .kop{display:flex;align-items:center;gap:12px;border-bottom:3px double #000;padding-bottom:6px}.kop img{height:52px}.kop div{flex:1;text-align:center}td{padding:4px 6px;vertical-align:top}h1{font-size:15px;text-align:center;margin:10px 0}
+    .ttd{display:flex;justify-content:space-between;margin-top:24px}.ttd div{width:45%;text-align:center}.ttd .nm{margin-top:50px;text-decoration:underline;font-weight:700}</style></head><body>
+    <div class="kop"><img src="logo-baznas.jpg" alt=""><div><b style="font-size:14px">BADAN AMIL ZAKAT NASIONAL KOTA LUBUK LINGGAU</b><br>Kuitansi Penerimaan Dana DAM Haji (titipan)</div></div>
+    <h1>KUITANSI DAM HAJI${k.salinan ? ' (SALINAN)' : ''}</h1><table><tr><td>No.</td><td>: <b>${nsE(k.no)}</b></td></tr><tr><td>Tanggal</td><td>: ${nsTgl(k.tanggal)}</td></tr>
+    <tr><td>Telah terima dari</td><td>: <b>${nsE(k.nama)}</b> (${nsE(k.kode)}${k.porsi ? ', porsi ' + nsE(k.porsi) : ''})</td></tr><tr><td>Uang sejumlah</td><td>: <b>${keuRp(k.jumlah)}</b></td></tr>
+    <tr><td>Untuk</td><td>: Pembayaran DAM haji — pelaksanaan di ${nsE(k.lokasi || '')} (tarif ${keuRp(k.tarif)})${k.catatan ? '; ' + nsE(k.catatan) : ''}</td></tr><tr><td>Cara bayar</td><td>: ${nsE(k.cara || '')}</td></tr></table>
+    <p style="font-size:11px">Dana DAM dicatat sebagai titipan jemaah dan disalurkan untuk pembelian hewan &amp; penyembelihan sesuai syariah; laporan pelaksanaan disampaikan kepada jemaah. Bukan zakat/infak; tidak dipotong hak amil.</p>
+    <div class="ttd"><div>Penyetor<div class="nm">${nsE(k.nama)}</div></div><div>Lubuk Linggau, ${nsTgl(k.tanggal)}<br>Penerima<div class="nm">${nsE(k.petugas || '……………')}</div></div></div></body></html>`);
+  w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 600);
 }
 
 // ════════════════════════════════════════════
@@ -16088,7 +16182,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.10-1836';
+const APP_VERSI='162 · 10 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
