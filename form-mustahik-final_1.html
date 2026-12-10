@@ -8453,7 +8453,7 @@ const HK_DOM = {
   survei: ['a.tab-btn[href="survei.html"]', ''], monitoring: ['a.tab-btn[href="survei.html#monitoring"]', ''],
   mustahik_daftar: ['[onclick^="switchTab(\'t-daftar\'"]', 't-daftar'], mustahik_input: ['[onclick^="switchTab(\'t-form\'"]', 't-form'],
   beasiswa: ['#tab-lb-btn', 't-beasiswa'], rkat: ['#tab-rkat-btn', 't-rkat'], ppid: ['#tab-ppid-btn', 't-ppid'], pegawai: ['#tab-pegawai-btn', 't-pegawai'],
-  gaji: ['#tab-gaji-btn', 't-gaji'], kasbon: ['#tab-kasbon-btn', 't-kasbon'], import: ['#tab-import-btn', 't-import'], pengaturan: ['#tab-atur-btn', 't-atur'], bkk: ['#tab-bkk-btn', 't-bkk'], coa: ['#tab-coa-btn', 't-coa'], nisab: ['#tab-nisab-btn', 't-nisab'], tarifamil: ['#tab-tarifamil-btn', 't-tarifamil'], jurnal: ['#tab-jurnal-btn', 't-jurnal'], saldoawal: ['#tab-saldoawal-btn', 't-saldoawal'], qurban: ['#tab-qb-btn', 't-qurban'], lembaga: ['#tab-lmb-btn', 't-lembaga']
+  gaji: ['#tab-gaji-btn', 't-gaji'], kasbon: ['#tab-kasbon-btn', 't-kasbon'], import: ['#tab-import-btn', 't-import'], pengaturan: ['#tab-atur-btn', 't-atur'], bkk: ['#tab-bkk-btn', 't-bkk'], coa: ['#tab-coa-btn', 't-coa'], nisab: ['#tab-nisab-btn', 't-nisab'], tarifamil: ['#tab-tarifamil-btn', 't-tarifamil'], jurnal: ['#tab-jurnal-btn', 't-jurnal'], saldoawal: ['#tab-saldoawal-btn', 't-saldoawal'], qurban: ['#tab-qb-btn', 't-qurban'], dam: ['#tab-dam-btn', 't-dam'], lembaga: ['#tab-lmb-btn', 't-lembaga']
 };
 let HK = null;   // {menu:[...], semua:[...]}
 const hkE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -11182,6 +11182,128 @@ async function qbJurnalTertunda() {
 }
 
 // ════════════════════════════════════════════
+// v158 — DAM HAJI A1 (menu Pengumpulan). Jemaah per musim haji: jalur Retail / Komunitas-KBIHU, tahap Tahu→Tertarik→Bertindak,
+// pilihan sadar & sukarela (tercatat), log kontak & pendampingan, pengingat batas waktu, referensi transaksi bank resmi
+// (aplikasi TIDAK menerima uang), konfirmasi ke jemaah, laporan pelaksanaan. NIK opsional. Helper nisab-block.js (nsE, nsModal, nsGalat, nsF).
+// ════════════════════════════════════════════
+let dmhD = null, dmhCari = '', dmhTahap = '', dmhStat = '';
+const DMH_WARNA = { Tahu: ['#f1f5f9', '#475569'], Tertarik: ['#fef3c7', '#92400e'], Bertindak: ['#dcfce7', '#166534'], BAZNAS: ['#ccfbf1', '#115e59'], 'Lembaga lain': ['#f1f5f9', '#64748b'],
+  'Belum memilih': ['#fff7ed', '#9a3412'], Dicek: ['#dbeafe', '#1e40af'], Dikonfirmasi: ['#dcfce7', '#166534'], Dilaksanakan: ['#166534', '#fff'] };
+const dmhChip = s => { const c = DMH_WARNA[s] || ['#f1f5f9', '#475569']; return s ? `<span class="ns-chip" style="background:${c[0]};color:${c[1]}">${nsE(s)}</span>` : ''; };
+(function () {
+  if (typeof document === 'undefined') return;
+  const pasang = () => {
+    const bar = document.querySelector('.tab-bar'); if (!bar || document.getElementById('tab-dam-btn')) return;
+    const b = document.createElement('button'); b.className = 'tab-btn'; b.id = 'tab-dam-btn'; b.type = 'button'; b.innerHTML = '🕋 DAM Haji';
+    b.onclick = function () { switchTab('t-dam', this); dmhMuat(); };
+    const qb = document.getElementById('tab-qb-btn'); qb && qb.parentNode === bar ? qb.after(b) : bar.appendChild(b);
+    const p = document.createElement('div'); p.id = 't-dam'; p.className = 'tab-pane';
+    p.innerHTML = `<div class="main"><div class="ns-kepala"><div><div class="pg-title">DAM Haji</div>
+      <div class="pg-sub">Edukasi &amp; pendampingan jemaah (Keputusan Pleno 10 Des 2026). Peran BAZNAS Kota: <b>menginformasikan, mengarahkan, mendampingi</b>. Pembayaran DAM hanya lewat <b>kanal bank resmi BAZNAS RI</b> — aplikasi ini tidak menerima uang, hanya mencatat referensi transaksi.</div></div>
+      <div class="ns-aksi"><select id="dmh-mus" onchange="dmhMuat(this.value)" style="width:auto"></select><button class="btn btn-primary btn-sm" type="button" onclick="dmhForm()">+ Jemaah</button></div></div>
+      <div id="dmh-ringkas" class="ns-ringkas"></div>
+      <div class="qb-fil"><input id="dmh-cari" placeholder="Cari nama / porsi / KBIHU / kode" oninput="dmhCari=this.value;dmhTabel()">
+        <select id="dmh-f-tahap" onchange="dmhTahap=this.value;dmhTabel()"><option value="">Semua tahap</option><option>Tahu</option><option>Tertarik</option><option>Bertindak</option></select>
+        <select id="dmh-f-stat" onchange="dmhStat=this.value;dmhTabel()"><option value="">Semua status</option><option value="tempo">Batas ≤ 7 hari</option><option value="BAZNAS">Pilih BAZNAS</option><option value="Dicek">Dicek</option><option value="Dikonfirmasi">Dikonfirmasi</option><option value="Dilaksanakan">Dilaksanakan</option></select></div>
+      <div id="dmh-isi" class="qb-wrap"><div class="hint">Memuat…</div></div></div>`;
+    const imp = document.getElementById('t-import'); (imp ? imp.parentNode : document.body).insertBefore(p, imp || null);
+  };
+  document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', pasang) : pasang();
+})();
+async function dmhMuat(mus) {
+  const isi = document.getElementById('dmh-isi'); if (!isi) return;
+  try { const r = await dbApi('dam_daftar', { musim: mus || (dmhD && dmhD.musim) || '' }); if (!r.ok) { isi.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; } dmhD = r; dmhGambar(); }
+  catch (e) { isi.innerHTML = '<div class="ns-kosong">Gagal terhubung ke server. <button class="btn btn-outline btn-sm" type="button" onclick="dmhMuat()">Coba lagi</button></div>'; }
+}
+function dmhGambar() {
+  const d = dmhD, k = d.ringkas;
+  document.getElementById('dmh-mus').innerHTML = d.daftar_musim.map(t => `<option value="${t}" ${t === d.musim ? 'selected' : ''}>Musim haji ${t}</option>`).join('');
+  const kartu = (v, l, s) => `<div class="ns-kartu"><small>${l}</small><b style="font-size:18px">${v}</b><span>${s || ''}</span></div>`;
+  document.getElementById('dmh-ringkas').innerHTML = kartu(k.jemaah, 'Jemaah', `Retail ${k.retail} · Komunitas ${k.komunitas}`) + kartu(`${k.tahu} · ${k.tertarik} · ${k.bertindak}`, 'Tahu · Tertarik · Bertindak')
+    + kartu(k.baznas, 'Memilih BAZNAS', k.lain ? `Lembaga lain ${k.lain}` : '') + kartu(k.dikonfirmasi + k.dilaksanakan, 'Terkonfirmasi', `Dicek ${k.dicek} · Dilaksanakan ${k.dilaksanakan}`)
+    + kartu(`<span style="color:${k.jatuh_tempo ? 'var(--red)' : 'inherit'}">${k.jatuh_tempo}</span>`, 'Batas ≤ 7 hari', 'belum tuntas');
+  dmhTabel();
+}
+function dmhTabel() {
+  const d = dmhD; if (!d) return; const q = dmhCari.toLowerCase();
+  const L = d.jemaah.filter(o => (!q || [o.kode, o.nama, o.porsi, o.kbihu].join(' ').toLowerCase().includes(q)) && (!dmhTahap || o.tahap === dmhTahap)
+    && (!dmhStat || (dmhStat === 'tempo' ? (!o.selesai && o.sisa_hari !== null && o.sisa_hari <= 7) : dmhStat === 'BAZNAS' ? o.pilihan === 'BAZNAS' : o.status_bayar === dmhStat)));
+  const bt = o => o.batas_tgl ? `${nsTgl(o.batas_tgl)}${o.selesai ? '' : `<small style="color:${o.sisa_hari <= 7 ? 'var(--red)' : 'inherit'}">${o.sisa_hari < 0 ? 'lewat ' + (-o.sisa_hari) + ' hari' : o.sisa_hari + ' hari lagi'}</small>`}` : '—';
+  document.getElementById('dmh-isi').innerHTML = L.length ? `<table class="qb-tbl" id="dmh-tbl"><thead><tr><th>Kode</th><th>Jemaah</th><th>Jalur</th><th>Tahap</th><th>Pilihan</th><th>Batas</th><th>Transaksi</th><th>Kontak</th><th></th></tr></thead><tbody>
+    ${L.map(o => `<tr data-dmh="${o.kode}"><td class="mono">${o.kode}</td><td>${nsE(o.nama)}<small>${o.porsi ? 'Porsi ' + nsE(o.porsi) : 'Porsi —'}${o.ada_nik ? ' · NIK ' + nsE(o.nik) : ''}${o.wa ? ' · ' + nsE(o.wa) : ''}</small></td>
+      <td>${nsE(o.jalur)}${o.kbihu ? `<small>${nsE(o.kbihu)}</small>` : ''}</td><td>${dmhChip(o.tahap)}</td><td>${dmhChip(o.pilihan)}${o.pilihan_tgl ? `<small>${nsTgl(o.pilihan_tgl)} · ${nsE(o.pilihan_oleh)}</small>` : ''}</td>
+      <td>${bt(o)}</td><td>${dmhChip(o.status_bayar) || '—'}${o.ref_bank ? `<small>${nsE(o.bank)} · ${nsE(o.ref_bank)}</small>` : ''}</td><td>${o.kontak.length}×${o.kontak_terakhir ? `<small>${nsTgl(o.kontak_terakhir)}</small>` : ''}</td>
+      <td><div class="qb-aksi"><button class="btn btn-outline" type="button" onclick="dmhForm('${o.kode}')">Ubah</button><button class="btn btn-outline" type="button" onclick="dmhKontak('${o.kode}')">Kontak</button>
+      ${o.pilihan === 'BAZNAS' ? `<button class="btn btn-primary" type="button" onclick="dmhTrans('${o.kode}')">Transaksi</button>` : ''}${d.boleh_hapus && !o.status_bayar ? `<button class="btn btn-outline" type="button" onclick="dmhHapus('${o.kode}')">Hapus</button>` : ''}</div></td></tr>`).join('')}</tbody></table>`
+    : `<div class="ns-kosong">${d.jemaah.length ? 'Tidak ada jemaah sesuai saringan.' : 'Belum ada jemaah musim ini. Klik <b>+ Jemaah</b> setelah konsultasi / data KBIHU.'}</div>`;
+}
+const dmhCari1 = kode => dmhD.jemaah.find(o => o.kode === kode);
+const dmhOpt = (arr, v) => arr.map(x => `<option ${x === v ? 'selected' : ''}>${nsE(x)}</option>`).join('');
+function dmhForm(kode) {
+  const o = kode ? dmhCari1(kode) : { jalur: 'Retail', tahap: 'Tahu', pilihan: 'Belum memilih' }, P = dmhD.pilihan;
+  nsModal(kode ? 'Ubah jemaah ' + kode : 'Jemaah DAM baru · musim ' + dmhD.musim, `<div class="qb-form">
+    ${nsF('Nama jemaah', `<input id="dmh-nama" value="${nsE(o.nama || '')}">`, true)}${nsF('Nomor WA', `<input id="dmh-wa" inputmode="tel" value="${nsE(o.wa || '')}" placeholder="0812…">`)}
+    ${nsF('NIK (opsional)', `<input id="dmh-nik" inputmode="numeric" maxlength="16" value="${nsE(o.nik || '')}" placeholder="boleh dikosongkan">`, false, 'Isi bila tersedia (16 digit); tidak wajib.')}
+    ${nsF('Nomor porsi', `<input id="dmh-porsi" inputmode="numeric" value="${nsE(o.porsi || '')}">`)}
+    <div class="lebar">${nsF('Alamat', `<input id="dmh-alamat" value="${nsE(o.alamat || '')}">`)}</div>
+    ${nsF('Jalur', `<select id="dmh-jalur">${dmhOpt(P.jalur, o.jalur)}</select>`)}${nsF('KBIHU', `<input id="dmh-kbihu" value="${nsE(o.kbihu || '')}">`, false, 'Wajib untuk jalur Komunitas/KBIHU.')}
+    ${nsF('Tahap', `<select id="dmh-tahap">${dmhOpt(P.tahap, o.tahap)}</select>`)}${nsF('Pilihan pelaksanaan DAM', `<select id="dmh-pil" onchange="document.getElementById('dmh-suk-w').style.display=this.value==='Belum memilih'?'none':''">${dmhOpt(P.pilihan, o.pilihan)}</select>`)}
+    <div class="lebar" id="dmh-suk-w" style="${o.pilihan === 'Belum memilih' ? 'display:none' : ''}"><label style="font-weight:400;display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="dmh-suk" style="width:auto!important" ${o.sukarela ? 'checked' : ''}>
+      <span>Jemaah menentukan pilihan ini secara <b>sadar dan sukarela</b>, tanpa paksaan, setelah mendapat penjelasan yang benar; tercatat pada formulir resmi.</span></label></div>
+    ${nsF('No. formulir pilihan', `<input id="dmh-form" value="${nsE(o.formulir || '')}">`)}${nsF('Batas waktu tindak lanjut', `<input id="dmh-batas" type="date" value="${nsE(o.batas_tgl || '')}">`)}
+    <div class="lebar">${nsF('Catatan', `<textarea id="dmh-cat" rows="2">${nsE(o.catatan || '')}</textarea>`)}</div></div>`,
+    `<button class="btn btn-primary" type="button" onclick="dmhSimpan('${kode || ''}')">Simpan</button>`);
+}
+async function dmhSimpan(kode) {
+  const v = id => (document.getElementById(id) || {}).value || '';
+  const d = { kode, musim: dmhD.musim, nama: v('dmh-nama'), wa: v('dmh-wa'), nik: v('dmh-nik'), porsi: v('dmh-porsi'), alamat: v('dmh-alamat'), jalur: v('dmh-jalur'), kbihu: v('dmh-kbihu'),
+    tahap: v('dmh-tahap'), pilihan: v('dmh-pil'), sukarela: !!(document.getElementById('dmh-suk') || {}).checked, formulir: v('dmh-form'), batas_tgl: v('dmh-batas'), catatan: v('dmh-cat') };
+  const r = await dbApi('dam_simpan', d); if (!r.ok) return nsGalat(r.pesan);
+  closeModal('modal-nsb'); toast(r.pesan); dmhMuat();
+}
+function dmhKontak(kode) {
+  const o = dmhCari1(kode), P = dmhD.pilihan;
+  nsModal('Kontak & pendampingan · ' + o.nama, `${o.kontak.length ? `<table class="qb-tbl" style="margin-bottom:12px"><thead><tr><th>Tanggal</th><th>Cara</th><th>Isi</th><th>Petugas</th></tr></thead><tbody>
+    ${o.kontak.map(k => `<tr><td>${nsTgl(k.tanggal)}</td><td>${nsE(k.cara)}</td><td>${nsE(k.isi)}${k.tindak_lanjut ? `<small>↳ ${nsE(k.tindak_lanjut)}</small>` : ''}</td><td>${nsE(k.petugas)}</td></tr>`).join('')}</tbody></table>` : '<div class="hint" style="margin-bottom:10px">Belum ada kontak.</div>'}
+    <div class="qb-form">${nsF('Tanggal', `<input id="dmh-k-tgl" type="date" value="${new Date().toISOString().slice(0, 10)}">`)}${nsF('Cara', `<select id="dmh-k-cara">${dmhOpt(P.cara, '')}</select>`)}
+    <div class="lebar">${nsF('Isi kontak / pendampingan', `<textarea id="dmh-k-isi" rows="2" placeholder="mis. menjelaskan 6 pertanyaan dasar DAM, mendampingi formulir pilihan"></textarea>`, true)}</div>
+    <div class="lebar">${nsF('Tindak lanjut', `<input id="dmh-k-tl">`)}</div></div>`,
+    `<button class="btn btn-primary" type="button" onclick="dmhKontakSimpan('${kode}')">Catat kontak</button>`);
+}
+async function dmhKontakSimpan(kode) {
+  const v = id => document.getElementById(id).value;
+  const r = await dbApi('dam_kontak', { kode, tanggal: v('dmh-k-tgl'), cara: v('dmh-k-cara'), isi: v('dmh-k-isi'), tindak_lanjut: v('dmh-k-tl') }); if (!r.ok) return nsGalat(r.pesan);
+  closeModal('modal-nsb'); toast(r.pesan); dmhMuat();
+}
+function dmhPesan(o) { return `Assalamu'alaikum Bapak/Ibu ${o.nama}. BAZNAS Kota Lubuk Linggau mengonfirmasi bahwa pembayaran DAM Haji Bapak/Ibu melalui ${o.bank} (ref. ${o.ref_bank}, ${nsTgl(o.ref_tgl)}) telah kami catat. Pelaksanaan DAM dilakukan oleh BAZNAS RI sesuai syariah; laporan pelaksanaan akan kami sampaikan. Terima kasih.`; }
+function dmhTrans(kode) {
+  const o = dmhCari1(kode), st = o.status_bayar || '', wk3 = dmhD.boleh_hapus;
+  const langkah = ['Dicek', 'Dikonfirmasi', 'Dilaksanakan'].map(s => `<span class="ns-chip" style="${['Dicek', 'Dikonfirmasi', 'Dilaksanakan'].indexOf(st) >= ['Dicek', 'Dikonfirmasi', 'Dilaksanakan'].indexOf(s) ? 'background:#dcfce7;color:#166534' : 'background:#f1f5f9;color:#94a3b8'}">${s}</span>`).join(' → ');
+  let isi = `<div style="margin-bottom:10px">${langkah}</div><div class="hint" style="margin-bottom:10px">Jemaah membayar sendiri lewat kanal bank resmi BAZNAS RI. Petugas hanya memeriksa bukti dan mencatat referensinya.</div>`, tombol = '';
+  if (!st) { isi += `<div class="qb-form">${nsF('Bank / kanal resmi', `<input id="dmh-t-bank" placeholder="mis. BSI — kanal DAM BAZNAS RI">`, true)}${nsF('No. referensi transaksi', `<input id="dmh-t-ref">`, true)}
+      ${nsF('Tanggal transaksi', `<input id="dmh-t-tgl" type="date">`, true)}${nsF('Nominal (sesuai bukti)', nsRpIn('dmh-t-nom', 0))}</div>`;
+    tombol = `<button class="btn btn-primary" type="button" onclick="dmhTransKirim('${kode}','cek')">Bukti sudah dicek</button>`; }
+  else {
+    isi += `<div class="hint">${nsE(o.bank)} · ref. <b>${nsE(o.ref_bank)}</b> · ${nsTgl(o.ref_tgl)}${o.ref_nominal ? ' · Rp' + Number(o.ref_nominal).toLocaleString('id-ID') : ''}${o.konfirmasi_pada ? `<br>Dikonfirmasi ${nsTgl(String(o.konfirmasi_pada).slice(0, 10))} oleh ${nsE(o.konfirmasi_oleh)}` : ''}${o.laporan ? `<br>Laporan: ${nsE(o.laporan)}` : ''}</div>`;
+    if (st === 'Dicek') tombol = `<button class="btn btn-outline" type="button" onclick="dmhSalin('${kode}')">Salin pesan konfirmasi</button><button class="btn btn-primary" type="button" onclick="dmhTransKirim('${kode}','konfirmasi')">Tandai dikonfirmasi</button>`;
+    if (st === 'Dikonfirmasi') { isi += `<div style="margin-top:10px">${nsF('Laporan pelaksanaan', `<input id="dmh-t-lap" placeholder="mis. Laporan BAZNAS RI No. … tanggal …">`, true)}</div>`;
+      tombol = `<button class="btn btn-primary" type="button" onclick="dmhTransKirim('${kode}','laporan')">Catat laporan</button>`; }
+    if (wk3) { isi += `<div style="margin-top:12px">${nsF('Alasan buka ulang (WK3)', `<input id="dmh-t-al">`)}</div>`; tombol += `<button class="btn btn-outline" type="button" onclick="dmhTransKirim('${kode}','buka')">Buka ulang 1 langkah</button>`; }
+  }
+  nsModal('Transaksi DAM · ' + o.nama, isi, tombol);
+}
+async function dmhTransKirim(kode, langkah) {
+  const v = id => (document.getElementById(id) || {}).value || '';
+  const r = await dbApi('dam_transaksi', { kode, langkah, bank: v('dmh-t-bank'), ref_bank: v('dmh-t-ref'), ref_tgl: v('dmh-t-tgl'), ref_nominal: v('dmh-t-nom'), laporan: v('dmh-t-lap'), alasan: v('dmh-t-al') });
+  if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); toast(r.pesan); dmhMuat();
+}
+async function dmhSalin(kode) { const t = dmhPesan(dmhCari1(kode)); try { await navigator.clipboard.writeText(t); toast('Pesan konfirmasi disalin — tempel di WhatsApp jemaah.'); } catch (e) { nsGalat(t); } }
+async function dmhHapus(kode) {
+  if (!confirm('Hapus jemaah ' + kode + '? (hanya bila belum ada transaksi)')) return;
+  const r = await dbApi('dam_hapus', { kode }); toast(r.pesan); if (r.ok) dmhMuat();
+}
+
+// ════════════════════════════════════════════
 // v147 (B5) — JURNAL UMUM (MEMORIAL); v148: menu sendiri 📝 Jurnal Umum (Memorial) (satu pintu, tidak lagi tab di Jurnal & Buku Besar): draf → ajukan → WK3 setujui & posting (BM/tahun/nnnn) / tolak.
 // Pilih akun dengan kotak cari (gaya v142), cek seimbang & per dana langsung, peringatan kas/bank, cetak Bukti Memorial.
 // ════════════════════════════════════════════
@@ -11806,7 +11928,7 @@ function krTampil(k) {
 // ════════════════════════════════════════════
 (function(){
   const SB_GRUP=[
-    {ik:'💰',nama:'Pengumpulan',isi:['#tab-mz-btn','#tab-ol-btn','#tab-pg-btn','#tab-kt-btn','#tab-hl-btn','#tab-qb-btn']},
+    {ik:'💰',nama:'Pengumpulan',isi:['#tab-mz-btn','#tab-ol-btn','#tab-pg-btn','#tab-kt-btn','#tab-hl-btn','#tab-qb-btn','#tab-dam-btn']},
     {ik:'🤲',nama:'Pendistribusian & Pendayagunaan',isi:['#tab-pj-btn','#tab-us-btn','@survei','@monitoring','[onclick^="switchTab(\'t-daftar\'"]','[onclick^="switchTab(\'t-form\'"]','#tab-lb-btn','#tab-lmb-btn']},
     {ik:'📊',nama:'Keuangan, Pelaporan & Akuntansi',isi:['!Perencanaan','#tab-rkat-btn',   // v136: peta menu lengkap; '#tab-r-*' = menu rencana (segera)
       '!Transaksi','#tab-r-terima-btn','#tab-r-kas-btn','#tab-r-bank-btn','#tab-r-kaskecil-btn','#tab-bkk-btn','#tab-r-mutasi-btn','#tab-ju-btn','#tab-r-jurnal-btn','#tab-rv-btn','#tab-r-reversal-btn',   // v151: menu jadi B5/B6 di tempatnya
@@ -15684,7 +15806,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.10-1207';
+const APP_VERSI='2026.12.10-1259';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
