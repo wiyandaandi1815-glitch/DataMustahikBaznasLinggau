@@ -11468,13 +11468,47 @@ function atrGambar() {
     <div class="lebar"><b>6 pertanyaan dasar jemaah</b> <span class="hint">— jawaban tampil di publik hanya bila dicentang "Ditinjau DPS"; selain itu tampil "Silakan konsultasi di Meja Konsultasi".</span></div>
     ${a.faq.map((f, n) => `<div class="lebar">${nsF((n + 1) + '. ' + nsE(f.t), `<textarea id="atr-faq-${n}" rows="2" ${ro}>${nsE(f.j)}</textarea><label style="font-weight:400;display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" id="atr-dps-${n}" style="width:auto!important" ${f.ditinjau ? 'checked' : ''} ${ro}> Ditinjau DPS — tampilkan</label>`)}</div>`).join('')}
     </div>${dmhT.boleh_ubah ? `<div style="margin-top:12px"><button class="btn btn-primary" type="button" onclick="atrSimpan()">💾 Simpan pengaturan</button> <span id="atr-galat" style="color:var(--red)"></span></div>` : ''}`;
+  atrEditor(!dmhT.boleh_ubah);
 }
 async function atrSimpan() {
+  atrSinkron();
   const v = id => ((document.getElementById('atr-' + id) || {}).value || '').trim();
   const d = { aktif: document.getElementById('atr-aktif').checked, nomor_layanan: v('nomor_layanan'), petugas: v('petugas'), alamat_meja: v('alamat_meja'), jam_layanan: v('jam_layanan'), kanal_bank: v('kanal_bank'),
     faq: [0, 1, 2, 3, 4, 5].map(n => ({ j: v('faq-' + n), ditinjau: document.getElementById('atr-dps-' + n).checked })) };
   const r = await dbApi('dam_atur_simpan', d); if (!r.ok) { document.getElementById('atr-galat').textContent = r.pesan; return; }
   toast(r.pesan); await dmhMuat(); dmhTab('atur');
+}
+
+// ════════ v160b — editor teks berformat (Quill 2, BSD-3, dihosting sendiri di /vendor) untuk kanal bank & jawaban FAQ ════════
+// Isi disaring ulang di server (damHtml_, daftar putih) dan di halaman publik (DOMPurify). Bila Quill gagal dimuat, textarea biasa tetap dipakai.
+let atrQ = {}, atrQMuat = null;
+function atrMuatQuill() {
+  if (window.Quill) return Promise.resolve(true);
+  if (atrQMuat) return atrQMuat;
+  atrQMuat = new Promise(ok => {
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'vendor/quill.snow.css'; document.head.appendChild(l);
+    const sc = document.createElement('script'); sc.src = 'vendor/quill.js'; sc.onload = () => ok(!!window.Quill); sc.onerror = () => { atrQMuat = null; ok(false); }; document.head.appendChild(sc);
+  });
+  return atrQMuat;
+}
+async function atrEditor(baca) {
+  atrQ = {};
+  if (!(await atrMuatQuill())) return;   // tetap textarea
+  const ids = ['atr-kanal_bank', 'atr-faq-0', 'atr-faq-1', 'atr-faq-2', 'atr-faq-3', 'atr-faq-4', 'atr-faq-5'];
+  ids.forEach(id => {
+    const ta = document.getElementById(id); if (!ta || ta.dataset.q) return;
+    const box = document.createElement('div'); box.className = 'atr-q'; box.style.cssText = 'background:#fff;min-height:' + (id === 'atr-kanal_bank' ? 110 : 80) + 'px';
+    ta.after(box); ta.style.display = 'none'; ta.dataset.q = '1';
+    const q = new Quill(box, { theme: 'snow', readOnly: !!baca, placeholder: ta.placeholder || 'Tulis jawaban…',
+      modules: { toolbar: baca ? false : [[{ header: [3, 4, false] }], ['bold', 'italic', 'underline'], [{ list: 'ordered' }, { list: 'bullet' }], ['link'], ['clean']] } });
+    const v = ta.value || '';
+    if (/<[a-z]/i.test(v)) q.clipboard.dangerouslyPasteHTML(v); else if (v) q.setText(v);
+    atrQ[id] = q;
+  });
+}
+function atrSinkron() {
+  Object.keys(atrQ).forEach(id => { const ta = document.getElementById(id), q = atrQ[id]; if (!ta || !q) return;
+    ta.value = q.getText().trim() ? q.getSemanticHTML().replace(/&nbsp;|\u00a0/g, ' ') : ''; });   // Quill 2.0.3: getSemanticHTML mengubah spasi menjadi &nbsp;
 }
 
 // ════════════════════════════════════════════
@@ -15980,7 +16014,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.10-1452';
+const APP_VERSI='2026.12.10-1542';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
