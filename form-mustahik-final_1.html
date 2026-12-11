@@ -13392,7 +13392,7 @@ function nrEkspor() {
 // ════════════════════════════════════════════
 let asD = null, asTh = String(new Date().getFullYear()), alD = null, asBaru = {};   // v154: asBaru[jenis] = mode terbitkan SK baru
 const alF = { tahun: String(new Date().getFullYear()), bulan: new Date().getMonth() + 1 };
-const AS_STAT = { baru: ['Belum disimpan (isian awal)', '#f1f5f9', '#475569'], draf: ['Draf — penyaluran diblokir', '#fef3c7', '#92400e'], kunci: ['🔒 Terkunci & berlaku', '#dcfce7', '#166534'] };
+const AS_STAT = { baru: ['Belum disimpan (isian awal)', '#f1f5f9', '#475569'], draf: ['Draf — belum berlaku', '#fef3c7', '#92400e'], kunci: ['🔒 Terkunci & berlaku', '#dcfce7', '#166534'] };
 const asChip = s => { const c = AS_STAT[s] || [s, '#f1f5f9', '#475569']; return `<span class="ns-chip" style="background:${c[1]};color:${c[2]}">${c[0]}</span>`; };
 const asTahunOpsi = sel => { const L = []; for (let t = new Date().getFullYear() + 1; t >= 2026; t--) L.push(`<option ${String(t) === sel ? 'selected' : ''}>${t}</option>`); return L.join(''); };
 async function asMuat() {
@@ -13404,7 +13404,7 @@ async function asMuat() {
 function asTampil() {
   const d = asD, isi = document.getElementById('asp-isi');
   isi.innerHTML = `<div class="jr-fil"><select onchange="asTh=this.value;asMuat()">${asTahunOpsi(asTh)}</select>
-    <span class="hint" style="align-self:center">Alokasi asnaf = saldo awal Dana Zakat (dari Saldo Awal) + (penerimaan zakat + basis tambahan) × persen ± pergeseran yang disetujui Ketua. Hak amil otomatis ikut penerimaannya. Penyaluran <b>diblokir</b> bila alokasi belum dikunci atau melebihi sisa — jalan keluarnya pergeseran antar-asnaf (menu laporan).</span></div>
+    <span class="hint" style="align-self:center">Alokasi asnaf = saldo awal Dana Zakat (dari Saldo Awal) + (penerimaan zakat + basis tambahan) × persen ± pergeseran yang disetujui Ketua. Hak amil otomatis ikut penerimaannya. Menu ini <b>membagi saat penerimaan</b> & melaporkan; pengendali penyaluran adalah <b>pagu RKAT & Anggaran</b>. Realisasi melebihi alokasi ditandai defisit di laporan.</span></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px">${d.atur.map(o => asKartu(o, d)).join('')}</div>`;
   d.atur.forEach(o => asHitung(o.jenis));
 }
@@ -13457,8 +13457,8 @@ async function asSkBaru(j) {   // v154
   const o = asData(j); o.berlaku_mulai = document.getElementById(`as-${j}-mulai`).value; o.alasan = document.getElementById(`as-${j}-alasan`).value;
   try { const r = await dbApi('asnaf_sk_baru', o); if (!r.ok) return kuGalat(r.pesan); typeof toast === 'function' && toast(r.pesan); await asMuat(); } catch (e) { kuGalat('Gagal terhubung ke server.'); }
 }
-function asKunci(j) { nsModal('Kunci alokasi', '<p>Setelah dikunci, persentase berlaku untuk pemblokiran kuota penyaluran zakat dan hanya dapat dikoreksi <b>satu kali</b> dengan alasan. Lanjutkan?</p>', `<button class="btn btn-primary" type="button" onclick="closeModal('modal-nsb');asSimpan('${j}', true)">🔒 Kunci</button>`); }
-function asKoreksiForm(j) { nsModal('Koreksi alokasi (hanya 1×)', `<label style="font-size:12px;font-weight:600">Alasan koreksi *</label><textarea id="as-alasan" rows="3" maxlength="300" style="width:100%"></textarea><p class="hint">Selama draf, penyaluran zakat jenis ini diblokir sampai dikunci kembali.</p>`, `<button class="btn btn-primary" type="button" onclick="asKoreksi('${j}')">Buka untuk koreksi</button>`); }
+function asKunci(j) { nsModal('Kunci alokasi', '<p>Setelah dikunci, persentase berlaku untuk pembagian penerimaan zakat ke 8 asnaf dan hanya dapat dikoreksi <b>satu kali</b> dengan alasan. Lanjutkan?</p>', `<button class="btn btn-primary" type="button" onclick="closeModal('modal-nsb');asSimpan('${j}', true)">🔒 Kunci</button>`); }
+function asKoreksiForm(j) { nsModal('Koreksi alokasi (hanya 1×)', `<label style="font-size:12px;font-weight:600">Alasan koreksi *</label><textarea id="as-alasan" rows="3" maxlength="300" style="width:100%"></textarea><p class="hint">Selama draf, laporan memakai persen draf sampai dikunci kembali.</p>`, `<button class="btn btn-primary" type="button" onclick="asKoreksi('${j}')">Buka untuk koreksi</button>`); }
 async function asKoreksi(j) { try { const r = await dbApi('asnaf_koreksi', { tahun: asTh, jenis: j, versi: asD.atur.find(x => x.jenis === j).versi, alasan: document.getElementById('as-alasan').value }); if (!r.ok) return kuGalat(r.pesan); closeModal('modal-nsb'); typeof toast === 'function' && toast(r.pesan); await asMuat(); } catch (e) { kuGalat('Gagal terhubung ke server.'); } }
 
 // ── Laporan Alokasi Zakat 8 Asnaf
@@ -13474,7 +13474,7 @@ async function alMuat() {
 }
 function alTabel() {
   const r = alD, el = document.getElementById('asl-hasil'), rp = v => (v < 0 ? '−' : '') + jrUang(Math.abs(v)), sg = v => v ? (v > 0 ? '+' : '−') + jrUang(Math.abs(v)) : '-';
-  el.innerHTML = `<div class="jr-fil"><button class="btn btn-outline btn-sm" type="button" onclick="alCetak()">🖨 Cetak</button>${r.boleh_ekspor ? '<button class="btn btn-outline btn-sm" type="button" onclick="alEkspor()">⬇ Ekspor Excel</button>' : ''}${r.boleh_usul ? '<button class="btn btn-primary btn-sm" type="button" onclick="alGeserForm()">⇄ Ajukan pergeseran antar-asnaf</button>' : ''}<span class="hint" style="align-self:center">Januari s.d. ${AL_BLN[r.bulan - 1]} ${r.tahun} · saldo awal + alokasi penerimaan ± pergeseran − realisasi = sisa.</span></div>
+  el.innerHTML = `<div class="jr-fil"><button class="btn btn-outline btn-sm" type="button" onclick="alCetak()">🖨 Cetak</button>${r.boleh_ekspor ? '<button class="btn btn-outline btn-sm" type="button" onclick="alEkspor()">⬇ Ekspor Excel</button>' : ''}${r.boleh_usul ? '<button class="btn btn-primary btn-sm" type="button" onclick="alGeserForm()">⇄ Ajukan pergeseran antar-asnaf</button>' : ''}<span class="hint" style="align-self:center">Januari s.d. ${AL_BLN[r.bulan - 1]} ${r.tahun} · saldo awal + alokasi penerimaan ± pergeseran − realisasi = sisa. Pengendali penyaluran: pagu RKAT.</span></div>
     ${r.jenis.map(J => `<div class="kr-kartu" style="max-width:none;margin-bottom:14px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b style="font-size:15px">${nsE(J.nama)}</b>${asChip(J.status)}</div>
       ${J.versi && J.versi.length > 1 ? `<div class="hint">Alokasi tidak berlaku surut: ${J.versi.map(v => `SK v${v.versi} (${nsE(v.no_sk)}, mulai ${nsTgl(v.berlaku_mulai)}) basis Rp ${jrUang(v.basis)}`).join(' · ')}. Kolom % = persen efektif.</div>` : ''}
       <div class="hint">Saldo awal Rp ${jrUang(J.saldo_awal)}${J.rinci_saldo_awal ? ' (rincian per asnaf)' : ' (dibagi % SK)'} · penerimaan Rp ${jrUang(J.penerimaan)}${J.basis_tambahan ? ' + basis tambahan Rp ' + jrUang(J.basis_tambahan) : ''}${J.no_sk ? ' · ' + nsE(J.no_sk) : ''}</div>
@@ -13484,7 +13484,7 @@ function alTabel() {
         <td><div style="background:#e5e7eb;border-radius:6px;height:8px;overflow:hidden"><div style="width:${Math.min(100, a.serapan)}%;height:8px;background:${a.lebih ? '#dc2626' : '#0f766e'}"></div></div><small>${a.serapan}%</small></td></tr>`).join('')}</tbody>
       <tfoot><tr><td>Jumlah</td><td></td><td class="r">${jrUang(J.total_saldo_awal)}</td><td class="r">${jrUang(J.total_alokasi_terima)}</td><td class="r">${sg(J.total_geser)}</td><td class="r">${jrUang(J.total_alokasi)}</td><td class="r">${jrUang(J.total_realisasi)}</td><td class="r">${rp(J.sisa)}</td><td></td></tr></tfoot></table></div>
       <div class="hint" style="margin-top:4px">Rekonsiliasi: total sisa asnaf Rp ${rp(J.sisa)} · Dana ${nsE(J.nama)} menurut jurnal Rp ${rp(J.dana_jurnal)} · ${Math.abs(J.selisih) < 1 ? '<b style="color:#166534">cocok ✅</b>' : `<b style="color:#b91c1c">selisih Rp ${rp(J.selisih)}</b>`}</div></div>`).join('')}
-    <div class="kr-kartu" style="max-width:none"><b>⇄ Pergeseran antar-asnaf ${r.tahun}</b><div class="hint">Diusulkan WK III dengan dasar Nota Dinas/Berita Acara → disetujui Ketua. Amil tidak ikut; nilai ≤ sisa asnaf asal.</div>
+    <div class="kr-kartu" style="max-width:none"><b>⇄ Pergeseran antar-asnaf ${r.tahun}</b><div class="hint">Opsional — untuk merapikan saldo asnaf (misalnya menutup defisit). Diusulkan WK III dengan dasar Nota Dinas/Berita Acara → disetujui Ketua. Amil tidak ikut; nilai ≤ sisa asnaf asal.</div>
       <div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto;margin-top:6px"><thead><tr><th>No.</th><th>Jenis</th><th>Dari → Ke</th><th class="r">Nilai</th><th>Dasar / alasan</th><th>Status</th><th></th></tr></thead><tbody>
       ${r.geser.map(g => `<tr><td>${nsE(g.id)}<div class="hint">${nsTgl(String(g.usul_pada).slice(0, 10))}</div></td><td>${g.jenis === 'fitrah' ? 'Fitrah' : 'Maal'}</td><td>${nsE(g.nama_dari)} → ${nsE(g.nama_ke)}</td><td class="r">${jrUang(g.nilai)}</td><td><b>${nsE(g.dasar)}</b><div class="hint">${nsE(g.alasan)}${g.catatan_putus ? ' · Ketua: ' + nsE(g.catatan_putus) : ''}${g.alasan_batal ? ' · batal: ' + nsE(g.alasan_batal) : ''}</div></td>
         <td>${{ usul: '⏳ menunggu Ketua', disetujui: '✅ disetujui', ditolak: '❌ ditolak', batal: '⛔ batal' }[g.status] || nsE(g.status)}</td>
@@ -13635,7 +13635,7 @@ const KEU_AKTIF = {
   jurnal: { btn: 'tab-ju-btn', pane: 't-ju', isi: 'ju-isi', sub: 'Draf → diajukan → disetujui &amp; diposting WK3 (No. Bukti BM/tahun/nnnn)', muat: () => juMuat(typeof juD !== 'undefined' && !!juD) },
   tutup: { btn: 'tab-tp-btn', pane: 't-tp', isi: 'tp-isi', sub: 'Kunci bulan (EOM) berurutan, buka kunci oleh WK3 dengan alasan · Tutup Tahun (EOY) Tahap 5', muat: () => tpMuat(typeof tpD !== 'undefined' && !!tpD) },
   neraca: { btn: 'tab-nr-btn', pane: 't-nr', isi: 'nr-isi', sub: 'Saldo awal + mutasi + saldo akhir per akun; status seimbang · klik akun → Buku Besar', muat: () => nrMuat() },
-  asnafpersen: { btn: 'tab-asp-btn', pane: 't-asp', isi: 'asp-isi', sub: 'Persentase per asnaf (Zakat Maal & Fitrah) sesuai SK · dikunci WK3 · dasar pemblokiran kuota penyaluran', muat: () => asMuat() },
+  asnafpersen: { btn: 'tab-asp-btn', pane: 't-asp', isi: 'asp-isi', sub: 'Persentase per asnaf (Zakat Maal & Fitrah) sesuai SK · dikunci WK3 · membagi penerimaan zakat ke 8 asnaf (pengendali penyaluran: RKAT)', muat: () => asMuat() },
   lapasnaf: { btn: 'tab-asl-btn', pane: 't-asl', isi: 'asl-isi', sub: 'Alokasi vs realisasi penyaluran zakat per asnaf · sisa & serapan', muat: () => alMuat() },
   periode: { btn: 'tab-pnw-btn', pane: 't-pnw', isi: 'pnw-isi', sub: 'Status periode (dari Tutup Periode) · nomor terakhir semua bukti · wewenang pembuat–pemeriksa–penyetuju &amp; batas persetujuan Ketua', muat: () => pnwMuat(typeof pnwD !== 'undefined' && !!pnwD) },   // v155 B10
   hakamil: { btn: 'tab-ham-btn', pane: 't-ham', isi: 'hku-isi', sub: 'Hak amil terbentuk per jenis dana &amp; kanal (dari jurnal) vs batas · hak UPZ per UPZ: kewajiban, dibayar, sisa · bayar lewat Nota Dinas → disposisi WK III → SPP Dana Amil → Ketua · pemantauan Dana Amil', muat: () => hkuMuat() },   // v171
@@ -17573,7 +17573,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.11-1821';
+const APP_VERSI='2026.12.11-1849';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
