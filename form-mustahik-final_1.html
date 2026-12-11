@@ -12930,6 +12930,98 @@ function bkmCetak(no) {
     <div style="text-align:center;margin-top:12px">Mengetahui,<br>Wakil Ketua III<div class="nm" style="margin-top:56px;font-weight:700;text-decoration:underline">${KLM_PEJABAT.wk3}</div></div>`);
 }
 
+// ═════════ v171 — ⚖️ HAK AMIL & HAK UPZ (menu "segera" yang sudah ada, kini aktif lewat KEU_AKTIF.hakamil) ═════════
+// ① Hak amil terbentuk per jenis dana & kanal (langsung / via UPZ) vs batas · ② buku hak UPZ per UPZ (kewajiban, dibayar, proses, sisa) + pembayaran
+// Nota Dinas → disposisi WK III → SPP (rekening Dana Amil) → Ketua → bayar (BKK) · ③ pemantauan Dana Amil (surplus/defisit).
+// Helper: nsE, nsTgl, toast, dbApi, klmKop, klmCetakHtml, KLM_PEJABAT, terbilang.
+let hkuD = null, hkuTh = '';
+const hkuRp = v => 'Rp' + Math.round(+v || 0).toLocaleString('id-ID');
+const HKU_WARNA = { 'Nota Dinas': '#fef3c7;color:#92400e', Disposisi: '#e0f2fe;color:#075985', SPP: '#ede9fe;color:#5b21b6', 'Disetujui Ketua': '#dbeafe;color:#1e40af', Selesai: '#dcfce7;color:#166534', Ditolak: '#fee2e2;color:#991b1b', Dibatalkan: '#e5e7eb;color:#6b7280' };
+const HKU_BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+(function () {
+  if (typeof document === 'undefined') return;
+  const css = document.createElement('style');
+  css.textContent = `#hku-isi .hku-blok{border:1px solid var(--g200);border-radius:12px;padding:12px 14px;background:#fff;margin-bottom:12px}#hku-isi .hku-blok h4{margin:0 0 8px;font-size:14px}
+#hku-isi td.r,#hku-isi th.r{text-align:right}#hku-isi .hku-tbl td,#hku-isi .hku-tbl th{font-size:12.5px}#hku-isi .hku-m{font-size:11.5px;color:var(--g500)}
+#hku-isi .hku-st{padding:2px 8px;border-radius:10px;font-size:11.5px;white-space:nowrap}#hku-isi .hku-bar{display:flex;gap:3px;align-items:end;height:70px;margin-top:6px}
+#hku-isi .hku-bar div{flex:1;background:#86efac;border-radius:3px 3px 0 0;min-height:2px;position:relative}#hku-isi .hku-bar span{position:absolute;bottom:-16px;left:0;right:0;text-align:center;font-size:10px;color:var(--g500)}`;
+  document.head.appendChild(css);
+})();
+async function hkuMuat() {
+  const el = document.getElementById('hku-isi'); if (!el) return; if (!hkuD) el.innerHTML = '<div class="hint">Memuat hak amil &amp; hak UPZ…</div>';
+  try { const r = await dbApi('hku_daftar', { tahun: hkuTh }); if (!r.ok) { el.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; } hkuD = r; hkuTh = r.tahun; hkuGambar(); }
+  catch (e) { el.innerHTML = '<div class="ns-kosong">Gagal terhubung ke server. <button class="btn btn-outline btn-sm" type="button" onclick="hkuMuat()">Coba lagi</button></div>'; }
+}
+function hkuGambar() {
+  const d = hkuD, p = d.peran, el = document.getElementById('hku-isi'), kartu = (v, l, s, w) => `<div class="ns-kartu"${w ? ' style="' + w + '"' : ''}><small>${l}</small><b style="font-size:17px">${v}</b><span>${s || ''}</span></div>`;
+  const sisaUpz = d.upz.reduce((a, u) => a + u.sisa, 0), da = d.dana_amil, maks = Math.max(1, ...d.bulan), selisih = sisaUpz + d.upz.reduce((a, u) => a + u.proses, 0) - d.saldo_utang_upz;
+  const antre = Object.keys(d.antrean || {}).map(k => d.antrean[k] + ' ' + k).join(' · ');
+  el.innerHTML = `${!d.tarif ? '<div class="hint" style="background:#fee2e2;color:#991b1b;padding:8px 12px;border-radius:8px;margin-bottom:10px">Belum ada Tarif Hak Amil yang aktif.</div>' : ''}
+    ${antre ? `<div class="hint" style="background:#fef3c7;color:#92400e;padding:8px 12px;border-radius:8px;margin-bottom:10px">Menunggu tindakan Anda: ${nsE(antre)}</div>` : ''}
+    <div style="display:flex;gap:8px;align-items:end;margin-bottom:10px"><div class="field" style="margin:0"><label>Tahun</label><input type="number" id="hku-th" value="${d.tahun}" style="width:90px"></div>
+      <button class="btn btn-outline btn-sm" type="button" onclick="hkuTh=document.getElementById('hku-th').value;hkuMuat()">Tampilkan</button><span class="hku-m">Sumber: jurnal terposting${d.tarif ? ' · Tarif ' + nsE(d.tarif.sk || d.tarif.id) : ''}</span></div>
+    <div class="ns-ringkas">${kartu(hkuRp(d.total.amil), 'Hak amil terbentuk ' + d.tahun, 'dari penerimaan ' + hkuRp(d.total.penerimaan))}${kartu(hkuRp(sisaUpz), 'Hak UPZ belum dibayar', d.upz.filter(u => u.sisa > 0).length + ' UPZ')}
+      ${kartu(hkuRp(da.saldo), 'Dana Amil ' + d.tahun + ' (surplus/defisit)', 'masuk ' + hkuRp(da.masuk) + ' · pakai ' + hkuRp(da.pakai), da.saldo < 0 ? 'background:#fee2e2' : '')}</div>
+    ${da.saldo < 0 ? `<div class="hint" style="background:#fee2e2;color:#991b1b;padding:8px 12px;border-radius:8px;margin-bottom:10px">⚠️ Penggunaan Dana Amil melebihi penerimaannya ${hkuRp(-da.saldo)} — tutup dari saldo Dana Amil tahun lalu atau catat sebagai <b>pinjaman antardana</b> (wajib dikembalikan; persetujuan Ketua).</div>` : ''}
+    <div class="hku-blok"><h4>① Hak amil per jenis dana</h4><div style="overflow:auto"><table class="hku-tbl"><thead><tr><th>Jenis dana</th><th class="r">Tarif</th><th class="r">Penerimaan</th><th class="r">Amil langsung</th><th class="r">Amil via UPZ</th><th class="r">Total amil</th><th class="r">Realisasi</th><th class="r">Batas</th></tr></thead><tbody>
+      ${d.jenis.map(j => `<tr><td>${nsE(j.nama)}</td><td class="r">${j.tarif}%</td><td class="r">${hkuRp(j.penerimaan)}</td><td class="r">${hkuRp(j.amil_langsung)}</td><td class="r">${hkuRp(j.amil_upz)}</td><td class="r"><b>${hkuRp(j.amil)}</b></td>
+        <td class="r" style="${j.peringatan ? 'color:#b91c1c;font-weight:700' : ''}">${j.persen}%${j.peringatan ? ' ⚠️' : ''}</td><td class="r">${j.batas ? '≤' + j.batas + '%' : '-'}</td></tr>`).join('') || '<tr><td colspan="8" class="hku-m">Belum ada penerimaan terjurnal.</td></tr>'}
+      </tbody></table></div><div class="hku-bar">${d.bulan.map((v, i) => `<div style="height:${Math.round(v / maks * 100)}%" title="${HKU_BULAN[i]}: ${hkuRp(v)}"><span>${HKU_BULAN[i]}</span></div>`).join('')}</div><div class="hku-m" style="margin-top:18px">Hak amil per bulan (zakat &amp; infak).</div></div>
+    <div class="hku-blok"><h4>② Hak UPZ per UPZ</h4>
+      <div class="hku-m" style="margin-bottom:6px">Saldo akun utang UPZ (${nsE(d.akun_utang_upz)}): <b>${hkuRp(d.saldo_utang_upz)}</b>${Math.abs(selisih) > 1 ? ` · <span style="color:#b91c1c">selisih ${hkuRp(selisih)} dengan buku hak UPZ — periksa jurnal manual</span>` : ' · cocok ✅'}</div>
+      <div style="overflow:auto"><table class="hku-tbl"><thead><tr><th>UPZ</th><th>Rekening</th><th class="r">Kewajiban</th><th class="r">Dibayar</th><th class="r">Proses</th><th class="r">Sisa</th><th></th></tr></thead><tbody>
+      ${d.upz.map(u => `<tr><td>${nsE(u.nama)}${u.terdaftar ? '' : ' <span class="hku-m">(belum terdaftar)</span>'}</td><td class="hku-m">${nsE(u.rek || '-')}</td><td class="r">${hkuRp(u.kewajiban)}</td><td class="r">${hkuRp(u.dibayar)}</td><td class="r">${hkuRp(u.proses)}</td><td class="r"><b>${hkuRp(u.sisa)}</b></td>
+        <td>${p.keu && u.nilai_belum > 0 && !u.proses ? `<button class="btn btn-primary btn-sm" type="button" onclick="hkuAjukan('${nsE(u.kunci)}')">Ajukan bayar ${hkuRp(u.nilai_belum)}</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="hku-m">Belum ada hak UPZ.</td></tr>'}
+      </tbody></table></div></div>
+    <div class="hku-blok"><h4>Pembayaran hak UPZ</h4><div class="hku-m" style="margin-bottom:6px">Alur: Nota Dinas (Bendahara) → disposisi WK III → SPP dari rekening Dana Amil → persetujuan Ketua → bayar (BKK, Dr Utang UPZ / Cr Bank Dana Amil).</div>
+      <div style="overflow:auto"><table class="hku-tbl"><thead><tr><th>No.</th><th>UPZ</th><th class="r">Nilai</th><th>ND / SPP / BKK</th><th>Status</th><th></th></tr></thead><tbody>
+      ${d.bayar.map(b => `<tr><td>${nsE(b.id)}<div class="hku-m">${nsTgl(b.tanggal)} · ${b.n_cakupan} BKM</div></td><td>${nsE(b.upz)}<div class="hku-m">${nsE(b.rek_tujuan)}</div></td><td class="r">${hkuRp(b.nilai)}</td>
+        <td class="hku-m">${[b.no_nd, b.no_spp, b.no_bkk].filter(String).map(nsE).join('<br>')}</td><td><span class="hku-st" style="background:${HKU_WARNA[b.status] || '#eee'}">${nsE(b.status)}</span></td><td style="white-space:nowrap">${hkuTombol(b)}</td></tr>`).join('') || '<tr><td colspan="6" class="hku-m">Belum ada pembayaran.</td></tr>'}
+      </tbody></table></div></div>`;
+}
+function hkuTombol(b) {
+  const p = hkuD.peran, t = (l, f, k) => `<button class="btn ${k || 'btn-outline'} btn-sm" type="button" onclick="${f}">${l}</button> `, id = nsE(b.id);
+  let s = t('🖨 Cetak', `hkuCetak('${id}')`);
+  if (b.status === 'Nota Dinas' && p.wk3) s += t('✅ Disposisi', `hkuLangkah('disposisi','${id}','setuju')`, 'btn-primary') + t('Tolak', `hkuLangkah('disposisi','${id}','tolak')`);
+  if (b.status === 'Disposisi' && p.keu) s += t('📄 Buat SPP', `hkuSpp('${id}')`, 'btn-primary');
+  if (b.status === 'SPP' && p.ketua) s += t('✅ Setujui SPP', `hkuLangkah('ketua','${id}','setuju')`, 'btn-primary') + t('Kembalikan', `hkuLangkah('ketua','${id}','kembali')`);
+  if (b.status === 'Disetujui Ketua' && p.keu) s += t('💸 Bayar', `hkuBayar('${id}')`, 'btn-primary');
+  if (p.wk3 && b.status !== 'Dibatalkan' && b.status !== 'Ditolak') s += t('Batal', `hkuLangkah('batal','${id}')`);
+  return s;
+}
+async function hkuKirim(data) { const r = await dbApi('hku_bayar', data); toast(r.pesan, !r.ok); if (r.ok) hkuMuat(); return r; }
+function hkuAjukan(kunci) {
+  const u = hkuD.upz.find(x => x.kunci === kunci); if (!u) return;
+  let rek = u.rek; if (!rek) { rek = prompt('Rekening UPZ belum ada di Data Mitra UPZ.\nIsi rekening tujuan (bank · nomor · a.n.):', ''); if (rek === null) return; }
+  if (!confirm(`Buat Nota Dinas pembayaran hak ${u.nama} sebesar ${hkuRp(u.nilai_belum)} (${u.belum.length} BKM) ke ${rek}?`)) return;
+  hkuKirim({ langkah: 'ajukan', upz: kunci, rek_tujuan: u.rek ? '' : rek });
+}
+function hkuLangkah(langkah, id, keputusan) {
+  let cat = '';
+  if (keputusan === 'tolak' || keputusan === 'kembali' || langkah === 'batal') { cat = prompt(langkah === 'batal' ? 'Alasan pembatalan (pembayaran yang sudah dibayar akan dibalik jurnalnya):' : 'Alasan:'); if (cat === null) return; }
+  else if (langkah === 'disposisi') { cat = prompt('Catatan disposisi:', 'Setuju, proses SPP.'); if (cat === null) return; }
+  hkuKirim({ langkah, id, keputusan, catatan: cat });
+}
+function hkuSpp(id) {
+  const ks = hkuD.kas; if (!ks.length) { toast('Belum ada rekening bank Dana Amil yang aktif (menu Rekening & Kas).', true); return; }
+  const pilih = ks.length === 1 ? ks[0].akun : prompt('Rekening Dana Amil sumber pembayaran:\n' + ks.map((k, i) => (i + 1) + '. ' + k.akun + ' · ' + k.nama).join('\n') + '\nKetik nomor urut:', '1');
+  if (pilih === null) return; const kas = ks.length === 1 ? pilih : (ks[Number(pilih) - 1] || {}).akun; if (!kas) { toast('Pilihan tidak valid.', true); return; }
+  hkuKirim({ langkah: 'spp', id, kas });
+}
+function hkuBayar(id) { const tg = prompt('Tanggal transfer (YYYY-MM-DD):', hkuD.hari); if (tg === null) return; hkuKirim({ langkah: 'bayar', id, tanggal: tg }); }
+function hkuCetak(id) {
+  const b = hkuD.bayar.find(x => x.id === id); if (!b) return;
+  const baris = (l, v) => `<tr><td style="width:170px">${l}</td><td>: ${v}</td></tr>`;
+  klmCetakHtml(klmKop('Hak UPZ ' + id) + `<h1>NOTA DINAS</h1><p style="text-align:center;margin:0 0 10px">Nomor: ${nsE(b.no_nd)}</p>
+    <table class="isi">${baris('Kepada', 'Yth. Wakil Ketua III')}${baris('Dari', 'Bendahara')}${baris('Tanggal', nsTgl(b.tanggal))}${baris('Perihal', 'Permohonan Pembayaran Hak UPZ')}</table>
+    <p>Bersama ini kami mohon persetujuan pembayaran hak ${nsE(b.upz)} atas ${b.n_cakupan} setoran (BKM) yang telah terjurnal sebagai utang UPZ, sesuai Tarif Hak Amil yang berlaku:</p>
+    <table class="isi">${baris('Nilai', '<b>' + hkuRp(b.nilai) + '</b>')}${baris('Terbilang', '<i>' + terbilang(b.nilai) + '</i>')}${baris('Rekening tujuan', nsE(b.rek_tujuan))}${baris('Rincian BKM', nsE(String(b.cakupan).split(',').join(', ')))}</table>
+    ${b.disposisi ? `<p><b>Disposisi WK III</b> (${nsE(b.disposisi_oleh)}, ${nsTgl(String(b.disposisi_pada).slice(0, 10))}): ${nsE(b.disposisi)}</p>` : ''}
+    ${b.no_spp ? `<p>SPP: <b>${nsE(b.no_spp)}</b>${b.ketua_oleh ? ' · disetujui Ketua ' + nsTgl(String(b.ketua_pada).slice(0, 10)) : ''}${b.no_bkk ? ' · dibayar BKK ' + nsE(b.no_bkk) + ' (' + nsTgl(b.tgl_bayar) + ')' : ''}</p>` : ''}
+    <div class="ttd" style="margin-top:30px"><div>Disposisi,<br>Wakil Ketua III<div class="nm">${KLM_PEJABAT.wk3}</div></div><div>Lubuk Linggau, ${nsTgl(b.tanggal)}<br>Bendahara<div class="nm">${nsE(b.nd_oleh)}</div></div></div>
+    <div style="text-align:center;margin-top:12px">Menyetujui,<br>Ketua<div class="nm" style="margin-top:56px;font-weight:700;text-decoration:underline">${KLM_PEJABAT.ketua}</div></div>`);
+}
+
 // ════════════════════════════════════════════
 // v147 (B5) — JURNAL UMUM (MEMORIAL); v148: menu sendiri 📝 Jurnal Umum (Memorial) (satu pintu, tidak lagi tab di Jurnal & Buku Besar): draf → ajukan → WK3 setujui & posting (BM/tahun/nnnn) / tolak.
 // Pilih akun dengan kotak cari (gaya v142), cek seimbang & per dana langsung, peringatan kas/bank, cetak Bukti Memorial.
@@ -13502,6 +13594,7 @@ const KEU_AKTIF = {
   asnafpersen: { btn: 'tab-asp-btn', pane: 't-asp', isi: 'asp-isi', sub: 'Persentase per asnaf (Zakat Maal & Fitrah) sesuai SK · dikunci WK3 · dasar pemblokiran kuota penyaluran', muat: () => asMuat() },
   lapasnaf: { btn: 'tab-asl-btn', pane: 't-asl', isi: 'asl-isi', sub: 'Alokasi vs realisasi penyaluran zakat per asnaf · sisa & serapan', muat: () => alMuat() },
   periode: { btn: 'tab-pnw-btn', pane: 't-pnw', isi: 'pnw-isi', sub: 'Status periode (dari Tutup Periode) · nomor terakhir semua bukti · wewenang pembuat–pemeriksa–penyetuju &amp; batas persetujuan Ketua', muat: () => pnwMuat(typeof pnwD !== 'undefined' && !!pnwD) },   // v155 B10
+  hakamil: { btn: 'tab-ham-btn', pane: 't-ham', isi: 'hku-isi', sub: 'Hak amil terbentuk per jenis dana &amp; kanal (dari jurnal) vs batas · hak UPZ per UPZ: kewajiban, dibayar, sisa · bayar lewat Nota Dinas → disposisi WK III → SPP Dana Amil → Ketua · pemantauan Dana Amil', muat: () => hkuMuat() },   // v171
   terima: { btn: 'tab-bkm-btn', pane: 't-bkm', isi: 'bkm-isi', sub: 'Bukti Kas Masuk bernomor · hak amil &amp; hak UPZ terjurnal otomatis (Tarif Hak Amil) · donasi online per kode cair · impor BKM Buku Bukti Kas sejak awal pembukuan', muat: () => bkmMuat() },   // v170
   kaskecil: { btn: 'tab-pc-btn', pane: 't-pc', isi: 'pc-isi', sub: 'Buku kas kecil (dari jurnal) · pengeluaran langsung maks. Rp1.000.000 · uang muka &amp; PJUM · pengisian kembali lewat Nota Dinas → disposisi WK III → SPP → Ketua · opname &amp; Berita Acara', muat: () => pcMuat() },   // v169
   rekening: { btn: 'tab-rek-btn', pane: 't-rek', isi: 'rek-isi', sub: 'Rekening bank &amp; kas per dana (dari CoA) · kas kecil imprest (plafon, pemegang, pengisian kembali) · kode transaksi untuk Klaim Operasional &amp; Kas Kecil', muat: () => rkkMuat() },   // v167 C1
@@ -13562,7 +13655,7 @@ function krTampil(k) {
     {ik:'🤲',nama:'Pendistribusian & Pendayagunaan',isi:['#tab-pj-btn','#tab-us-btn','@survei','@monitoring','[onclick^="switchTab(\'t-daftar\'"]','[onclick^="switchTab(\'t-form\'"]','#tab-lb-btn','#tab-lmb-btn','#tab-bcn-btn','#tab-io-btn']},
     {ik:'📊',nama:'Keuangan, Pelaporan & Akuntansi',isi:['!Perencanaan','#tab-rkat-btn',   // v136: peta menu lengkap; '#tab-r-*' = menu rencana (segera)
       '!Transaksi','#tab-bkm-btn','#tab-r-terima-btn','#tab-r-kas-btn','#tab-r-bank-btn','#tab-pc-btn','#tab-r-kaskecil-btn','#tab-bkk-btn','#tab-r-mutasi-btn','#tab-ju-btn','#tab-r-jurnal-btn','#tab-rv-btn','#tab-r-reversal-btn',   // v151: menu jadi B5/B6 di tempatnya
-      '!Proses','#tab-r-hakamil-btn','#tab-r-susut-btn','#tab-tp-btn','#tab-r-tutup-btn',
+      '!Proses','#tab-ham-btn','#tab-r-hakamil-btn','#tab-r-susut-btn','#tab-tp-btn','#tab-r-tutup-btn',
       '!Buku','#tab-jurnal-btn','#tab-nr-btn','#tab-r-neraca-btn','#tab-r-rekon-btn',
       '!Laporan','#tab-r-lapkeu-btn','#tab-r-laphakamil-btn','#tab-asl-btn','#tab-r-lapasnaf-btn','#tab-r-lapinfak-btn','#tab-r-lapupz-btn','#tab-r-rasio-btn',
       '!Pengaturan','#tab-coa-btn','#tab-saldoawal-btn','#tab-tarifamil-btn','#tab-nisab-btn','#tab-asp-btn','#tab-r-asnafpersen-btn','#tab-r-program-btn','#tab-rek-btn','#tab-r-rekening-btn','#tab-r-periode-btn','#tab-pnw-btn']},
@@ -17436,7 +17529,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.11-1658';
+const APP_VERSI='2026.12.11-1738';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
