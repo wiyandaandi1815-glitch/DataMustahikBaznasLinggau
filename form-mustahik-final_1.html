@@ -12352,7 +12352,7 @@ function klmForm(id) {
   nsModal(o ? 'Ubah klaim ' + o.id : 'Klaim baru', `${o && o.status === 'Dikembalikan' ? `<div class="hint" style="background:#fee2e2;color:#991b1b;padding:8px 10px;border-radius:8px;margin-bottom:8px">Dikembalikan: ${nsE(o.catatan)}</div>` : ''}
     <div class="qb-form">${nsF('Perihal', `<input id="klf-perihal" maxlength="150" value="${nsE(o ? o.perihal : '')}" placeholder="mis. Klaim BBM kendaraan dinas BG 1082 HV">`, true)}
     ${nsF('Keperluan / keterangan', `<input id="klf-kep" maxlength="400" value="${nsE(o ? o.keperluan : '')}" placeholder="mis. operasional penyaluran ke Kec. Lubuk Linggau Utara">`)}</div>
-    <h4 style="margin:12px 0 6px;font-size:14px">Rincian nota <span class="klm-m">(satu nota satu baris — foto langsung dari kamera HP)</span></h4><div id="klf-rinci"></div>
+    <h4 style="margin:12px 0 6px;font-size:14px">Rincian nota <span class="klm-m">(satu nota satu baris — di HP bisa langsung memotret; di komputer pilih file scan/foto)</span></h4><div id="klf-rinci"></div>
     <button class="btn btn-outline btn-sm" type="button" id="klf-tambah" onclick="klmBaris(1)">+ Tambah nota</button>
     <div style="text-align:right;font-size:15px;margin-top:8px">Total: <b id="klf-total">Rp0</b></div>`,
     `<button class="btn btn-primary" type="button" onclick="klmSimpan(false)">💾 Simpan draf</button><button class="btn btn-primary" type="button" id="klf-ajukan" onclick="klmSimpan(true)">📤 Simpan &amp; ajukan</button>`);
@@ -12369,7 +12369,7 @@ function klmBaris(tambah) {
     ${nsF('Tanggal nota', `<input type="date" id="klf-tgl-${i}" value="${nsE(b.tgl_nota || '')}" max="${klmD.hari}">`, true)}${nsF('Nilai', nsRpIn('klf-nilai-' + i, b.nilai), true)}
     ${nsF('Uraian', `<input id="klf-uraian-${i}" maxlength="200" value="${nsE(b.uraian || '')}" placeholder="mis. Pertamax 9,375 L">`, true)}${nsF('Toko / SPBU', `<input id="klf-toko-${i}" maxlength="100" value="${nsE(b.toko || '')}" placeholder="mis. SPBU 24.316.xx">`)}
     ${nsF('Banyaknya', `<input id="klf-vol-${i}" maxlength="40" value="${nsE(b.volume || '')}" placeholder="mis. 2 rim / 9,375 L">`)}
-    ${nsF('Foto nota', `<input type="file" id="klf-foto-${i}" accept="image/*,application/pdf" capture="environment" onchange="klmFoto(${i},this)"><div class="klm-m" id="klf-fket-${i}">${b.foto ? '✅ foto baru siap diunggah' : b.ada_foto ? '✅ foto sudah tersimpan (pilih lagi untuk mengganti)' : '❗ belum ada foto'}</div>`, true)}</div></div>`).join('');
+    ${nsF('Foto / scan nota (JPG, PNG, PDF)', `<input type="file" id="klf-foto-${i}" accept="image/*,application/pdf" capture="environment" onchange="klmFoto(${i},this)"><div class="klm-m" id="klf-fket-${i}">${b.foto ? '✅ foto baru siap diunggah' : b.ada_foto ? '✅ foto sudah tersimpan (pilih lagi untuk mengganti)' : '❗ belum ada foto'}</div>`, true)}</div></div>`).join('');
   box.querySelectorAll('input[id^="klf-nilai-"]').forEach(e => e.addEventListener('input', klmTotal)); klmTotal();
 }
 function klmHapusBaris(i) { klmAmbil(); klmEdit.rincian.splice(i, 1); klmBaris(0); }
@@ -12509,6 +12509,251 @@ function klmCetakSpp(id, no) {
     <div>Lubuk Linggau, ${nsTgl(s.tanggal)}<br>Ketua,<div class="nm">${KLM_PEJABAT.ketua}</div></div></div>`);
 }
 function klmCetakHtml(html) { const w = window.open('', '_blank'); if (!w) return alert('Izinkan pop-up untuk mencetak.'); w.document.open(); w.document.write(html + '</body></html>'); w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 700); }
+
+// ═════════ v169 — 🪙 KAS KECIL (menu "segera" yang sudah ada, kini aktif lewat KEU_AKTIF.kaskecil) ═════════
+// Buku kas kecil (dari jurnal — klaim yang dibayar dari kas kecil ikut), pengeluaran langsung ≤ Rp1.000.000 (foto/scan nota + kode transaksi → jurnal),
+// uang muka (disposisi WK III → serah → PJUM, formulir 2 per A4), pengisian kembali (Nota Dinas → disposisi WK III → SPP → Ketua → cair), opname + Berita Acara.
+// Helper dipakai: nsE, nsModal, nsF, nsRpIn, nsGalat, nsTgl, terbilang, klmKop, klmCetakHtml, klmFoto-serupa (pcFoto).
+let pcD = null, pcKas = '', pcTab = 'buku', pcDari = '', pcSampai = '', pcFotoData = null;
+const pcRp = v => (v < 0 ? '−' : '') + 'Rp' + Math.abs(Math.round(+v || 0)).toLocaleString('id-ID');
+const PC_WARNA = { 'Nota Dinas': '#ede9fe;color:#5b21b6', 'Disposisi': '#fef3c7;color:#92400e', 'SPP': '#ffedd5;color:#9a3412', 'Disetujui Ketua': '#dcfce7;color:#166534', 'Selesai': '#0d7c66;color:#fff',
+  'Ditolak': '#fee2e2;color:#991b1b', 'Dibatalkan': '#e5e7eb;color:#6b7280', 'batal': '#e5e7eb;color:#6b7280', 'posted': '#dcfce7;color:#166534', 'Menunggu disposisi': '#fef3c7;color:#92400e', 'Disetujui': '#e0f2fe;color:#075985', 'Terbuka': '#ffedd5;color:#9a3412' };
+const pcChip = s => `<span class="ns-chip" style="background:${PC_WARNA[s] || '#f1f5f9;color:#475569'}">${nsE(s === 'posted' ? 'tercatat' : s)}</span>`;
+(function () {
+  if (typeof document === 'undefined') return;
+  const css = document.createElement('style');
+  css.textContent = `#pc-isi .pc-kas{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;margin-bottom:12px}#pc-isi .pc-k{border:1px solid var(--g200);border-radius:12px;padding:12px 14px;background:#fff;cursor:pointer}
+#pc-isi .pc-k.on{border-color:var(--teal);box-shadow:0 0 0 2px var(--teal-light) inset}#pc-isi .pc-bar{height:10px;background:#eef2f1;border-radius:6px;overflow:hidden;margin:8px 0 4px}#pc-isi .pc-bar div{height:100%}
+#pc-isi .pc-m{font-size:11.5px;color:var(--g500)}#pc-isi .pc-w{color:#b45309;font-size:11.5px;display:block}#pc-isi .pc-tb{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+#pc-isi .pc-sub{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}#pc-isi .pc-sub button{border:1px solid var(--g200);background:#fff;border-radius:20px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}
+#pc-isi .pc-sub button.on{background:var(--teal-light);border-color:var(--teal);font-weight:700}.pc-n{display:inline-block;min-width:18px;background:#dc2626;color:#fff;border-radius:9px;font-size:11px;font-weight:700;padding:0 5px;margin-left:4px;text-align:center}
+#pc-isi td.r,#pc-isi th.r,.pc-tbl td.r{text-align:right}.pc-tbl td,.pc-tbl th{font-size:12.5px}.pc-tbl input,.pc-tbl select{width:100%;padding:5px 6px;border:1px solid var(--g200);border-radius:6px;font:inherit;font-size:12.5px}
+#pc-isi .pc-antre{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:13px}`;
+  document.head.appendChild(css);
+})();
+async function pcMuat() {
+  const el = document.getElementById('pc-isi'); if (!el) return; if (!pcD) el.innerHTML = '<div class="hint">Memuat kas kecil…</div>';
+  try { const r = await dbApi('pc_daftar', { dari: pcDari, sampai: pcSampai }); if (!r.ok) { el.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; } pcD = r; }
+  catch (e) { el.innerHTML = '<div class="ns-kosong">Gagal terhubung ke server. <button class="btn btn-outline btn-sm" type="button" onclick="pcMuat()">Coba lagi</button></div>'; return; }
+  if (!pcD.kas.find(k => k.akun === pcKas)) pcKas = pcD.kas.length ? pcD.kas[0].akun : '';
+  pcGambar();
+}
+function pcGambar() {
+  const d = pcD, el = document.getElementById('pc-isi'), p = d.peran;
+  if (!d.kas.length) { el.innerHTML = '<div class="ns-kosong">Belum ada kas kecil aktif. Atur di menu 🏦 Rekening &amp; Kas (jenis Kas Kecil, plafon, pemegang).</div>'; return; }
+  const A = d.antrean, nA = Object.values(A).reduce((a, b) => a + b, 0), txtA = [A['isi:Nota Dinas'] && `${A['isi:Nota Dinas']} Nota Dinas pengisian menunggu disposisi`, A.um && `${A.um} uang muka menunggu disposisi`,
+    A['isi:Disposisi'] && `${A['isi:Disposisi']} pengisian menunggu SPP`, A['isi:SPP'] && `${A['isi:SPP']} SPP pengisian menunggu persetujuan Ketua`, A['isi:Disetujui Ketua'] && `${A['isi:Disetujui Ketua']} pengisian siap dicairkan`,
+    A['um:serah'] && `${A['um:serah']} uang muka siap diserahkan`].filter(Boolean);
+  const sub = (k, t, n) => `<button type="button" class="${pcTab === k ? 'on' : ''}" onclick="pcTab='${k}';pcGambar()">${t}${n ? `<span class="pc-n">${n}</span>` : ''}</button>`;
+  el.innerHTML = `${nA ? `<div class="pc-antre">📋 <b>Menunggu Anda:</b> ${txtA.join(' · ')}</div>` : ''}
+    <div class="pc-kas">${d.kas.map(k => { const pr = k.plafon ? Math.min(100, Math.max(0, Math.round(k.saldo / k.plafon * 100))) : 0, w = !k.plafon ? '#94a3b8' : pr < k.batas_persen ? '#dc2626' : pr < 50 ? '#d97706' : '#0d7c66';
+      return `<div class="pc-k ${k.akun === pcKas ? 'on' : ''}" data-kas="${k.akun}" onclick="pcKas='${k.akun}';pcGambar()"><div style="display:flex;justify-content:space-between;gap:6px"><b>${nsE(k.nama)}</b><span class="pc-m">${nsE(k.dana)} · ${nsE(k.akun)}</span></div>
+        <div style="display:flex;justify-content:space-between;margin-top:8px"><span>Saldo <b style="font-size:16px">${pcRp(k.saldo)}</b></span><span class="pc-m">plafon ${pcRp(k.plafon)}</span></div>
+        <div class="pc-bar"><div style="width:${pr}%;background:${w}"></div></div><div class="pc-m">Pemegang: <b>${nsE(k.pemegang || '—')}</b> · perlu diisi kembali <b>${pcRp(k.isi_kembali)}</b>${k.isi_aktif ? ' · <b>pengisian sedang diproses</b>' : ''}</div>
+        ${k.peringatan.map(x => `<span class="pc-w">⚠ ${nsE(x)}</span>`).join('')}
+        ${p.keu ? `<div class="pc-tb" onclick="event.stopPropagation()"><button class="btn btn-primary btn-sm" type="button" onclick="pcKeluarForm('${k.akun}')">+ Pengeluaran</button><button class="btn btn-outline btn-sm" type="button" onclick="pcUmForm('${k.akun}')">+ Uang muka</button>
+          <button class="btn btn-outline btn-sm" type="button" onclick="pcIsiAjukan('${k.akun}')" ${k.isi_aktif || !k.isi_kembali ? 'disabled' : ''}>🔄 Ajukan pengisian</button><button class="btn btn-outline btn-sm" type="button" onclick="pcOpnameForm('${k.akun}')">🧮 Opname</button></div>` : ''}</div>`; }).join('')}</div>
+    <div class="pc-sub">${sub('buku', '📒 Buku kas kecil')}${sub('trx', '🧾 Pengeluaran')}${sub('um', '💵 Uang muka', (A.um || 0) + (A['um:serah'] || 0))}${sub('isi', '🔄 Pengisian kembali', (A['isi:Nota Dinas'] || 0) + (A['isi:Disposisi'] || 0) + (A['isi:SPP'] || 0) + (A['isi:Disetujui Ketua'] || 0))}${sub('opname', '🧮 Opname')}</div>
+    <div id="pc-sub-isi"></div>
+    <div class="hint" style="margin-top:12px">Pengeluaran langsung maks. <b>${pcRp(d.batas)}</b> per transaksi; di atas itu lewat 🧾 Klaim Operasional. Pengisian kembali lewat Nota Dinas → disposisi WK III → SPP → Ketua.</div>`;
+  ({ buku: pcBuku, trx: pcTrx, um: pcUm, isi: pcIsi, opname: pcOpname }[pcTab] || pcBuku)();
+}
+const pcKasNm = a => ((pcD.kas.find(k => k.akun === a) || {}).nama || a);
+const pcTbl = (h, rows, n) => `<div class="qb-wrap"><table class="qb-tbl pc-tbl"><thead><tr>${h.map(x => `<th class="${/Nilai|Debet|Kredit|Saldo/.test(x) ? 'r' : ''}">${x}</th>`).join('')}</tr></thead><tbody>${rows || `<tr><td colspan="${n || h.length}" class="pc-m">Belum ada data.</td></tr>`}</tbody></table></div>`;
+function pcBuku() {
+  const k = pcD.kas.find(x => x.akun === pcKas), b = k.buku; let s = b.saldo_awal;
+  document.getElementById('pc-sub-isi').innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:8px"><div class="field" style="margin:0"><label>Dari</label><input type="date" id="pc-dari" value="${b.dari}"></div>
+      <div class="field" style="margin:0"><label>Sampai</label><input type="date" id="pc-sampai" value="${b.sampai}"></div><button class="btn btn-outline btn-sm" type="button" onclick="pcDari=document.getElementById('pc-dari').value;pcSampai=document.getElementById('pc-sampai').value;pcMuat()">Tampilkan</button>
+      <button class="btn btn-outline btn-sm" type="button" onclick="pcCetakBuku()">🖨 Cetak buku</button></div>
+    ${pcTbl(['Tanggal', 'No. bukti', 'Uraian', 'Debet', 'Kredit', 'Saldo'], `<tr><td colspan="5"><i>Saldo awal ${nsTgl(b.dari)}</i></td><td class="r"><b>${pcRp(b.saldo_awal)}</b></td></tr>` + b.mutasi.map(m => { s += m.debet - m.kredit;
+      return `<tr><td>${nsTgl(m.tanggal)}</td><td class="mono" style="font-size:11.5px">${nsE(m.no_bukti || m.no_jurnal)}</td><td>${nsE(m.uraian)}${m.status === 'dibalik' ? ' <span class="pc-m">(dibalik)</span>' : ''}</td><td class="r">${m.debet ? pcRp(m.debet) : ''}</td><td class="r">${m.kredit ? pcRp(m.kredit) : ''}</td><td class="r">${pcRp(s)}</td></tr>`; }).join('')
+      + `<tr><td colspan="3"><b>Jumlah</b></td><td class="r"><b>${pcRp(b.mutasi.reduce((a, m) => a + m.debet, 0))}</b></td><td class="r"><b>${pcRp(b.mutasi.reduce((a, m) => a + m.kredit, 0))}</b></td><td class="r"><b>${pcRp(s)}</b></td></tr>`)}`;
+}
+function pcTrx() {
+  const L = pcD.trx.filter(t => t.kas === pcKas && t.jenis !== 'Uang Muka'), p = pcD.peran;
+  document.getElementById('pc-sub-isi').innerHTML = pcTbl(['Tanggal', 'No. bukti', 'Jenis', 'Uraian', 'Nilai', 'Status', ''], L.map(t => `<tr data-id="${t.id}"><td>${nsTgl(t.tanggal)}</td><td class="mono" style="font-size:11.5px">${nsE(t.no_bukti)}</td>
+    <td>${nsE(t.jenis)}${t.kode_trx ? '<div class="pc-m">' + nsE(t.kode_trx) + ' · ' + nsE(t.akun) + '</div>' : ''}</td><td>${nsE(t.uraian)}${t.toko ? '<div class="pc-m">' + nsE(t.toko) + '</div>' : ''}${t.kendaraan ? '<div class="pc-m">🚗 ' + nsE(t.kendaraan) + '</div>' : ''}</td>
+    <td class="r">${pcRp(t.nilai)}</td><td>${pcChip(t.status)}${t.alasan_batal ? '<div class="pc-m">' + nsE(t.alasan_batal) + '</div>' : ''}</td>
+    <td style="white-space:nowrap">${t.ada_foto ? `<button class="btn btn-outline btn-sm" type="button" onclick="pcFotoLihat('${t.id}')">📷</button> ` : ''}${t.jenis === 'PJUM' ? `<button class="btn btn-outline btn-sm" type="button" onclick="pcCetakPjum('${t.um_ref}')">🖨</button> ` : ''}${p.wk3 && t.status === 'posted' ? `<button class="btn btn-outline btn-sm" type="button" style="color:var(--red)" onclick="pcBatal('${t.id}')">Batal</button>` : ''}</td></tr>`).join(''));
+}
+function pcUm() {
+  const L = pcD.trx.filter(t => t.kas === pcKas && t.jenis === 'Uang Muka'), p = pcD.peran;
+  document.getElementById('pc-sub-isi').innerHTML = pcTbl(['Tanggal', 'Penerima', 'Keperluan', 'Nilai', 'Status', ''], L.map(t => `<tr data-id="${t.id}"><td>${nsTgl(t.tanggal)}<div class="pc-m mono">${nsE(t.no_bukti || t.id)}</div></td><td>${nsE(t.penerima)}</td>
+    <td>${nsE(t.uraian)}${t.disposisi ? '<div class="pc-m">Disposisi: ' + nsE(t.disposisi) + '</div>' : ''}</td><td class="r">${pcRp(t.nilai)}</td><td>${pcChip(t.status)}</td><td style="white-space:nowrap">
+    ${t.status === 'Menunggu disposisi' && p.wk3 ? `<button class="btn btn-primary btn-sm" type="button" onclick="pcUmLangkah('disposisi','${t.id}','setuju')">✅ Setuju</button> <button class="btn btn-outline btn-sm" type="button" onclick="pcUmLangkah('disposisi','${t.id}','tolak')">Tolak</button>` : ''}
+    ${t.status === 'Disetujui' && p.keu ? `<button class="btn btn-primary btn-sm" type="button" onclick="pcUmLangkah('serah','${t.id}')">💵 Serahkan</button>` : ''}
+    ${t.status === 'Terbuka' && p.keu ? `<button class="btn btn-primary btn-sm" type="button" onclick="pcPjumForm('${t.id}')">📝 PJUM</button>` : ''}
+    ${['Terbuka', 'Selesai'].indexOf(t.status) >= 0 ? `<button class="btn btn-outline btn-sm" type="button" onclick="pcCetakPjum('${t.id}')">🖨 PJUM</button>` : ''}
+    ${p.wk3 && ['Menunggu disposisi', 'Disetujui', 'Terbuka'].indexOf(t.status) >= 0 ? ` <button class="btn btn-outline btn-sm" type="button" style="color:var(--red)" onclick="pcBatal('${t.id}')">Batal</button>` : ''}</td></tr>`).join(''));
+}
+function pcIsi() {
+  const L = pcD.isi.filter(t => t.kas === pcKas), p = pcD.peran;
+  document.getElementById('pc-sub-isi').innerHTML = pcTbl(['Tanggal', 'Nota Dinas / SPP', 'Nilai', 'Status', ''], L.map(t => `<tr data-id="${t.id}"><td>${nsTgl(t.tanggal)}<div class="pc-m">${nsE(t.id)}</div></td>
+    <td class="mono" style="font-size:11.5px">ND ${nsE(t.no_nd)}${t.no_spp ? '<br>SPP ' + nsE(t.no_spp) : ''}${t.no_bukti ? '<br>' + nsE(t.no_bukti) : ''}<div class="pc-m" style="font-family:inherit">${t.n_cakupan} transaksi dicakup${t.disposisi ? ' · disposisi: ' + nsE(t.disposisi) : ''}</div></td>
+    <td class="r">${pcRp(t.nilai)}</td><td>${pcChip(t.status)}</td><td style="white-space:nowrap">
+    ${t.status === 'Nota Dinas' && p.wk3 ? `<button class="btn btn-primary btn-sm" type="button" onclick="pcIsiLangkah('disposisi','${t.id}','setuju')">✅ Setuju</button> <button class="btn btn-outline btn-sm" type="button" onclick="pcIsiLangkah('disposisi','${t.id}','tolak')">Tolak</button>` : ''}
+    ${t.status === 'Disposisi' && p.keu ? `<button class="btn btn-primary btn-sm" type="button" onclick="pcIsiSpp('${t.id}')">📄 Buat SPP</button>` : ''}
+    ${t.status === 'SPP' && p.ketua ? `<button class="btn btn-primary btn-sm" type="button" onclick="pcIsiLangkah('ketua','${t.id}','setuju')">✅ Setujui SPP</button> <button class="btn btn-outline btn-sm" type="button" onclick="pcIsiLangkah('ketua','${t.id}','kembali')">Kembalikan</button>` : ''}
+    ${t.status === 'Disetujui Ketua' && p.keu ? `<button class="btn btn-primary btn-sm" type="button" onclick="pcIsiLangkah('cair','${t.id}')">💸 Cairkan</button>` : ''}
+    <button class="btn btn-outline btn-sm" type="button" onclick="pcCetakNd('${t.id}')">🖨 ND</button>${t.no_spp ? ` <button class="btn btn-outline btn-sm" type="button" onclick="pcCetakSpp('${t.id}')">🖨 SPP</button>` : ''}
+    ${p.wk3 && ['Ditolak', 'Dibatalkan'].indexOf(t.status) < 0 ? ` <button class="btn btn-outline btn-sm" type="button" style="color:var(--red)" onclick="pcIsiLangkah('batal','${t.id}')">Batal</button>` : ''}</td></tr>`).join(''));
+}
+function pcOpname() {
+  const L = pcD.opname.filter(t => t.kas === pcKas);
+  document.getElementById('pc-sub-isi').innerHTML = pcTbl(['Tanggal', 'Berita Acara', 'Saldo buku', 'Fisik', 'Selisih', ''], L.map(o => `<tr><td>${nsTgl(o.tanggal)}</td><td class="mono" style="font-size:11.5px">${nsE(o.id)}<div class="pc-m" style="font-family:inherit">pemeriksa ${nsE(o.pemeriksa)}</div></td>
+    <td class="r">${pcRp(o.saldo_buku)}</td><td class="r">${pcRp(o.fisik)}</td><td class="r" style="color:${o.selisih ? 'var(--red)' : 'inherit'}">${o.selisih ? pcRp(o.selisih) : 'sesuai'}</td><td><button class="btn btn-outline btn-sm" type="button" onclick="pcCetakBa('${o.id}')">🖨 BA</button></td></tr>`).join(''));
+}
+// ── formulir ──
+const pcKodeOpsi = (kas, v) => { const k = pcD.kas.find(x => x.akun === kas); return pcD.kode_trx.filter(t => t.dana_boleh.indexOf(k.dana) >= 0 && (!t.kas_boleh.length || t.kas_boleh.indexOf(kas) >= 0))
+  .map(t => `<option value="${t.kode}" ${t.kode === v ? 'selected' : ''}>${t.kode} · ${nsE(t.nama)}</option>`).join(''); };
+function pcKodeUbah(sel, pre) { const t = pcD.kode_trx.find(x => x.kode === sel.value) || {}; const kd = document.getElementById(pre + 'kend'), as = document.getElementById(pre + 'asnaf');
+  if (kd) kd.closest('.field').style.display = t.butuh_kendaraan ? '' : 'none'; if (as) as.closest('.field').style.display = t.butuh_asnaf ? '' : 'none';
+  const ak = document.getElementById(pre + 'akun'); if (ak) ak.textContent = t.akun ? t.akun + ' · ' + (t.nama_akun || '') : ''; }
+function pcKeluarForm(kas) {
+  pcFotoData = null; const k = pcD.kas.find(x => x.akun === kas), opsi = pcKodeOpsi(kas);
+  nsModal('Pengeluaran ' + k.nama, `<div class="hint" style="margin-bottom:8px">Saldo ${pcRp(k.saldo)} · maks. ${pcRp(pcD.batas)} per transaksi (di atas itu lewat Klaim Operasional).</div><div class="qb-form">
+    ${nsF('Tanggal nota', `<input type="date" id="pcf-tgl" value="${pcD.hari}" max="${pcD.hari}">`, true)}${nsF('Nilai', nsRpIn('pcf-nilai', 0), true)}
+    ${nsF('Kode transaksi', `<select id="pcf-kode" onchange="pcKodeUbah(this,'pcf-')"><option value="">— pilih —</option>${opsi}</select><div class="pc-m" id="pcf-akun" style="font-size:11.5px;color:var(--g500)"></div>`, true)}
+    ${nsF('Uraian', '<input id="pcf-uraian" maxlength="200" placeholder="mis. Kertas HVS A4 2 rim">', true)}${nsF('Toko / SPBU', '<input id="pcf-toko" maxlength="100">')}${nsF('Penerima', '<input id="pcf-penerima" maxlength="120">')}
+    <div class="field" style="display:none"><label>Nomor kendaraan <span style="color:var(--red)">*</span></label><input id="pcf-kend" maxlength="20" placeholder="BG 1082 HV"></div>
+    <div class="field" style="display:none"><label>Asnaf <span style="color:var(--red)">*</span></label><input id="pcf-asnaf" maxlength="40"></div>
+    ${nsF('Foto / scan nota (JPG, PNG, PDF)', `<input type="file" id="pcf-foto" accept="image/*,application/pdf" onchange="pcFoto(this)"><div class="hint" id="pcf-fket" style="font-size:11.5px">Di HP bisa langsung memotret; di komputer pilih file scan/foto.</div>`, true)}</div>`,
+    `<button class="btn btn-primary" type="button" id="pcf-simpan" onclick="pcKeluarSimpan('${kas}')">💾 Catat &amp; jurnal</button>`);
+}
+async function pcFoto(inp) {
+  const f = inp.files && inp.files[0], ket = document.getElementById(inp.id.replace('foto', 'fket')); if (!f) return;
+  try { let mime = f.type, b64;
+    if (mime === 'application/pdf') { if (f.size > 4 * 1024 * 1024) { ket.textContent = '❗ PDF maksimal 4 MB'; return; } b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(f); }); }
+    else if (/^image\//.test(mime)) { const url = URL.createObjectURL(f), img = await new Promise((ok, no) => { const m = new Image(); m.onload = () => ok(m); m.onerror = no; m.src = url; });
+      const s = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); b64 = c.toDataURL('image/jpeg', 0.8).split(',')[1]; mime = 'image/jpeg'; }
+    else { ket.textContent = '❗ Pilih JPG/PNG atau PDF'; return; }
+    pcFotoData = { mime, base64: b64 }; ket.textContent = '✅ nota siap diunggah (' + Math.round(b64.length * 0.75 / 1024) + ' KB)';
+  } catch (e) { ket.textContent = '❗ File gagal dibaca'; }
+}
+async function pcKeluarSimpan(kas, tetap) {
+  nsGalat(''); const v = i => ((document.getElementById(i) || {}).value || '').trim();
+  const data = { kas, tanggal: v('pcf-tgl'), nilai: v('pcf-nilai'), kode_trx: v('pcf-kode'), uraian: v('pcf-uraian'), toko: v('pcf-toko'), penerima: v('pcf-penerima'), kendaraan: v('pcf-kend'), asnaf: v('pcf-asnaf'), foto: pcFotoData, tetap: !!tetap };
+  const r = await dbApi('pc_keluar', data);
+  if (r.kode === 'GANDA') { if (confirm(r.pesan)) return pcKeluarSimpan(kas, true); return nsGalat(r.pesan); }
+  if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); toast(r.pesan); pcTab = 'trx'; pcMuat();
+}
+function pcUmForm(kas) {
+  const k = pcD.kas.find(x => x.akun === kas);
+  nsModal('Uang muka dari ' + k.nama, `<div class="hint" style="margin-bottom:8px">Maks. ${pcRp(pcD.batas)}. Diserahkan setelah disposisi WK III, lalu wajib PJUM. Di atas batas lewat menu Kasbon.</div><div class="qb-form">
+    ${nsF('Penerima', '<input id="pcu-penerima" maxlength="120">', true)}${nsF('Nilai', nsRpIn('pcu-nilai', 0), true)}<div class="lebar">${nsF('Keperluan', '<input id="pcu-uraian" maxlength="200" placeholder="mis. konsumsi rapat koordinasi UPZ">', true)}</div></div>`,
+    `<button class="btn btn-primary" type="button" id="pcu-simpan" onclick="pcUmSimpan('${kas}')">📤 Ajukan ke WK III</button>`);
+}
+async function pcUmSimpan(kas) { nsGalat(''); const v = i => document.getElementById(i).value.trim();
+  const r = await dbApi('pc_um', { langkah: 'ajukan', kas, penerima: v('pcu-penerima'), nilai: v('pcu-nilai'), uraian: v('pcu-uraian') }); if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); toast(r.pesan); pcTab = 'um'; pcMuat(); }
+async function pcUmLangkah(langkah, id, keputusan) {
+  let catatan = ''; if (langkah === 'disposisi' && keputusan !== 'setuju') { catatan = prompt('Alasan penolakan:'); if (catatan === null) return; }
+  if (langkah === 'serah' && !confirm('Serahkan uang muka? Jurnal Dr Uang Muka / Cr Kas Kecil dibuat.')) return;
+  const r = await dbApi('pc_um', { langkah, id, keputusan, catatan }); toast(r.pesan, !r.ok); if (r.ok) pcMuat();
+}
+function pcPjumForm(id) {
+  const t = pcD.trx.find(x => x.id === id), opsi = pcKodeOpsi(t.kas);
+  window.pcPjumBaris = (n) => `<tr><td>${n}</td><td><select class="pj-kode" onchange="pcPjumKode(this)"><option value="">— kode —</option>${opsi}</select></td><td><input class="pj-ur" maxlength="200"></td><td><input class="pj-kend" placeholder="kendaraan/asnaf"></td><td><input class="pj-nil" inputmode="numeric" oninput="nsFmt(this);pcPjumTotal()"></td></tr>`;
+  nsModal('PJUM ' + id + ' · ' + t.penerima, `<div class="hint" style="margin-bottom:8px">Uang muka ${pcRp(t.nilai)} — ${nsE(t.uraian)}. Sisa dikembalikan ke kas / kekurangan dibayar dari kas otomatis.</div>
+    <div class="qb-wrap"><table class="qb-tbl pc-tbl"><thead><tr><th>No</th><th>Kode</th><th>Uraian realisasi</th><th>Kendaraan / asnaf</th><th class="r">Nilai</th></tr></thead><tbody id="pj-rows">${window.pcPjumBaris(1)}</tbody></table></div>
+    <button class="btn btn-outline btn-sm" type="button" onclick="document.getElementById('pj-rows').insertAdjacentHTML('beforeend',pcPjumBaris(document.querySelectorAll('#pj-rows tr').length+1))">+ Baris</button>
+    <div style="text-align:right;margin-top:8px">Realisasi <b id="pj-tot">Rp0</b> · <span id="pj-sel"></span></div>`,
+    `<button class="btn btn-primary" type="button" id="pj-simpan" onclick="pcPjumSimpan('${id}',${t.nilai})">💾 Simpan PJUM</button>`);
+  window.pcPjumUm = t.nilai;
+}
+function pcPjumKode() { }
+function pcPjumTotal() { let s = 0; document.querySelectorAll('#pj-rows .pj-nil').forEach(e => { s += +(e.value.replace(/\D/g, '')) || 0; }); document.getElementById('pj-tot').textContent = pcRp(s);
+  const d = window.pcPjumUm - s; document.getElementById('pj-sel').textContent = d > 0 ? 'sisa ' + pcRp(d) + ' kembali ke kas' : d < 0 ? 'kekurangan ' + pcRp(-d) + ' dibayar dari kas' : 'pas'; }
+async function pcPjumSimpan(id) {
+  nsGalat(''); const rincian = [...document.querySelectorAll('#pj-rows tr')].map(tr => { const k = tr.querySelector('.pj-kode').value, t = pcD.kode_trx.find(x => x.kode === k) || {}, ka = tr.querySelector('.pj-kend').value;
+    return { kode_trx: k, uraian: tr.querySelector('.pj-ur').value, nilai: tr.querySelector('.pj-nil').value, kendaraan: t.butuh_kendaraan ? ka : '', asnaf: t.butuh_asnaf ? ka : '' }; }).filter(b => b.kode_trx || b.uraian || b.nilai);
+  const r = await dbApi('pc_um', { langkah: 'pjum', id, rincian }); if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); toast(r.pesan); pcMuat();
+}
+async function pcIsiAjukan(kas) {
+  const k = pcD.kas.find(x => x.akun === kas); if (!confirm(`Ajukan Nota Dinas pengisian kembali ${k.nama} sebesar ${pcRp(k.isi_kembali)} (plafon ${pcRp(k.plafon)} − saldo ${pcRp(k.saldo)})?`)) return;
+  const r = await dbApi('pc_isi', { langkah: 'ajukan', kas }); toast(r.pesan, !r.ok); if (r.ok) { pcTab = 'isi'; pcMuat(); }
+}
+function pcIsiSpp(id) {
+  const t = pcD.isi.find(x => x.id === id), k = pcD.kas.find(x => x.akun === t.kas) || {}, L = pcD.bank.filter(b => b.dana === k.dana);
+  nsModal('SPP pengisian ' + id, `<div class="hint" style="margin-bottom:8px">${pcRp(t.nilai)} untuk ${nsE(k.nama || t.kas)} (${nsE(k.dana)}). Rekening sumber harus dana yang sama.</div>
+    ${nsF('Rekening bank sumber', `<select id="pci-bank"><option value="">— pilih —</option>${L.map(b => `<option value="${b.akun}">${nsE(b.nama)}${b.no_rek ? ' · ' + nsE(b.no_rek) : ''}</option>`).join('')}</select>${L.length ? '' : '<div class="hint" style="color:var(--red)">Tidak ada rekening bank dana ' + nsE(k.dana) + '.</div>'}`, true)}`,
+    `<button class="btn btn-primary" type="button" id="pci-simpan" onclick="pcIsiLangkah('spp','${id}')">📄 Buat SPP</button>`);
+}
+async function pcIsiLangkah(langkah, id, keputusan) {
+  const data = { langkah, id, keputusan };
+  if (langkah === 'spp') data.bank = document.getElementById('pci-bank').value;
+  if ((langkah === 'disposisi' && keputusan !== 'setuju') || (langkah === 'ketua' && keputusan === 'kembali') || langkah === 'batal') { const c = prompt('Alasan:'); if (c === null) return; data.catatan = c; }
+  if (langkah === 'cair' && !confirm('Cairkan pengisian? Jurnal mutasi Dr Kas Kecil / Cr Bank dibuat.')) return;
+  const r = await dbApi('pc_isi', data); if (langkah === 'spp' && !r.ok) return nsGalat(r.pesan); if (langkah === 'spp') closeModal('modal-nsb'); toast(r.pesan, !r.ok); if (r.ok) pcMuat();
+}
+function pcOpnameForm(kas) {
+  const k = pcD.kas.find(x => x.akun === kas);
+  nsModal('Opname ' + k.nama, `<div class="hint" style="margin-bottom:8px">Saldo buku ${pcRp(k.saldo)}. Hitung uang fisik per pecahan.</div><div class="qb-wrap"><table class="qb-tbl pc-tbl"><thead><tr><th>Pecahan</th><th>Lembar/keping</th><th class="r">Jumlah</th></tr></thead><tbody>
+    ${pcD.pecahan.map(p => `<tr><td>${pcRp(p)}</td><td><input class="op-n" data-p="${p}" inputmode="numeric" oninput="pcOpTotal(${k.saldo})"></td><td class="r op-j">—</td></tr>`).join('')}
+    <tr><td colspan="2"><b>Fisik</b></td><td class="r"><b id="op-fisik">Rp0</b></td></tr><tr><td colspan="2">Selisih (fisik − buku)</td><td class="r"><b id="op-sel">—</b></td></tr></tbody></table></div>
+    <div class="qb-form">${nsF('Pemeriksa', `<input id="op-pemeriksa" value="${nsE(pcD.nama)}">`)}${nsF('Penjelasan selisih', '<input id="op-pj" maxlength="400">')}</div>`,
+    `<button class="btn btn-primary" type="button" id="op-simpan" onclick="pcOpnameSimpan('${kas}')">💾 Simpan Berita Acara</button>`);
+}
+function pcOpTotal(saldo) { let f = 0; document.querySelectorAll('.op-n').forEach(e => { const n = +(e.value.replace(/\D/g, '')) || 0, j = n * +e.dataset.p; f += j; e.closest('tr').querySelector('.op-j').textContent = n ? pcRp(j) : '—'; });
+  document.getElementById('op-fisik').textContent = pcRp(f); const s = f - saldo; const el = document.getElementById('op-sel'); el.textContent = s ? pcRp(s) : 'sesuai'; el.style.color = s ? 'var(--red)' : 'inherit'; }
+async function pcOpnameSimpan(kas) { nsGalat(''); const pecahan = {}; document.querySelectorAll('.op-n').forEach(e => { const n = +(e.value.replace(/\D/g, '')) || 0; if (n) pecahan[e.dataset.p] = n; });
+  const r = await dbApi('pc_opname', { kas, pecahan, pemeriksa: document.getElementById('op-pemeriksa').value, penjelasan: document.getElementById('op-pj').value });
+  if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); toast(r.pesan); pcTab = 'opname'; await pcMuat(); pcCetakBa(r.id); }
+async function pcBatal(id) { const a = prompt('Alasan pembatalan ' + id + ':'); if (a === null) return; const r = await dbApi('pc_batal', { id, alasan: a }); toast(r.pesan, !r.ok); if (r.ok) pcMuat(); }
+async function pcFotoLihat(id) { const w = window.open('', '_blank'); const r = await dbApi('pc_berkas', { id }); if (!r.ok) { if (w) w.close(); return toast(r.pesan, true); }
+  const src = 'data:' + r.mime + ';base64,' + r.base64; if (w) w.document.write(r.mime === 'application/pdf' ? `<iframe src="${src}" style="border:0;width:100%;height:100vh"></iframe>` : `<img src="${src}" style="max-width:100%">`); }
+// ── cetak ──
+const pcTtd = (kiri, kanan) => `<div class="ttd"><div>${kiri}</div><div>${kanan}</div></div>`;
+function pcCetakBuku() {
+  const k = pcD.kas.find(x => x.akun === pcKas), b = k.buku; let s = b.saldo_awal;
+  klmCetakHtml(klmKop('Buku Kas Kecil') + `<h1>BUKU KAS KECIL</h1><p style="text-align:center;margin:0 0 10px">${nsE(k.nama)} (${nsE(k.dana)}) · ${nsTgl(b.dari)} s.d. ${nsTgl(b.sampai)}</p>
+    <table class="grid"><thead><tr><th>Tanggal</th><th>No. Bukti</th><th>Uraian</th><th>Debet</th><th>Kredit</th><th>Saldo</th></tr></thead><tbody><tr><td colspan="5"><i>Saldo awal</i></td><td class="r">${Math.round(b.saldo_awal).toLocaleString('id-ID')}</td></tr>
+    ${b.mutasi.map(m => { s += m.debet - m.kredit; return `<tr><td>${nsTgl(m.tanggal)}</td><td>${nsE(m.no_bukti || m.no_jurnal)}</td><td>${nsE(m.uraian)}</td><td class="r">${m.debet ? Math.round(m.debet).toLocaleString('id-ID') : ''}</td><td class="r">${m.kredit ? Math.round(m.kredit).toLocaleString('id-ID') : ''}</td><td class="r">${Math.round(s).toLocaleString('id-ID')}</td></tr>`; }).join('')}
+    <tr><td colspan="5" class="r"><b>Saldo akhir</b></td><td class="r"><b>${Math.round(s).toLocaleString('id-ID')}</b></td></tr></tbody></table>
+    ${pcTtd(`Mengetahui,<br>Wakil Ketua III<div class="nm">${KLM_PEJABAT.wk3}</div>`, `Lubuk Linggau, ${nsTgl(pcD.hari)}<br>Pemegang Kas Kecil<div class="nm">${nsE(k.pemegang || 'Bendahara')}</div>`)}`);
+}
+function pcCetakNd(id) {
+  const t = pcD.isi.find(x => x.id === id), k = pcD.kas.find(x => x.akun === t.kas) || {};
+  klmCetakHtml(klmKop('Nota Dinas ' + t.no_nd) + `<h1>NOTA DINAS</h1><p style="text-align:center;margin:0 0 10px">Nomor: ${nsE(t.no_nd)}</p>
+    <table class="isi"><tr><td style="width:90px">Kepada</td><td>: Ketua BAZNAS Kota Lubuk Linggau</td></tr><tr><td>Melalui</td><td>: Wakil Ketua III</td></tr><tr><td>Dari</td><td>: Bendahara</td></tr><tr><td>Tanggal</td><td>: ${nsTgl(t.tanggal)}</td></tr>
+    <tr><td>Perihal</td><td>: <b>Permohonan Pengisian Kembali ${nsE(k.nama || 'Kas Kecil')}</b></td></tr></table><hr><p style="text-align:justify">${nsE(t.nd_isi)}</p>
+    <table class="isi"><tr><td style="width:200px">Plafon</td><td>: ${pcRp(k.plafon)}</td></tr><tr><td>Nilai pengisian</td><td>: <b>${pcRp(t.nilai)}</b> (<i>${terbilang(t.nilai)}</i>)</td></tr><tr><td>Transaksi dicakup</td><td>: ${t.n_cakupan} transaksi (rincian pada Buku Kas Kecil)</td></tr></table>
+    <p>Demikian disampaikan, atas perhatian Bapak diucapkan terima kasih.</p>
+    ${pcTtd(`<div class="disp"><b>Disposisi Wakil Ketua III:</b><br>${nsE(t.disposisi || '')}${t.disposisi_oleh ? `<br><small>${nsE(t.disposisi_oleh)} · ${nsTgl(String(t.disposisi_pada).slice(0, 10))}</small>` : ''}</div>`, `Bendahara<div class="nm">${nsE(t.nd_oleh)}</div>`)}`);
+}
+function pcCetakSpp(id) {
+  const t = pcD.isi.find(x => x.id === id), k = pcD.kas.find(x => x.akun === t.kas) || {}, b = pcD.bank.find(x => x.akun === t.bank) || {};
+  klmCetakHtml(klmKop('SPP ' + t.no_spp) + `<h1>SURAT PERINTAH PEMBAYARAN</h1><p style="text-align:center;margin:0 0 10px">Nomor: ${nsE(t.no_spp)}</p>
+    <table class="isi"><tr><td style="width:150px">Kepada</td><td>: Bendahara BAZNAS Kota Lubuk Linggau</td></tr><tr><td>Dari</td><td>: Ketua BAZNAS Kota Lubuk Linggau</td></tr></table><p>Harap dibayarkan uang sebagaimana berikut:</p>
+    <table class="isi"><tr><td style="width:150px">Jumlah Pembayaran</td><td>: <b>${pcRp(t.nilai)}</b></td></tr><tr><td>Terbilang</td><td>: <i>${terbilang(t.nilai)}</i></td></tr><tr><td>Untuk Keperluan</td><td>: Pengisian kembali ${nsE(k.nama || 'kas kecil')} (ND ${nsE(t.no_nd)})</td></tr>
+    <tr><td>Sumber dana</td><td>: ${nsE(k.dana || '')}</td></tr><tr><td>Atas Nama</td><td>: ${nsE(k.pemegang || 'Bendahara')} (pemegang kas kecil)</td></tr><tr><td>Alamat</td><td>: Jl. Letkol Sukirno Kel. Air Kuti Kec. Lubuk Linggau Timur I</td></tr>
+    <tr><td>Kas Bank/Teller</td><td>: ${nsE(b.nama || t.bank)}</td></tr><tr><td>Nomor Rekening</td><td>: ${nsE(b.no_rek || '—')}</td></tr></table>
+    <table class="grid" style="margin-top:8px"><thead><tr><th>NO</th><th>PROGRAM / SUB PROGRAM / KEGIATAN</th><th>VOLUME / BARANG</th><th>JUMLAH SPP</th><th>KETERANGAN</th></tr></thead><tbody>
+    <tr><td style="text-align:center">1</td><td>Pengisian kembali ${nsE(k.nama || 'kas kecil')} (imprest)</td><td>${t.n_cakupan} transaksi</td><td class="r">${Math.round(t.nilai).toLocaleString('id-ID')}</td><td>${nsE(t.kas)}</td></tr></tbody></table>
+    ${pcTtd(`<div class="disp"><b>Disposisi Wakil Ketua III:</b><br>${nsE(t.disposisi || '')}${t.disposisi_oleh ? `<br><small>${nsE(t.disposisi_oleh)} · ${nsTgl(String(t.disposisi_pada).slice(0, 10))}</small>` : ''}</div>`, `Lubuk Linggau, ${nsTgl(String(t.spp_pada).slice(0, 10))}<br>Ketua,<div class="nm">${KLM_PEJABAT.ketua}</div>`)}`);
+}
+function pcCetakPjum(idUm) {
+  const u = pcD.trx.find(x => x.id === idUm); if (!u) return; const p = pcD.trx.find(x => x.jenis === 'PJUM' && x.um_ref === idUm && x.status !== 'batal'), R = p ? p.pjum_rinci : [], tot = R.reduce((a, b) => a + b.nilai, 0), sel = u.nilai - tot;
+  const satu = `<div style="height:132mm;overflow:hidden;border-bottom:1px dashed #999;padding-bottom:4mm;margin-bottom:4mm"><h1 style="font-size:13pt;margin-top:0">PERTANGGUNGJAWABAN UANG MUKA (PJUM)</h1>
+    <table class="isi" style="font-size:10.5pt"><tr><td style="width:120px">No. uang muka</td><td>: ${nsE(u.no_bukti || u.id)} · ${nsTgl(u.tanggal)}</td><td style="width:90px">Kas</td><td>: ${nsE(pcKasNm(u.kas))}</td></tr>
+    <tr><td>Penerima</td><td>: ${nsE(u.penerima)}</td><td>Nilai UM</td><td>: <b>${pcRp(u.nilai)}</b></td></tr><tr><td>Keperluan</td><td colspan="3">: ${nsE(u.uraian)}</td></tr></table>
+    <table class="grid" style="font-size:10pt;margin-top:4px"><thead><tr><th style="width:28px">No</th><th>Uraian realisasi</th><th style="width:70px">Kode</th><th style="width:100px">Nilai</th></tr></thead><tbody>
+    ${(R.length ? R : [{}, {}, {}, {}]).map((b, i) => `<tr><td style="text-align:center">${i + 1}</td><td>${nsE(b.uraian || '')}${b.kendaraan ? ' (' + nsE(b.kendaraan) + ')' : ''}</td><td>${nsE(b.kode_trx || '')}</td><td class="r">${b.nilai ? Math.round(b.nilai).toLocaleString('id-ID') : ''}</td></tr>`).join('')}
+    <tr><td colspan="3" class="r"><b>Realisasi</b></td><td class="r"><b>${p ? Math.round(tot).toLocaleString('id-ID') : ''}</b></td></tr><tr><td colspan="3" class="r">${p ? (sel >= 0 ? 'Sisa dikembalikan' : 'Kekurangan dibayar') : 'Sisa / kekurangan'}</td><td class="r">${p ? Math.round(Math.abs(sel)).toLocaleString('id-ID') : ''}</td></tr></tbody></table>
+    <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:10.5pt;text-align:center"><div style="width:32%">Penerima UM<div style="margin-top:38px;font-weight:700;text-decoration:underline">${nsE(u.penerima)}</div></div>
+    <div style="width:32%">Bendahara<div style="margin-top:38px;font-weight:700;text-decoration:underline">${nsE(pcD.kas.find(k => k.akun === u.kas)?.pemegang || '')}</div></div><div style="width:32%">Wakil Ketua III<div style="margin-top:38px;font-weight:700;text-decoration:underline">${KLM_PEJABAT.wk3}</div></div></div></div>`;
+  klmCetakHtml(klmKop('PJUM ' + u.id).replace(/<div class="kop">[\s\S]*?<\/div><\/div>/, '') + satu + satu.replace('PERTANGGUNGJAWABAN UANG MUKA (PJUM)', 'PERTANGGUNGJAWABAN UANG MUKA (PJUM) — arsip'));
+}
+function pcCetakBa(id) {
+  const o = pcD.opname.find(x => x.id === id); if (!o) return; const k = pcD.kas.find(x => x.akun === o.kas) || {};
+  klmCetakHtml(klmKop('BA ' + id) + `<h1>BERITA ACARA PEMERIKSAAN KAS KECIL</h1><p style="text-align:center;margin:0 0 10px">Nomor: ${nsE(o.id)}</p>
+    <p>Pada hari ini, ${nsTgl(o.tanggal)}, telah dilakukan pemeriksaan (opname) fisik ${nsE(k.nama || o.kas)} yang dipegang oleh ${nsE(o.pemegang || '-')}, dengan hasil:</p>
+    <table class="grid" style="width:70%"><thead><tr><th>Pecahan</th><th>Jumlah</th><th>Nilai</th></tr></thead><tbody>${pcD.pecahan.filter(p => o.pecahan[p]).map(p => `<tr><td>${pcRp(p)}</td><td style="text-align:center">${o.pecahan[p]}</td><td class="r">${Math.round(p * o.pecahan[p]).toLocaleString('id-ID')}</td></tr>`).join('')}
+    <tr><td colspan="2"><b>Jumlah fisik</b></td><td class="r"><b>${Math.round(o.fisik).toLocaleString('id-ID')}</b></td></tr><tr><td colspan="2">Saldo menurut buku</td><td class="r">${Math.round(o.saldo_buku).toLocaleString('id-ID')}</td></tr>
+    <tr><td colspan="2"><b>Selisih</b></td><td class="r"><b>${o.selisih ? Math.round(o.selisih).toLocaleString('id-ID') : 'sesuai (0)'}</b></td></tr></tbody></table>
+    ${o.penjelasan ? `<p>Penjelasan selisih: ${nsE(o.penjelasan)}</p>` : ''}<p>Demikian Berita Acara ini dibuat dengan sebenarnya.</p>
+    ${pcTtd(`Pemegang Kas Kecil<div class="nm">${nsE(o.pemegang || '')}</div>`, `Pemeriksa<div class="nm">${nsE(o.pemeriksa)}</div>`)}<div style="text-align:center;margin-top:16px">Mengetahui,<br>Wakil Ketua III<div class="nm" style="margin-top:60px;font-weight:700;text-decoration:underline">${KLM_PEJABAT.wk3}</div></div>`);
+}
 
 // ════════════════════════════════════════════
 // v147 (B5) — JURNAL UMUM (MEMORIAL); v148: menu sendiri 📝 Jurnal Umum (Memorial) (satu pintu, tidak lagi tab di Jurnal & Buku Besar): draf → ajukan → WK3 setujui & posting (BM/tahun/nnnn) / tolak.
@@ -13082,6 +13327,7 @@ const KEU_AKTIF = {
   asnafpersen: { btn: 'tab-asp-btn', pane: 't-asp', isi: 'asp-isi', sub: 'Persentase per asnaf (Zakat Maal & Fitrah) sesuai SK · dikunci WK3 · dasar pemblokiran kuota penyaluran', muat: () => asMuat() },
   lapasnaf: { btn: 'tab-asl-btn', pane: 't-asl', isi: 'asl-isi', sub: 'Alokasi vs realisasi penyaluran zakat per asnaf · sisa & serapan', muat: () => alMuat() },
   periode: { btn: 'tab-pnw-btn', pane: 't-pnw', isi: 'pnw-isi', sub: 'Status periode (dari Tutup Periode) · nomor terakhir semua bukti · wewenang pembuat–pemeriksa–penyetuju &amp; batas persetujuan Ketua', muat: () => pnwMuat(typeof pnwD !== 'undefined' && !!pnwD) },   // v155 B10
+  kaskecil: { btn: 'tab-pc-btn', pane: 't-pc', isi: 'pc-isi', sub: 'Buku kas kecil (dari jurnal) · pengeluaran langsung maks. Rp1.000.000 · uang muka &amp; PJUM · pengisian kembali lewat Nota Dinas → disposisi WK III → SPP → Ketua · opname &amp; Berita Acara', muat: () => pcMuat() },   // v169
   rekening: { btn: 'tab-rek-btn', pane: 't-rek', isi: 'rek-isi', sub: 'Rekening bank &amp; kas per dana (dari CoA) · kas kecil imprest (plafon, pemegang, pengisian kembali) · kode transaksi untuk Klaim Operasional &amp; Kas Kecil', muat: () => rkkMuat() },   // v167 C1
   reversal: { btn: 'tab-rv-btn', pane: 't-rv', isi: 'rv-isi', sub: 'Diajukan Keuangan → disetujui WK3 → Jurnal Balik (jurnal asli tidak dihapus)', muat: () => rvMuat(typeof rvD !== 'undefined' && !!rvD) }
 };
@@ -13139,7 +13385,7 @@ function krTampil(k) {
     {ik:'💰',nama:'Pengumpulan',isi:['#tab-mz-btn','#tab-ol-btn','#tab-pg-btn','#tab-kt-btn','#tab-hl-btn','#tab-qb-btn','#tab-dam-btn']},
     {ik:'🤲',nama:'Pendistribusian & Pendayagunaan',isi:['#tab-pj-btn','#tab-us-btn','@survei','@monitoring','[onclick^="switchTab(\'t-daftar\'"]','[onclick^="switchTab(\'t-form\'"]','#tab-lb-btn','#tab-lmb-btn','#tab-bcn-btn','#tab-io-btn']},
     {ik:'📊',nama:'Keuangan, Pelaporan & Akuntansi',isi:['!Perencanaan','#tab-rkat-btn',   // v136: peta menu lengkap; '#tab-r-*' = menu rencana (segera)
-      '!Transaksi','#tab-r-terima-btn','#tab-r-kas-btn','#tab-r-bank-btn','#tab-r-kaskecil-btn','#tab-bkk-btn','#tab-r-mutasi-btn','#tab-ju-btn','#tab-r-jurnal-btn','#tab-rv-btn','#tab-r-reversal-btn',   // v151: menu jadi B5/B6 di tempatnya
+      '!Transaksi','#tab-r-terima-btn','#tab-r-kas-btn','#tab-r-bank-btn','#tab-pc-btn','#tab-r-kaskecil-btn','#tab-bkk-btn','#tab-r-mutasi-btn','#tab-ju-btn','#tab-r-jurnal-btn','#tab-rv-btn','#tab-r-reversal-btn',   // v151: menu jadi B5/B6 di tempatnya
       '!Proses','#tab-r-hakamil-btn','#tab-r-susut-btn','#tab-tp-btn','#tab-r-tutup-btn',
       '!Buku','#tab-jurnal-btn','#tab-nr-btn','#tab-r-neraca-btn','#tab-r-rekon-btn',
       '!Laporan','#tab-r-lapkeu-btn','#tab-r-laphakamil-btn','#tab-asl-btn','#tab-r-lapasnaf-btn','#tab-r-lapinfak-btn','#tab-r-lapupz-btn','#tab-r-rasio-btn',
@@ -17014,7 +17260,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.11-1132';
+const APP_VERSI='2026.12.11-1506';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
