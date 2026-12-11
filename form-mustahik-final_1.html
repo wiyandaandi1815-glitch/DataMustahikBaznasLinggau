@@ -8453,7 +8453,7 @@ const HK_DOM = {
   survei: ['a.tab-btn[href="survei.html"]', ''], monitoring: ['a.tab-btn[href="survei.html#monitoring"]', ''],
   mustahik_daftar: ['[onclick^="switchTab(\'t-daftar\'"]', 't-daftar'], mustahik_input: ['[onclick^="switchTab(\'t-form\'"]', 't-form'],
   beasiswa: ['#tab-lb-btn', 't-beasiswa'], rkat: ['#tab-rkat-btn', 't-rkat'], ppid: ['#tab-ppid-btn', 't-ppid'], pegawai: ['#tab-pegawai-btn', 't-pegawai'],
-  gaji: ['#tab-gaji-btn', 't-gaji'], kasbon: ['#tab-kasbon-btn', 't-kasbon'], import: ['#tab-import-btn', 't-import'], pengaturan: ['#tab-atur-btn', 't-atur'], bkk: ['#tab-bkk-btn', 't-bkk'], coa: ['#tab-coa-btn', 't-coa'], nisab: ['#tab-nisab-btn', 't-nisab'], tarifamil: ['#tab-tarifamil-btn', 't-tarifamil'], jurnal: ['#tab-jurnal-btn', 't-jurnal'], saldoawal: ['#tab-saldoawal-btn', 't-saldoawal'], qurban: ['#tab-qb-btn', 't-qurban'], dam: ['#tab-dam-btn', 't-dam'], lembaga: ['#tab-lmb-btn', 't-lembaga']
+  gaji: ['#tab-gaji-btn', 't-gaji'], kasbon: ['#tab-kasbon-btn', 't-kasbon'], import: ['#tab-import-btn', 't-import'], pengaturan: ['#tab-atur-btn', 't-atur'], bkk: ['#tab-bkk-btn', 't-bkk'], coa: ['#tab-coa-btn', 't-coa'], nisab: ['#tab-nisab-btn', 't-nisab'], tarifamil: ['#tab-tarifamil-btn', 't-tarifamil'], jurnal: ['#tab-jurnal-btn', 't-jurnal'], saldoawal: ['#tab-saldoawal-btn', 't-saldoawal'], qurban: ['#tab-qb-btn', 't-qurban'], dam: ['#tab-dam-btn', 't-dam'], lembaga: ['#tab-lmb-btn', 't-lembaga'], bencana: ['#tab-bcn-btn', 't-bencana']
 };
 let HK = null;   // {menu:[...], semua:[...]}
 const hkE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -11679,6 +11679,279 @@ function keuCetak(k) {
   w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 600);
 }
 
+// ═════════ v163 — 🆘 BAZNAS TANGGAP BENCANA (Pendistribusian) ═════════
+// Alur 4 langkah: ① catat kejadian (berita acara) ② daftarkan penerima darurat (ringan, NIK opsional, prioritas otomatis)
+// ③ salurkan bantuan per kelompok (Bidang Keuangan; Tunai/Transfer → BKK otomatis) ④ cetak tanda terima & laporan kejadian.
+// Status kejadian: Tanggap darurat → Pemulihan → Selesai (PJ: WK II/WK III/Ketua). Penerima → "Naikkan ke Data Mustahik" (form terisi).
+// Helper nisab-block.js (nsE, nsModal, nsGalat, nsF, nsRpIn, nsTgl). Semua kiriman POST; NIK tidak masuk URL.
+let bcD = null, bcAktif = '', bcF = { tahun: '', status: '', cari: '', saring: '', sub: 'pn' }, bcPilih = new Set(), bcWl = null;
+const bcRp = v => 'Rp' + Math.round(+v || 0).toLocaleString('id-ID');
+const bcN = v => (+v || 0).toLocaleString('id-ID');
+const bcNik = n => n ? '••••••••••••' + String(n).slice(-4) : '';
+const BC_WARNA = { 'Tanggap darurat': ['#fee2e2', '#991b1b'], 'Pemulihan': ['#fef3c7', '#92400e'], 'Selesai': ['#dcfce7', '#166534'] };
+const BC_IKON = { 'Banjir': '🌊', 'Tanah longsor': '⛰️', 'Kebakaran permukiman': '🔥', 'Angin puting beliung': '🌪️', 'Gempa bumi': '🏚️', 'Kekeringan': '☀️', 'Wabah penyakit': '🦠', 'Kecelakaan massal': '🚑', 'Lainnya': '⚠️' };
+const bcChip = s => { const c = BC_WARNA[s] || ['#f1f5f9', '#475569']; return `<span class="ns-chip" style="background:${c[0]};color:${c[1]}">${nsE(s)}</span>`; };
+const bcPrio = p => `<span class="bc-prio bc-p${p}" title="Prioritas ${p}">P${p}</span>`;
+(function () {
+  if (typeof document === 'undefined') return;
+  const css = document.createElement('style');
+  css.textContent = `#t-bencana .bc-alur{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 14px}#t-bencana .bc-alur span{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:20px;padding:4px 12px;font-size:12px;color:#166534}
+#t-bencana .bc-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}#t-bencana .bc-bar select,#t-bencana .bc-bar input{padding:6px 8px;border:1px solid var(--g200);border-radius:8px;font:inherit;font-size:13px}
+#t-bencana .bc-bar input[type=search]{flex:1 1 220px}#t-bencana .bc-kanan{margin-left:auto;display:flex;gap:6px}
+.bc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.bc-kartu{border:1px solid var(--g200);border-radius:12px;padding:12px 14px;background:#fff;cursor:pointer;transition:box-shadow .15s}.bc-kartu:hover{box-shadow:0 4px 16px rgba(0,0,0,.08)}
+.bc-kartu h4{margin:6px 0 2px;font-size:14.5px}.bc-kartu .bc-m{font-size:12px;color:var(--g500)}.bc-kartu .bc-s{display:flex;justify-content:space-between;font-size:12.5px;margin-top:8px}
+.bc-pg{background:#eef2f1;border-radius:6px;height:8px;overflow:hidden;margin-top:6px}.bc-pg div{height:100%;background:#0d7c66}
+.bc-head{border:1px solid var(--g200);border-radius:12px;padding:12px 14px;background:#fff;margin-bottom:12px}
+.bc-langkah{display:flex;gap:4px;margin:8px 0}.bc-langkah span{flex:1;text-align:center;font-size:12px;padding:5px;border-radius:6px;background:#f1f5f9;color:#94a3b8}.bc-langkah span.on{background:#dcfce7;color:#166534;font-weight:700}.bc-langkah span.kini{background:#0d7c66;color:#fff;font-weight:700}
+.bc-prio{display:inline-block;min-width:22px;text-align:center;border-radius:6px;font-size:11px;font-weight:700;padding:1px 4px}.bc-p1{background:#fee2e2;color:#991b1b}.bc-p2{background:#fef3c7;color:#92400e}.bc-p3{background:#f1f5f9;color:#475569}
+.bc-rt{display:inline-block;background:#ede9fe;color:#5b21b6;border-radius:6px;font-size:10.5px;padding:0 5px;margin:1px 2px 0 0}
+.bc-sub{display:flex;gap:6px;margin:4px 0 10px}.bc-sub button{border:1px solid var(--g200);background:#fff;border-radius:20px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}.bc-sub button.on{background:var(--teal-light);border-color:var(--teal);color:var(--teal-dark,#0b6b58);font-weight:700}
+.bc-pilihbar{position:sticky;bottom:0;background:#0d7c66;color:#fff;border-radius:10px;padding:10px 14px;margin-top:10px;display:flex;align-items:center;gap:10px;box-shadow:0 -4px 16px rgba(0,0,0,.12)}
+.bc-pilihbar .btn{background:#fff;color:#0d7c66;border:0}
+.bc-cek{display:flex;flex-wrap:wrap;gap:6px 14px}.bc-cek label{display:flex;gap:5px;align-items:center;font-size:13px;font-weight:400}
+#t-bencana td .btn{margin:2px 2px 2px 0}
+@media(max-width:700px){.bc-langkah span{font-size:10.5px}}`;
+  document.head.appendChild(css);
+  const pasang = () => {
+    const bar = document.querySelector('.tab-bar'); if (!bar || document.getElementById('tab-bcn-btn')) return;
+    const b = document.createElement('button'); b.className = 'tab-btn'; b.id = 'tab-bcn-btn'; b.type = 'button'; b.innerHTML = '🆘 Tanggap Bencana <small class="badge" id="bc-badge" style="display:none"></small>';
+    b.onclick = function () { switchTab('t-bencana', this); bcMuat(); };
+    const lm = document.getElementById('tab-lmb-btn'); lm && lm.parentNode === bar ? lm.after(b) : bar.appendChild(b);
+    const p = document.createElement('div'); p.id = 't-bencana'; p.className = 'tab-pane';
+    p.innerHTML = `<div class="main"><div class="pg-title">🆘 BAZNAS Tanggap Bencana</div>
+      <div class="pg-sub">Bantuan cepat bagi penyintas bencana — lintas desil, kelompok rentan didahulukan. Penerima darurat dicatat ringkas tanpa survei; bila dibantu lagi pada tahap pemulihan, naikkan ke Data Mustahik.</div>
+      <div class="bc-alur"><span>① Catat kejadian &amp; berita acara</span><span>② Daftarkan penerima</span><span>③ Salurkan bantuan</span><span>④ Tanda terima &amp; laporan</span></div>
+      <div id="bc-isi"><div class="hint">Memuat…</div></div></div>`;
+    const imp = document.getElementById('t-import'); (imp ? imp.parentNode : document.body).insertBefore(p, imp || null);
+  };
+  document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', pasang) : pasang();
+})();
+async function bcMuat(kode) {
+  const el = document.getElementById('bc-isi'); if (!el) return; if (kode !== undefined) bcAktif = kode;
+  try { const r = await dbApi('bcn_daftar', { tahun: bcF.tahun, kode: bcAktif || '' }); if (!r.ok) { el.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; }
+    bcD = r; const aktif = r.kejadian.filter(k => k.status !== 'Selesai').length, bd = document.getElementById('bc-badge'); if (bd) { bd.textContent = aktif; bd.style.display = aktif ? '' : 'none'; }
+    if (bcAktif && !r.rinci) bcAktif = ''; bcAktif ? bcRinci() : bcDaftar(); }
+  catch (e) { el.innerHTML = '<div class="ns-kosong">Gagal terhubung ke server. <button class="btn btn-outline btn-sm" type="button" onclick="bcMuat()">Coba lagi</button></div>'; }
+}
+function bcDaftar() {
+  const d = bcD, el = document.getElementById('bc-isi'), L = d.kejadian.filter(k => !bcF.status || k.status === bcF.status);
+  const aktif = d.kejadian.filter(k => k.status !== 'Selesai'), tot = d.kejadian.reduce((a, k) => ({ kk: a.kk + k.penerima, jiwa: a.jiwa + k.jiwa, nilai: a.nilai + k.nilai }), { kk: 0, jiwa: 0, nilai: 0 });
+  const kartu = (v, l, s) => `<div class="ns-kartu"><small>${l}</small><b style="font-size:18px">${v}</b><span>${s || ''}</span></div>`;
+  el.innerHTML = `<div class="ns-ringkas">${kartu(d.kejadian.length, 'Kejadian', `${aktif.length} masih berjalan`)}${kartu(bcN(tot.kk), 'Penerima (KK)', bcN(tot.jiwa) + ' jiwa')}${kartu(bcRp(tot.nilai), 'Bantuan tersalur')}</div>
+    <div class="bc-bar"><select id="bc-f-th" onchange="bcF.tahun=this.value;bcMuat()"><option value="">Semua tahun</option>${d.tahun_ada.map(t => `<option ${t === bcF.tahun ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <select onchange="bcF.status=this.value;bcDaftar()"><option value="">Semua status</option>${d.status.map(s => `<option ${s === bcF.status ? 'selected' : ''}>${s}</option>`).join('')}</select>
+      <span class="bc-kanan">${d.boleh_ubah ? '<button class="btn btn-primary btn-sm" type="button" id="bc-baru" onclick="bcKejadianForm()">+ Catat kejadian baru</button>' : ''}</span></div>
+    ${L.length ? `<div class="bc-grid">${L.map(k => { const p = k.penerima ? Math.round(k.dibantu / k.penerima * 100) : 0; return `<div class="bc-kartu" data-kode="${k.kode}" onclick="bcMuat('${k.kode}')">
+      <div style="display:flex;justify-content:space-between;align-items:center">${bcChip(k.status)}<small class="hint">${nsE(k.kode)}</small></div>
+      <h4>${BC_IKON[k.jenis] || '⚠️'} ${nsE(k.nama)}</h4><div class="bc-m">${nsTgl(k.tanggal)} · Kec. ${nsE(k.kecamatan)}${k.kelurahan ? ', ' + nsE(k.kelurahan) : ''}</div>
+      <div class="bc-s"><span>👥 <b>${k.penerima}</b> KK · ${k.jiwa} jiwa</span><span>${k.prioritas1 ? `<b style="color:#991b1b">${k.prioritas1}</b> prioritas 1` : ''}</span></div>
+      <div class="bc-s"><span>Dibantu ${k.dibantu}/${k.penerima}</span><b>${bcRp(k.nilai)}</b></div><div class="bc-pg"><div style="width:${p}%"></div></div></div>`; }).join('')}</div>`
+      : `<div class="ns-kosong">${d.kejadian.length ? 'Tidak ada kejadian dengan saringan ini.' : 'Belum ada kejadian bencana tercatat.' + (d.boleh_ubah ? ' Mulai dengan <b>+ Catat kejadian baru</b>.' : '')}</div>`}`;
+}
+function bcK() { return bcD.kejadian.find(k => k.kode === bcAktif) || {}; }
+function bcRinci() {
+  const d = bcD, k = bcK(), R = d.rinci, el = document.getElementById('bc-isi'), si = d.status.indexOf(k.status), selesai = k.status === 'Selesai';
+  const langkah = d.status.map((s, i) => `<span class="${i < si ? 'on' : i === si ? 'kini' : ''}">${i + 1}. ${s}</span>`).join('');
+  const maju = d.status[si + 1], mundur = d.status[si - 1];
+  const kartu = (v, l, s) => `<div class="ns-kartu"><small>${l}</small><b style="font-size:18px">${v}</b><span>${s || ''}</span></div>`;
+  el.innerHTML = `<button class="btn btn-outline btn-sm" type="button" onclick="bcMuat('')" style="margin-bottom:10px">← Semua kejadian</button>
+    <div class="bc-head"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${bcChip(k.status)}<b style="font-size:16px">${BC_IKON[k.jenis] || '⚠️'} ${nsE(k.nama)}</b><small class="hint">${nsE(k.kode)}</small></div>
+      <div class="hint" style="margin-top:4px">${nsE(k.jenis)} · ${nsTgl(k.tanggal)} · ${[k.kelurahan, 'Kec. ' + k.kecamatan, k.kota].filter(Boolean).map(nsE).join(', ')}${k.lokasi ? ' · ' + nsE(k.lokasi) : ''}
+        <br>Sumber informasi: ${nsE(k.sumber_info || '—')} · Berita acara: ${k.ba_nomor ? nsE(k.ba_nomor) + (k.ba_tanggal ? ' (' + nsTgl(k.ba_tanggal) + ')' : '') : '—'}${k.kk_terdampak || k.jiwa_terdampak ? ` · Data dampak: ${bcN(k.kk_terdampak)} KK / ${bcN(k.jiwa_terdampak)} jiwa, rumah rusak ${bcN(k.rumah_rusak)}, mengungsi ${bcN(k.pengungsi)}` : ''}
+        ${k.kebutuhan ? `<br>Kebutuhan mendesak: <b>${nsE(k.kebutuhan)}</b>` : ''}</div>
+      <div class="bc-langkah">${langkah}</div>
+      <div class="qb-aksi">${d.boleh_ubah && (!selesai || d.boleh_hapus) ? `<button class="btn btn-outline btn-sm" type="button" onclick="bcKejadianForm('${k.kode}')">✏ Ubah data kejadian</button>` : ''}
+        ${k.ada_ba ? `<button class="btn btn-outline btn-sm" type="button" onclick="bcBerkas('${k.kode}')">📄 Berita acara</button>` : ''}
+        ${d.boleh_pj && maju ? `<button class="btn btn-primary btn-sm" type="button" onclick="bcStatus('${maju}')">⏭ Tetapkan ${maju}</button>` : ''}
+        ${d.boleh_pj && mundur ? `<button class="btn btn-outline btn-sm" type="button" onclick="bcStatus('${mundur}')">↩ Kembali ke ${mundur}</button>` : ''}
+        ${d.boleh_pj ? `<button class="btn btn-outline btn-sm" type="button" onclick="bcLaporan()">🖨 Laporan kejadian</button>` : ''}</div></div>
+    <div class="ns-ringkas">${kartu(k.penerima, 'Penerima terdaftar', `${k.jiwa} jiwa · ${k.rentan_kk} KK rentan`)}${kartu(`<span style="color:#991b1b">${k.prioritas1}</span>`, 'Prioritas 1', 'rusak berat/mengungsi/rentan')}
+      ${kartu(`${k.dibantu}/${k.penerima}`, 'Sudah dibantu', k.penerima - k.dibantu ? `<b style="color:#92400e">${k.penerima - k.dibantu} belum</b>` : 'semua sudah')}${kartu(bcRp(k.nilai), 'Bantuan tersalur', `Darurat ${bcRp(k.nilai_darurat)} · Pemulihan ${bcRp(k.nilai_pemulihan)}`)}</div>
+    <div class="bc-sub"><button type="button" class="${bcF.sub === 'pn' ? 'on' : ''}" onclick="bcF.sub='pn';bcRinci()">👥 Penerima (${R.penerima.length})</button><button type="button" class="${bcF.sub === 'sl' ? 'on' : ''}" onclick="bcF.sub='sl';bcRinci()">📦 Penyaluran (${R.salur.filter(s => !s.batal).length})</button></div>
+    <div id="bc-sub-isi"></div>`;
+  bcF.sub === 'sl' ? bcSalurTabel() : bcPenerimaTabel();
+}
+function bcPenerimaTabel() {
+  const d = bcD, k = bcK(), R = d.rinci, el = document.getElementById('bc-sub-isi'), selesai = k.status === 'Selesai', q = bcF.cari.toLowerCase();
+  const L = R.penerima.filter(o => (!q || (o.nama + ' ' + o.kode + ' ' + o.nik + ' ' + o.alamat).toLowerCase().includes(q)) && (!bcF.saring || (bcF.saring === 'belum' ? !o.dibantu : bcF.saring === 'p1' ? o.prioritas === 1 : !o.mustahik)));
+  const pilih = d.boleh_salur && !selesai;
+  el.innerHTML = `<div class="bc-bar"><input type="search" placeholder="Cari nama / NIK / alamat / kode" value="${nsE(bcF.cari)}" oninput="bcF.cari=this.value;bcPenerimaTabel();this.focus();this.setSelectionRange(this.value.length,this.value.length)">
+      <select onchange="bcF.saring=this.value;bcPenerimaTabel()"><option value="">Semua penerima</option><option value="belum" ${bcF.saring === 'belum' ? 'selected' : ''}>Belum dibantu</option><option value="p1" ${bcF.saring === 'p1' ? 'selected' : ''}>Prioritas 1</option><option value="nonmus" ${bcF.saring === 'nonmus' ? 'selected' : ''}>Belum di Data Mustahik</option></select>
+      <span class="bc-kanan">${pilih ? `<button class="btn btn-outline btn-sm" type="button" onclick="bcPilihBelum()">☑ Pilih yang belum dibantu</button>` : ''}${d.boleh_ubah && !selesai ? `<button class="btn btn-primary btn-sm" type="button" id="bc-pn-baru" onclick="bcPenerimaForm()">+ Daftarkan penerima</button>` : ''}</span></div>
+    ${L.length ? `<div class="qb-wrap"><table class="qb-tbl"><thead><tr>${pilih ? `<th><input type="checkbox" aria-label="Pilih semua" onchange="bcPilihSemua(this.checked)"></th>` : ''}<th>Prio</th><th>Kepala keluarga</th><th>Alamat</th><th class="r">Jiwa</th><th>Kondisi</th><th class="r">Bantuan</th><th>Data Mustahik</th><th></th></tr></thead><tbody>
+      ${L.map(o => `<tr data-kode="${o.kode}">${pilih ? `<td><input type="checkbox" class="bc-pk" value="${o.kode}" ${bcPilih.has(o.kode) ? 'checked' : ''} onchange="bcPilihUbah(this)"></td>` : ''}<td>${bcPrio(o.prioritas)}</td>
+        <td><b>${nsE(o.nama)}</b><div class="hint" style="font-size:11.5px">${nsE(o.kode)}${o.nik ? ' · NIK ' + bcNik(o.nik) : ' · tanpa NIK'}${o.hp ? ' · ' + nsE(o.hp) : ''}</div></td>
+        <td>${nsE(o.alamat || '')}${o.rt ? ' RT ' + nsE(o.rt) : ''}${o.rw ? '/RW ' + nsE(o.rw) : ''}<div class="hint" style="font-size:11.5px">${nsE(o.kelurahan || '')}</div></td><td class="r">${o.jiwa}</td>
+        <td>${nsE(o.kondisi)}<div>${String(o.rentan || '').split('; ').filter(Boolean).map(t => `<span class="bc-rt">${nsE(t)}</span>`).join('')}</div></td>
+        <td class="r">${o.dibantu ? `✅ ${bcRp(o.nilai)}` : '<span class="hint">belum</span>'}</td>
+        <td>${o.mustahik ? `<span class="ns-chip" style="background:#dcfce7;color:#166534">✅ ${nsE(o.mustahik)}</span>` : d.boleh_ubah ? `<button class="btn btn-outline btn-sm" type="button" onclick="bcNaikkan('${o.kode}')" title="Buka form Input Mustahik yang sudah terisi">⬆ Naikkan</button>` : '—'}</td>
+        <td><div class="qb-aksi">${d.boleh_ubah && !selesai ? `<button class="btn btn-outline" type="button" onclick="bcPenerimaForm('${o.kode}')">Ubah</button>` : ''}${d.boleh_hapus && !o.dibantu ? `<button class="btn btn-outline" type="button" onclick="bcPenerimaHapus('${o.kode}')">Hapus</button>` : ''}</div></td></tr>`).join('')}</tbody></table></div>`
+      : `<div class="ns-kosong">${R.penerima.length ? 'Tidak ada penerima dengan saringan ini.' : 'Belum ada penerima. ' + (d.boleh_ubah && !selesai ? 'Klik <b>+ Daftarkan penerima</b> — cukup nama, jumlah jiwa & kondisi; NIK boleh menyusul.' : '')}</div>`}
+    <div class="hint" style="font-size:11.5px;margin-top:6px">P1 = rumah rusak berat / mengungsi / ada anggota rentan · P2 = rusak sedang · P3 = lainnya. Urutan daftar: prioritas, lalu yang belum dibantu.</div>
+    <div id="bc-pilihbar"></div>`;
+  bcPilihBar();
+}
+function bcPilihUbah(c) { c.checked ? bcPilih.add(c.value) : bcPilih.delete(c.value); bcPilihBar(); }
+function bcPilihSemua(v) { document.querySelectorAll('.bc-pk').forEach(c => { c.checked = v; v ? bcPilih.add(c.value) : bcPilih.delete(c.value); }); bcPilihBar(); }
+function bcPilihBelum() { bcPilih = new Set(bcD.rinci.penerima.filter(o => !o.dibantu).map(o => o.kode)); bcPenerimaTabel(); if (!bcPilih.size) toast('Semua penerima sudah dibantu.'); }
+function bcPilihBar() {
+  const el = document.getElementById('bc-pilihbar'); if (!el) return; const kode = bcD.rinci.penerima.map(o => o.kode); [...bcPilih].forEach(k => { if (!kode.includes(k)) bcPilih.delete(k); });
+  const n = bcPilih.size, jiwa = bcD.rinci.penerima.filter(o => bcPilih.has(o.kode)).reduce((a, o) => a + (+o.jiwa || 0), 0);
+  el.innerHTML = n ? `<div class="bc-pilihbar"><b>${n} KK terpilih</b><span>${jiwa} jiwa</span><span style="flex:1"></span><button class="btn btn-sm" type="button" onclick="bcPilih.clear();bcPenerimaTabel()">Batal pilih</button><button class="btn btn-sm" type="button" id="bc-salur-btn" onclick="bcSalurForm()">📦 Salurkan bantuan</button></div>` : '';
+}
+// ── kejadian ──
+function bcWlIsian(o) {
+  return `<div class="lebar"><div><input id="bcw-prov" value="${nsE(o.provinsi || '')}"></div><div><input id="bcw-kota" value="${nsE(o.kota || '')}"></div>
+    <div><input id="bcw-kec" value="${nsE(o.kecamatan || '')}"></div><div><input id="bcw-kel" value="${nsE(o.kelurahan || '')}"></div><input type="hidden" id="bcw-kode" value="${nsE(o.kodeWilayah || '')}"></div>`;
+}
+function bcKejadianForm(kode) {
+  const d = bcD, o = kode ? d.kejadian.find(k => k.kode === kode) : {}, hari = new Date().toISOString().slice(0, 10), sel = (id, L, v, kos) => `<select id="${id}">${kos ? `<option value="">${kos}</option>` : ''}${L.map(x => `<option ${x === v ? 'selected' : ''}>${nsE(x)}</option>`).join('')}</select>`;
+  const num = (id, v, l) => nsF(l, `<input id="${id}" type="number" min="0" value="${v || ''}">`);
+  nsModal(kode ? 'Ubah kejadian ' + kode : 'Catat kejadian bencana', `<div class="hint" style="margin-bottom:8px">Isi seperlunya dulu agar bantuan bisa segera disalurkan; berita acara &amp; data dampak boleh dilengkapi menyusul.</div>
+    <div class="qb-form">${nsF('Nama kejadian', `<input id="bcf-nama" value="${nsE(o.nama || '')}" placeholder="mis. Banjir Kel. Ulak Surung, Desember 2026">`, true)}
+    ${nsF('Jenis bencana', sel('bcf-jenis', d.jenis, o.jenis, '— pilih —'), true)}${nsF('Tanggal kejadian', `<input id="bcf-tgl" type="date" max="${hari}" value="${o.tanggal || hari}">`, true)}
+    ${nsF('Lokasi (provinsi → kota → kecamatan → kelurahan)', bcWlIsian(o.kecamatan ? o : {}), true)}${nsF('Lokasi rinci', `<input id="bcf-lok" value="${nsE(o.lokasi || '')}" placeholder="mis. RT 03 & RT 04 sepanjang bantaran sungai">`)}
+    ${nsF('Sumber informasi', sel('bcf-sum', d.sumber_info, o.sumber_info, '— pilih —'))}${nsF('No. berita acara / keterangan', `<input id="bcf-ban" value="${nsE(o.ba_nomor || '')}" placeholder="dari BPBD / kelurahan / aparat">`)}
+    ${nsF('Tanggal berita acara', `<input id="bcf-bat" type="date" max="${hari}" value="${o.ba_tanggal || ''}">`)}${nsF('Unggah berita acara (PDF/JPG/PNG, ≤5 MB)', `<input id="bcf-baf" type="file" accept="application/pdf,image/jpeg,image/png">`, false, o.ada_ba ? 'Sudah ada berkas; unggah lagi untuk mengganti.' : '')}
+    ${num('bcf-kk', o.kk_terdampak, 'KK terdampak (data resmi)')}${num('bcf-jw', o.jiwa_terdampak, 'Jiwa terdampak')}${num('bcf-rr', o.rumah_rusak, 'Rumah rusak')}${num('bcf-ng', o.pengungsi, 'Jiwa mengungsi')}
+    ${nsF('Kebutuhan mendesak', `<input id="bcf-kbt" value="${nsE(o.kebutuhan || '')}" placeholder="mis. makanan siap saji, selimut, air bersih">`)}${nsF('Catatan', `<input id="bcf-cat" value="${nsE(o.catatan || '')}">`)}</div>`,
+    `<button class="btn btn-primary" type="button" onclick="bcKejadianSimpan('${kode || ''}')">💾 Simpan kejadian</button>`);
+  bcWl = window.Wil ? Wil.pasang({ prov: 'bcw-prov', kota: 'bcw-kota', kec: 'bcw-kec', kel: 'bcw-kel', kode: 'bcw-kode', bawaan: '16.73' }) : null;
+  if (bcWl && bcWl.isi && o.kodeWilayah) bcWl.isi({ kodeWilayah: o.kodeWilayah });
+}
+const bcFile = f => new Promise(ok => { if (!f) return ok(null); const rd = new FileReader(); rd.onload = () => ok({ mime: f.type, base64: String(rd.result).split(',')[1] }); rd.readAsDataURL(f); });
+async function bcKejadianSimpan(kode) {
+  const v = id => ((document.getElementById(id) || {}).value || '').trim(), n = bcWl ? bcWl.nilai() : { kodeWilayah: v('bcw-kode') };
+  const f = (document.getElementById('bcf-baf') || {}).files; if (f && f[0] && f[0].size > 5 * 1024 * 1024) return nsGalat('Berkas berita acara maksimal 5 MB.');
+  const r = await dbApi('bcn_kejadian_simpan', { kode, nama: v('bcf-nama'), jenis: v('bcf-jenis'), tanggal: v('bcf-tgl'), provinsi: v('bcw-prov'), kota: v('bcw-kota'), kecamatan: v('bcw-kec'), kelurahan: v('bcw-kel'),
+    kodeWilayah: n.kodeWilayah, lokasi: v('bcf-lok'), sumber_info: v('bcf-sum'), ba_nomor: v('bcf-ban'), ba_tanggal: v('bcf-bat'), ba_file: await bcFile(f && f[0]),
+    kk_terdampak: v('bcf-kk'), jiwa_terdampak: v('bcf-jw'), rumah_rusak: v('bcf-rr'), pengungsi: v('bcf-ng'), kebutuhan: v('bcf-kbt'), catatan: v('bcf-cat') });
+  if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); toast(r.pesan); bcF.sub = 'pn'; bcMuat(r.kode);
+}
+function bcStatus(st) {
+  const k = bcK(), mundur = bcD.status.indexOf(st) < bcD.status.indexOf(k.status);
+  const pesan = { 'Pemulihan': 'Masa tanggap darurat berakhir; penyaluran berikutnya tercatat sebagai tahap Pemulihan.', 'Selesai': 'Kejadian ditutup: penerima & penyaluran baru tidak dapat ditambahkan. Pastikan laporan sudah dicetak.', 'Tanggap darurat': 'Kembali ke tahap tanggap darurat.' }[st];
+  nsModal('Tetapkan status: ' + st, `<div class="hint" style="margin-bottom:8px">${pesan}</div>${nsF(mundur ? 'Alasan' : 'Catatan (opsional)', `<input id="bcs-cat">`, mundur)}`,
+    `<button class="btn btn-primary" type="button" onclick="bcStatusSimpan('${st}')">Tetapkan ${st}</button>`);
+}
+async function bcStatusSimpan(st) { const r = await dbApi('bcn_status', { kode: bcAktif, status: st, catatan: document.getElementById('bcs-cat').value }); if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); toast(r.pesan); bcMuat(); }
+async function bcBerkas(kode) {
+  const r = await dbApi('bcn_berkas', { kode }); if (!r.ok) return toast(r.pesan, true);
+  const b = new Blob([Uint8Array.from(atob(r.base64), c => c.charCodeAt(0))], { type: r.mime }), u = URL.createObjectURL(b); window.open(u, '_blank'); setTimeout(() => URL.revokeObjectURL(u), 60000);
+}
+// ── penerima ──
+function bcPenerimaForm(kode, salin) {
+  const d = bcD, k = bcK(), o = kode ? d.rinci.penerima.find(p => p.kode === kode) : (salin || {}), rt = String(o.rentan || '').split('; ');
+  nsModal(kode ? 'Ubah penerima ' + kode : 'Daftarkan penerima · ' + k.nama, `<div class="hint" style="margin-bottom:8px">Wajib hanya 3 isian bertanda *. NIK &amp; No. KK boleh menyusul — isi bila ada agar terhubung ke Data Mustahik.</div>
+    <div class="qb-form">${nsF('Nama kepala keluarga', `<input id="bcp-nama" value="${nsE(o.nama || '')}" autocomplete="off">`, true)}${nsF('Jumlah jiwa dalam keluarga', `<input id="bcp-jiwa" type="number" min="1" max="30" value="${o.jiwa || ''}">`, true)}
+    ${nsF('Kondisi terdampak', `<select id="bcp-kond"><option value="">— pilih —</option>${d.kondisi.map(x => `<option ${x === o.kondisi ? 'selected' : ''}>${x}</option>`).join('')}</select>`, true)}
+    <div class="field lebar"><label>Anggota rentan dalam keluarga</label><div class="bc-cek">${d.rentan.map(x => `<label><input type="checkbox" class="bcp-rt" value="${x}" ${rt.includes(x) ? 'checked' : ''}>${x}</label>`).join('')}</div></div>
+    ${nsF('NIK kepala keluarga', `<input id="bcp-nik" inputmode="numeric" maxlength="16" value="${nsE(o.nik || '')}" placeholder="opsional, 16 digit">`)}${nsF('No. KK', `<input id="bcp-kk" inputmode="numeric" maxlength="16" value="${nsE(o.no_kk || '')}" placeholder="opsional">`)}
+    ${nsF('No. HP/WA', `<input id="bcp-hp" inputmode="tel" value="${nsE(o.hp || '')}">`)}${nsF('Alamat (jalan/lorong)', `<input id="bcp-al" value="${nsE(o.alamat || '')}">`)}
+    ${nsF('RT', `<input id="bcp-rt" inputmode="numeric" maxlength="3" value="${nsE(o.rt || '')}">`)}${nsF('RW', `<input id="bcp-rw" inputmode="numeric" maxlength="3" value="${nsE(o.rw || '')}">`)}
+    ${nsF('Kelurahan', `<input id="bcp-kel" value="${nsE(o.kelurahan || k.kelurahan || '')}">`)}${nsF('Catatan', `<input id="bcp-cat" value="${nsE(o.catatan || '')}" placeholder="mis. mengungsi di masjid">`)}</div>`,
+    `${kode ? '' : `<button class="btn btn-outline" type="button" onclick="bcPenerimaSimpan('',true)">💾 Simpan &amp; tambah lagi</button>`}<button class="btn btn-primary" type="button" onclick="bcPenerimaSimpan('${kode || ''}')">💾 Simpan</button>`);
+  const fn = document.getElementById('bcp-nama'); if (fn) try { fn.focus({ preventScroll: true }); } catch (e) { }
+}
+async function bcPenerimaSimpan(kode, lagi, tetap) {
+  const v = id => ((document.getElementById(id) || {}).value || '').trim(), k = bcK();
+  const data = { kode, kejadian: bcAktif, nama: v('bcp-nama'), jiwa: v('bcp-jiwa'), kondisi: v('bcp-kond'), rentan: [...document.querySelectorAll('.bcp-rt:checked')].map(c => c.value),
+    nik: v('bcp-nik'), no_kk: v('bcp-kk'), hp: v('bcp-hp'), alamat: v('bcp-al'), rt: v('bcp-rt'), rw: v('bcp-rw'), kelurahan: v('bcp-kel'), kecamatan: k.kecamatan, catatan: v('bcp-cat'), tetap_simpan: !!tetap };
+  const r = await dbApi('bcn_penerima_simpan', data);
+  if (!r.ok && r.kode === 'GANDA') { if (confirm(r.pesan)) return bcPenerimaSimpan(kode, lagi, true); return; }
+  if (!r.ok) return nsGalat(r.pesan); toast(r.pesan); await bcMuat();
+  if (lagi) bcPenerimaForm('', { kelurahan: data.kelurahan, alamat: data.alamat, rt: data.rt, rw: data.rw }); else closeModal('modal-nsb');
+}
+async function bcPenerimaHapus(kode) {
+  const al = prompt('Alasan menghapus ' + kode + ' dari daftar penerima (mis. salah input / ganda):'); if (!al) return;
+  const r = await dbApi('bcn_penerima_hapus', { kode, alasan: al }); toast(r.pesan, !r.ok); if (r.ok) bcMuat();
+}
+function bcNaikkan(kode) {
+  const o = bcD.rinci.penerima.find(p => p.kode === kode);
+  if (!confirm(`Naikkan ${o.nama} ke Data Mustahik?\n\nForm Input Mustahik akan dibuka dan terisi (nama, NIK, KK, HP, alamat). Lengkapi survei lalu simpan; setelah tersimpan dengan NIK yang sama, penerima ini otomatis tertaut.`)) return;
+  if (typeof bukaFormBaru !== 'function') return toast('Form Input Mustahik tidak tersedia untuk akun ini.', true);
+  bukaFormBaru(); const isi = (id, val) => { const e = document.getElementById(id); if (e && val) { e.value = val; e.dispatchEvent(new Event('input', { bubbles: true })); } };
+  isi('f-nama', o.nama); isi('f-nik', o.nik); isi('f-noKK', o.no_kk); isi('f-telepon', o.hp); isi('f-alamat', [o.alamat, o.rt && 'RT ' + o.rt, o.rw && 'RW ' + o.rw].filter(Boolean).join(' '));
+  isi('f-program', 'BAZNAS Tanggap Bencana'); toast('Form Input Mustahik terisi dari ' + kode + '. Pilih wilayah, lengkapi survei, lalu simpan.');
+}
+// ── penyaluran ──
+function bcSalurForm(tetap) {
+  const d = bcD, k = bcK(), n = bcPilih.size, hari = new Date().toISOString().slice(0, 10);
+  nsModal(`Salurkan bantuan · ${n} KK`, `<div class="hint" style="margin-bottom:8px">Tahap: <b>${k.status === 'Pemulihan' ? 'Pemulihan' : 'Tanggap darurat'}</b> (mengikuti status kejadian). Tunai/Transfer → BKK otomatis satu nomor untuk kelompok ini; Barang/Jasa → isi nomor BAST.</div>
+    <div class="qb-form">${nsF('Tanggal penyaluran', `<input id="bcs-tgl" type="date" min="${k.tanggal}" max="${hari}" value="${hari}">`, true)}
+    ${nsF('Bentuk bantuan', `<select id="bcs-bnt" onchange="bcSalurHitung()"><option value="">— pilih —</option>${d.bentuk.map(x => `<option>${x}</option>`).join('')}</select>`, true)}
+    ${nsF('Uraian bantuan', `<input id="bcs-ur" placeholder="mis. Paket sembako, selimut & tikar">`, true)}${nsF('Nilai per KK', nsRpIn('bcs-nil', 0), true, 'Barang/jasa: nilai taksiran per KK.')}
+    ${nsF('Sumber dana', `<select id="bcs-sd" onchange="bcSalurHitung()"><option value="">— pilih —</option>${d.sumber_dana.map(x => `<option>${x}</option>`).join('')}</select>`, true)}
+    <div class="field" id="bcs-asw" style="display:none"><label>Asnaf <span style="color:var(--red)">*</span></label><select id="bcs-as" onchange="bcSalurHitung()"><option value="">— pilih —</option>${d.asnaf.map(x => `<option>${x}</option>`).join('')}</select></div>
+    <div class="field" id="bcs-ghw" style="display:none"><label>Alasan asnaf Gharim <span style="color:var(--red)">*</span></label><input id="bcs-gh" placeholder="mis. berutang untuk biaya pengungsian"></div>
+    ${nsF('No. BAST / tanda terima', `<input id="bcs-bk">`, false, 'Wajib untuk Barang/Jasa.')}${nsF('Kode pos RKAT', `<input id="bcs-rk" placeholder="opsional — dilengkapi Bidang Keuangan">`)}</div>
+    <div id="bcs-tot" class="hint" style="margin-top:8px;font-size:14px"></div>`,
+    `<button class="btn btn-primary" type="button" onclick="bcSalurSimpan()">✔ Catat penyaluran</button>`);
+  document.getElementById('bcs-nil').addEventListener('input', bcSalurHitung); bcSalurHitung();
+}
+function bcSalurHitung() {
+  const v = id => (document.getElementById(id) || {}).value || '', n = bcPilih.size, nil = +v('bcs-nil').replace(/\D/g, '') || 0;
+  const z = v('bcs-sd') === 'Zakat'; document.getElementById('bcs-asw').style.display = z ? '' : 'none'; document.getElementById('bcs-ghw').style.display = z && v('bcs-as') === 'Gharim' ? '' : 'none';
+  document.getElementById('bcs-tot').innerHTML = `Total: <b>${n} KK × ${bcRp(nil)} = ${bcRp(n * nil)}</b>`;
+}
+async function bcSalurSimpan(tetap) {
+  const v = id => ((document.getElementById(id) || {}).value || '').trim();
+  const r = await dbApi('bcn_salur', { kejadian: bcAktif, penerima: [...bcPilih], tanggal: v('bcs-tgl'), bentuk: v('bcs-bnt'), uraian: v('bcs-ur'), nilai: v('bcs-nil'), sumber_dana: v('bcs-sd'),
+    asnaf: v('bcs-sd') === 'Zakat' ? v('bcs-as') : '', catatan_gharim: v('bcs-gh'), no_bukti: v('bcs-bk'), kode_rkat: v('bcs-rk'), tetap_simpan: !!tetap });
+  if (!r.ok && r.kode === 'GANDA') { if (confirm(r.pesan)) return bcSalurSimpan(true); return; }
+  if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); toast(r.pesan); bcPilih.clear(); bcF.sub = 'sl'; await bcMuat();
+  if (confirm('Cetak daftar tanda terima ' + r.batch + ' untuk ditandatangani penerima?')) bcTandaTerima(r.batch);
+}
+function bcSalurTabel() {
+  const d = bcD, R = d.rinci, el = document.getElementById('bc-sub-isi');
+  el.innerHTML = R.salur.length ? `<div class="qb-wrap"><table class="qb-tbl"><thead><tr><th>No.</th><th>Tanggal</th><th>Tahap</th><th>Bantuan</th><th class="r">KK</th><th class="r">Nilai</th><th>Dana</th><th>Bukti</th><th></th></tr></thead><tbody>
+    ${R.salur.map(s => `<tr data-batch="${s.batch}" style="${s.batal ? 'opacity:.5' : ''}"><td>${nsE(s.batch)}</td><td>${nsTgl(s.tanggal)}</td><td>${nsE(s.tahap)}</td>
+      <td>${nsE(s.bentuk)} · ${nsE(s.uraian)}${s.batal ? `<div style="color:var(--red);font-size:11.5px">Dibatalkan: ${nsE(s.batal_alasan)}</div>` : ''}</td><td class="r">${s.kk}</td><td class="r">${bcN(s.nilai)}</td>
+      <td>${nsE(s.sumber_dana)}${s.asnaf ? ' · ' + nsE(s.asnaf) : ''}</td><td>${[s.no_bkk && 'BKK ' + s.no_bkk, s.no_bukti].filter(Boolean).map(nsE).join('<br>') || '—'}</td>
+      <td><div class="qb-aksi">${!s.batal ? `<button class="btn btn-outline" type="button" onclick="bcTandaTerima('${s.batch}')">🖨 Tanda terima</button>` : ''}${!s.batal && d.boleh_hapus ? `<button class="btn btn-outline" type="button" onclick="bcSalurBatal('${s.batch}')">Batal</button>` : ''}</div></td></tr>`).join('')}</tbody></table></div>`
+    : `<div class="ns-kosong">Belum ada penyaluran. ${d.boleh_salur ? 'Buka tab <b>👥 Penerima</b>, centang penerima, lalu klik <b>📦 Salurkan bantuan</b>.' : 'Penyaluran dicatat oleh Bidang Keuangan.'}</div>`;
+}
+async function bcSalurBatal(batch) {
+  const al = prompt('Alasan pembatalan ' + batch + ' (BKK ikut dibatalkan & jurnal dibalik):'); if (!al) return;
+  const r = await dbApi('bcn_salur_batal', { batch, alasan: al }); toast(r.pesan, !r.ok); if (r.ok) bcMuat();
+}
+// ── cetak ──
+function bcKop(judul, sub) {
+  return `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>${nsE(judul)}</title><base href="${location.href}"><style>body{font-family:Arial,sans-serif;font-size:11px;color:#000;margin:12mm}
+    .kop{display:flex;align-items:center;gap:12px;border-bottom:3px double #000;padding-bottom:6px}.kop img{height:56px}.kop div{flex:1;text-align:center}h1{font-size:14px;text-align:center;margin:10px 0 2px}h2{font-size:12px;margin:12px 0 4px;border-bottom:1px solid #000}
+    table{border-collapse:collapse;width:100%;margin-top:4px}th,td{border:1px solid #000;padding:3px 5px;vertical-align:top}th{background:#e8f3ec}td.r{text-align:right}td.ttd{height:30px;width:90px}
+    .ttd2{display:flex;justify-content:space-between;margin-top:24px;page-break-inside:avoid}.ttd2 div{width:42%;text-align:center}.ttd2 .nm{margin-top:54px;font-weight:700}@media print{body{margin:8mm}thead{display:table-header-group}tr{page-break-inside:avoid}}</style></head><body>
+    <div class="kop"><img src="logo-baznas.jpg" alt=""><div><b style="font-size:14px">BADAN AMIL ZAKAT NASIONAL KOTA LUBUK LINGGAU</b><br>Program BAZNAS Tanggap Bencana</div></div><h1>${judul}</h1><div style="text-align:center">${sub}</div>`;
+}
+function bcCetak(html) { const w = window.open('', '_blank'); if (!w) return alert('Izinkan pop-up untuk mencetak.'); w.document.open(); w.document.write(html + '</body></html>'); w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 700); }
+function bcTandaTerima(batch) {
+  const k = bcK(), s = bcD.rinci.salur.find(x => x.batch === batch), pn = {}; bcD.rinci.penerima.forEach(o => { pn[o.kode] = o; });
+  bcCetak(bcKop('DAFTAR PENERIMAAN BANTUAN TANGGAP BENCANA', `${nsE(k.nama)} (${nsE(k.kode)}) · No. ${nsE(batch)} · ${nsTgl(s.tanggal)}`) +
+    `<p>Bentuk bantuan: <b>${nsE(s.bentuk)} — ${nsE(s.uraian)}</b> · Tahap: ${nsE(s.tahap)} · Sumber dana: ${nsE(s.sumber_dana)}${s.asnaf ? ' (asnaf ' + nsE(s.asnaf) + ')' : ''}${s.no_bkk ? ' · BKK ' + nsE(s.no_bkk) : ''}${s.no_bukti ? ' · BAST ' + nsE(s.no_bukti) : ''}</p>
+    <table><thead><tr><th>No</th><th>Nama kepala keluarga</th><th>NIK</th><th>Alamat</th><th>Jiwa</th><th>Nilai (Rp)</th><th>Tanda tangan / cap jempol</th></tr></thead><tbody>
+    ${s.penerima.map((p, i) => { const o = pn[p.kode] || { nama: p.kode }; return `<tr><td>${i + 1}</td><td>${nsE(o.nama)}<br><small>${nsE(p.kode)}</small></td><td>${bcNik(o.nik)}</td><td>${nsE(o.alamat || '')}${o.rt ? ' RT ' + nsE(o.rt) : ''}${o.rw ? '/' + nsE(o.rw) : ''} ${nsE(o.kelurahan || '')}</td><td class="r">${o.jiwa || ''}</td><td class="r">${bcN(p.nilai)}</td><td class="ttd">${i + 1}.</td></tr>`; }).join('')}
+    <tr><th colspan="5" style="text-align:right">Jumlah ${s.kk} KK</th><th style="text-align:right">${bcN(s.nilai)}</th><th></th></tr></tbody></table>
+    <div class="ttd2"><div>Mengetahui,<br>Lurah/Kepala Desa / Koordinator Posko<div class="nm">……………………………</div></div><div>Lubuk Linggau, ${nsTgl(s.tanggal)}<br>Petugas Penyalur BAZNAS<div class="nm">……………………………</div></div></div>`);
+}
+function bcLaporan() {
+  const k = bcK(), R = bcD.rinci, aktif = R.salur.filter(s => !s.batal), grup = (L, f) => L.reduce((a, s) => { const g = f(s); a[g] = a[g] || { kk: 0, nilai: 0 }; a[g].kk += s.kk; a[g].nilai += s.nilai; return a; }, {});
+  const t = (h, rows) => `<table><thead><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows || `<tr><td colspan="${h.length}">—</td></tr>`}</tbody></table>`;
+  const tg = (o) => Object.entries(o).map(([g, v]) => `<tr><td>${nsE(g)}</td><td class="r">${v.kk}</td><td class="r">${bcN(v.nilai)}</td></tr>`).join('');
+  const kond = R.penerima.reduce((a, o) => { a[o.kondisi] = (a[o.kondisi] || 0) + 1; return a; }, {}), rent = R.penerima.reduce((a, o) => { String(o.rentan || '').split('; ').filter(Boolean).forEach(x => { a[x] = (a[x] || 0) + 1; }); return a; }, {});
+  bcCetak(bcKop('LAPORAN PELAKSANAAN TANGGAP BENCANA', `${nsE(k.nama)} · ${nsE(k.kode)} · status ${nsE(k.status)}`) +
+    `<h2>A. Identitas Kejadian</h2>${t(['Uraian', 'Keterangan'], [['Jenis', k.jenis], ['Tanggal kejadian', nsTgl(k.tanggal)], ['Lokasi', [k.lokasi, k.kelurahan, 'Kec. ' + k.kecamatan, k.kota].filter(Boolean).join(', ')], ['Sumber informasi', k.sumber_info || '—'],
+      ['Berita acara', k.ba_nomor ? k.ba_nomor + (k.ba_tanggal ? ' tanggal ' + nsTgl(k.ba_tanggal) : '') : '—'], ['Data dampak resmi', `${bcN(k.kk_terdampak)} KK · ${bcN(k.jiwa_terdampak)} jiwa · rumah rusak ${bcN(k.rumah_rusak)} · mengungsi ${bcN(k.pengungsi)}`]].map(([a, b]) => `<tr><td style="width:30%">${a}</td><td>${nsE(b)}</td></tr>`).join(''))}
+    <h2>B. Penerima Terdaftar</h2><p>${R.penerima.length} KK (${k.jiwa} jiwa); prioritas 1: ${k.prioritas1} KK; keluarga dengan anggota rentan: ${k.rentan_kk} KK; sudah dibantu ${k.dibantu} KK, belum ${k.penerima - k.dibantu} KK; tertaut Data Mustahik ${R.penerima.filter(o => o.mustahik).length} KK.</p>
+    ${t(['Kondisi', 'KK'], Object.entries(kond).map(([g, v]) => `<tr><td>${nsE(g)}</td><td class="r">${v}</td></tr>`).join(''))}${Object.keys(rent).length ? t(['Kelompok rentan', 'KK'], Object.entries(rent).map(([g, v]) => `<tr><td>${nsE(g)}</td><td class="r">${v}</td></tr>`).join('')) : ''}
+    <h2>C. Penyaluran Bantuan</h2><p>Total ${bcRp(k.nilai)} — tanggap darurat ${bcRp(k.nilai_darurat)}, pemulihan ${bcRp(k.nilai_pemulihan)}; ${aktif.length} kali penyaluran.</p>
+    ${t(['Per tahap', 'KK×kali', 'Nilai (Rp)'], tg(grup(aktif, s => s.tahap)))}${t(['Per bentuk', 'KK×kali', 'Nilai (Rp)'], tg(grup(aktif, s => s.bentuk)))}${t(['Per sumber dana', 'KK×kali', 'Nilai (Rp)'], tg(grup(aktif, s => s.sumber_dana + (s.asnaf ? ' — ' + s.asnaf : ''))))}
+    ${t(['No.', 'Tanggal', 'Bantuan', 'KK', 'Nilai (Rp)', 'Bukti'], aktif.map(s => `<tr><td>${nsE(s.batch)}</td><td>${nsTgl(s.tanggal)}</td><td>${nsE(s.bentuk)} — ${nsE(s.uraian)}</td><td class="r">${s.kk}</td><td class="r">${bcN(s.nilai)}</td><td>${[s.no_bkk && 'BKK ' + s.no_bkk, s.no_bukti].filter(Boolean).map(nsE).join(', ')}</td></tr>`).join(''))}
+    <h2>D. Daftar Penerima &amp; Bantuan</h2>${t(['No', 'Nama', 'NIK', 'Kelurahan', 'Jiwa', 'Kondisi', 'Prio', 'Bantuan (Rp)'], R.penerima.map((o, i) => `<tr><td>${i + 1}</td><td>${nsE(o.nama)}</td><td>${bcNik(o.nik)}</td><td>${nsE(o.kelurahan || '')}</td><td class="r">${o.jiwa}</td><td>${nsE(o.kondisi)}</td><td>P${o.prioritas}</td><td class="r">${bcN(o.nilai)}</td></tr>`).join(''))}
+    <div class="ttd2"><div>Mengetahui,<br>Ketua BAZNAS Kota Lubuk Linggau<div class="nm">……………………………</div></div><div>Lubuk Linggau, ${nsTgl(new Date().toISOString().slice(0, 10))}<br>Wakil Ketua II (Pendistribusian &amp; Pendayagunaan)<div class="nm">……………………………</div></div></div>
+    <p style="font-size:9.5px;color:#555;margin-top:14px">NIK ditampilkan sebagian untuk perlindungan data pribadi. Dicetak dari aplikasi Data Mustahik BAZNAS Kota Lubuk Linggau, ${new Date().toLocaleString('id-ID')}.</p>`);
+}
+
 // ════════════════════════════════════════════
 // v147 (B5) — JURNAL UMUM (MEMORIAL); v148: menu sendiri 📝 Jurnal Umum (Memorial) (satu pintu, tidak lagi tab di Jurnal & Buku Besar): draf → ajukan → WK3 setujui & posting (BM/tahun/nnnn) / tolak.
 // Pilih akun dengan kotak cari (gaya v142), cek seimbang & per dana langsung, peringatan kas/bank, cetak Bukti Memorial.
@@ -12305,7 +12578,7 @@ function krTampil(k) {
 (function(){
   const SB_GRUP=[
     {ik:'💰',nama:'Pengumpulan',isi:['#tab-mz-btn','#tab-ol-btn','#tab-pg-btn','#tab-kt-btn','#tab-hl-btn','#tab-qb-btn','#tab-dam-btn']},
-    {ik:'🤲',nama:'Pendistribusian & Pendayagunaan',isi:['#tab-pj-btn','#tab-us-btn','@survei','@monitoring','[onclick^="switchTab(\'t-daftar\'"]','[onclick^="switchTab(\'t-form\'"]','#tab-lb-btn','#tab-lmb-btn']},
+    {ik:'🤲',nama:'Pendistribusian & Pendayagunaan',isi:['#tab-pj-btn','#tab-us-btn','@survei','@monitoring','[onclick^="switchTab(\'t-daftar\'"]','[onclick^="switchTab(\'t-form\'"]','#tab-lb-btn','#tab-lmb-btn','#tab-bcn-btn']},
     {ik:'📊',nama:'Keuangan, Pelaporan & Akuntansi',isi:['!Perencanaan','#tab-rkat-btn',   // v136: peta menu lengkap; '#tab-r-*' = menu rencana (segera)
       '!Transaksi','#tab-r-terima-btn','#tab-r-kas-btn','#tab-r-bank-btn','#tab-r-kaskecil-btn','#tab-bkk-btn','#tab-r-mutasi-btn','#tab-ju-btn','#tab-r-jurnal-btn','#tab-rv-btn','#tab-r-reversal-btn',   // v151: menu jadi B5/B6 di tempatnya
       '!Proses','#tab-r-hakamil-btn','#tab-r-susut-btn','#tab-tp-btn','#tab-r-tutup-btn',
@@ -16182,7 +16455,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='162 · 10 Des 2026';
+const APP_VERSI='163 · 10 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
