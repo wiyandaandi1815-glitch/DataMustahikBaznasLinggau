@@ -13404,7 +13404,7 @@ async function asMuat() {
 function asTampil() {
   const d = asD, isi = document.getElementById('asp-isi');
   isi.innerHTML = `<div class="jr-fil"><select onchange="asTh=this.value;asMuat()">${asTahunOpsi(asTh)}</select>
-    <span class="hint" style="align-self:center">Kuota asnaf = (penerimaan zakat tahun berjalan + basis tambahan) × persen. Penyaluran zakat <b>diblokir</b> bila alokasi tahunnya belum dikunci atau melebihi sisa kuota.</span></div>
+    <span class="hint" style="align-self:center">Alokasi asnaf = saldo awal Dana Zakat (dari Saldo Awal) + (penerimaan zakat + basis tambahan) × persen ± pergeseran yang disetujui Ketua. Hak amil otomatis ikut penerimaannya. Penyaluran <b>diblokir</b> bila alokasi belum dikunci atau melebihi sisa — jalan keluarnya pergeseran antar-asnaf (menu laporan).</span></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px">${d.atur.map(o => asKartu(o, d)).join('')}</div>`;
   d.atur.forEach(o => asHitung(o.jenis));
 }
@@ -13415,26 +13415,38 @@ function asKartu(o, d) {
     <div class="hint">${baru ? 'Menerbitkan SK baru — SK sekarang tetap berlaku sampai SK baru dikunci; tidak berlaku surut.' : `${o.versi > 1 ? `SK versi ${o.versi} · berlaku sejak ${tgl(o.berlaku_mulai)}` : 'SK awal tahun'}${o.no_sk ? ' · ' + nsE(o.no_sk) : ''}${o.status !== 'kunci' && o.berlaku_kini ? ` · <b>yang berlaku sekarang: versi ${o.berlaku_kini}</b>` : ''}`}</div>
     ${o.alasan_sk_baru && !baru ? `<div class="hint">Latar SK: ${nsE(o.alasan_sk_baru)}</div>` : ''}${o.koreksi_ke && !baru ? `<div class="hint">Sudah dikoreksi 1× — ${nsE(o.alasan_koreksi || '')}</div>` : ''}
     <table class="jr-tbl" style="table-layout:auto;margin-top:8px"><thead><tr><th>Asnaf</th><th class="r">Persen</th></tr></thead><tbody>
-    ${d.asnaf.map(a => `<tr><td>${nsE(a.nama)}</td><td class="r">${ubah ? `<input type="number" step="0.01" min="0" max="100" id="as-${j}-${a.kode}" value="${o[a.kode]}" style="width:90px;text-align:right" oninput="asHitung('${j}')"> %` : `<b>${o[a.kode]}%</b>`}</td></tr>`).join('')}</tbody>
+    ${d.asnaf.map(a => `<tr><td>${nsE(a.nama)}</td><td class="r">${ubah ? `<input type="number" step="0.01" min="0" max="${a.kode === 'amil' ? 12.5 : 100}" id="as-${j}-${a.kode}" value="${o[a.kode]}" style="width:90px;text-align:right" oninput="asHitung('${j}')"> %` : `<b>${o[a.kode]}%</b>`}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td>Total</td><td class="r" id="as-tot-${j}"></td></tr></tfoot></table>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
       <label style="font-size:12px">Nomor SK${baru ? ' baru' : ' dasar'} *<input id="as-${j}-sk" value="${baru ? '' : nsE(o.no_sk || '')}" ${ubah ? '' : 'disabled'} style="width:100%"></label>
       <label style="font-size:12px">Tanggal SK<input type="date" id="as-${j}-tgl" value="${baru ? '' : nsE(o.tgl_sk || '')}" ${ubah ? '' : 'disabled'} style="width:100%"></label>
       ${baru ? `<label style="font-size:12px">Berlaku mulai *<input type="date" id="as-${j}-mulai" min="${nsE(o.tahun)}-01-02" max="${nsE(o.tahun)}-12-31" style="width:100%"></label>
         <label style="font-size:12px;grid-column:1/-1">Latar / alasan SK baru *<textarea id="as-${j}-alasan" rows="2" maxlength="300" style="width:100%"></textarea></label>` : ''}
-      <label style="font-size:12px;grid-column:1/-1">Basis tambahan (Rp) <span class="hint">— penerimaan/saldo zakat yang belum tercatat di jurnal web${baru ? ', khusus masa SK baru' : ''}</span><input type="number" min="0" id="as-${j}-basis" value="${baru ? 0 : (o.basis_tambahan || 0)}" ${ubah ? '' : 'disabled'} style="width:100%"></label></div>
+      <label style="font-size:12px;grid-column:1/-1">Basis tambahan lain (Rp) <span class="hint">— hanya penerimaan zakat yang tidak tercatat di jurnal${baru ? ', khusus masa SK baru' : ''}. Saldo awal <b>jangan</b> diisi di sini (sudah otomatis).</span><input type="number" min="0" id="as-${j}-basis" value="${baru ? 0 : (o.basis_tambahan || 0)}" ${ubah ? '' : 'disabled'} style="width:100%"></label></div>
+    ${baru || o.versi > 1 ? '' : asSaldoAwal(o, d, ubah)}
     ${d.boleh ? `<div class="jr-fil" style="margin-top:10px">${baru ? `<button class="btn btn-primary btn-sm" type="button" onclick="asSkBaru('${j}')">Simpan SK baru (draf)</button><button class="btn btn-outline btn-sm" type="button" onclick="asBaru['${j}']=false;asTampil()">Batal</button>`
       : ubah ? `<button class="btn btn-outline btn-sm" type="button" onclick="asSimpan('${j}')">Simpan draf</button><button class="btn btn-primary btn-sm" type="button" onclick="asKunci('${j}')">🔒 Simpan & Kunci</button>`
       : `<button class="btn btn-primary btn-sm" type="button" onclick="asBaru['${j}']=true;asTampil()">📄 Terbitkan SK baru</button>${!o.koreksi_ke ? `<button class="btn btn-outline btn-sm" type="button" onclick="asKoreksiForm('${j}')">Koreksi (1× per SK)</button>` : ''}`}</div>` : ''}
     ${o.riwayat && o.riwayat.length ? `<details style="margin-top:10px"><summary class="hint" style="cursor:pointer">Riwayat SK tahun ini (${o.riwayat.length})</summary>${o.riwayat.map(v => `<div class="hint" style="margin-top:6px"><b>Versi ${v.versi}</b> · ${nsE(v.no_sk || '-')} · berlaku ${tgl(v.berlaku_mulai)} · ${v.status === 'kunci' ? '🔒' : 'draf'} — ${d.asnaf.map(a => a.nama + ' ' + v[a.kode] + '%').join(', ')}</div>`).join('')}</details>` : ''}</div>`;
 }
+function asSaldoAwal(o, d, ubah) {   // v172 ②
+  const j = o.jenis, sa = (d.saldo_awal || {})[j] || 0, ri = (() => { try { return JSON.parse(o.saldo_awal_rinci || '{}') || {}; } catch (e) { return {}; } })(), rt = Object.values(ri).reduce((n, v) => n + (+v || 0), 0);
+  return `<div class="hint" style="margin-top:8px;background:#f0f9ff;border-radius:8px;padding:6px 8px">Saldo awal Dana ${nsE(o.nama_jenis)} dari jurnal Saldo Awal: <b>Rp ${jrUang(sa)}</b> — ${rt ? 'dialokasikan sesuai rincian per asnaf di bawah.' : 'dibagi menurut persen SK ini.'}</div>
+    <details style="margin-top:6px"${rt ? ' open' : ''}><summary class="hint" style="cursor:pointer">Rincian saldo awal per asnaf (opsional — bila sisa per asnaf tahun lalu sudah diketahui dari LK)</summary>
+    <table class="jr-tbl" style="table-layout:auto;margin-top:6px"><tbody>${d.asnaf.map(a => `<tr><td>${nsE(a.nama)}</td><td class="r">${ubah ? `<input type="number" min="0" id="as-${j}-sa-${a.kode}" value="${ri[a.kode] || ''}" style="width:150px;text-align:right" oninput="asHitungSa('${j}')">` : jrUang(ri[a.kode] || 0)}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td>Jumlah</td><td class="r" id="as-satot-${j}">${jrUang(rt)}</td></tr></tfoot></table><div class="hint">Jumlah rincian sebaiknya sama dengan saldo awal jurnal (Rp ${jrUang(sa)}). Kosongkan semua untuk memakai pembagian persen.</div></details>`;
+}
+function asHitungSa(j) { const el = document.getElementById('as-satot-' + j); if (!el) return; const sa = (asD.saldo_awal || {})[j] || 0, t = asD.asnaf.reduce((n, a) => n + (Number((document.getElementById(`as-${j}-sa-${a.kode}`) || {}).value) || 0), 0);
+  el.innerHTML = `<b style="color:${!t || Math.abs(t - sa) < 1 ? '#166534' : 'var(--red)'}">${jrUang(t)}${t && Math.abs(t - sa) >= 1 ? ' ≠ ' + jrUang(sa) : ''}</b>`; }
 function asHitung(j) {
   const el = document.getElementById('as-tot-' + j); if (!el) return; const o = asD.atur.find(x => x.jenis === j);
   const t = Math.round(asD.asnaf.reduce((n, a) => { const i = document.getElementById(`as-${j}-${a.kode}`); return n + (i ? Number(i.value) || 0 : o[a.kode]); }, 0) * 100) / 100;
   el.innerHTML = `<b style="color:${Math.abs(t - 100) < 0.001 ? '#166534' : 'var(--red)'}">${t}% ${Math.abs(t - 100) < 0.001 ? '✅' : '❌ harus 100%'}</b>`;
 }
 function asData(j) { const ak = asD.atur.find(x => x.jenis === j), o = { tahun: asTh, jenis: j, versi: asBaru[j] ? 0 : ak.versi, no_sk: document.getElementById(`as-${j}-sk`).value, tgl_sk: document.getElementById(`as-${j}-tgl`).value, basis_tambahan: document.getElementById(`as-${j}-basis`).value };
-  asD.asnaf.forEach(a => { o[a.kode] = document.getElementById(`as-${j}-${a.kode}`).value; }); return o; }
+  asD.asnaf.forEach(a => { o[a.kode] = document.getElementById(`as-${j}-${a.kode}`).value; });
+  if (document.getElementById(`as-${j}-sa-fakir`)) { o.saldo_awal_rinci = {}; asD.asnaf.forEach(a => { o.saldo_awal_rinci[a.kode] = document.getElementById(`as-${j}-sa-${a.kode}`).value || 0; }); }
+  return o; }
 async function asSimpan(j, lanjut) {
   try { const r = await dbApi('asnaf_simpan', asData(j)); if (!r.ok) return kuGalat(r.pesan);
     if (lanjut) { const k = await dbApi('asnaf_kunci', { tahun: asTh, jenis: j, versi: r.versi }); if (!k.ok) { await asMuat(); return kuGalat(k.pesan); } typeof toast === 'function' && toast(k.pesan); }
@@ -13461,31 +13473,63 @@ async function alMuat() {
   catch (e) { el.innerHTML = '<div class="ns-kosong">Gagal terhubung ke server.</div>'; }
 }
 function alTabel() {
-  const r = alD, el = document.getElementById('asl-hasil');
-  el.innerHTML = `<div class="jr-fil"><button class="btn btn-outline btn-sm" type="button" onclick="alCetak()">🖨 Cetak</button>${r.boleh_ekspor ? '<button class="btn btn-outline btn-sm" type="button" onclick="alEkspor()">⬇ Ekspor Excel</button>' : ''}<span class="hint" style="align-self:center">Januari s.d. ${AL_BLN[r.bulan - 1]} ${r.tahun} · realisasi dari jurnal penyaluran zakat per asnaf.</span></div>
+  const r = alD, el = document.getElementById('asl-hasil'), rp = v => (v < 0 ? '−' : '') + jrUang(Math.abs(v)), sg = v => v ? (v > 0 ? '+' : '−') + jrUang(Math.abs(v)) : '-';
+  el.innerHTML = `<div class="jr-fil"><button class="btn btn-outline btn-sm" type="button" onclick="alCetak()">🖨 Cetak</button>${r.boleh_ekspor ? '<button class="btn btn-outline btn-sm" type="button" onclick="alEkspor()">⬇ Ekspor Excel</button>' : ''}${r.boleh_usul ? '<button class="btn btn-primary btn-sm" type="button" onclick="alGeserForm()">⇄ Ajukan pergeseran antar-asnaf</button>' : ''}<span class="hint" style="align-self:center">Januari s.d. ${AL_BLN[r.bulan - 1]} ${r.tahun} · saldo awal + alokasi penerimaan ± pergeseran − realisasi = sisa.</span></div>
     ${r.jenis.map(J => `<div class="kr-kartu" style="max-width:none;margin-bottom:14px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b style="font-size:15px">${nsE(J.nama)}</b>${asChip(J.status)}</div>
-      ${J.versi && J.versi.length > 1 ? `<div class="hint">Alokasi tidak berlaku surut: ${J.versi.map(v => `SK v${v.versi} (${nsE(v.no_sk)}, mulai ${nsTgl(v.berlaku_mulai)}) basis Rp ${jrUang(v.basis)}`).join(' · ')}. Kolom % = persen efektif.</div>` : ''}<div class="hint">Penerimaan Rp ${jrUang(J.penerimaan)}${J.basis_tambahan ? ' + basis tambahan Rp ' + jrUang(J.basis_tambahan) : ''} = basis alokasi <b>Rp ${jrUang(J.basis)}</b>${J.no_sk ? ' · ' + nsE(J.no_sk) : ''}</div>
-      <div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto;margin-top:6px"><thead><tr><th>Asnaf</th><th class="r">%</th><th class="r">Alokasi</th><th class="r">Realisasi</th><th class="r">Sisa</th><th style="min-width:140px">Serapan</th></tr></thead><tbody>
-      ${J.data.map(a => `<tr${a.lebih ? ' style="background:#fef2f2"' : ''}><td>${nsE(a.nama)}${a.lebih ? ' ⚠' : ''}</td><td class="r">${a.persen}</td><td class="r">${jrUang(a.alokasi)}</td><td class="r">${jrUang(a.realisasi)}</td><td class="r">${jrUang(a.sisa)}</td>
+      ${J.versi && J.versi.length > 1 ? `<div class="hint">Alokasi tidak berlaku surut: ${J.versi.map(v => `SK v${v.versi} (${nsE(v.no_sk)}, mulai ${nsTgl(v.berlaku_mulai)}) basis Rp ${jrUang(v.basis)}`).join(' · ')}. Kolom % = persen efektif.</div>` : ''}
+      <div class="hint">Saldo awal Rp ${jrUang(J.saldo_awal)}${J.rinci_saldo_awal ? ' (rincian per asnaf)' : ' (dibagi % SK)'} · penerimaan Rp ${jrUang(J.penerimaan)}${J.basis_tambahan ? ' + basis tambahan Rp ' + jrUang(J.basis_tambahan) : ''}${J.no_sk ? ' · ' + nsE(J.no_sk) : ''}</div>
+      ${J.peringatan.map(p => `<div class="hint" style="background:#fef2f2;color:#991b1b;border-radius:6px;padding:4px 8px;margin-top:4px">⚠ ${nsE(p)}</div>`).join('')}
+      <div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto;margin-top:6px"><thead><tr><th>Asnaf</th><th class="r">%</th><th class="r">Saldo awal</th><th class="r">Alokasi penerimaan</th><th class="r">Pergeseran</th><th class="r">Alokasi akhir</th><th class="r">Realisasi</th><th class="r">Sisa</th><th style="min-width:120px">Serapan</th></tr></thead><tbody>
+      ${J.data.map(a => `<tr${a.lebih ? ' style="background:#fef2f2"' : ''}><td>${nsE(a.nama)}${a.lebih ? ' ⚠ defisit' : ''}</td><td class="r">${a.persen}</td><td class="r">${jrUang(a.saldo_awal)}</td><td class="r">${jrUang(a.alokasi_terima)}</td><td class="r">${sg(a.geser)}${a.usul_keluar ? `<div class="hint">usul −${jrUang(a.usul_keluar)}</div>` : ''}</td><td class="r"><b>${jrUang(a.alokasi)}</b></td><td class="r">${jrUang(a.realisasi)}</td><td class="r" style="${a.sisa < 0 ? 'color:#b91c1c;font-weight:700' : ''}">${rp(a.sisa)}</td>
         <td><div style="background:#e5e7eb;border-radius:6px;height:8px;overflow:hidden"><div style="width:${Math.min(100, a.serapan)}%;height:8px;background:${a.lebih ? '#dc2626' : '#0f766e'}"></div></div><small>${a.serapan}%</small></td></tr>`).join('')}</tbody>
-      <tfoot><tr><td>Jumlah</td><td></td><td class="r">${jrUang(J.total_alokasi)}</td><td class="r">${jrUang(J.total_realisasi)}</td><td class="r">${jrUang(J.sisa)}</td><td></td></tr></tfoot></table></div></div>`).join('')}`;
+      <tfoot><tr><td>Jumlah</td><td></td><td class="r">${jrUang(J.total_saldo_awal)}</td><td class="r">${jrUang(J.total_alokasi_terima)}</td><td class="r">${sg(J.total_geser)}</td><td class="r">${jrUang(J.total_alokasi)}</td><td class="r">${jrUang(J.total_realisasi)}</td><td class="r">${rp(J.sisa)}</td><td></td></tr></tfoot></table></div>
+      <div class="hint" style="margin-top:4px">Rekonsiliasi: total sisa asnaf Rp ${rp(J.sisa)} · Dana ${nsE(J.nama)} menurut jurnal Rp ${rp(J.dana_jurnal)} · ${Math.abs(J.selisih) < 1 ? '<b style="color:#166534">cocok ✅</b>' : `<b style="color:#b91c1c">selisih Rp ${rp(J.selisih)}</b>`}</div></div>`).join('')}
+    <div class="kr-kartu" style="max-width:none"><b>⇄ Pergeseran antar-asnaf ${r.tahun}</b><div class="hint">Diusulkan WK III dengan dasar Nota Dinas/Berita Acara → disetujui Ketua. Amil tidak ikut; nilai ≤ sisa asnaf asal.</div>
+      <div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto;margin-top:6px"><thead><tr><th>No.</th><th>Jenis</th><th>Dari → Ke</th><th class="r">Nilai</th><th>Dasar / alasan</th><th>Status</th><th></th></tr></thead><tbody>
+      ${r.geser.map(g => `<tr><td>${nsE(g.id)}<div class="hint">${nsTgl(String(g.usul_pada).slice(0, 10))}</div></td><td>${g.jenis === 'fitrah' ? 'Fitrah' : 'Maal'}</td><td>${nsE(g.nama_dari)} → ${nsE(g.nama_ke)}</td><td class="r">${jrUang(g.nilai)}</td><td><b>${nsE(g.dasar)}</b><div class="hint">${nsE(g.alasan)}${g.catatan_putus ? ' · Ketua: ' + nsE(g.catatan_putus) : ''}${g.alasan_batal ? ' · batal: ' + nsE(g.alasan_batal) : ''}</div></td>
+        <td>${{ usul: '⏳ menunggu Ketua', disetujui: '✅ disetujui', ditolak: '❌ ditolak', batal: '⛔ batal' }[g.status] || nsE(g.status)}</td>
+        <td style="white-space:nowrap">${g.status === 'usul' && r.boleh_putus ? `<button class="btn btn-primary btn-sm" type="button" onclick="alGeser('putus','${nsE(g.id)}','setuju')">Setujui</button> <button class="btn btn-outline btn-sm" type="button" onclick="alGeser('putus','${nsE(g.id)}','tolak')">Tolak</button>` : ''}${(g.status === 'usul' || g.status === 'disetujui') && r.boleh_usul ? ` <button class="btn btn-outline btn-sm" type="button" onclick="alGeser('batal','${nsE(g.id)}')">Batal</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="hint">Belum ada pergeseran.</td></tr>'}</tbody></table></div></div>`;
+}
+function alGeserForm() {
+  const r = alD, op = r.asnaf.map(a => `<option value="${a.kode}">${nsE(a.nama)}</option>`).join('');
+  nsModal('Ajukan pergeseran antar-asnaf', `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <label style="font-size:12px">Jenis zakat<select id="ags-j" style="width:100%"><option value="maal">Zakat Maal</option><option value="fitrah">Zakat Fitrah</option></select></label>
+    <label style="font-size:12px">Nilai (Rp) *<input type="number" min="1" id="ags-n" style="width:100%"></label>
+    <label style="font-size:12px">Dari asnaf *<select id="ags-a" style="width:100%">${op}</select></label><label style="font-size:12px">Ke asnaf *<select id="ags-b" style="width:100%">${op}</select></label>
+    <label style="font-size:12px;grid-column:1/-1">Dasar (nomor Nota Dinas / Berita Acara) *<input id="ags-d" maxlength="120" style="width:100%"></label>
+    <label style="font-size:12px;grid-column:1/-1">Alasan *<textarea id="ags-al" rows="2" maxlength="300" style="width:100%"></textarea></label></div>
+    <p class="hint">Sisa asnaf asal dicek server. Pergeseran berlaku setelah disetujui Ketua.</p>`, `<button class="btn btn-primary" type="button" onclick="alGeserKirim()">Ajukan</button>`);
+}
+async function alGeserKirim() {
+  const v = id => document.getElementById(id).value;
+  try { const h = await dbApi('asnaf_geser', { langkah: 'usul', tahun: alD.tahun, jenis: v('ags-j'), dari: v('ags-a'), ke: v('ags-b'), nilai: v('ags-n'), dasar: v('ags-d'), alasan: v('ags-al') });
+    if (!h.ok) return kuGalat(h.pesan); closeModal('modal-nsb'); toast(h.pesan); alMuat(); } catch (e) { kuGalat('Gagal terhubung ke server.'); }
+}
+async function alGeser(langkah, id, keputusan) {
+  let cat = ''; if (langkah === 'batal' || keputusan === 'tolak') { cat = prompt(langkah === 'batal' ? 'Alasan pembatalan:' : 'Alasan penolakan:'); if (cat === null) return; }
+  else if (!confirm('Setujui pergeseran ' + id + '?')) return;
+  try { const h = await dbApi('asnaf_geser', { langkah, id, keputusan, catatan: cat }); toast(h.pesan, !h.ok); if (h.ok) alMuat(); } catch (e) { kuGalat('Gagal terhubung ke server.'); }
 }
 function alCetak() {
   const r = alD, w = document.createElement('div'); w.id = 'qb-cetak';
   w.innerHTML = `<div style="text-align:center;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:10px"><b style="font-size:15px">BADAN AMIL ZAKAT NASIONAL KOTA LUBUKLINGGAU</b><br><b style="font-size:14px">LAPORAN ALOKASI ZAKAT 8 ASNAF</b><br><span>Januari s.d. ${AL_BLN[r.bulan - 1]} ${r.tahun}</span></div>
     ${r.jenis.map(J => `<p style="margin:10px 0 4px"><b>${nsE(J.nama)}</b> — basis alokasi Rp ${jrUang(J.basis)} (penerimaan Rp ${jrUang(J.penerimaan)}${J.basis_tambahan ? ' + basis tambahan Rp ' + jrUang(J.basis_tambahan) : ''})${J.no_sk ? ' · ' + nsE(J.no_sk) : ''}</p>
-      <table border="1" style="border-collapse:collapse;width:100%;font-size:11px"><tr><th>Asnaf</th><th>%</th><th>Alokasi</th><th>Realisasi</th><th>Sisa</th><th>Serapan</th></tr>
-      ${J.data.map(a => `<tr><td>${nsE(a.nama)}${a.lebih ? ' (melebihi)' : ''}</td><td style="text-align:right">${a.persen}</td><td style="text-align:right">${jrUang(a.alokasi)}</td><td style="text-align:right">${jrUang(a.realisasi)}</td><td style="text-align:right">${jrUang(a.sisa)}</td><td style="text-align:right">${a.serapan}%</td></tr>`).join('')}
-      <tr><td colspan="2"><b>Jumlah</b></td><td style="text-align:right"><b>${jrUang(J.total_alokasi)}</b></td><td style="text-align:right"><b>${jrUang(J.total_realisasi)}</b></td><td style="text-align:right"><b>${jrUang(J.sisa)}</b></td><td></td></tr></table>`).join('')}
+      <table border="1" style="border-collapse:collapse;width:100%;font-size:10.5px"><tr><th>Asnaf</th><th>%</th><th>Saldo awal</th><th>Alokasi penerimaan</th><th>Pergeseran</th><th>Alokasi akhir</th><th>Realisasi</th><th>Sisa</th><th>Serapan</th></tr>
+      ${J.data.map(a => `<tr><td>${nsE(a.nama)}${a.lebih ? ' (defisit)' : ''}</td><td style="text-align:right">${a.persen}</td><td style="text-align:right">${jrUang(a.saldo_awal)}</td><td style="text-align:right">${jrUang(a.alokasi_terima)}</td><td style="text-align:right">${a.geser ? (a.geser > 0 ? '+' : '−') + jrUang(Math.abs(a.geser)) : '-'}</td><td style="text-align:right">${jrUang(a.alokasi)}</td><td style="text-align:right">${jrUang(a.realisasi)}</td><td style="text-align:right">${(a.sisa < 0 ? '−' : '') + jrUang(Math.abs(a.sisa))}</td><td style="text-align:right">${a.serapan}%</td></tr>`).join('')}
+      <tr><td colspan="2"><b>Jumlah</b></td><td style="text-align:right"><b>${jrUang(J.total_saldo_awal)}</b></td><td style="text-align:right"><b>${jrUang(J.total_alokasi_terima)}</b></td><td style="text-align:right">${J.total_geser ? jrUang(J.total_geser) : '-'}</td><td style="text-align:right"><b>${jrUang(J.total_alokasi)}</b></td><td style="text-align:right"><b>${jrUang(J.total_realisasi)}</b></td><td style="text-align:right"><b>${(J.sisa < 0 ? '−' : '') + jrUang(Math.abs(J.sisa))}</b></td><td></td></tr></table>
+      <p style="font-size:10.5px;margin:4px 0">Rekonsiliasi dengan Dana ${nsE(J.nama)} menurut jurnal: Rp ${jrUang(J.dana_jurnal)} — ${Math.abs(J.selisih) < 1 ? 'cocok' : 'selisih Rp ' + jrUang(J.selisih)}.${J.peringatan.length ? ' Catatan: ' + J.peringatan.map(nsE).join(' ') : ''}</p>`).join('')}
+    ${r.geser.filter(g => g.status === 'disetujui').length ? `<p style="margin:10px 0 4px"><b>Pergeseran antar-asnaf yang disetujui</b></p><table border="1" style="border-collapse:collapse;width:100%;font-size:10.5px"><tr><th>No.</th><th>Jenis</th><th>Dari → Ke</th><th>Nilai</th><th>Dasar</th></tr>${r.geser.filter(g => g.status === 'disetujui').map(g => `<tr><td>${nsE(g.id)}</td><td>${g.jenis === 'fitrah' ? 'Fitrah' : 'Maal'}</td><td>${nsE(g.nama_dari)} → ${nsE(g.nama_ke)}</td><td style="text-align:right">${jrUang(g.nilai)}</td><td>${nsE(g.dasar)}</td></tr>`).join('')}</table>` : ''}
     <table style="margin-top:24px;width:100%;text-align:center"><tr><td style="width:50%">Disiapkan oleh<br><br><br><br>( ............................ )</td><td>Wakil Ketua III<br><br><br><br>( ............................ )</td></tr></table>`;
   document.body.appendChild(w); window.print(); setTimeout(() => w.remove(), 500);
 }
 function alEkspor() {
   if (typeof XLSX === 'undefined') return toast('Pustaka Excel belum termuat, coba lagi.', true);
   const r = alD, aoa = [['LAPORAN ALOKASI ZAKAT 8 ASNAF BAZNAS KOTA LUBUKLINGGAU — Januari s.d. ' + AL_BLN[r.bulan - 1] + ' ' + r.tahun], []];
-  r.jenis.forEach(J => { aoa.push([J.nama, 'Basis', J.basis, 'Penerimaan', J.penerimaan, 'Basis tambahan', J.basis_tambahan]); aoa.push(['Asnaf', 'Persen', 'Alokasi', 'Realisasi', 'Sisa', 'Serapan %']);
-    J.data.forEach(a => aoa.push([a.nama, a.persen, a.alokasi, a.realisasi, a.sisa, a.serapan])); aoa.push(['JUMLAH', '', J.total_alokasi, J.total_realisasi, J.sisa, '']); aoa.push([]); });
-  const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [18, 10, 16, 16, 16, 12, 16].map(w => ({ wch: w }));
+  r.jenis.forEach(J => { aoa.push([J.nama, 'Saldo awal', J.saldo_awal, 'Penerimaan', J.penerimaan, 'Basis tambahan', J.basis_tambahan, 'Dana menurut jurnal', J.dana_jurnal, 'Selisih', J.selisih]);
+    aoa.push(['Asnaf', 'Persen', 'Saldo awal', 'Alokasi penerimaan', 'Pergeseran', 'Alokasi akhir', 'Realisasi', 'Sisa', 'Serapan %']);
+    J.data.forEach(a => aoa.push([a.nama, a.persen, a.saldo_awal, a.alokasi_terima, a.geser, a.alokasi, a.realisasi, a.sisa, a.serapan])); aoa.push(['JUMLAH', '', J.total_saldo_awal, J.total_alokasi_terima, J.total_geser, J.total_alokasi, J.total_realisasi, J.sisa, '']); aoa.push([]); });
+  if (r.geser.length) { aoa.push(['PERGESERAN ANTAR-ASNAF']); aoa.push(['No.', 'Jenis', 'Dari', 'Ke', 'Nilai', 'Dasar', 'Alasan', 'Status']); r.geser.forEach(g => aoa.push([g.id, g.jenis, g.nama_dari, g.nama_ke, g.nilai, g.dasar, g.alasan, g.status])); }
+  const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [18, 10, 16, 16, 14, 16, 16, 16, 12, 16, 14].map(w => ({ wch: w }));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Alokasi 8 Asnaf'); XLSX.writeFile(wb, `alokasi-asnaf-${r.sampai}.xlsx`);
 }
 
@@ -17529,7 +17573,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.11-1738';
+const APP_VERSI='2026.12.11-1821';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
