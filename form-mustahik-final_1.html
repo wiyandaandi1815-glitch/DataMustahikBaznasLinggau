@@ -8912,7 +8912,7 @@ const LM_ST_KELAS = { 'Terverifikasi': 'lm-ok', 'Menunggu verifikasi': 'lm-tg', 
 .lm-kartu{border:1px solid #e2e8f0;border-radius:12px;margin:12px 0 0;overflow:hidden}.lm-kartu>div:first-child{padding:8px 14px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-weight:700;font-size:13px;color:#0f5132}
 .lm-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;padding:12px 14px}.lm-g .pn{grid-column:1/-1}
 .lm-g label{display:block;font-size:12px;color:#475569;font-weight:600;margin-bottom:3px}.lm-g input,.lm-g select,.lm-g textarea{width:100%;padding:7px 9px;border:1px solid var(--g200);border-radius:8px;font:inherit;box-sizing:border-box;min-height:36px}
-.lm-er{color:#b91c1c;font-size:12.5px;margin-top:8px;white-space:pre-line}.lm-ak{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;position:sticky;bottom:0;background:#fff;padding-top:8px}
+.lm-agt{background:#e0f2fe;color:#075985}.lm-er{color:#b91c1c;font-size:12.5px;margin-top:8px;white-space:pre-line}.lm-ak{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;position:sticky;bottom:0;background:#fff;padding-top:8px}
 .lm-info{display:grid;grid-template-columns:150px 1fr;gap:4px 10px;font-size:13px;margin-top:10px}.lm-info dt{color:var(--g500)}.lm-info dd{margin:0}
 .lm-lmb{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:8px 12px;font-size:12.5px;margin:-4px 0 12px}
 @media(max-width:600px){.lm-g{grid-template-columns:1fr}.lm-info{grid-template-columns:1fr}}`;
@@ -8970,7 +8970,7 @@ function lmGambar() {
     <span class="lm-kanan">${r.boleh_simpan ? '<button class="btn btn-primary btn-sm" type="button" onclick="lmForm()">➕ Tambah lembaga</button>' : ''}<button class="btn btn-outline btn-sm" type="button" onclick="lmMuat()">↻</button></span></div>
     ${tunggu && r.boleh_verifikasi ? `<div class="lm-lmb" style="background:#fffbeb;border-color:#fde68a">⏳ ${tunggu} lembaga menunggu verifikasi Anda.</div>` : ''}
     <div class="at-kotak"><div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>Lembaga</th><th>Wilayah</th><th>Penanggung jawab</th><th class="n">Jiwa</th><th>Status</th><th class="n">Penyaluran</th><th>Aksi</th></tr></thead><tbody>
-    ${rows.map(d => `<tr><td><b>${lmE(d.nama)}</b><div class="lm-sub">${lmE(d.lembagaId)} · ${lmE(lmJenis(d))}</div></td>
+    ${rows.map(d => `<tr><td><b>${lmE(d.nama)}</b><div class="lm-sub">${lmE(d.lembagaId)} · ${lmE(lmJenis(d))}${d.kelompok ? ` · <span class="lm-b lm-agt">👥 ${d.anggota} anggota</span>` : ''}</div></td>
       <td>${lmE(d.kelurahan)}<div class="lm-sub">${lmE(d.kecamatan)}</div></td><td>${lmE(d.pj_nama)}<div class="lm-sub">${lmE([d.pj_jabatan, d.pj_hp].filter(Boolean).join(' · '))}</div></td>
       <td class="n">${lmN(d.jiwa_manfaat)}</td><td>${lmStatus(d)}${d.catatan_verifikasi && d.status !== 'Terverifikasi' ? `<div class="lm-sub">${lmE(d.catatan_verifikasi)}</div>` : ''}</td>
       <td class="n">${d.salur.kali ? `${lmRp(d.salur.total)}<div class="lm-sub">${d.salur.kali}× · terakhir ${lmTgl(d.salur.terakhir)}</div>` : '<span class="lm-sub">belum</span>'}</td>
@@ -8981,6 +8981,7 @@ let lmTunda = null; function lmGambarTunda() { clearTimeout(lmTunda); lmTunda = 
 function lmTombol(d) {
   const r = lmData, id = lmE(d.lembagaId), na = d.nonaktif === 'TRUE', b = [`<button class="btn btn-outline btn-sm" type="button" onclick="lmLihat('${id}')">👁 Lihat</button>`];
   if (r.boleh_simpan && (!na || r.boleh_verifikasi)) b.push(`<button class="btn btn-outline btn-sm" type="button" onclick="lmForm('${id}')">✏️ Ubah</button>`);
+  if (d.kelompok) b.push(`<button class="btn btn-outline btn-sm" type="button" onclick="lmAgt('${id}')">👥 Anggota (${d.anggota})</button>`);   // v164
   if (r.boleh_verifikasi && !na && d.status !== 'Terverifikasi') b.push(`<button class="btn btn-primary btn-sm" type="button" onclick="lmLihat('${id}')">✅ Verifikasi</button>`);
   if (r.boleh_catat && !na && d.status === 'Terverifikasi') b.push(`<button class="btn btn-outline btn-sm" type="button" onclick="lmSalur('${id}')">💸 Catat penyaluran</button>`);
   return b.join('');
@@ -9000,7 +9001,7 @@ function lmLihat(id) {
       ${baris('Alamat', [d.alamat, d.rt ? 'RT ' + d.rt : '', d.rw ? 'RW ' + d.rw : '', d.kelurahan, d.kecamatan, d.kota].filter(Boolean).join(', '))}
       ${baris('Penanggung jawab', [d.pj_nama, d.pj_jabatan].filter(Boolean).join(' — '))}${baris('NIK PJ', d.pj_nik)}${baris('HP PJ', d.pj_hp)}${baris('Email', d.email)}
       ${baris('Rekening', [d.bank, d.no_rekening, d.atas_nama_rekening ? 'a.n. ' + d.atas_nama_rekening : ''].filter(Boolean).join(' · '))}
-      ${baris('Penerima manfaat', d.jiwa_manfaat ? lmN(d.jiwa_manfaat) + ' jiwa' : '')}${baris('Keterangan', d.keterangan)}
+      ${baris('Penerima manfaat', d.jiwa_manfaat ? lmN(d.jiwa_manfaat) + ' jiwa' : '')}${d.kelompok ? baris('Anggota aktif', lmN(d.anggota) + ' orang') : ''}${baris('Keterangan', d.keterangan)}
       ${baris('Catatan verifikasi', d.catatan_verifikasi)}${baris('Diverifikasi', d.diverifikasi_oleh ? d.diverifikasi_oleh + ', ' + lmTgl(d.diverifikasi_pada) : '')}
       ${baris('Alasan nonaktif', d.alasan_nonaktif)}${baris('Dicatat', d.dibuat_oleh ? d.dibuat_oleh + ', ' + lmTgl(d.dibuat_pada) : '')}${baris('Terakhir diubah', d.diubah_oleh ? d.diubah_oleh + ', ' + lmTgl(d.diubah_pada) : '')}</dl>
     ${r.boleh_verifikasi ? `<div class="lm-kartu"><div>Keputusan Wakil Ketua III</div><div class="lm-g"><div class="pn"><label for="lm-cat">Catatan / alasan</label><textarea id="lm-cat" rows="2" maxlength="300" placeholder="Wajib diisi bila menolak atau menonaktifkan"></textarea></div></div></div>` : ''}
@@ -9081,7 +9082,7 @@ function lmSalur(id) {
       <div><label for="ls-nilai">Nilai (Rp) *</label><input id="ls-nilai" inputmode="numeric" placeholder="0" oninput="this.value=(Number(this.value.replace(/\\D/g,''))||'').toLocaleString('id-ID')"></div>
       <div><label for="ls-sumber">Sumber dana *</label><select id="ls-sumber">${opsi(r.sumber)}</select></div>
       <div><label for="ls-asnaf">Asnaf (wajib bila Zakat)</label><select id="ls-asnaf">${opsi(r.asnaf)}</select></div>
-      <div><label for="ls-jiwa">Jiwa manfaat</label><input id="ls-jiwa" inputmode="numeric" maxlength="7" value="${lmE(d.jiwa_manfaat)}"></div>
+      <div><label for="ls-jiwa">Jiwa manfaat</label><input id="ls-jiwa" inputmode="numeric" maxlength="7" value="${lmE(d.kelompok && d.anggota ? d.anggota : d.jiwa_manfaat)}">${d.kelompok && d.anggota ? '<div class="lm-sub">= jumlah anggota aktif; ubah bila perlu</div>' : ''}</div>
       <div><label for="ls-bukti">No. bukti (BKK/kuitansi/BAST) *</label><input id="ls-bukti" maxlength="60"></div>
       <div><label for="ls-rkat">Kode RKAT (bila ada)</label><input id="ls-rkat" maxlength="30"></div>
       <div class="pn"><label for="ls-ket">Keterangan</label><textarea id="ls-ket" rows="2" maxlength="300"></textarea></div></div>
@@ -9345,6 +9346,74 @@ function prCetak(tk, jenis) {
   const w = window.open('', '_blank', 'width=950,height=750,scrollbars=yes'); if (!w) { toast('Popup diblokir browser. Izinkan popup untuk halaman ini.', true); return; }
   w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>${dE(judul)} — BAZNAS Kota Lubuklinggau</title><style>${DOK_CSS}</style></head><body>${isi}</body></html>`); w.document.close();
   setTimeout(() => { w.focus(); w.print(); }, 600);
+}
+
+// ════════ v164 — Kelompok penerima beranggota: daftar anggota di dalam Penerima Lembaga ════════
+let kgD = null, kgEdit = null;
+const kgNik = n => n ? '••••••••••••' + String(n).slice(-4) : '';
+const KG_PERAN_W = { Ketua: '#dcfce7;color:#166534', Sekretaris: '#e0f2fe;color:#075985', Bendahara: '#fef3c7;color:#92400e', Anggota: '#f1f5f9;color:#475569' };
+async function lmAgt(id) {
+  let r; try { r = await dbApi('lmb_agt_daftar', { lembagaId: id }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  if (!r || !r.ok) return toast((r && r.pesan) || 'Gagal memuat anggota.', true); kgD = r; kgEdit = null; kgGambar();
+}
+function kgGambar(galat) {
+  const r = kgD, aktif = r.data.filter(o => o.status !== 'Keluar'), keluar = r.data.filter(o => o.status === 'Keluar'), ed = kgEdit;
+  const peng = ['Ketua', 'Sekretaris', 'Bendahara'].map(p => { const o = aktif.find(x => x.peran === p); return `${p}: <b>${o ? lmE(o.nama) : '<span style="color:#b45309">belum ada</span>'}</b>`; }).join(' · ');
+  const baris = o => `<tr style="${o.status === 'Keluar' ? 'opacity:.55' : ''}"><td><b>${lmE(o.nama)}</b><div class="lm-sub">${lmE(o.anggotaId)}${o.nik ? ' · NIK ' + kgNik(o.nik) : ' · tanpa NIK'}${o.jk ? ' · ' + (o.jk === 'L' ? 'Laki-laki' : 'Perempuan') : ''}</div>
+      ${o.kelompok_lain.length ? `<div class="lm-sub" style="color:#b45309">⚠ juga anggota ${o.kelompok_lain.map(lmE).join(', ')}</div>` : ''}</td>
+    <td><span class="lm-b" style="background:${KG_PERAN_W[o.peran] || KG_PERAN_W.Anggota}">${lmE(o.peran)}</span>${o.status === 'Keluar' ? `<div class="lm-sub">Keluar: ${lmE(o.alasan_keluar)}</div>` : ''}</td>
+    <td>${lmE(o.usaha || '')}<div class="lm-sub">${lmE([o.hp, [o.alamat, o.rt && 'RT ' + o.rt, o.rw && 'RW ' + o.rw].filter(Boolean).join(' ')].filter(Boolean).join(' · '))}</div></td>
+    <td>${o.mustahik ? `<span class="lm-b lm-ok">✅ ${lmE(o.mustahik)}</span>` : '<span class="lm-sub">—</span>'}</td>
+    <td>${r.boleh_ubah ? (o.status === 'Keluar' ? `<button class="btn btn-outline btn-sm" type="button" onclick="kgStatus('${o.anggotaId}',false)">♻️ Aktifkan</button>`
+      : `<button class="btn btn-outline btn-sm" type="button" onclick="kgUbah('${o.anggotaId}')">✏️</button><button class="btn btn-outline btn-sm" type="button" onclick="kgStatus('${o.anggotaId}',true)">Keluar</button>`) : ''}</td></tr>`;
+  const v = k => lmE(ed && ed[k] || ''), form = r.boleh_ubah ? `<div class="lm-kartu" id="ag-form"><div>${ed && ed.anggotaId ? '✏️ Ubah ' + lmE(ed.anggotaId) : '➕ Tambah anggota'} <span class="lm-sub">— wajib hanya nama; NIK boleh menyusul (untuk tautan Data Mustahik)</span></div>
+    <div class="lm-g"><div><label for="ag-nama">Nama *</label><input id="ag-nama" maxlength="100" value="${v('nama')}" autocomplete="off"></div>
+      <div><label for="ag-peran">Peran</label><select id="ag-peran">${r.peran.map(p => `<option${p === ((ed && ed.peran) || 'Anggota') ? ' selected' : ''}>${p}</option>`).join('')}</select></div>
+      <div><label for="ag-nik">NIK</label><input id="ag-nik" inputmode="numeric" maxlength="16" value="${v('nik')}" placeholder="opsional, 16 digit"></div>
+      <div><label for="ag-kk">No. KK</label><input id="ag-kk" inputmode="numeric" maxlength="16" value="${v('no_kk')}" placeholder="opsional"></div>
+      <div><label for="ag-jk">Jenis kelamin</label><select id="ag-jk"><option value="">—</option><option value="L"${ed && ed.jk === 'L' ? ' selected' : ''}>Laki-laki</option><option value="P"${ed && ed.jk === 'P' ? ' selected' : ''}>Perempuan</option></select></div>
+      <div><label for="ag-hp">No. HP/WA</label><input id="ag-hp" inputmode="tel" maxlength="20" value="${v('hp')}"></div>
+      <div><label for="ag-al">Alamat</label><input id="ag-al" maxlength="200" value="${v('alamat')}"></div>
+      <div style="display:flex;gap:8px"><div style="flex:1"><label for="ag-rt">RT</label><input id="ag-rt" inputmode="numeric" maxlength="3" value="${v('rt')}"></div><div style="flex:1"><label for="ag-rw">RW</label><input id="ag-rw" inputmode="numeric" maxlength="3" value="${v('rw')}"></div></div>
+      <div class="pn"><label for="ag-us">Usaha / kegiatan anggota</label><input id="ag-us" maxlength="120" value="${v('usaha')}" placeholder="mis. warung kelontong, ternak kambing"></div></div>
+    <div class="lm-er" id="ag-er" role="alert" style="padding:0 14px">${lmE(galat || '')}</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;padding:0 14px 12px">${ed && ed.anggotaId ? `<button class="btn btn-outline btn-sm" type="button" onclick="kgEdit=null;kgGambar()">Batal ubah</button>` : `<button class="btn btn-outline btn-sm" type="button" id="ag-lagi" onclick="kgSimpan(true)">💾 Simpan &amp; tambah lagi</button>`}<button class="btn btn-primary btn-sm" type="button" id="ag-simpan" onclick="kgSimpan(false)">💾 Simpan</button></div></div>` : '';
+  lmOv(`<h3 id="lm-jd">👥 Anggota ${lmE(r.nama)}</h3><div class="lm-sub">${lmE(r.lembagaId)} · ${lmE(r.jenis)} · <b>${aktif.length}</b> anggota aktif${keluar.length ? ` · ${keluar.length} keluar` : ''}</div>
+    <div class="lm-sub" style="margin:6px 0">${peng}</div>${form}
+    <div class="rk-wrap" style="max-height:44vh;overflow:auto;margin-top:10px"><table class="rk-tbl"><thead><tr><th>Nama</th><th>Peran</th><th>Usaha / kontak</th><th>Data Mustahik</th><th></th></tr></thead><tbody>
+      ${r.data.map(baris).join('') || '<tr><td colspan="5">Belum ada anggota. Mulai dari Ketua, lalu anggota lain.</td></tr>'}</tbody></table></div>
+    <div class="lm-ak"><button class="btn btn-outline" type="button" onclick="lmTutup();lmMuat()">Tutup</button>${aktif.length && r.boleh_cetak ? `<button class="btn btn-outline" type="button" onclick="kgCetak()">🖨 Daftar anggota &amp; tanda terima</button>` : ''}</div>`);
+  const n = document.getElementById('ag-nama'); if (n && !galat) try { n.focus({ preventScroll: true }); } catch (e) { }
+}
+function kgUbah(id) { kgEdit = kgD.data.find(o => o.anggotaId === id); kgGambar(); }
+async function kgSimpan(lagi, tetap) {
+  const v = id => ((document.getElementById(id) || {}).value || '').trim(), ed = kgEdit || {};
+  const data = { anggotaId: ed.anggotaId || '', lembagaId: kgD.lembagaId, nama: v('ag-nama'), peran: v('ag-peran'), nik: v('ag-nik'), no_kk: v('ag-kk'), jk: v('ag-jk'), hp: v('ag-hp'), alamat: v('ag-al'), rt: v('ag-rt'), rw: v('ag-rw'), usaha: v('ag-us'), tetap_simpan: !!tetap };
+  let r; try { r = await dbApi('lmb_agt_simpan', data); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  if (r && !r.ok && r.kode === 'GANDA') { if (confirm(r.pesan)) return kgSimpan(lagi, true); return; }
+  if (!r || !r.ok) { const er = document.getElementById('ag-er'); if (er) er.textContent = (r && r.pesan) || 'Gagal menyimpan.'; return; }
+  toast(r.pesan); const lama = kgD.lembagaId; await lmAgt(lama);
+  if (lagi) { kgEdit = { alamat: data.alamat, rt: data.rt, rw: data.rw }; kgGambar(); }
+}
+async function kgStatus(id, keluar) {
+  let al = ''; if (keluar) { al = prompt('Alasan anggota keluar (mis. pindah domisili, mengundurkan diri, meninggal dunia):'); if (!al) return; }
+  let r; try { r = await dbApi('lmb_agt_status', { anggotaId: id, keluar, alasan: al }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  toast((r && r.pesan) || 'Gagal.', !(r && r.ok)); if (r && r.ok) lmAgt(kgD.lembagaId);
+}
+function kgCetak() {
+  const r = kgD, aktif = r.data.filter(o => o.status !== 'Keluar'), w = window.open('', '_blank'); if (!w) return alert('Izinkan pop-up untuk mencetak.');
+  w.document.open(); w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>Daftar Anggota ${lmE(r.nama)}</title><base href="${location.href}"><style>body{font-family:Arial,sans-serif;font-size:11px;margin:12mm}
+    .kop{display:flex;align-items:center;gap:12px;border-bottom:3px double #000;padding-bottom:6px}.kop img{height:56px}.kop div{flex:1;text-align:center}h1{font-size:14px;text-align:center;margin:10px 0 2px}
+    table{border-collapse:collapse;width:100%;margin-top:8px}th,td{border:1px solid #000;padding:4px 5px;vertical-align:top}th{background:#e8f3ec}td.t{height:28px;width:110px}
+    .ttd{display:flex;justify-content:space-between;margin-top:24px;page-break-inside:avoid}.ttd div{width:42%;text-align:center}.ttd .nm{margin-top:54px;font-weight:700}@media print{thead{display:table-header-group}tr{page-break-inside:avoid}}</style></head><body>
+    <div class="kop"><img src="logo-baznas.jpg" alt=""><div><b style="font-size:14px">BADAN AMIL ZAKAT NASIONAL KOTA LUBUK LINGGAU</b><br>Daftar Anggota Kelompok Penerima Manfaat</div></div>
+    <h1>DAFTAR ANGGOTA &amp; TANDA TERIMA MANFAAT</h1><div style="text-align:center">${lmE(r.nama)} (${lmE(r.lembagaId)}) · ${lmE(r.jenis)} · ${aktif.length} anggota aktif</div>
+    <p>Bantuan: ………………………………………………… · Tanggal: ……………… · No. bukti: ………………</p>
+    <table><thead><tr><th>No</th><th>Nama</th><th>NIK</th><th>Peran</th><th>Usaha / kegiatan</th><th>Alamat</th><th>Tanda tangan</th></tr></thead><tbody>
+    ${aktif.map((o, i) => `<tr><td>${i + 1}</td><td>${lmE(o.nama)}</td><td>${kgNik(o.nik)}</td><td>${lmE(o.peran)}</td><td>${lmE(o.usaha || '')}</td><td>${lmE([o.alamat, o.rt && 'RT ' + o.rt, o.rw && 'RW ' + o.rw].filter(Boolean).join(' '))}</td><td class="t">${i + 1}.</td></tr>`).join('')}</tbody></table>
+    <div class="ttd"><div>Ketua Kelompok<div class="nm">${lmE((aktif.find(o => o.peran === 'Ketua') || {}).nama || '……………………………')}</div></div><div>Lubuk Linggau, ……………………<br>Petugas BAZNAS<div class="nm">……………………………</div></div></div>
+    <p style="font-size:9.5px;color:#555;margin-top:14px">NIK ditampilkan sebagian untuk perlindungan data pribadi.</p></body></html>`);
+  w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 700);
 }
 
 // ════════════════════════════════════════════
@@ -16455,7 +16524,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='163 · 10 Des 2026';
+const APP_VERSI='164 · 11 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
