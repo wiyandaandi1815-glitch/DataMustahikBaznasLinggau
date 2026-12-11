@@ -12755,6 +12755,132 @@ function pcCetakBa(id) {
     ${pcTtd(`Pemegang Kas Kecil<div class="nm">${nsE(o.pemegang || '')}</div>`, `Pemeriksa<div class="nm">${nsE(o.pemeriksa)}</div>`)}<div style="text-align:center;margin-top:16px">Mengetahui,<br>Wakil Ketua III<div class="nm" style="margin-top:60px;font-weight:700;text-decoration:underline">${KLM_PEJABAT.wk3}</div></div>`);
 }
 
+// ═════════ v170 — 📥 PENERIMAAN ZIS & DSKL (menu "segera" yang sudah ada, kini aktif lewat KEU_AKTIF.terima) ═════════
+// BKM manual (rekening sesuai dana, pratinjau hak amil), donasi online per kode cair, impor BKM dari Buku Bukti Kas (draf → posting WK III), cetak BKM, batal.
+// Helper: nsE, nsModal, nsF, nsRpIn, nsGalat, nsTgl, terbilang, klmKop, klmCetakHtml, KLM_PEJABAT.
+let bkmD = null, bkmDari = '', bkmSampai = '', bkmHitT = 0;
+const bkmRp = v => 'Rp' + Math.round(+v || 0).toLocaleString('id-ID');
+const BKM_WARNA = { posted: '#dcfce7;color:#166534', draf: '#fef3c7;color:#92400e', batal: '#e5e7eb;color:#6b7280' };
+(function () {
+  if (typeof document === 'undefined') return;
+  const css = document.createElement('style');
+  css.textContent = `#bkm-isi .bkm-blok{border:1px solid var(--g200);border-radius:12px;padding:12px 14px;background:#fff;margin-bottom:12px}#bkm-isi .bkm-blok h4{margin:0 0 8px;font-size:14px}
+#bkm-isi .bkm-m{font-size:11.5px;color:var(--g500)}#bkm-isi td.r,#bkm-isi th.r{text-align:right}#bkm-isi .bkm-alat{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:10px}
+#bkm-isi .bkm-tbl td,#bkm-isi .bkm-tbl th{font-size:12.5px}#bkm-isi select.kecil{padding:5px 6px;border:1px solid var(--g200);border-radius:6px;font:inherit;font-size:12.5px;max-width:230px}
+.bkm-prev{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:8px 10px;font-size:12.5px;margin-top:6px}`;
+  document.head.appendChild(css);
+})();
+async function bkmMuat() {
+  const el = document.getElementById('bkm-isi'); if (!el) return; if (!bkmD) el.innerHTML = '<div class="hint">Memuat penerimaan…</div>';
+  try { const r = await dbApi('bkm_daftar', { dari: bkmDari, sampai: bkmSampai }); if (!r.ok) { el.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; } bkmD = r; bkmGambar(); }
+  catch (e) { el.innerHTML = '<div class="ns-kosong">Gagal terhubung ke server. <button class="btn btn-outline btn-sm" type="button" onclick="bkmMuat()">Coba lagi</button></div>'; }
+}
+function bkmGambar() {
+  const d = bkmD, p = d.peran, el = document.getElementById('bkm-isi'), kartu = (v, l, s) => `<div class="ns-kartu"><small>${l}</small><b style="font-size:17px">${v}</b><span>${s || ''}</span></div>`;
+  const drf = d.data.filter(o => o.status === 'draf'), list = d.data.filter(o => o.status !== 'draf'), bank = d.kas.filter(k => k.jenis === 'Bank');
+  el.innerHTML = `${!d.tarif_aktif ? '<div class="hint" style="background:#fee2e2;color:#991b1b;padding:8px 12px;border-radius:8px;margin-bottom:10px">Belum ada Tarif Hak Amil yang aktif — penerimaan belum dapat dijurnal. Aktifkan di menu Tarif Hak Amil.</div>' : ''}
+    <div class="ns-ringkas">${kartu(bkmRp(d.ringkas.nilai), 'Penerimaan', d.ringkas.n + ' BKM · ' + nsTgl(d.dari) + ' – ' + nsTgl(d.sampai))}${kartu(bkmRp(d.ringkas.amil), 'Hak amil terbentuk')}${kartu(bkmRp(d.ringkas.upz), 'Hak UPZ (utang)')}
+      ${kartu(d.online.length, 'Online belum dijurnal', d.online.reduce((a, g) => a + g.n, 0) + ' transaksi')}${kartu(d.draf, 'Draf impor', d.draf ? 'menunggu posting WK III' : '')}</div>
+    <div class="bkm-alat"><div class="field" style="margin:0"><label>Dari</label><input type="date" id="bkm-dari" value="${d.dari}"></div><div class="field" style="margin:0"><label>Sampai</label><input type="date" id="bkm-sampai" value="${d.sampai}"></div>
+      <button class="btn btn-outline btn-sm" type="button" onclick="bkmDari=document.getElementById('bkm-dari').value;bkmSampai=document.getElementById('bkm-sampai').value;bkmMuat()">Tampilkan</button>
+      ${p.input ? '<button class="btn btn-primary btn-sm" type="button" id="bkm-baru" onclick="bkmForm()">+ Penerimaan</button>' : ''}${p.wk3 ? '<button class="btn btn-outline btn-sm" type="button" onclick="bkmImporForm()">📤 Impor BKM dari Buku Bukti Kas</button>' : ''}</div>
+    ${d.online.length ? `<div class="bkm-blok" id="bkm-onl"><h4>🌐 Donasi online sudah masuk rekening — belum dijurnal</h4><div class="qb-wrap"><table class="qb-tbl bkm-tbl"><thead><tr><th>Kode cair</th><th>Tanggal</th><th>Rekening</th><th class="r">Transaksi</th><th class="r">Bruto</th><th class="r">MDR</th><th>Bank (CoA)</th><th></th></tr></thead><tbody>
+      ${d.online.map(g => { const s = bank.filter(b => new RegExp(g.rekening.split(' ')[0], 'i').test(b.nama + ' ' + (b.bank || ''))), pil = (s.find(b => b.online) || s.find(b => /infa/i.test(b.nama)) || s[0] || {}).akun;
+        return `<tr data-kode="${g.kode}"><td class="mono">${nsE(g.kode)}</td><td>${nsTgl(g.tanggal)}</td><td>${nsE(g.rekening)}</td><td class="r">${g.n}</td><td class="r">${bkmRp(g.bruto)}</td><td class="r">${bkmRp(g.mdr)}</td>
+          <td><select class="kecil bkm-onl-kas">${bank.map(b => `<option value="${b.akun}" ${b.akun === pil ? 'selected' : ''}>${nsE(b.nama)}</option>`).join('')}</select></td>
+          <td>${p.input ? `<button class="btn btn-primary btn-sm" type="button" onclick="bkmOnline('${g.kode}',this)">Jurnal</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
+      <div class="bkm-m">Satu BKM per kode cair: Dr bank (netto) + Dr beban MDR (Dana Amil) · Cr penerimaan per jenis + hak amil. Zakat yang masuk rekening penampung dipindahkan ke rekening zakat lewat Mutasi.</div></div>` : ''}
+    ${drf.length ? `<div class="bkm-blok" id="bkm-drf"><h4>📋 Draf impor Buku Bukti Kas (${drf.length}) — tinjau lalu posting</h4>${bkmTabel(drf, true)}
+      ${p.wk3 ? `<div style="margin-top:8px;display:flex;gap:8px"><button class="btn btn-primary btn-sm" type="button" id="bkm-posting" onclick="bkmPosting()">✅ Posting semua draf</button><button class="btn btn-outline btn-sm" type="button" onclick="bkmBuangDraf()">Buang semua draf</button></div>` : ''}</div>` : ''}
+    <div class="bkm-blok"><h4>📒 Bukti Kas Masuk</h4>${bkmTabel(list)}</div>
+    <div class="hint">Awal pembukuan ${nsTgl(d.mulai)} — penerimaan sebelumnya tercakup saldo awal. Rekening tujuan wajib sesuai dana (PSAK 109). Hak amil mengikuti Tarif Hak Amil yang berlaku; hak UPZ dicatat utang.</div>`;
+}
+function bkmTabel(L, draf) {
+  const p = bkmD.peran;
+  return `<div class="qb-wrap"><table class="qb-tbl bkm-tbl"><thead><tr><th>Tanggal</th><th>No. BKM</th><th>Diterima dari</th><th>Jenis / rekening</th><th class="r">Nilai</th><th class="r">Hak amil</th><th class="r">Hak UPZ</th><th>Status</th><th></th></tr></thead><tbody>
+    ${L.map(o => `<tr data-no="${nsE(o.no_bkm)}"><td>${nsTgl(o.tanggal)}</td><td class="mono" style="font-size:11.5px">${nsE(o.no_bkm)}<div class="bkm-m" style="font-family:inherit">${nsE(o.sumber)}</div></td>
+      <td>${nsE(o.dari)}${o.upz ? '<div class="bkm-m">via ' + nsE(o.upz) + '</div>' : ''}</td><td>${o.akun_kredit === 'campuran' ? 'Campuran (online)' : nsE(o.nama_akun || o.akun_kredit)}<div class="bkm-m">→ ${nsE(o.nama_kas || o.kas)}${o.mdr ? ' · MDR ' + bkmRp(o.mdr) : ''}</div></td>
+      <td class="r">${bkmRp(o.nilai)}</td><td class="r">${o.amil ? bkmRp(o.amil) : '—'}</td><td class="r">${o.hak_upz ? bkmRp(o.hak_upz) : '—'}</td>
+      <td><span class="ns-chip" style="background:${BKM_WARNA[o.status] || '#f1f5f9'}">${o.status === 'posted' ? 'terjurnal' : nsE(o.status)}</span>${o.alasan_batal ? '<div class="bkm-m">' + nsE(o.alasan_batal) + '</div>' : ''}</td>
+      <td style="white-space:nowrap">${!draf ? `<button class="btn btn-outline btn-sm" type="button" onclick="bkmCetak('${nsE(o.no_bkm)}')">🖨</button>` : ''}${p.wk3 && o.status === 'posted' ? ` <button class="btn btn-outline btn-sm" type="button" style="color:var(--red)" onclick="bkmBatal('${nsE(o.no_bkm)}')">Batal</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="9" class="bkm-m">Belum ada BKM pada periode ini.</td></tr>'}</tbody></table></div>`;
+}
+// ── formulir manual ──
+function bkmForm() {
+  const d = bkmD, grup = {}; d.akun.forEach(a => { (grup[a.dana || 'Lainnya'] = grup[a.dana || 'Lainnya'] || []).push(a); });
+  nsModal('Penerimaan baru (BKM)', `<div class="qb-form">
+    ${nsF('Tanggal', `<input type="date" id="bkf-tgl" value="${d.hari}" min="${d.mulai}" max="${d.hari}">`, true)}${nsF('Nilai', nsRpIn('bkf-nilai', 0), true)}
+    <div class="lebar">${nsF('Jenis penerimaan (akun)', `<select id="bkf-akun" onchange="bkmFormUbah()"><option value="">— pilih —</option>${Object.keys(grup).map(g => `<optgroup label="${nsE(g)}">${grup[g].map(a => `<option value="${a.kode}" data-dana="${nsE(a.dana)}">${a.kode} · ${nsE(a.nama.split(/\s*[›>]\s*/).slice(1).join(' › '))}${a.ta ? ' (' + a.ta + ')' : ''}</option>`).join('')}</optgroup>`).join('')}</select>`, true)}</div>
+    ${nsF('Rekening / kas tujuan', '<select id="bkf-kas"><option value="">— pilih jenis dulu —</option></select>', true, 'Hanya rekening yang dananya sama.')}
+    ${nsF('Cara', '<select id="bkf-cara"><option>Transfer</option><option>Tunai</option><option>QRIS</option><option>Natura</option></select>')}
+    ${nsF('Diterima dari', '<input id="bkf-dari" maxlength="150" placeholder="nama muzaki/donatur/UPZ atau Hamba Allah">', true)}${nsF('ID Muzaki (bila terdaftar)', '<input id="bkf-mz" maxlength="20" placeholder="MZ-…">')}
+    ${nsF('Sumber', '<select id="bkf-sumber" onchange="bkmFormUbah()"><option value="langsung">Langsung ke BAZNAS</option><option value="upz">Via UPZ</option><option value="mitra">Via Mitra penggalang</option></select>')}
+    <div class="field" id="bkf-upzw" style="display:none"><label>UPZ / Mitra <span style="color:var(--red)">*</span></label><input id="bkf-upz" list="bkf-upzl" maxlength="120"><datalist id="bkf-upzl">${d.upz.map(u => `<option value="${nsE(u.kode + ' · ' + u.nama)}">`).join('')}</datalist></div>
+    <div class="lebar">${nsF('Uraian', '<input id="bkf-uraian" maxlength="300" placeholder="mis. Zakat profesi Desember 2026">')}</div>${nsF('Kode kampanye (bila ada)', '<input id="bkf-kmp" maxlength="40">')}</div>
+    <div class="bkm-prev" id="bkf-prev">Pilih jenis & isi nilai untuk melihat hak amil.</div>`,
+    `<button class="btn btn-primary" type="button" id="bkf-simpan" onclick="bkmSimpan()">💾 Simpan &amp; jurnal</button>`);
+  document.getElementById('bkf-nilai').addEventListener('input', () => { clearTimeout(bkmHitT); bkmHitT = setTimeout(bkmPratinjau, 400); });
+}
+function bkmFormUbah() {
+  const sel = document.getElementById('bkf-akun'), o = sel.selectedOptions[0], dana = o ? o.dataset.dana || '' : '', ks = document.getElementById('bkf-kas'), lama = ks.value;
+  const cocok = k => !dana || k.dana === 'Campuran' || k.dana === dana || (/^Infak/.test(dana) && /^Infak/.test(k.dana));
+  const L = bkmD.kas.filter(k => k.jenis !== 'Penampung Online' && cocok(k));
+  ks.innerHTML = `<option value="">${sel.value ? (L.length ? '— pilih —' : 'tidak ada rekening dana ' + nsE(dana)) : '— pilih jenis dulu —'}</option>` + L.map(k => `<option value="${k.akun}" ${k.akun === lama ? 'selected' : ''}>${nsE(k.nama)} (${nsE(k.jenis)})</option>`).join('');
+  document.getElementById('bkf-upzw').style.display = document.getElementById('bkf-sumber').value === 'langsung' ? 'none' : '';
+  bkmPratinjau();
+}
+async function bkmPratinjau() {
+  const ak = document.getElementById('bkf-akun').value, n = document.getElementById('bkf-nilai').value, el = document.getElementById('bkf-prev'); if (!el) return;
+  if (!ak || !+(n.replace(/\D/g, ''))) { el.textContent = 'Pilih jenis & isi nilai untuk melihat hak amil.'; return; }
+  const r = await dbApi('bkm_hitung', { akun_kredit: ak, nilai: n, sumber_amil: document.getElementById('bkf-sumber').value });
+  if (!r.ok) return; el.innerHTML = r.jenis ? `Hak amil <b>${bkmRp(r.amil)}</b> (${nsE(r.nama)} ${r.persen}%)${r.upz ? ' · bagian UPZ/Mitra <b>' + bkmRp(r.upz) + '</b> dicatat utang' : ''} · dana bersih ${bkmRp(r.bersih)}` : 'Jenis ini tidak dikenakan hak amil.';
+}
+async function bkmSimpan() {
+  nsGalat(''); const v = i => ((document.getElementById(i) || {}).value || '').trim();
+  const r = await dbApi('bkm_simpan', { tanggal: v('bkf-tgl'), nilai: v('bkf-nilai'), akun_kredit: v('bkf-akun'), kas: v('bkf-kas'), cara: v('bkf-cara'), dari: v('bkf-dari'), muzakiId: v('bkf-mz'),
+    sumber_amil: v('bkf-sumber'), upz: v('bkf-upz'), uraian: v('bkf-uraian'), kode_kampanye: v('bkf-kmp') });
+  if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); toast(r.pesan); await bkmMuat(); if (confirm('Cetak BKM ' + r.no_bkm + '?')) bkmCetak(r.no_bkm);
+}
+async function bkmOnline(kode, btn) {
+  const kas = btn.closest('tr').querySelector('.bkm-onl-kas').value; if (!confirm('Jurnal donasi online ' + kode + '?')) return;
+  const r = await dbApi('bkm_online', { kode, kas }); toast(r.pesan, !r.ok); if (r.ok) bkmMuat();
+}
+// ── impor ──
+function bkmImporForm() {
+  nsModal('Impor BKM dari Buku Bukti Kas', `<div class="hint" style="margin-bottom:8px">Pilih file Buku Bukti Kas (.xlsm/.xlsx). Baris <b>BKM</b> di sheet TRANSAKSI sejak ${nsTgl(bkmD.mulai)} masuk sebagai <b>draf</b> untuk ditinjau.
+    Nomor BKM yang sudah ada, mutasi kas/bank, talangan & pengembalian dilewati. Setelah ditinjau, klik <b>Posting semua draf</b>.</div>
+    <input type="file" id="bki-file" accept=".xlsm,.xlsx"><div class="hint" id="bki-ket" style="margin-top:6px"></div>`, `<button class="btn btn-primary" type="button" id="bki-mulai" onclick="bkmImpor()">📤 Baca &amp; kirim</button>`);
+}
+const bkmTgl = v => { if (typeof v === 'number') { const d = new Date(Math.round((v - 25569) * 864e5)); return d.toISOString().slice(0, 10); } const s = String(v || '').trim(), m = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/); return m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : s.slice(0, 10); };
+async function bkmImpor() {
+  nsGalat(''); const f = (document.getElementById('bki-file').files || [])[0], ket = document.getElementById('bki-ket'); if (!f) return nsGalat('Pilih file Buku Bukti Kas.');
+  if (typeof XLSX === 'undefined') return nsGalat('Pustaka pembaca Excel belum termuat — muat ulang halaman.');
+  ket.textContent = 'Membaca file…';
+  try { const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', sheets: ['TRANSAKSI'] }), ws = wb.Sheets.TRANSAKSI; if (!ws) return nsGalat('Sheet TRANSAKSI tidak ditemukan.');
+    const a = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' }), h = a.findIndex(r => r.indexOf('Nomor Bukti') >= 0), H = a[h] || [], c = n => H.indexOf(n);
+    const baris = a.slice(h + 1).filter(r => r[c('Bukti')] === 'BKM' && r[c('Nomor Bukti')]).map(r => ({ no: String(r[c('Nomor Bukti')]).trim(), tanggal: bkmTgl(r[c('Tanggal')]), nilai: r[c('Jumlah (Rp)')],
+      akun_debet: String(r[c('Akun Debet')]).trim(), akun_kredit: String(r[c('Akun Kredit')]).trim(), dari: r[c('Dibayarkan kepada / Diterima dari')], uraian: r[c('Uraian / Keterangan')], cara: r[c('Cara Bayar')],
+      sumber_dana: r[c('Sumber Dana')], sumber_penerimaan: r[c('Sumber Penerimaan (DAFTAR_UPZ)')], kelompok: r[c('Kelompok Sumber')], muzakiId: r[c('muzakiId')], kode_kampanye: r[c('kode_kampanye')] })).filter(b => b.tanggal >= bkmD.mulai);
+    if (!baris.length) return nsGalat('Tidak ada baris BKM sejak ' + bkmD.mulai + '.');
+    ket.textContent = 'Mengirim ' + baris.length + ' baris BKM…';
+    const r = await dbApi('bkm_impor', { baris }); if (!r.ok) return nsGalat(r.pesan);
+    closeModal('modal-nsb'); toast(r.pesan); bkmMuat();
+    if (r.rincian_lewat && r.rincian_lewat.length) setTimeout(() => alert('Dilewati (contoh):\n' + r.rincian_lewat.slice(0, 25).join('\n')), 300);
+  } catch (e) { nsGalat('File gagal dibaca: ' + e.message); }
+}
+async function bkmPosting() { if (!confirm('Posting semua draf impor? Jurnal penerimaan + hak amil dibuat.')) return; const r = await dbApi('bkm_posting', {}); toast(r.pesan, !r.ok); if (r.gagal && r.gagal.length) alert('Gagal:\n' + r.gagal.join('\n')); bkmMuat(); }
+async function bkmBuangDraf() { if (!confirm('Buang semua draf impor?')) return; const r = await dbApi('bkm_draf_hapus', {}); toast(r.pesan, !r.ok); bkmMuat(); }
+async function bkmBatal(no) { const a = prompt('Alasan pembatalan BKM ' + no + ':'); if (a === null) return; const r = await dbApi('bkm_batal', { no, alasan: a }); toast(r.pesan, !r.ok); if (r.ok) bkmMuat(); }
+function bkmCetak(no) {
+  const o = bkmD.data.find(x => x.no_bkm === no); if (!o) return;
+  klmCetakHtml(klmKop('BKM ' + no) + `<h1>BUKTI KAS MASUK</h1><p style="text-align:center;margin:0 0 10px">Nomor: ${nsE(no)}</p>
+    <table class="isi"><tr><td style="width:150px">Tanggal</td><td>: ${nsTgl(o.tanggal)}</td></tr><tr><td>Diterima dari</td><td>: <b>${nsE(o.dari)}</b>${o.upz ? ' (via ' + nsE(o.upz) + ')' : ''}${o.muzakiId ? ' · ' + nsE(o.muzakiId) : ''}</td></tr>
+    <tr><td>Uang sejumlah</td><td>: <b>${bkmRp(o.nilai)}</b></td></tr><tr><td>Terbilang</td><td>: <i>${terbilang(o.nilai)}</i></td></tr><tr><td>Untuk</td><td>: ${nsE(o.uraian)}</td></tr>
+    <tr><td>Jenis penerimaan</td><td>: ${o.akun_kredit === 'campuran' ? 'Campuran (donasi online)' : nsE(o.akun_kredit + ' · ' + (o.nama_akun || ''))}</td></tr><tr><td>Diterima di</td><td>: ${nsE(o.nama_kas || o.kas)} · ${nsE(o.cara)}</td></tr>
+    ${o.amil ? `<tr><td>Hak amil</td><td>: ${bkmRp(o.amil)}${o.hak_upz ? ' (bagian UPZ/Mitra ' + bkmRp(o.hak_upz) + ')' : ''}</td></tr>` : ''}</table>
+    <div class="ttd" style="margin-top:30px"><div>Penyetor<div class="nm">${nsE(o.dari)}</div></div><div>Lubuk Linggau, ${nsTgl(o.tanggal)}<br>Penerima / Bendahara<div class="nm">${nsE(o.dibuat_oleh)}</div></div></div>
+    <div style="text-align:center;margin-top:12px">Mengetahui,<br>Wakil Ketua III<div class="nm" style="margin-top:56px;font-weight:700;text-decoration:underline">${KLM_PEJABAT.wk3}</div></div>`);
+}
+
 // ════════════════════════════════════════════
 // v147 (B5) — JURNAL UMUM (MEMORIAL); v148: menu sendiri 📝 Jurnal Umum (Memorial) (satu pintu, tidak lagi tab di Jurnal & Buku Besar): draf → ajukan → WK3 setujui & posting (BM/tahun/nnnn) / tolak.
 // Pilih akun dengan kotak cari (gaya v142), cek seimbang & per dana langsung, peringatan kas/bank, cetak Bukti Memorial.
@@ -13327,6 +13453,7 @@ const KEU_AKTIF = {
   asnafpersen: { btn: 'tab-asp-btn', pane: 't-asp', isi: 'asp-isi', sub: 'Persentase per asnaf (Zakat Maal & Fitrah) sesuai SK · dikunci WK3 · dasar pemblokiran kuota penyaluran', muat: () => asMuat() },
   lapasnaf: { btn: 'tab-asl-btn', pane: 't-asl', isi: 'asl-isi', sub: 'Alokasi vs realisasi penyaluran zakat per asnaf · sisa & serapan', muat: () => alMuat() },
   periode: { btn: 'tab-pnw-btn', pane: 't-pnw', isi: 'pnw-isi', sub: 'Status periode (dari Tutup Periode) · nomor terakhir semua bukti · wewenang pembuat–pemeriksa–penyetuju &amp; batas persetujuan Ketua', muat: () => pnwMuat(typeof pnwD !== 'undefined' && !!pnwD) },   // v155 B10
+  terima: { btn: 'tab-bkm-btn', pane: 't-bkm', isi: 'bkm-isi', sub: 'Bukti Kas Masuk bernomor · hak amil &amp; hak UPZ terjurnal otomatis (Tarif Hak Amil) · donasi online per kode cair · impor BKM Buku Bukti Kas sejak awal pembukuan', muat: () => bkmMuat() },   // v170
   kaskecil: { btn: 'tab-pc-btn', pane: 't-pc', isi: 'pc-isi', sub: 'Buku kas kecil (dari jurnal) · pengeluaran langsung maks. Rp1.000.000 · uang muka &amp; PJUM · pengisian kembali lewat Nota Dinas → disposisi WK III → SPP → Ketua · opname &amp; Berita Acara', muat: () => pcMuat() },   // v169
   rekening: { btn: 'tab-rek-btn', pane: 't-rek', isi: 'rek-isi', sub: 'Rekening bank &amp; kas per dana (dari CoA) · kas kecil imprest (plafon, pemegang, pengisian kembali) · kode transaksi untuk Klaim Operasional &amp; Kas Kecil', muat: () => rkkMuat() },   // v167 C1
   reversal: { btn: 'tab-rv-btn', pane: 't-rv', isi: 'rv-isi', sub: 'Diajukan Keuangan → disetujui WK3 → Jurnal Balik (jurnal asli tidak dihapus)', muat: () => rvMuat(typeof rvD !== 'undefined' && !!rvD) }
@@ -13385,7 +13512,7 @@ function krTampil(k) {
     {ik:'💰',nama:'Pengumpulan',isi:['#tab-mz-btn','#tab-ol-btn','#tab-pg-btn','#tab-kt-btn','#tab-hl-btn','#tab-qb-btn','#tab-dam-btn']},
     {ik:'🤲',nama:'Pendistribusian & Pendayagunaan',isi:['#tab-pj-btn','#tab-us-btn','@survei','@monitoring','[onclick^="switchTab(\'t-daftar\'"]','[onclick^="switchTab(\'t-form\'"]','#tab-lb-btn','#tab-lmb-btn','#tab-bcn-btn','#tab-io-btn']},
     {ik:'📊',nama:'Keuangan, Pelaporan & Akuntansi',isi:['!Perencanaan','#tab-rkat-btn',   // v136: peta menu lengkap; '#tab-r-*' = menu rencana (segera)
-      '!Transaksi','#tab-r-terima-btn','#tab-r-kas-btn','#tab-r-bank-btn','#tab-pc-btn','#tab-r-kaskecil-btn','#tab-bkk-btn','#tab-r-mutasi-btn','#tab-ju-btn','#tab-r-jurnal-btn','#tab-rv-btn','#tab-r-reversal-btn',   // v151: menu jadi B5/B6 di tempatnya
+      '!Transaksi','#tab-bkm-btn','#tab-r-terima-btn','#tab-r-kas-btn','#tab-r-bank-btn','#tab-pc-btn','#tab-r-kaskecil-btn','#tab-bkk-btn','#tab-r-mutasi-btn','#tab-ju-btn','#tab-r-jurnal-btn','#tab-rv-btn','#tab-r-reversal-btn',   // v151: menu jadi B5/B6 di tempatnya
       '!Proses','#tab-r-hakamil-btn','#tab-r-susut-btn','#tab-tp-btn','#tab-r-tutup-btn',
       '!Buku','#tab-jurnal-btn','#tab-nr-btn','#tab-r-neraca-btn','#tab-r-rekon-btn',
       '!Laporan','#tab-r-lapkeu-btn','#tab-r-laphakamil-btn','#tab-asl-btn','#tab-r-lapasnaf-btn','#tab-r-lapinfak-btn','#tab-r-lapupz-btn','#tab-r-rasio-btn',
@@ -17260,7 +17387,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.11-1506';
+const APP_VERSI='2026.12.11-1544';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
