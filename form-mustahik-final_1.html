@@ -498,6 +498,38 @@ table.pj-tbl tr:hover td{background:var(--teal-light)!important;}
 #login-msg{font-size:12.5px;min-height:18px;margin-top:10px;text-align:center}
 @media(max-width:640px){.app-header{height:auto;min-height:62px;padding:8px 16px;flex-wrap:wrap;gap:6px}}
 </style>
+<script>/* v170.1 — penunjuk proses global: setiap permintaan ke server menampilkan garis kemajuan di atas layar, tombol yang diklik
+   menjadi "sedang memproses" (tidak bisa diklik ganda), dan pesan "Memproses…" bila lebih dari 2 detik. Dipasang di semua halaman. */
+(function () {
+  if (window.__muatPasang) return; window.__muatPasang = 1;
+  var gaya = document.createElement('style');
+  gaya.textContent = '#muat-bar{position:fixed;top:0;left:0;right:0;height:3px;z-index:2147483646;pointer-events:none;opacity:0;transition:opacity .2s;overflow:hidden}'
+    + '#muat-bar.on{opacity:1}#muat-bar i{position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,transparent,#0d7c66,#34d399,transparent);animation:muat-gesr 1.1s linear infinite}'
+    + '@keyframes muat-gesr{from{left:-40%}to{left:100%}}'
+    + '#muat-pesan{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483646;background:#0f172a;color:#fff;font:600 13px/1.3 system-ui,sans-serif;padding:8px 14px;border-radius:20px;box-shadow:0 6px 20px rgba(0,0,0,.25);display:none;pointer-events:none}'
+    + '#muat-pesan.on{display:block}'
+    + '.muat-sibuk{position:relative;pointer-events:none!important;opacity:.7;cursor:progress}'
+    + '.muat-sibuk::after{content:"";display:inline-block;width:.85em;height:.85em;margin-left:.45em;vertical-align:-.1em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:muat-putar .7s linear infinite}'
+    + '@keyframes muat-putar{to{transform:rotate(360deg)}}';
+  (document.head || document.documentElement).appendChild(gaya);
+  var bar, pesan, n = 0, tPesan = 0, tLama = 0, klik = null, tKlik = 0;
+  function pasang() { if (bar || !document.body) return; bar = document.createElement('div'); bar.id = 'muat-bar'; bar.innerHTML = '<i></i>'; pesan = document.createElement('div'); pesan.id = 'muat-pesan'; document.body.appendChild(bar); document.body.appendChild(pesan); }
+  function mulai() { pasang(); if (!bar) return; bar.classList.add('on'); clearTimeout(tPesan); clearTimeout(tLama);
+    tPesan = setTimeout(function () { if (n > 0) { pesan.textContent = '⏳ Memproses… mohon tunggu'; pesan.classList.add('on'); } }, 2000);
+    tLama = setTimeout(function () { if (n > 0) pesan.textContent = '⏳ Masih memproses — data besar bisa sampai 1 menit, jangan tutup halaman'; }, 15000); }
+  function selesai() { if (n > 0) return; clearTimeout(tPesan); clearTimeout(tLama); if (bar) bar.classList.remove('on'); if (pesan) pesan.classList.remove('on'); }
+  document.addEventListener('click', function (e) { var b = e.target && e.target.closest ? e.target.closest('button,.btn,input[type=submit],input[type=button]') : null; if (b) { klik = b; tKlik = Date.now(); } }, true);
+  var asli = window.fetch; if (!asli) return;
+  window.fetch = function (u, o) {
+    var url = String(u && u.url ? u.url : u), m = String((o && o.method) || (u && u.method) || 'GET').toUpperCase();
+    if (!(/script\.google(usercontent)?\.com|\/api\//.test(url) || m === 'POST')) return asli.apply(this, arguments);
+    n++; mulai(); var b = null;
+    if (klik && Date.now() - tKlik < 1500 && document.contains(klik)) { b = klik; b.dataset.muat = String((+b.dataset.muat || 0) + 1); b.classList.add('muat-sibuk'); b.setAttribute('aria-busy', 'true'); }
+    var akhir = function () { n = Math.max(0, n - 1); selesai(); if (b) { var k = (+b.dataset.muat || 1) - 1; b.dataset.muat = String(k); if (k <= 0) { b.classList.remove('muat-sibuk'); b.removeAttribute('aria-busy'); } } };
+    return asli.apply(this, arguments).then(function (r) { akhir(); return r; }, function (e) { akhir(); throw e; });
+  };
+})();
+</script>
 </head>
 <body>
 
@@ -12867,7 +12899,24 @@ async function bkmImpor() {
     if (r.rincian_lewat && r.rincian_lewat.length) setTimeout(() => alert('Dilewati (contoh):\n' + r.rincian_lewat.slice(0, 25).join('\n')), 300);
   } catch (e) { nsGalat('File gagal dibaca: ' + e.message); }
 }
-async function bkmPosting() { if (!confirm('Posting semua draf impor? Jurnal penerimaan + hak amil dibuat.')) return; const r = await dbApi('bkm_posting', {}); toast(r.pesan, !r.ok); if (r.gagal && r.gagal.length) alert('Gagal:\n' + r.gagal.join('\n')); bkmMuat(); }
+// v170.1: posting bertahap otomatis (±40 BKM per putaran) dengan penunjuk kemajuan — tidak lagi melewati batas tunggu 40 detik
+async function bkmPosting() {
+  if (!confirm('Posting semua draf impor? Jurnal penerimaan + hak amil dibuat.')) return;
+  const btn = document.getElementById('bkm-posting'), total = bkmD.draf, gagal = []; let selesai = 0, putar = 0;
+  const tulis = t => { if (btn) btn.textContent = t; };
+  if (btn) btn.disabled = true;
+  try {
+    while (putar++ < 200) {
+      tulis(`⏳ Memposting ${selesai}/${total}…`);
+      let r; try { r = await dbApi('bkm_posting', {}); } catch (e) { r = { ok: false, pesan: e.message }; }
+      if (!r.ok) { if (r.kode === 'SIBUK' || /sibuk|40 detik/i.test(r.pesan || '')) { tulis('⏳ Server sibuk, mencoba lagi…'); await new Promise(z => setTimeout(z, 5000)); continue; } toast(r.pesan, true); break; }
+      selesai += r.diposting; (r.gagal || []).forEach(g => { if (gagal.indexOf(g) < 0) gagal.push(g); });
+      if (!r.sisa || !r.diposting) break;
+    }
+    toast(selesai + ' BKM diposting' + (gagal.length ? ', ' + gagal.length + ' gagal' : '') + '.', !!gagal.length);
+    if (gagal.length) alert('Gagal diposting:\n' + gagal.slice(0, 30).join('\n'));
+  } finally { if (btn) btn.disabled = false; bkmMuat(); }
+}
 async function bkmBuangDraf() { if (!confirm('Buang semua draf impor?')) return; const r = await dbApi('bkm_draf_hapus', {}); toast(r.pesan, !r.ok); bkmMuat(); }
 async function bkmBatal(no) { const a = prompt('Alasan pembatalan BKM ' + no + ':'); if (a === null) return; const r = await dbApi('bkm_batal', { no, alasan: a }); toast(r.pesan, !r.ok); if (r.ok) bkmMuat(); }
 function bkmCetak(no) {
@@ -17387,7 +17436,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.11-1544';
+const APP_VERSI='2026.12.11-1658';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
