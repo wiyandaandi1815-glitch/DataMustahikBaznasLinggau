@@ -12915,7 +12915,7 @@ async function bkmPosting() {
     }
     toast(selesai + ' BKM diposting' + (gagal.length ? ', ' + gagal.length + ' gagal' : '') + '.', !!gagal.length);
     if (gagal.length) alert('Gagal diposting:\n' + gagal.slice(0, 30).join('\n'));
-  } finally { if (btn) btn.disabled = false; bkmMuat(); }
+  } finally { if (btn) btn.disabled = false; bkmDari = ''; bkmSampai = ''; bkmMuat(); }   // v175: setelah posting tampilkan sejak awal pembukuan
 }
 async function bkmBuangDraf() { if (!confirm('Buang semua draf impor?')) return; const r = await dbApi('bkm_draf_hapus', {}); toast(r.pesan, !r.ok); bkmMuat(); }
 async function bkmBatal(no) { const a = prompt('Alasan pembatalan BKM ' + no + ':'); if (a === null) return; const r = await dbApi('bkm_batal', { no, alasan: a }); toast(r.pesan, !r.ok); if (r.ok) bkmMuat(); }
@@ -13094,6 +13094,60 @@ function khEkspor(mode) {
   const d = khD[mode], aoa = [['BUKU ' + (mode === 'bank' ? 'BANK' : 'KAS') + ' HARIAN — ' + d.akun, d.dari + ' s.d. ' + d.sampai], [], ['Tanggal', 'No. bukti', 'Jenis', 'Uraian', 'Akun lawan', 'Masuk', 'Keluar', 'Saldo'], [d.dari, '', '', 'Saldo awal', '', '', '', d.saldo_awal]];
   d.data.forEach(b => aoa.push([b.tanggal, b.no_bukti || b.no_jurnal, b.jenis_bukti, b.uraian, b.lawan, b.debet, b.kredit, b.saldo])); aoa.push(['', '', '', 'JUMLAH', '', d.total.masuk, d.total.keluar, d.total.akhir]);
   const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [12, 26, 8, 40, 36, 14, 14, 14].map(w => ({ wch: w })); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, mode === 'bank' ? 'Buku Bank' : 'Buku Kas'); XLSX.writeFile(wb, `buku-${mode}-${d.akun}-${d.sampai}.xlsx`);
+}
+
+// ═════════ v175 — 🔁 MUTASI KAS/BANK (menu "segera" yang sudah ada, kini aktif lewat KEU_AKTIF.mutasi) ═════════
+// Bukti Mutasi bernomor (setoran kas ke bank, penarikan bank ke kas, pemindahbukuan antar rekening), jurnal dua sisi otomatis, satu dana; cetak; batal WK III.
+// Helper: nsE, nsTgl, nsModal, toast, dbApi, klmKop, klmCetakHtml, KLM_PEJABAT, terbilang.
+let mutD = null, mutDari = '', mutSmp = '';
+const mutRp = v => 'Rp' + Math.round(+v || 0).toLocaleString('id-ID');
+async function mutMuat() {
+  const el = document.getElementById('mut-isi'); if (!el) return; if (!mutD) el.innerHTML = '<div class="hint">Memuat mutasi…</div>';
+  try { const r = await dbApi('mut_daftar', { dari: mutDari, sampai: mutSmp }); if (!r.ok) { el.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; } mutD = r; mutGambar(); }
+  catch (e) { el.innerHTML = '<div class="ns-kosong">Gagal terhubung ke server. <button class="btn btn-outline btn-sm" type="button" onclick="mutMuat()">Coba lagi</button></div>'; }
+}
+function mutGambar() {
+  const d = mutD, el = document.getElementById('mut-isi');
+  el.innerHTML = `<div class="jr-fil" style="margin-bottom:10px"><div class="field" style="margin:0"><label>Dari</label><input type="date" id="mut-dari" value="${d.dari}"></div><div class="field" style="margin:0"><label>Sampai</label><input type="date" id="mut-smp" value="${d.sampai}"></div>
+    <button class="btn btn-outline btn-sm" type="button" onclick="mutDari=document.getElementById('mut-dari').value;mutSmp=document.getElementById('mut-smp').value;mutMuat()">Tampilkan</button>
+    ${d.peran.buat ? '<button class="btn btn-primary btn-sm" type="button" id="mut-baru" onclick="mutForm()">+ Mutasi baru</button>' : ''}<span class="hint" style="align-self:center">${d.ringkas.n} mutasi · ${mutRp(d.ringkas.nilai)} · ${nsTgl(d.dari)} – ${nsTgl(d.sampai)}. Perpindahan antar dana (mis. Zakat → Amil) bukan mutasi — gunakan Jurnal Umum templat Pinjaman antardana.</span></div>
+    <div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto"><thead><tr><th>No. / tanggal</th><th>Jenis</th><th>Dari → Ke</th><th class="r">Nilai</th><th>Ref. bank</th><th>Status</th><th></th></tr></thead><tbody>
+    ${d.data.map(o => `<tr data-no="${nsE(o.no_mut)}"${o.status === 'batal' ? ' style="opacity:.55"' : ''}><td>${nsE(o.no_mut)}<div class="hint">${nsTgl(o.tanggal)} · ${nsE(o.cara)}</div></td><td>${nsE(o.jenis)}</td><td>${nsE(o.nama_dari)} → ${nsE(o.nama_ke)}<div class="hint">${nsE(o.uraian)}</div></td>
+      <td class="r">${mutRp(o.nilai)}${o.biaya ? `<div class="hint">+ biaya ${mutRp(o.biaya)}</div>` : ''}</td><td class="hint">${nsE(o.no_ref_bank || '')}</td><td>${o.status === 'posted' ? '✅ terjurnal' : '⛔ batal' + (o.alasan_batal ? '<div class="hint">' + nsE(o.alasan_batal) + '</div>' : '')}</td>
+      <td style="white-space:nowrap"><button class="btn btn-outline btn-sm" type="button" onclick="mutCetak('${nsE(o.no_mut)}')">🖨</button>${o.status === 'posted' && d.peran.wk3 ? ` <button class="btn btn-outline btn-sm" type="button" onclick="mutBatal('${nsE(o.no_mut)}')">Batal</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="hint">Belum ada mutasi pada periode ini.</td></tr>'}</tbody></table></div>`;
+}
+function mutForm() {
+  const d = mutD, op = d.akun.map(a => `<option value="${nsE(a.akun)}">${nsE(a.jenis)} · ${nsE(a.nama)} (${nsE(a.dana)}) — ${mutRp(a.saldo)}</option>`).join('');
+  nsModal('Mutasi kas/bank', `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <label style="font-size:12px">Tanggal *<input type="date" id="mf-tg" value="${d.hari}" min="${d.mulai}" max="${d.hari}" style="width:100%"></label>
+    <label style="font-size:12px">Nilai (Rp) *<input type="number" min="1" id="mf-n" style="width:100%"></label>
+    <label style="font-size:12px;grid-column:1/-1">Dari (kas/rekening asal) *<select id="mf-dari" style="width:100%" onchange="mutCek()">${op}</select></label>
+    <label style="font-size:12px;grid-column:1/-1">Ke (kas/rekening tujuan) *<select id="mf-ke" style="width:100%" onchange="mutCek()">${op}</select></label>
+    <label style="font-size:12px">Biaya transfer (Rp)<input type="number" min="0" id="mf-by" placeholder="0" style="width:100%"></label>
+    <label style="font-size:12px">No. referensi bank / slip<input id="mf-ref" maxlength="60" style="width:100%"></label>
+    <label style="font-size:12px;grid-column:1/-1">Uraian<input id="mf-ur" maxlength="300" placeholder="otomatis bila kosong" style="width:100%"></label></div>
+    <div id="mf-cek" class="hint" style="margin-top:6px"></div>`, `<button class="btn btn-primary" type="button" id="mf-simpan" onclick="mutKirim()">Simpan &amp; jurnal</button>`);
+  const ke = document.getElementById('mf-ke'); if (ke.options.length > 1) ke.selectedIndex = 1; mutCek();
+}
+function mutCek() {
+  const a = mutD.akun.find(x => x.akun === document.getElementById('mf-dari').value) || {}, b = mutD.akun.find(x => x.akun === document.getElementById('mf-ke').value) || {}, el = document.getElementById('mf-cek');
+  el.innerHTML = a.akun === b.akun ? '<span style="color:#b91c1c">Asal dan tujuan sama.</span>' : a.dana !== b.dana && a.dana !== 'Campuran' && b.dana !== 'Campuran' ? `<span style="color:#b91c1c">Dana berbeda (${nsE(a.dana)} → ${nsE(b.dana)}) — bukan mutasi; gunakan Jurnal Umum templat Pinjaman antardana.</span>` : `Saldo asal ${mutRp(a.saldo)} · dana ${nsE(a.dana)} → ${nsE(b.dana)} ✅`;
+}
+async function mutKirim() {
+  const v = id => document.getElementById(id).value, btn = document.getElementById('mf-simpan'); btn.disabled = true;
+  try { const r = await dbApi('mut_simpan', { tanggal: v('mf-tg'), dari: v('mf-dari'), ke: v('mf-ke'), nilai: v('mf-n'), biaya: v('mf-by'), no_ref_bank: v('mf-ref'), uraian: v('mf-ur') });
+    if (!r.ok) { btn.disabled = false; return toast(r.pesan, true); } closeModal('modal-nsb'); toast(r.pesan); await mutMuat(); mutCetak(r.no); }
+  catch (e) { btn.disabled = false; toast('Gagal terhubung ke server.', true); }
+}
+async function mutBatal(no) { const a = prompt('Alasan pembatalan ' + no + ' (jurnal akan dibalik):'); if (a === null) return; const r = await dbApi('mut_batal', { no, alasan: a }); toast(r.pesan, !r.ok); if (r.ok) mutMuat(); }
+function mutCetak(no) {
+  const o = mutD.data.find(x => x.no_mut === no); if (!o) return; const a = mutD.akun.find(x => x.akun === o.dari) || {}, b = mutD.akun.find(x => x.akun === o.ke) || {};
+  klmCetakHtml(klmKop('Mutasi ' + no) + `<h1>BUKTI MUTASI KAS/BANK</h1><p style="text-align:center;margin:0 0 10px">Nomor: ${nsE(no)}${o.status === 'batal' ? ' — <b>DIBATALKAN</b>' : ''}</p>
+    <table class="isi"><tr><td style="width:170px">Tanggal</td><td>: ${nsTgl(o.tanggal)}</td></tr><tr><td>Jenis</td><td>: ${nsE(o.jenis)} (${nsE(o.cara)})</td></tr>
+    <tr><td>Dari</td><td>: <b>${nsE(o.nama_dari)}</b> (${nsE(o.dari)}${a.no_rek ? ' · ' + nsE(a.no_rek) : ''})</td></tr><tr><td>Ke</td><td>: <b>${nsE(o.nama_ke)}</b> (${nsE(o.ke)}${b.no_rek ? ' · ' + nsE(b.no_rek) : ''})</td></tr>
+    <tr><td>Jumlah</td><td>: <b>${mutRp(o.nilai)}</b></td></tr><tr><td>Terbilang</td><td>: <i>${terbilang(o.nilai)}</i></td></tr>${o.biaya ? `<tr><td>Biaya transfer</td><td>: ${mutRp(o.biaya)}</td></tr>` : ''}
+    <tr><td>Uraian</td><td>: ${nsE(o.uraian)}</td></tr>${o.no_ref_bank ? `<tr><td>No. referensi bank</td><td>: ${nsE(o.no_ref_bank)}</td></tr>` : ''}<tr><td>No. jurnal</td><td>: ${nsE(o.no_jurnal)}</td></tr></table>
+    <div class="ttd" style="margin-top:30px"><div>Disetujui,<br>Wakil Ketua III<div class="nm">${KLM_PEJABAT.wk3}</div></div><div>Lubuk Linggau, ${nsTgl(o.tanggal)}<br>Dibuat oleh<div class="nm">${nsE(o.dibuat_oleh)}</div></div></div>`);
 }
 
 // ════════════════════════════════════════════
@@ -13712,6 +13766,7 @@ const KEU_AKTIF = {
   asnafpersen: { btn: 'tab-asp-btn', pane: 't-asp', isi: 'asp-isi', sub: 'Persentase per asnaf (Zakat Maal & Fitrah) sesuai SK · dikunci WK3 · membagi penerimaan zakat ke 8 asnaf (pengendali penyaluran: RKAT)', muat: () => asMuat() },
   lapasnaf: { btn: 'tab-asl-btn', pane: 't-asl', isi: 'asl-isi', sub: 'Alokasi vs realisasi penyaluran zakat per asnaf · sisa & serapan', muat: () => alMuat() },
   periode: { btn: 'tab-pnw-btn', pane: 't-pnw', isi: 'pnw-isi', sub: 'Status periode (dari Tutup Periode) · nomor terakhir semua bukti · wewenang pembuat–pemeriksa–penyetuju &amp; batas persetujuan Ketua', muat: () => pnwMuat(typeof pnwD !== 'undefined' && !!pnwD) },   // v155 B10
+  mutasi: { btn: 'tab-mut-btn', pane: 't-mut', isi: 'mut-isi', sub: 'Bukti Mutasi bernomor: setoran kas ke bank, penarikan bank ke kas, pemindahbukuan antar rekening · jurnal dua sisi otomatis · satu dana (antar dana lewat Jurnal Umum)', muat: () => mutMuat() },   // v175
   kas: { btn: 'tab-kh-btn', pane: 't-kh', isi: 'kh-isi', sub: 'Buku kas per akun Kas Besar dari jurnal (saldo berjalan, akun lawan, ringkasan harian) · opname/penghitungan kas dengan 2 saksi → Berita Acara', muat: () => khMuat('kas') },   // v174
   bank: { btn: 'tab-bh-btn', pane: 't-bh', isi: 'bh-isi', sub: 'Buku bank per rekening riil &amp; penampung online dari jurnal (saldo berjalan, akun lawan, ringkasan harian) · cetak &amp; ekspor', muat: () => khMuat('bank') },   // v174
   hakamil: { btn: 'tab-ham-btn', pane: 't-ham', isi: 'hku-isi', sub: 'Hak amil terbentuk per jenis dana &amp; kanal (dari jurnal) vs batas · hak UPZ per UPZ: kewajiban, dibayar, sisa · bayar lewat Nota Dinas → disposisi WK III → SPP Dana Amil → Ketua · pemantauan Dana Amil', muat: () => hkuMuat() },   // v171
@@ -13774,7 +13829,7 @@ function krTampil(k) {
     {ik:'💰',nama:'Pengumpulan',isi:['#tab-mz-btn','#tab-ol-btn','#tab-pg-btn','#tab-kt-btn','#tab-hl-btn','#tab-qb-btn','#tab-dam-btn']},
     {ik:'🤲',nama:'Pendistribusian & Pendayagunaan',isi:['#tab-pj-btn','#tab-us-btn','@survei','@monitoring','[onclick^="switchTab(\'t-daftar\'"]','[onclick^="switchTab(\'t-form\'"]','#tab-lb-btn','#tab-lmb-btn','#tab-bcn-btn','#tab-io-btn']},
     {ik:'📊',nama:'Keuangan, Pelaporan & Akuntansi',isi:['!Perencanaan','#tab-rkat-btn',   // v136: peta menu lengkap; '#tab-r-*' = menu rencana (segera)
-      '!Transaksi','#tab-bkm-btn','#tab-r-terima-btn','#tab-kh-btn','#tab-r-kas-btn','#tab-bh-btn','#tab-r-bank-btn','#tab-pc-btn','#tab-r-kaskecil-btn','#tab-bkk-btn','#tab-r-mutasi-btn','#tab-ju-btn','#tab-r-jurnal-btn','#tab-rv-btn','#tab-r-reversal-btn',   // v151: menu jadi B5/B6 di tempatnya
+      '!Transaksi','#tab-bkm-btn','#tab-r-terima-btn','#tab-kh-btn','#tab-r-kas-btn','#tab-bh-btn','#tab-r-bank-btn','#tab-pc-btn','#tab-r-kaskecil-btn','#tab-bkk-btn','#tab-mut-btn','#tab-r-mutasi-btn','#tab-ju-btn','#tab-r-jurnal-btn','#tab-rv-btn','#tab-r-reversal-btn',   // v151: menu jadi B5/B6 di tempatnya
       '!Proses','#tab-ham-btn','#tab-r-hakamil-btn','#tab-r-susut-btn','#tab-tp-btn','#tab-r-tutup-btn',
       '!Buku','#tab-jurnal-btn','#tab-nr-btn','#tab-r-neraca-btn','#tab-r-rekon-btn',
       '!Laporan','#tab-r-lapkeu-btn','#tab-r-laphakamil-btn','#tab-asl-btn','#tab-r-lapasnaf-btn','#tab-r-lapinfak-btn','#tab-r-lapupz-btn','#tab-r-rasio-btn',
@@ -17649,7 +17704,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.11-1931';
+const APP_VERSI='2026.12.11-2044';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
