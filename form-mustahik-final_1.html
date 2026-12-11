@@ -11427,12 +11427,12 @@ function kbhGambar() {
   el.innerHTML = `<div class="qb-fil"><button class="btn btn-primary btn-sm" type="button" onclick="kbhForm()">+ KBIHU</button>
     <span class="hint">Kerja sama wajib berdokumen &amp; disetujui pimpinan; tanpa janji komisi/imbal jasa (Pleno 10 Des 2026, Diktum KEEMPAT).</span></div>`
     + (dmhK.kbihu.length ? `<table class="qb-tbl" id="kbh-tbl"><thead><tr><th>Kode</th><th>KBIHU</th><th>PIC</th><th>Status</th><th class="r">Calon / Manasik</th><th class="r">Tercatat / BAZNAS</th><th>Dokumen</th><th>Kegiatan</th><th></th></tr></thead><tbody>
-    ${dmhK.kbihu.map(o => `<tr data-kbh="${o.kode}"><td class="mono">${o.kode}</td><td>${nsE(o.nama)}<small>${o.izin_no ? 'Izin ' + nsE(o.izin_no) : 'Izin —'}${o.izin_lewat ? ' <b style="color:var(--red)">⚠ izin lewat ' + nsTgl(o.izin_berlaku) + '</b>' : ''}</small>${o.kelurahan ? `<small>📍 ${nsE(o.kelurahan)}, ${nsE(o.kecamatan)}</small>` : ''}</td>
-      <td>${nsE(o.pic1_nama || '—')}<small>${nsE(o.pic1_jabatan || '')}${o.pic1_wa ? ' · ' + nsE(o.pic1_wa) : ''}</small></td><td>${kbhChip(o.status)}${o.etika ? '<small>✔ etika kemitraan</small>' : ''}</td>
+    ${dmhK.kbihu.map(o => `<tr data-kbh="${o.kode}"><td class="mono">${o.kode}</td><td>${nsE(o.nama)}<small>${o.izin_no ? 'Izin ' + nsE(o.izin_no) : 'Izin —'}${o.izin_tgl ? ' · terbit ' + nsTgl(o.izin_tgl) : ''}${o.izin_berlaku && !o.izin_lewat ? ' · berlaku s.d. ' + nsTgl(o.izin_berlaku) : ''}</small>${kbhIzinCatat(o)}${o.kelurahan ? `<small>📍 ${nsE(o.kelurahan)}, ${nsE(o.kecamatan)}</small>` : ''}</td>
+      <td>${nsE(o.pic1_nama || '—')}<small>${nsE(o.pic1_jabatan || '')}${o.pic1_wa ? ' · ' + nsE(o.pic1_wa) : ''}</small></td><td>${kbhChip(o.status)}${o.etika ? '<small>✔ etika kemitraan</small>' : ''}<small>${nsE(KBH_PETUNJUK[o.status] || '')}</small></td>
       <td class="r">${o.calon_jemaah} / ${o.peserta_manasik}</td><td class="r">${o.jemaah_tercatat} / ${o.memilih_baznas}</td>
       <td>${o.dok_jenis ? nsE(o.dok_jenis) + ' ' + nsE(o.dok_no) : '—'}${o.dok_lewat ? '<small style="color:var(--red)">berlaku habis</small>' : ''}${o.ada_dok ? `<small><a href="#" onclick="dmhLihat('kbihu','${o.kode}');return false">📄 lihat</a></small>` : ''}</td>
       <td>${o.kegiatan.length}×${o.kegiatan[0] ? `<small>${nsTgl(o.kegiatan[0].tanggal)} · ${nsE(o.kegiatan[0].jenis)}</small>` : ''}</td>
-      <td><div class="qb-aksi"><button class="btn btn-outline" type="button" onclick="kbhForm('${o.kode}')">Ubah</button><button class="btn btn-primary" type="button" onclick="kbhKegiatan('${o.kode}')">Kegiatan</button></div></td></tr>`).join('')}</tbody></table>`
+      <td><div class="qb-aksi">${kbhTombolLangkah(o)}<button class="btn btn-outline" type="button" onclick="kbhKegiatan('${o.kode}')">📋 Kegiatan (${o.kegiatan.length})</button><button class="btn btn-outline" type="button" onclick="kbhStatusPilih('${o.kode}')" title="Ubah status kemitraan">⇄ Status</button><button class="btn btn-outline" type="button" onclick="kbhForm('${o.kode}')">✏️ Ubah</button></div></td></tr>`).join('')}</tbody></table>`
     : '<div class="ns-kosong">Belum ada KBIHU. Mulai dari pemetaan KBIHU &amp; jumlah calon jemaah (data Kemenag kota).</div>');
 }
 function kbhForm(kode) {
@@ -11440,14 +11440,17 @@ function kbhForm(kode) {
   nsModal(kode ? 'Ubah KBIHU ' + kode : 'KBIHU baru', `<div class="qb-form">
     <div class="lebar"><b>A. Identitas</b></div>
     ${nsF('Nama KBIHU', i('nama', o.nama), true)}${nsF('Pimpinan', i('pimpinan', o.pimpinan))}
-    ${nsF('No. izin Kemenag', i('izin_no', o.izin_no))}${nsF('Izin berlaku s.d.', i('izin_berlaku', o.izin_berlaku, 'type="date"'))}
+    ${nsF('No. izin Kemenag', i('izin_no', o.izin_no, 'placeholder="mis. 127 Tahun 2017"'))}${nsF('Tanggal terbit izin', i('izin_tgl', o.izin_tgl, 'type="date"'))}
+    ${nsF('Izin berlaku s.d.', i('izin_berlaku', o.izin_berlaku, 'type="date"'), false, 'Isi tanggal akhir masa berlaku (dari SK izin/perpanjangan) — <b>bukan</b> tanggal terbit. Kosongkan bila tidak tercantum.')}
     ${nsF('Telepon kantor', i('telepon', o.telepon, 'inputmode="tel"'))}${nsF('Email', i('email', o.email, 'type="email"'))}
     <div class="lebar"><b>B. Alamat</b></div>${dmhWlIsian('kbw', o)}
     <div class="lebar"><b>C. Narahubung (PIC)</b></div>
     ${nsF('PIC 1 — nama', i('pic1_nama', o.pic1_nama))}${nsF('PIC 1 — jabatan / WA', `<div style="display:flex;gap:6px">${i('pic1_jabatan', o.pic1_jabatan, 'placeholder="jabatan"')}${i('pic1_wa', o.pic1_wa, 'inputmode="tel" placeholder="08…"')}</div>`)}
     ${nsF('PIC 2 — nama', i('pic2_nama', o.pic2_nama))}${nsF('PIC 2 — jabatan / WA', `<div style="display:flex;gap:6px">${i('pic2_jabatan', o.pic2_jabatan, 'placeholder="jabatan"')}${i('pic2_wa', o.pic2_wa, 'inputmode="tel" placeholder="08…"')}</div>`)}
-    <div class="lebar"><b>D. Data musim haji ${dmhK.musim}</b></div>
-    ${nsF('Jumlah calon jemaah', i('calon_jemaah', o.calon_jemaah || '', 'type="number" min="0"'))}${nsF('Peserta manasik', i('peserta_manasik', o.peserta_manasik || '', 'type="number" min="0"'))}
+    <div class="lebar"><b>D. Data musim haji ${dmhK.musim}</b> <span class="hint">— diisi setiap musim; data musim lain tetap tersimpan terpisah</span>
+      <div class="hint" style="margin-top:4px">Otomatis dari tab 👤 Jemaah: <b>${o.jemaah_tercatat || 0}</b> jemaah KBIHU ini tercatat, <b>${o.memilih_baznas || 0}</b> memilih BAZNAS. Kolom di bawah adalah data KBIHU/Kemenag (seluruh calon jemaah KBIHU, termasuk yang belum tercatat di BAZNAS).</div></div>
+    ${nsF('Jumlah calon jemaah (data KBIHU/Kemenag)', i('calon_jemaah', o.calon_jemaah || '', 'type="number" min="0"'), false, o.calon_lalu ? 'Musim ' + (dmhK.musim - 1) + ': ' + o.calon_lalu + ' orang' : '')}
+    ${nsF('Peserta manasik', i('peserta_manasik', o.peserta_manasik || o.manasik_kegiatan || '', 'type="number" min="0"'), false, o.manasik_kegiatan ? 'Dari kegiatan manasik tercatat: ' + o.manasik_kegiatan + ' orang' : 'Terisi otomatis bila kegiatan manasik dicatat')}
     <div class="lebar">${nsF('Catatan musim', i('catatan_musim', o.catatan_musim))}</div>
     <div class="lebar"><b>E. Kemitraan</b></div>
     ${nsF('Status', `<select id="kbf-status">${dmhOpt(P.status, o.status)}</select>`, false, 'Sepakat/Aktif wajib dokumen kerja sama diunggah, persetujuan pimpinan &amp; pernyataan etika.')}
@@ -11464,18 +11467,18 @@ function kbhForm(kode) {
 async function kbhSimpan(kode) {
   const v = id => ((document.getElementById('kbf-' + id) || {}).value || '').trim(), wlv = dmhWlBaca('kbw', dmhWl); if (wlv.galat) return nsGalat(wlv.galat);
   const d = { kode, musim: dmhK.musim, ...wlv, etika: !!document.getElementById('kbf-etika').checked, dok: await dmhFile((document.getElementById('kbf-dok').files || [])[0]) };
-  ['nama', 'pimpinan', 'izin_no', 'izin_berlaku', 'telepon', 'email', 'pic1_nama', 'pic1_jabatan', 'pic1_wa', 'pic2_nama', 'pic2_jabatan', 'pic2_wa', 'calon_jemaah', 'peserta_manasik', 'catatan_musim',
+  ['nama', 'pimpinan', 'izin_no', 'izin_tgl', 'izin_berlaku', 'telepon', 'email', 'pic1_nama', 'pic1_jabatan', 'pic1_wa', 'pic2_nama', 'pic2_jabatan', 'pic2_wa', 'calon_jemaah', 'peserta_manasik', 'catatan_musim',
     'status', 'dok_jenis', 'dok_no', 'dok_tgl', 'dok_berlaku', 'persetujuan_no', 'persetujuan_tgl', 'catatan'].forEach(k => { d[k] = v(k); });
   const r = await dbApi('dam_kbihu_simpan', d); if (!r.ok) return nsGalat(r.pesan);
   closeModal('modal-nsb'); toast(r.pesan); dmhMuat();
 }
-function kbhKegiatan(kode) {
+function kbhKegiatan(kode, jenisAwal) {
   const o = dmhK.kbihu.find(x => x.kode === kode), P = dmhK.pilihan;
-  nsModal('Kegiatan kemitraan · ' + o.nama, `${o.kegiatan.length ? `<table class="qb-tbl" style="margin-bottom:12px"><thead><tr><th>Tanggal</th><th>Jenis</th><th>Hasil</th><th class="r">Peserta</th><th></th></tr></thead><tbody>
+  nsModal('Kegiatan kemitraan · ' + o.nama, `<div class="hint" style="margin-bottom:8px">Catat <b>setiap</b> kegiatan saat terjadi — boleh berkali-kali dalam satu musim (audiensi, manasik, edukasi, koordinasi, evaluasi). Mencatat Audiensi otomatis menaikkan status KBIHU dari Dipetakan ke Audiensi.</div>${o.kegiatan.length ? `<table class="qb-tbl" style="margin-bottom:12px"><thead><tr><th>Tanggal</th><th>Jenis</th><th>Hasil</th><th class="r">Peserta</th><th></th></tr></thead><tbody>
     ${o.kegiatan.map(g => `<tr data-kgt="${g.kode}"><td>${nsTgl(g.tanggal)}<small>${g.kode}</small></td><td>${nsE(g.jenis)}<small>${nsE(g.lokasi || '')}${g.petugas ? ' · ' + nsE(g.petugas) : ''}</small></td>
       <td>${nsE(g.hasil)}${g.tindak_lanjut ? `<small>↳ ${nsE(g.tindak_lanjut)}</small>` : ''}</td><td class="r">${g.peserta}</td>
       <td><div class="qb-aksi">${g.ada_bukti ? `<button class="btn btn-outline" type="button" onclick="dmhLihat('kegiatan','${g.kode}')">📄 Bukti</button>` : ''}${dmhK.boleh_hapus ? `<button class="btn btn-outline" type="button" onclick="kbhKegiatanHapus('${g.kode}')">Hapus</button>` : ''}</div></td></tr>`).join('')}</tbody></table>` : '<div class="hint" style="margin-bottom:10px">Belum ada kegiatan musim ini.</div>'}
-    <div class="qb-form">${nsF('Tanggal', `<input id="kgf-tanggal" type="date" value="${new Date().toISOString().slice(0, 10)}">`, true)}${nsF('Jenis kegiatan', `<select id="kgf-jenis">${dmhOpt(P.kegiatan, '')}</select>`, true)}
+    <div class="qb-form">${nsF('Tanggal', `<input id="kgf-tanggal" type="date" value="${new Date().toISOString().slice(0, 10)}">`, true)}${nsF('Jenis kegiatan', `<select id="kgf-jenis">${dmhOpt(P.kegiatan, jenisAwal || '')}</select>`, true)}
     ${nsF('Lokasi', `<input id="kgf-lokasi">`)}${nsF('Petugas / narasumber BAZNAS', `<input id="kgf-petugas">`)}
     ${nsF('Jumlah peserta', `<input id="kgf-peserta" type="number" min="0">`)}${nsF('Bukti (notulen/daftar hadir/foto)', `<input id="kgf-bukti" type="file" accept="application/pdf,image/jpeg,image/png">`, true)}
     <div class="lebar">${nsF('Hasil kegiatan', `<textarea id="kgf-hasil" rows="2"></textarea>`, true)}</div><div class="lebar">${nsF('Tindak lanjut', `<input id="kgf-tl">`)}</div></div>`,
@@ -11746,6 +11749,34 @@ function keuCetak(k) {
     <p style="font-size:11px">Dana DAM dicatat sebagai titipan jemaah dan disalurkan untuk pembelian hewan &amp; penyembelihan sesuai syariah; laporan pelaksanaan disampaikan kepada jemaah. Bukan zakat/infak; tidak dipotong hak amil.</p>
     <div class="ttd"><div>Penyetor<div class="nm">${nsE(k.nama)}</div></div><div>Lubuk Linggau, ${nsTgl(k.tanggal)}<br>Penerima<div class="nm">${nsE(k.petugas || '……………')}</div></div></div></body></html>`);
   w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 600);
+}
+
+// ════════ v166 — KBIHU: tombol langkah status, catatan izin, kegiatan berkali-kali ════════
+const KBH_PETUNJUK = { 'Dipetakan': 'Langkah berikut: audiensi', 'Audiensi': 'Langkah berikut: dokumen kesepakatan', 'Sepakat': 'Langkah berikut: aktifkan kemitraan', 'Aktif': 'Kemitraan berjalan', 'Selesai': 'Kemitraan musim ini selesai', 'Tidak lanjut': 'Tidak dilanjutkan' };
+function kbhIzinCatat(o) {
+  if (!o.izin_lewat) return '';
+  const th = (String(o.izin_no || '').match(/(19|20)\d{2}/) || [])[0], mirip = !o.izin_tgl && th && String(o.izin_berlaku).slice(0, 4) === th;
+  return `<small><a href="#" style="color:var(--red);font-weight:700" onclick="kbhForm('${o.kode}');return false">⚠ masa berlaku izin s.d. ${nsTgl(o.izin_berlaku)} sudah lewat — perbarui</a></small>${mirip ? `<small class="hint">Kemungkinan yang terisi adalah tanggal terbit izin (tahun ${th}), bukan masa berlaku. Pindahkan ke "Tanggal terbit izin" dan isi masa berlaku dari SK perpanjangan.</small>` : ''}`;
+}
+function kbhTombolLangkah(o) {
+  const t = { 'Dipetakan': [`kbhKegiatan('${o.kode}','Audiensi')`, '📅 Catat audiensi'], 'Audiensi': [`kbhStatus('${o.kode}','Sepakat')`, '🤝 Tetapkan Sepakat'],
+    'Sepakat': [`kbhStatus('${o.kode}','Aktif')`, '▶ Aktifkan'], 'Aktif': [`kbhStatusPilih('${o.kode}','Selesai')`, '✔ Selesai'] }[o.status];
+  return t ? `<button class="btn btn-primary" type="button" onclick="${t[0]}">${t[1]}</button>` : '';
+}
+function kbhStatusPilih(kode, awal) {
+  const o = dmhK.kbihu.find(x => x.kode === kode), L = (dmhK.pilihan.langkah || {})[o.status] || [];
+  if (!L.length) return toast('Tidak ada perubahan status yang tersedia.', true);
+  nsModal('Status kemitraan · ' + o.nama, `<div class="hint" style="margin-bottom:8px">Status sekarang: ${kbhChip(o.status)} · ${nsE(KBH_PETUNJUK[o.status] || '')}. Sepakat/Aktif tetap wajib pernyataan etika, dokumen kerja sama &amp; persetujuan pimpinan.</div>
+    <div class="qb-form">${nsF('Ubah ke', `<select id="kbs-ke">${L.map(s => `<option ${s === awal ? 'selected' : ''}>${s}</option>`).join('')}</select>`, true)}
+    ${nsF('Alasan / catatan', `<input id="kbs-al" placeholder="wajib untuk mundur, Selesai, atau Tidak lanjut">`)}</div>`,
+    `<button class="btn btn-primary" type="button" onclick="kbhStatus('${kode}', document.getElementById('kbs-ke').value, document.getElementById('kbs-al').value)">Simpan status</button>`);
+}
+async function kbhStatus(kode, ke, alasan) {
+  const r = await dbApi('dam_kbihu_status', { kode, status: ke, alasan: alasan || '' });
+  if (!r.ok && r.kode === 'LENGKAPI') { closeModal('modal-nsb'); toast(r.pesan, true); kbhForm(kode); const s = document.getElementById('kbf-status'); if (s) s.value = ke;
+    const d = document.getElementById('kbf-dok_jenis'); if (d) d.scrollIntoView({ block: 'center' }); return; }
+  if (!r.ok) return document.getElementById('kbs-ke') ? nsGalat(r.pesan) : toast(r.pesan, true);
+  closeModal('modal-nsb'); toast(r.pesan); dmhMuat();
 }
 
 // ═════════ v163 — 🆘 BAZNAS TANGGAP BENCANA (Pendistribusian) ═════════
@@ -12037,7 +12068,7 @@ const ioBar = c => c === null ? '<span class="io-m">—</span>' : `<div class="i
 #t-indikator .io-kanan{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}.io-bar{display:inline-block;width:70px;height:8px;background:#eef2f1;border-radius:6px;overflow:hidden;vertical-align:middle;margin-right:6px}.io-bar div{height:100%}
 .io-m{color:var(--g500);font-size:11.5px}.io-pilar{display:inline-block;font-size:10.5px;border-radius:6px;padding:0 6px;background:#f1f5f9;color:#475569;margin-top:2px}
 .io-catat{border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:13px}.io-kuning{background:#fffbeb;border:1px solid #fde68a;color:#78350f}.io-biru{background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a}
-.io-grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:14px}.io-grid3 h4{margin:0 0 6px;font-size:13.5px}
+.io-grid3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}@media(max-width:760px){.io-grid3{grid-template-columns:1fr}}.io-grid3 h4{margin:0 0 6px;font-size:13.5px}
 #t-indikator td.r,#t-indikator th.r{text-align:right}#io-tg td{padding:4px 6px}#io-tg input,#io-tg select{width:100%;padding:5px 6px;border:1px solid var(--g200);border-radius:6px;font:inherit;font-size:12.5px}`;
   document.head.appendChild(css);
   const pasang = () => {
@@ -12082,8 +12113,10 @@ function ioGambar() {
       Petakan di <b>Katalog Bantuan</b> (isian "Program prioritas BAZNAS") agar ikut terhitung.${L.nama_luar.length ? `<div class="io-m" style="margin-top:4px">Nama program: ${L.nama_luar.map(o => nsE(o.nama) + ' (' + o.kali + '×)').join(' · ')}</div>` : ''}</div>` : ''}
     ${tbl(['Program prioritas', 'Indikator', 'Target', 'Realisasi', 'Capaian', 'Nilai', 'Rincian'], d.data.map(baris).join(''))}
     <div class="io-grid3"><div><h4>Per triwulan</h4>${tbl(['Triwulan', 'Kali', 'Nilai'], d.per_triwulan.map(o => `<tr><td>${ioTW[o.triwulan]}</td><td class="r">${o.kali}</td><td class="r">${ioRp(o.nilai)}</td></tr>`).join(''))}</div>
-      <div><h4>Per kecamatan</h4>${tbl(['Kecamatan', 'Penerima', 'Lembaga', 'Nilai'], d.per_kecamatan.map(o => `<tr><td>${nsE(o.kecamatan)}</td><td class="r">${o.penerima}</td><td class="r">${o.lembaga}</td><td class="r">${ioRp(o.nilai)}</td></tr>`).join(''))}</div>
       <div><h4>Per asnaf</h4>${tbl(['Asnaf', 'Kali', 'Nilai'], d.per_asnaf.map(o => `<tr><td>${nsE(o.asnaf)}</td><td class="r">${o.kali}</td><td class="r">${ioRp(o.nilai)}</td></tr>`).join(''))}</div></div>
+    <div id="io-kec" style="margin-top:16px"><h4 style="margin:0 0 6px;font-size:13.5px">Per kecamatan <span class="io-m">— urut nilai terbesar</span></h4>${(() => { const tk = Math.max(1, d.per_kecamatan.reduce((x, o) => x + o.nilai, 0));
+      return tbl(['Kecamatan', 'Penerima', 'Lembaga', 'Kali', 'Nilai', 'Porsi'], d.per_kecamatan.slice().sort((a, b) => b.nilai - a.nilai).map(o => { const ps = Math.round(o.nilai / tk * 1000) / 10;
+        return `<tr><td>${nsE(o.kecamatan)}</td><td class="r">${o.penerima}</td><td class="r">${o.lembaga}</td><td class="r">${o.kali}</td><td class="r">${ioRp(o.nilai)}</td><td style="white-space:nowrap"><div class="io-bar" style="width:120px"><div style="width:${ps}%;background:#0d7c66"></div></div><span class="io-m">${ps.toLocaleString('id-ID')}%</span></td></tr>`; }).join('')); })()}</div>
     <div class="io-m" style="margin-top:10px">Penerima dihitung unik per program (orang yang dibantu dua kali dihitung satu). Jiwa manfaat: perorangan 1 orang, lembaga sesuai isian penyaluran, bencana sesuai jumlah jiwa keluarga. Data dibaca ${new Date(d.dibuat).toLocaleString('id-ID')}.</div>`;
 }
 // ── target (WK III) ──
@@ -16633,7 +16666,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='165 · 11 Des 2026';
+const APP_VERSI='166 · 11 Des 2026';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
