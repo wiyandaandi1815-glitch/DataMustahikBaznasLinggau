@@ -12163,6 +12163,118 @@ function ioCetak() {
   w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 700);
 }
 
+// ═════════ v167 — 🏦 C1 REKENING & KAS (menu "segera" yang sudah ada, kini aktif lewat KEU_AKTIF.rekening) ═════════
+// Rekening bank & kas per dana (diturunkan dari CoA, diperiksa WK III), kas kecil imprest (plafon, pemegang, batas peringatan, pengisian kembali),
+// kode transaksi (akun beban + dana & kas yang boleh) untuk Klaim Operasional & Kas Kecil. Helper: nsE, nsModal, nsF, nsRpIn, nsGalat.
+let rkkD = null, rkkTab = 'kas';
+const rkkRp = v => (v < 0 ? '−' : '') + 'Rp' + Math.abs(Math.round(+v || 0)).toLocaleString('id-ID');
+const RKK_WARNA_DANA = { 'Zakat': '#dcfce7;color:#166534', 'Amil': '#e0f2fe;color:#075985', 'Infak/Sedekah Tidak Terikat': '#fef3c7;color:#92400e', 'Infak/Sedekah Terikat': '#ffedd5;color:#9a3412',
+  'Hibah APBD': '#ede9fe;color:#5b21b6', 'Dana Non-Halal': '#fee2e2;color:#991b1b', 'DAM': '#f1f5f9;color:#334155', 'Campuran': '#f1f5f9;color:#64748b' };
+const rkkDana = d => `<span class="ns-chip" style="background:${RKK_WARNA_DANA[d] || RKK_WARNA_DANA.Campuran}">${nsE(d || '—')}</span>`;
+(function () {
+  if (typeof document === 'undefined') return;
+  const css = document.createElement('style');
+  css.textContent = `#rek-isi .rkk-sub{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 12px}#rek-isi .rkk-sub button{border:1px solid var(--g200);background:#fff;border-radius:20px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}
+#rek-isi .rkk-sub button.on{background:var(--teal-light);border-color:var(--teal);font-weight:700}.rkk-kk{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:14px}
+.rkk-kk>div{border:1px solid var(--g200);border-radius:12px;padding:12px 14px;background:#fff}.rkk-bar{height:10px;background:#eef2f1;border-radius:6px;overflow:hidden;margin:8px 0 4px}.rkk-bar div{height:100%}
+.rkk-m{color:var(--g500);font-size:11.5px}.rkk-w{color:#b45309;font-size:11.5px;display:block}.rkk-prinsip{background:#f8fafc;border:1px solid var(--g200);border-radius:10px;padding:10px 12px;font-size:12.5px;margin-top:14px}
+#rek-isi td.r,#rek-isi th.r{text-align:right}.rkk-cek{display:flex;flex-wrap:wrap;gap:6px 14px}.rkk-cek label{display:flex;gap:5px;align-items:center;font-weight:400;font-size:13px}`;
+  document.head.appendChild(css);
+})();
+async function rkkMuat() {
+  const el = document.getElementById('rek-isi'); if (!el) return; if (!rkkD) el.innerHTML = '<div class="hint">Memuat rekening &amp; kas…</div>';
+  try { const r = await dbApi('kasbank_daftar', {}); if (!r.ok) { el.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; } rkkD = r; rkkGambar(); }
+  catch (e) { el.innerHTML = '<div class="ns-kosong">Gagal terhubung ke server. <button class="btn btn-outline btn-sm" type="button" onclick="rkkMuat()">Coba lagi</button></div>'; }
+}
+function rkkGambar() {
+  const d = rkkD, el = document.getElementById('rek-isi'), kartu = (v, l, s) => `<div class="ns-kartu"><small>${l}</small><b style="font-size:17px">${v}</b><span>${s || ''}</span></div>`;
+  const kk = d.data.filter(o => o.jenis === 'Kas Kecil' && o.aktif), sub = (k, t) => `<button type="button" class="${rkkTab === k ? 'on' : ''}" onclick="rkkTab='${k}';rkkGambar()">${t}</button>`;
+  el.innerHTML = `<div class="ns-ringkas">${kartu(rkkRp(d.total['Bank'] || 0), 'Saldo bank', d.data.filter(o => o.jenis === 'Bank' && o.aktif).length + ' rekening')}${kartu(rkkRp(d.total['Kas Besar'] || 0), 'Kas besar')}
+      ${kartu(rkkRp(d.total['Kas Kecil'] || 0), 'Kas kecil', kk.length + ' kas · plafon ' + rkkRp(kk.reduce((a, o) => a + o.plafon, 0)))}${kartu(d.belum_diperiksa, 'Perlu diperiksa', d.belum_diperiksa ? 'data turunan CoA belum dicek WK III' : 'semua sudah diperiksa')}</div>
+    <div class="hint" style="margin:-4px 0 8px">Saldo per ${nsTgl(d.per)} dari jurnal yang sudah diposting.</div>
+    <div class="rkk-sub">${sub('kas', '💵 Kas &amp; kas kecil')}${sub('bank', '🏦 Rekening bank')}${sub('ktx', '🏷 Kode transaksi (' + d.kode_trx.length + ')')}</div><div id="rkk-sub-isi"></div>
+    <div class="rkk-prinsip"><b>Prinsip:</b> satu kas/rekening satu dana — tidak dicampur (PSAK 109) · belanja operasional hanya dari <b>Dana Amil</b> · Kas Kecil Zakat khusus bantuan tunai mustahik mendesak (wajib asnaf) · Hibah APBD dibayar lewat bank, dipertanggungjawabkan terpisah · kas kecil sistem imprest: pengisian kembali = pengeluaran yang sudah dipertanggungjawabkan.</div>`;
+  rkkTab === 'bank' ? rkkBank() : rkkTab === 'ktx' ? rkkKtx() : rkkKas();
+}
+const rkkTbl = (h, rows) => `<div class="qb-wrap"><table class="qb-tbl"><thead><tr>${h.map(x => `<th class="${/Saldo|Plafon/.test(x) ? 'r' : ''}">${x}</th>`).join('')}</tr></thead><tbody>${rows || `<tr><td colspan="${h.length}" class="rkk-m">Belum ada data.</td></tr>`}</tbody></table></div>`;
+const rkkCek = o => (o.diperiksa ? '' : '<span class="ns-chip" style="background:#fef3c7;color:#92400e">perlu diperiksa</span> ') + o.peringatan.map(p => `<span class="rkk-w">⚠ ${nsE(p)}</span>`).join('');
+function rkkKas() {
+  const d = rkkD, kk = d.data.filter(o => o.jenis === 'Kas Kecil'), besar = d.data.filter(o => o.jenis === 'Kas Besar' || o.jenis === 'Penampung Online');
+  document.getElementById('rkk-sub-isi').innerHTML = `<h4 style="margin:4px 0 8px;font-size:14px">Kas kecil (imprest)</h4>
+    <div class="rkk-kk">${kk.map(o => { const p = o.plafon ? Math.min(100, Math.max(0, Math.round(o.saldo / o.plafon * 100))) : 0, w = !o.plafon ? '#94a3b8' : p < o.batas_persen ? '#dc2626' : p < 50 ? '#d97706' : '#0d7c66';
+      return `<div data-akun="${o.akun}"><div style="display:flex;justify-content:space-between;gap:6px;align-items:center"><b>${nsE(o.nama)}</b>${rkkDana(o.dana)}</div>
+        <div class="rkk-m">${nsE(o.akun)} · pemegang: <b>${nsE(o.pemegang || '—')}</b> · peringatan &lt; ${o.batas_persen}%</div>
+        <div style="display:flex;justify-content:space-between;margin-top:8px"><span>Saldo <b>${rkkRp(o.saldo)}</b></span><span>Plafon ${o.plafon ? rkkRp(o.plafon) : '—'}</span></div>
+        <div class="rkk-bar"><div style="width:${p}%;background:${w}"></div></div>
+        ${o.plafon ? `<div class="rkk-m">Pengisian kembali: <b>${rkkRp(o.isi_kembali)}</b></div>` : ''}${rkkCek(o)}
+        ${d.boleh_atur ? `<div style="margin-top:8px"><button class="btn btn-outline btn-sm" type="button" onclick="rkkForm('${o.akun}')">✏️ Atur</button></div>` : ''}</div>`; }).join('')}
+      ${!d.ada_kaskecil_zakat ? `<div style="border-style:dashed"><b>Kas Kecil Dana Zakat</b><div class="rkk-m" style="margin:6px 0">Belum ada. Sesuai keputusan WK III 11 Des 2026: plafon Rp2.000.000, dipegang Bendahara, khusus bantuan tunai mustahik mendesak.</div>
+        ${d.boleh_atur ? `<button class="btn btn-primary btn-sm" type="button" id="rkk-zakat-btn" onclick="rkkKasZakat()">➕ Buat Kas Kecil Dana Zakat</button>` : '<span class="rkk-m">Dibuat oleh WK III.</span>'}</div>` : ''}</div>
+    <h4 style="margin:10px 0 8px;font-size:14px">Kas besar &amp; penampung online</h4>
+    ${rkkTbl(['Akun', 'Nama', 'Dana', 'Saldo', 'Catatan', ''], besar.map(o => `<tr data-akun="${o.akun}" style="${o.aktif ? '' : 'opacity:.5'}"><td class="mono">${nsE(o.akun)}</td><td>${nsE(o.nama)}<div class="rkk-m">${nsE(o.jenis)}${o.online ? ' · penerima online' : ''}</div></td>
+      <td>${rkkDana(o.dana)}</td><td class="r">${rkkRp(o.saldo)}</td><td>${rkkCek(o)}${nsE(o.catatan || '')}</td><td>${d.boleh_atur ? `<button class="btn btn-outline btn-sm" type="button" onclick="rkkForm('${o.akun}')">Atur</button>` : ''}</td></tr>`).join(''))}`;
+}
+function rkkBank() {
+  const d = rkkD, L = d.data.filter(o => o.jenis === 'Bank');
+  document.getElementById('rkk-sub-isi').innerHTML = rkkTbl(['Akun', 'Bank', 'No. rekening', 'Atas nama', 'Dana', 'Saldo', 'Catatan', ''], L.map(o => `<tr data-akun="${o.akun}" style="${o.aktif ? '' : 'opacity:.5'}">
+    <td class="mono">${nsE(o.akun)}</td><td>${nsE(o.bank || o.nama)}${o.online ? '<div class="rkk-m">✓ penerima donasi online</div>' : ''}</td><td class="mono">${nsE(o.no_rek || '—')}</td><td>${nsE(o.atas_nama || '')}</td>
+    <td>${rkkDana(o.dana)}${o.dana_coa && o.dana !== o.dana_coa && o.dana_coa !== '' ? `<span class="rkk-m">CoA: ${nsE(o.dana_coa)}</span>` : ''}</td><td class="r">${rkkRp(o.saldo)}</td><td>${rkkCek(o)}${nsE(o.catatan || '')}${!o.aktif ? '<span class="rkk-m">nonaktif</span>' : ''}</td>
+    <td>${d.boleh_atur ? `<button class="btn btn-outline btn-sm" type="button" onclick="rkkForm('${o.akun}')">Atur</button>` : ''}</td></tr>`).join('')) +
+    `<div class="hint" style="margin-top:6px">Rekening baru ditambahkan lewat menu 🧾 CoA &amp; Peta Akun (akun 1101xxxx), lalu otomatis muncul di sini untuk diperiksa.</div>`;
+}
+function rkkKtx() {
+  const d = rkkD, nmKas = k => (d.data.find(o => o.akun === k) || {}).nama || k;
+  document.getElementById('rkk-sub-isi').innerHTML = `<div class="hint" style="margin-bottom:8px">Seperti "kode transaksi" di SOLOS: Bendahara cukup memilih kode, akun &amp; jurnal terisi otomatis. Kode yang belum punya akun belum dapat dipakai.</div>
+    ${d.boleh_atur ? '<div style="margin-bottom:8px"><button class="btn btn-primary btn-sm" type="button" id="rkk-ktx-baru" onclick="rkkKtxForm()">+ Kode transaksi</button></div>' : ''}
+    ${rkkTbl(['Kode', 'Nama', 'Kategori', 'Akun', 'Dana boleh', 'Kas boleh', 'Syarat', ''], d.kode_trx.map(o => `<tr data-kode="${o.kode}" style="${o.aktif ? '' : 'opacity:.5'}"><td class="mono"><b>${nsE(o.kode)}</b></td><td>${nsE(o.nama)}</td><td>${nsE(o.kategori)}</td>
+      <td>${o.akun ? `<span class="mono">${nsE(o.akun)}</span><div class="rkk-m">${nsE(o.nama_akun)}</div>` : ''}${o.peringatan ? `<span class="rkk-w">⚠ ${nsE(o.peringatan)}</span>` : ''}</td>
+      <td>${o.dana_boleh.map(rkkDana).join(' ')}</td><td class="rkk-m">${o.kas_boleh.length ? o.kas_boleh.map(k => nsE(nmKas(k))).join('<br>') : 'semua kas sesuai dana'}</td>
+      <td class="rkk-m">${[o.butuh_asnaf && 'wajib asnaf', o.butuh_kendaraan && 'wajib no. kendaraan', !o.aktif && 'nonaktif'].filter(Boolean).join(' · ')}</td>
+      <td>${d.boleh_atur ? `<button class="btn btn-outline btn-sm" type="button" onclick="rkkKtxForm('${o.kode}')">Ubah</button>` : ''}</td></tr>`).join(''))}`;
+}
+function rkkForm(akun) {
+  const d = rkkD, o = d.data.find(x => x.akun === akun), sel = (id, L, v) => `<select id="${id}" onchange="rkkFormJenis()">${L.map(x => `<option ${x === v ? 'selected' : ''}>${nsE(x)}</option>`).join('')}</select>`;
+  nsModal('Atur ' + akun, `<div class="hint" style="margin-bottom:8px">${nsE(o.nama_coa)}</div><div class="qb-form">
+    ${nsF('Jenis', sel('rkf-jenis', d.jenis, o.jenis), true)}${nsF('Dana', `<select id="rkf-dana">${d.dana.map(x => `<option ${x === o.dana ? 'selected' : ''}>${nsE(x)}</option>`).join('')}</select>`, true, o.dana_coa ? 'Dana di CoA: ' + nsE(o.dana_coa) : '')}
+    ${nsF('Nama tampil', `<input id="rkf-nama" value="${nsE(o.nama)}">`)}${nsF('Atas nama', `<input id="rkf-an" value="${nsE(o.atas_nama || '')}">`)}
+    <div class="field rkf-bank">${'<label>Bank <span style="color:var(--red)">*</span></label>'}<input id="rkf-bank" value="${nsE(o.bank || '')}"></div><div class="field rkf-bank"><label>No. rekening <span style="color:var(--red)">*</span></label><input id="rkf-rek" value="${nsE(o.no_rek || '')}"></div>
+    <div class="field rkf-kk"><label>Plafon <span style="color:var(--red)">*</span></label>${nsRpIn('rkf-plafon', o.plafon || 0)}</div><div class="field rkf-kk"><label>Pemegang kas <span style="color:var(--red)">*</span></label><input id="rkf-pemegang" value="${nsE(o.pemegang || '')}"></div>
+    <div class="field rkf-kk"><label>Peringatan bila saldo &lt; (% plafon)</label><input id="rkf-batas" type="number" min="5" max="90" value="${o.batas_persen}"></div>
+    ${nsF('Penerima donasi online', `<label style="font-weight:400;display:flex;gap:6px"><input type="checkbox" id="rkf-online" style="width:auto" ${o.online ? 'checked' : ''}> ditampilkan sebagai rekening penerima online</label>`)}
+    ${nsF('Status', `<label style="font-weight:400;display:flex;gap:6px"><input type="checkbox" id="rkf-aktif" style="width:auto" ${o.aktif !== false ? 'checked' : ''}> aktif dipakai</label>`)}
+    <div class="lebar">${nsF('Catatan', `<input id="rkf-cat" value="${nsE(o.catatan || '')}">`)}</div></div>`,
+    `<button class="btn btn-primary" type="button" onclick="rkkSimpan('${akun}')">💾 Simpan</button>`);
+  rkkFormJenis();
+}
+function rkkFormJenis() { const j = (document.getElementById('rkf-jenis') || {}).value; document.querySelectorAll('.rkf-bank').forEach(e => { e.style.display = j === 'Bank' ? '' : 'none'; }); document.querySelectorAll('.rkf-kk').forEach(e => { e.style.display = j === 'Kas Kecil' ? '' : 'none'; }); }
+async function rkkSimpan(akun) {
+  const v = id => ((document.getElementById(id) || {}).value || '').trim(), c = id => !!(document.getElementById(id) || {}).checked;
+  const r = await dbApi('kasbank_simpan', { akun, jenis: v('rkf-jenis'), dana: v('rkf-dana'), nama: v('rkf-nama'), atas_nama: v('rkf-an'), bank: v('rkf-bank'), no_rek: v('rkf-rek'), plafon: v('rkf-plafon'),
+    pemegang: v('rkf-pemegang'), batas_persen: v('rkf-batas'), online: c('rkf-online'), aktif: c('rkf-aktif'), catatan: v('rkf-cat') });
+  if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); toast(r.pesan); rkkMuat();
+}
+async function rkkKasZakat() {
+  if (!confirm('Buat Kas Kecil Dana Zakat?\n\nAkun CoA baru (110101xx) dibuat bila belum ada, plafon Rp2.000.000, pemegang Bendahara.')) return;
+  const r = await dbApi('kasbank_kaskecil_zakat', {}); toast(r.pesan, !r.ok); if (r.ok) rkkMuat();
+}
+function rkkKtxForm(kode) {
+  const d = rkkD, o = kode ? d.kode_trx.find(x => x.kode === kode) : { kategori: 'Operasional', dana_boleh: ['Amil'], kas_boleh: [], aktif: true }, kasL = d.data.filter(x => x.jenis === 'Kas Kecil' || x.jenis === 'Kas Besar' || x.jenis === 'Bank');
+  nsModal(kode ? 'Ubah kode ' + kode : 'Kode transaksi baru', `<div class="qb-form">
+    ${nsF('Kode', `<input id="ktf-kode" maxlength="10" value="${nsE(o.kode || '')}" ${kode ? 'readonly' : ''} placeholder="mis. BBM" style="text-transform:uppercase">`, true)}${nsF('Nama transaksi', `<input id="ktf-nama" value="${nsE(o.nama || '')}">`, true)}
+    ${nsF('Kategori', `<select id="ktf-kat">${d.kategori.map(x => `<option ${x === o.kategori ? 'selected' : ''}>${x}</option>`).join('')}</select>`, true)}
+    ${nsF('Akun (CoA)', `<select id="ktf-akun"><option value="">— pilih akun —</option>${d.akun_pilih.map(a => `<option value="${a.kode}" ${a.kode === o.akun ? 'selected' : ''}>${a.kode} · ${nsE(a.nama)}</option>`).join('')}</select>`, true)}
+    <div class="field lebar"><label>Dana yang boleh <span style="color:var(--red)">*</span></label><div class="rkk-cek">${d.dana.filter(x => x !== 'Campuran').map(x => `<label><input type="checkbox" class="ktf-dana" value="${nsE(x)}" ${o.dana_boleh.includes(x) ? 'checked' : ''}>${nsE(x)}</label>`).join('')}</div></div>
+    <div class="field lebar"><label>Kas yang boleh (kosong = semua kas sesuai dana)</label><div class="rkk-cek">${kasL.map(x => `<label><input type="checkbox" class="ktf-kas" value="${x.akun}" ${o.kas_boleh.includes(x.akun) ? 'checked' : ''}>${nsE(x.nama)}</label>`).join('')}</div></div>
+    <div class="field lebar"><div class="rkk-cek"><label><input type="checkbox" id="ktf-asnaf" ${o.butuh_asnaf ? 'checked' : ''}> wajib asnaf</label><label><input type="checkbox" id="ktf-kend" ${o.butuh_kendaraan ? 'checked' : ''}> wajib nomor kendaraan</label><label><input type="checkbox" id="ktf-aktif" ${o.aktif ? 'checked' : ''}> aktif</label></div></div></div>`,
+    `<button class="btn btn-primary" type="button" onclick="rkkKtxSimpan(${kode ? 'false' : 'true'})">💾 Simpan</button>`);
+}
+async function rkkKtxSimpan(baru) {
+  const v = id => ((document.getElementById(id) || {}).value || '').trim(), c = id => !!(document.getElementById(id) || {}).checked;
+  const r = await dbApi('kodetrx_simpan', { baru, kode: v('ktf-kode'), nama: v('ktf-nama'), kategori: v('ktf-kat'), akun: v('ktf-akun'), dana_boleh: [...document.querySelectorAll('.ktf-dana:checked')].map(x => x.value),
+    kas_boleh: [...document.querySelectorAll('.ktf-kas:checked')].map(x => x.value), butuh_asnaf: c('ktf-asnaf'), butuh_kendaraan: c('ktf-kend'), aktif: c('ktf-aktif') });
+  if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); toast(r.pesan); rkkMuat();
+}
+
 // ════════════════════════════════════════════
 // v147 (B5) — JURNAL UMUM (MEMORIAL); v148: menu sendiri 📝 Jurnal Umum (Memorial) (satu pintu, tidak lagi tab di Jurnal & Buku Besar): draf → ajukan → WK3 setujui & posting (BM/tahun/nnnn) / tolak.
 // Pilih akun dengan kotak cari (gaya v142), cek seimbang & per dana langsung, peringatan kas/bank, cetak Bukti Memorial.
@@ -12735,6 +12847,7 @@ const KEU_AKTIF = {
   asnafpersen: { btn: 'tab-asp-btn', pane: 't-asp', isi: 'asp-isi', sub: 'Persentase per asnaf (Zakat Maal & Fitrah) sesuai SK · dikunci WK3 · dasar pemblokiran kuota penyaluran', muat: () => asMuat() },
   lapasnaf: { btn: 'tab-asl-btn', pane: 't-asl', isi: 'asl-isi', sub: 'Alokasi vs realisasi penyaluran zakat per asnaf · sisa & serapan', muat: () => alMuat() },
   periode: { btn: 'tab-pnw-btn', pane: 't-pnw', isi: 'pnw-isi', sub: 'Status periode (dari Tutup Periode) · nomor terakhir semua bukti · wewenang pembuat–pemeriksa–penyetuju &amp; batas persetujuan Ketua', muat: () => pnwMuat(typeof pnwD !== 'undefined' && !!pnwD) },   // v155 B10
+  rekening: { btn: 'tab-rek-btn', pane: 't-rek', isi: 'rek-isi', sub: 'Rekening bank &amp; kas per dana (dari CoA) · kas kecil imprest (plafon, pemegang, pengisian kembali) · kode transaksi untuk Klaim Operasional &amp; Kas Kecil', muat: () => rkkMuat() },   // v167 C1
   reversal: { btn: 'tab-rv-btn', pane: 't-rv', isi: 'rv-isi', sub: 'Diajukan Keuangan → disetujui WK3 → Jurnal Balik (jurnal asli tidak dihapus)', muat: () => rvMuat(typeof rvD !== 'undefined' && !!rvD) }
 };
 const KEU_TAHAP = { 2: 'Tahap 2 — mesin jurnal, saldo awal & pengaturan', 3: 'Tahap 3 — penerimaan & kas/bank harian', 4: 'Tahap 4 — laporan & dasbor', 5: 'Tahap 5 — aset, tutup buku & migrasi' };
@@ -12795,7 +12908,7 @@ function krTampil(k) {
       '!Proses','#tab-r-hakamil-btn','#tab-r-susut-btn','#tab-tp-btn','#tab-r-tutup-btn',
       '!Buku','#tab-jurnal-btn','#tab-nr-btn','#tab-r-neraca-btn','#tab-r-rekon-btn',
       '!Laporan','#tab-r-lapkeu-btn','#tab-r-laphakamil-btn','#tab-asl-btn','#tab-r-lapasnaf-btn','#tab-r-lapinfak-btn','#tab-r-lapupz-btn','#tab-r-rasio-btn',
-      '!Pengaturan','#tab-coa-btn','#tab-saldoawal-btn','#tab-tarifamil-btn','#tab-nisab-btn','#tab-asp-btn','#tab-r-asnafpersen-btn','#tab-r-program-btn','#tab-r-rekening-btn','#tab-r-periode-btn','#tab-pnw-btn']},
+      '!Pengaturan','#tab-coa-btn','#tab-saldoawal-btn','#tab-tarifamil-btn','#tab-nisab-btn','#tab-asp-btn','#tab-r-asnafpersen-btn','#tab-r-program-btn','#tab-rek-btn','#tab-r-rekening-btn','#tab-r-periode-btn','#tab-pnw-btn']},
     {ik:'🗂',nama:'Administrasi, SDM, Umum & Komunikasi',isi:['#tab-ppid-btn','#tab-pegawai-btn','#tab-gaji-btn','#tab-kasbon-btn']},
     {ik:'🛠',nama:'Sistem & Pengaturan',isi:['#tab-import-btn','#tab-atur-btn']}   // v156: terpisah dari Administrasi
   ];
@@ -16666,7 +16779,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='166 · 11 Des 2026';
+const APP_VERSI='2026.12.11-1039';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
