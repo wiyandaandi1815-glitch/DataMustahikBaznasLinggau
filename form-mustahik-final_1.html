@@ -6286,8 +6286,12 @@ async function usAksi(a) {
     const pos = r.pos.filter(p => p.lembar === 'lk2').map(p => ({ ...p, sisa: p.pagu - p.realisasi - (p.cadangan || 0) }));
     const kata = (b.program + ' ' + b.judul).toLowerCase().split(/\W+/).filter(w => w.length > 3);
     pos.sort((x, y) => kata.filter(w => (y.nama + ' ' + y.keterangan).toLowerCase().includes(w)).length - kata.filter(w => (x.nama + ' ' + x.keterangan).toLowerCase().includes(w)).length);
+    const sar = b.pos_saran || { kandidat: [] }, kand = sar.kandidat || [];   // v183: pos yang berinduk Program Bantuan usulan ini didahulukan & terpilih
+    pos.sort((x, y) => (kand.includes(y.kode_pos) ? 1 : 0) - (kand.includes(x.kode_pos) ? 1 : 0));
+    const pilih = sar.kode_pos && pos.some(p => p.kode_pos === sar.kode_pos && p.sisa >= b.total) ? sar.kode_pos : '';
     return usModal('Setujui anggaran', `<p>Total usulan <b>${usRp(b.total)}</b>. Pilih pos RKAT ${usE(b.tahun)}; nilai dicadangkan sampai dibayar.</p>
-      <div class="field"><label>Pos anggaran *</label><select id="us-pos" style="width:100%">${pos.map(p => `<option value="${usE(p.kode_pos)}"${p.sisa < b.total ? ' disabled' : ''}>${usE(p.nama + (p.keterangan ? ' — ' + p.keterangan : '')).slice(0, 90)} · sisa ${usRp(p.sisa)}${p.sisa < b.total ? ' (tidak cukup)' : ''}</option>`).join('')}</select></div>
+      <div class="field"><label>Pos anggaran *</label><select id="us-pos" style="width:100%">${pos.map(p => `<option value="${usE(p.kode_pos)}"${p.sisa < b.total ? ' disabled' : ''}${p.kode_pos === pilih ? ' selected' : ''}>${kand.includes(p.kode_pos) ? '★ ' : ''}${usE(p.nama + (p.keterangan ? ' — ' + p.keterangan : '')).slice(0, 90)} · sisa ${usRp(p.sisa)}${p.sisa < b.total ? ' (tidak cukup)' : ''}</option>`).join('')}</select></div>
+      <div class="hint" id="us-pos-ket" style="margin-top:4px">${kand.length ? (pilih ? '★ Terpilih otomatis: pos RKAT yang terhubung ke Program Bantuan ' + usE(sar.program_kode) + '.' : '★ = pos yang terhubung ke Program Bantuan ' + usE(sar.program_kode) + ' — pilih salah satu.') : sar.program_kode ? 'Program ' + usE(sar.program_kode) + ' belum dihubungkan ke pos RKAT — hubungkan di RKAT & Anggaran agar berikutnya terisi otomatis.' : ''}</div>
       <div class="field" style="margin-top:8px"><label>Catatan (opsional)</label><textarea id="us-cat" rows="2"></textarea></div>`,
       `<button class="btn btn-primary" type="button" onclick="usKirim('usulan_proses',{id:'${b.id}',aksi:'anggaran',kode_pos:document.getElementById('us-pos').value,catatan:document.getElementById('us-cat').value},this)">Setujui &amp; cadangkan</button>`);
   }
@@ -7374,7 +7378,7 @@ function rkPos() {
     <span class="hint">${pos.length} pos · ${rkRp(pos.reduce((s, p) => s + p.pagu, 0))}</span></div>
     <div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>Pos anggaran</th><th>Pilar · Sumber/Asnaf</th><th class="n">Pagu</th><th class="n">Realisasi</th><th class="n">Sisa</th><th class="n">Jiwa</th>${r.boleh_ubah ? '<th></th>' : ''}</tr></thead><tbody>
     ${pos.map(p => { const pc = rkPct(p.realisasi, p.pagu); return `<tr><td><b>${rkE(p.nama)}</b><div class="rk-k">${rkE(p.keterangan)}</div><div class="rk-k mono">${rkE(p.kode_pos)}${p.bidang ? ' · ' + rkE(p.kelompok + ' / ' + p.bidang) : ''}</div></td>
-      <td>${p.pilar ? rkE(p.pilar.replace('Linggau Juara ', '🏙 ')) + '<div class="rk-k">' + rkE(rkPeta1(p.pilar).pilar_baznas || '') + '</div>' : p.lembar === 'lk2' ? '<span class="badge b-gold">belum</span>' : '–'}<div class="rk-k">${rkE(p.sumber_dana)}${p.asnaf ? ' · ' + rkE(p.asnaf) : ''}${p.program_kode ? ' · prog ' + rkE(p.program_kode) : ''}</div></td>
+      <td>${p.pilar ? rkE(p.pilar.replace('Linggau Juara ', '🏙 ')) + '<div class="rk-k">' + rkE(rkPeta1(p.pilar).pilar_baznas || '') + '</div>' : p.lembar === 'lk2' ? '<span class="badge b-gold">belum</span>' : '–'}<div class="rk-k">${rkE(p.sumber_dana)}${p.asnaf ? ' · ' + rkE(p.asnaf) : ''}${p.program_daerah ? ' · <span class="badge b-green" title="Program Bantuan">🎯 ' + rkE(p.program_daerah) + '</span>' : p.lembar === 'lk2' ? ' · <span class="badge b-gray">belum ke program</span>' : ''}${p.program_kode ? ' · prog ' + rkE(p.program_kode) : ''}</div></td>
       <td class="n">${rkRp(p.pagu)}${p.volume ? `<div class="rk-k">${p.volume.toLocaleString('id-ID')} × ${p.frekuensi || 1} × ${rkRp(p.unit_cost)}</div>` : ''}</td>
       <td class="n">${rkRp(p.realisasi)}<div class="rk-bar"><i class="${pc > 100 ? 'lebih' : ''}" style="width:${Math.min(pc, 100)}%"></i></div><div class="rk-k">${pc}% · ${p.transaksi} trx</div></td>
       <td class="n" style="${p.pagu - p.realisasi - (p.cadangan || 0) < 0 ? 'color:var(--red);font-weight:700' : ''}">${rkRp(p.pagu - p.realisasi - (p.cadangan || 0))}${p.cadangan ? '<div class="rk-k">cadangan ' + rkRp(p.cadangan) + '</div>' : ''}</td>
@@ -7392,13 +7396,15 @@ function rkAtur(kode) {
   rkModal('Atur pos anggaran', `<div style="margin-bottom:10px"><b>${rkE(p.nama)}</b><div class="rk-k">${rkE(p.keterangan)}</div><div class="rk-k mono">${rkE(p.kode_pos)} · ${rkE(p.sumber_dana)}</div></div>
     <div class="field"><label>Pilar Linggau Juara *</label><select id="rk-f-pilar">${rkData.pilar.map(x => `<option value="${rkE(x)}"${x === p.pilar ? ' selected' : ''}>${rkE(rkPilarLbl(x))}</option>`).join('')}</select></div>
     <div class="field"><label>Asnaf</label><select id="rk-f-asnaf"><option value="">— bukan zakat / tidak spesifik —</option>${rkData.asnaf.map(x => `<option${x === p.asnaf ? ' selected' : ''}>${rkE(x)}</option>`).join('')}</select></div>
+    <div class="field"><label>Program Bantuan (program daerah) — realisasi & usulan program ini otomatis masuk pos ini</label><select id="rk-f-pd"><option value="">— belum dihubungkan —</option>${(rkData.program_bantuan || []).filter(k => k.aktif || k.kode === p.program_daerah).map(k => `<option value="${rkE(k.kode)}"${k.kode === p.program_daerah ? ' selected' : ''}>${rkE(k.kode)} · ${rkE(k.nama)}</option>`).join('')}</select>
+      <div class="rk-k" style="margin-top:3px">Satu pos → satu program; satu program boleh punya beberapa pos (mis. pos dana zakat & pos dana infak — dipilih otomatis menurut sumber dana).</div></div>
     <div class="field"><label>Kode program (opsional, mis. 01–53 daftar program)</label><input id="rk-f-prog" maxlength="30" value="${rkE(p.program_kode)}"></div>
     <div id="rk-f-galat" class="hint" style="color:var(--red)"></div>`,
     `<button class="btn btn-outline" type="button" onclick="closeModal('modal-rk')">Batal</button><button class="btn btn-primary" type="button" id="rk-f-simpan" onclick="rkAturSimpan('${rkE(kode)}')">Simpan</button>`);
 }
 async function rkAturSimpan(kode) {
   const b = document.getElementById('rk-f-simpan'); b.disabled = true;
-  const r = await dbApi('rkat_ubah_pos', { kode_pos: kode, pilar: document.getElementById('rk-f-pilar').value, asnaf: document.getElementById('rk-f-asnaf').value, program_kode: document.getElementById('rk-f-prog').value }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' }));
+  const r = await dbApi('rkat_ubah_pos', { kode_pos: kode, pilar: document.getElementById('rk-f-pilar').value, asnaf: document.getElementById('rk-f-asnaf').value, program_kode: document.getElementById('rk-f-prog').value, program_daerah: document.getElementById('rk-f-pd').value }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' }));
   if (!r.ok) { document.getElementById('rk-f-galat').textContent = r.pesan; b.disabled = false; return; }
   closeModal('modal-rk'); rkMuat();
 }
@@ -7433,6 +7439,7 @@ function rkPeta() {
     x.cocok.map(c => `<option value="${rkE(c.p.kode_pos)}"${x.saran === c.p ? ' selected' : ''}>${x.saran === c.p ? '⭐ ' : ''}${rkE(rkLabelPos(c.p))}</option>`).join('') +
     (semua && x.lain.length ? `<optgroup label="Pos lain (sumber dana/bidang berbeda)">${x.lain.map(p => `<option value="${rkE(p.kode_pos)}">${rkE(rkLabelPos(p))}</option>`).join('')}</optgroup>` : '');
   document.getElementById('rk-isi').innerHTML = `<div class="hint" style="margin-bottom:8px">Penyaluran dari Excel dikelompokkan menurut <b>kode RKAT</b> (bila kosong: nama program). Petakan sekali per kode; berlaku untuk semua transaksi tahun ${rkE(r.tahun)}. Pilihan sudah disaring menurut <b>sumber dana</b> dan <b>bidang</b>; ⭐ = saran otomatis.${r.boleh_ubah ? '' : ' Pemetaan dilakukan Wakil Ketua III.'}</div>
+    ${Object.keys(r.peta_otomatis || {}).length ? `<div class="hint" style="margin-bottom:8px">🎯 ${Object.keys(r.peta_otomatis).length} program terpetakan otomatis lewat Program Bantuan (pos yang dihubungkan di tab Pos Anggaran › Atur).</div>` : ''}
     <div class="rk-h" style="display:flex;align-items:center;gap:10px">Belum dipetakan (${r.belum_dipetakan.length})${r.boleh_ubah && adaSaran ? `<button class="btn btn-primary btn-sm" type="button" id="rk-saran-semua">⭐ Terapkan ${adaSaran} saran</button>` : ''}</div>
     <div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>Kode RKAT / program</th><th class="n">Transaksi</th><th class="n">Nilai</th>${r.boleh_ubah ? '<th>Pos anggaran</th>' : ''}</tr></thead><tbody>
     ${r.belum_dipetakan.map((b, i) => `<tr><td><b class="mono">${rkE(b.kunci)}</b><div class="rk-k">${rkE(b.program)}${b.bidang ? ' · ' + rkE(b.bidang) : ''}</div></td><td class="n">${b.transaksi}</td><td class="n">${rkRp(b.nilai)}</td>
@@ -17352,7 +17359,8 @@ function ktForm(jenis,id){
       <div class="field"><label>Kode kampanye <span class="req">*</span></label>${o?'':`<select id="kt-kat" onchange="ktKodeAuto()" style="margin-bottom:6px">${KT_KAT.map(k=>`<option value="${k[0]}">${k[1]}</option>`).join('')}</select>`}<input id="kt-kode_kampanye" class="mono" value="${v('kode_kampanye')}" readonly/><span class="hint">${o?'Tidak bisa diubah (dipakai Excel).':'Dibuat otomatis: tahun-kategori-nomor urut.'}</span></div>
       <div class="field"><label>Judul <span class="req">*</span> <span class="hint">maks. 60–80 karakter</span></label><input id="kt-judul" maxlength="80" value="${v('judul')}"/></div>
       <div class="field"><label>Jenis dana <span class="req">*</span></label><select id="kt-jenis_dana">${mzOpsi(KT_DANA,ktEdit.jenis_dana)}</select></div>
-      <div class="field"><label>Program penyaluran (tujuan dana) <span class="req">*</span></label><input id="kt-program_penyaluran" value="${v('program_penyaluran')}"/></div>
+      <div class="field"><label>Program penyaluran (tujuan dana) <span class="req">*</span></label><select id="kt-program_kode" onchange="ktProgUbah()"><option value="${v('program_kode')}">${ktEdit.program_kode ? v('program_kode') + ' · ' + v('program_penyaluran') : 'Memuat Program Bantuan…'}</option></select>
+        <input id="kt-program_penyaluran" value="${v('program_penyaluran')}" placeholder="ketik tujuan dana" style="margin-top:6px;${ktEdit.program_kode ? 'display:none' : ''}"/><div class="hint" style="font-size:11.5px">Pilih dari 🎯 Program Bantuan agar penyaluran kampanye ini langsung terpetakan ke pos RKAT.</div></div>
       <div class="field"><label>Target (Rp) <span class="req">*</span></label><input id="kt-target" type="number" min="1" value="${v('target')}"/></div>
       <div class="field"><label>Kata kunci <span class="hint">pisah dengan ; — untuk tebak otomatis di Excel</span></label><input id="kt-kata_kunci" value="${v('kata_kunci')}"/></div>
       <div class="field"><label>Tanggal mulai <span class="req">*</span></label><input id="kt-tanggal_mulai" type="date" value="${v('tanggal_mulai')}"/></div>
@@ -17370,6 +17378,7 @@ function ktForm(jenis,id){
   document.getElementById('kt-form-title').textContent=(o?'Ubah ':'Buat ')+(jenis==='kampanye'?'Kampanye':'Laporan Penyaluran')+(o?' — '+o.id:'');
   document.getElementById('kt-form-body').innerHTML=(o&&o.catatan_persetujuan?`<div class="kt-catatan" style="margin-bottom:10px">📝 ${xE(o.catatan_persetujuan)}</div>`:'')+isi;
   openModal('modal-kt');ktRenderFoto();if(jenis==='kampanye'&&!o)ktKodeAuto();
+  if(jenis==='kampanye')ktProgMuat();   // v183
   if(jenis==='laporan'&&ktEdit.tanggal_kegiatan)ktHitungLaporan(ktEdit.program);
 }
 async function ktHitungLaporan(pilih){
@@ -17385,7 +17394,8 @@ async function ktHitungLaporan(pilih){
 async function ktSimpan(){
   const jenis=ktEdit.jenis_konten,g=k=>{const e=document.getElementById('kt-'+k);return e?(e.type==='checkbox'?e.checked:e.value.trim()):undefined;};
   const data={judul:g('judul'),cerita:g('cerita'),kutipan:g('kutipan'),testimoni:g('testimoni'),izin_testimoni:g('izin_testimoni'),izin_foto:g('izin_foto'),bidang_wk:g('bidang_wk'),waktu_tayang:g('waktu_tayang')};
-  if(jenis==='kampanye')['kode_kampanye','jenis_dana','program_penyaluran','target','tanggal_mulai','tanggal_berakhir','rekening_tujuan','kata_kunci'].forEach(k=>data[k]=g(k));
+  if(jenis==='kampanye'){['kode_kampanye','jenis_dana','program_penyaluran','target','tanggal_mulai','tanggal_berakhir','rekening_tujuan','kata_kunci'].forEach(k=>data[k]=g(k));
+    const pk=document.getElementById('kt-program_kode');data.program_kode=pk&&pk.value!=='_lain'?pk.value:'';if(data.program_kode){const o=pk.selectedOptions[0];data.program_penyaluran=o?o.dataset.nama||data.program_penyaluran:data.program_penyaluran;}}   // v183
   else{data.tanggal_kegiatan=g('tanggal_kegiatan');const p=document.querySelector('input[name=kt-program]:checked');data.program=p?p.value:'';}
   if(ktJumlahFoto()&&!data.izin_foto){toast('Centang "Penerima telah memberi persetujuan foto" sebelum memuat foto.',true);return;}
   if(data.testimoni&&!data.izin_testimoni){toast('Testimoni hanya boleh dimuat dengan izin tertulis penerima.',true);return;}
@@ -17416,6 +17426,23 @@ function ktRenderKalender(box){
     <b style="min-width:150px;text-align:center">${awal.toLocaleDateString('id-ID',{month:'long',year:'numeric'})}</b><button class="btn btn-outline" type="button" onclick="ktGeserBulan(1)">›</button>
     <span class="hint" style="margin-left:auto"><span class="kal-ev kmp on" style="display:inline-block">Kampanye tayang</span> <span class="kal-ev kmp" style="display:inline-block">Kampanye lain</span> <span class="kal-ev lap" style="display:inline-block">Laporan</span></span></div>
     <div class="kal">${['Sen','Sel','Rab','Kam','Jum','Sab','Min'].map(h=>`<div class="kal-h">${h}</div>`).join('')}${sel}</div></div></div>`;
+}
+
+// ── v183: program penyaluran kampanye dipilih dari 🎯 Program Bantuan (nama tetap tampil di kabar.html) ──
+let ktProgCache = null;
+async function ktProgMuat() {
+  const sel = document.getElementById('kt-program_kode'); if (!sel) return;
+  try { if (!ktProgCache) { const r = await dbApi('pengaturan_baca', {}); ktProgCache = r && r.ok ? r.katalog : []; } } catch (e) { ktProgCache = []; }
+  const kini = (typeof ktEdit !== 'undefined' && ktEdit) || {}, L = ktProgCache.filter(k => k.aktif || k.kode === kini.program_kode);
+  const grup = {}; L.forEach(k => (grup[k.program_prioritas || 'Belum berinduk'] = grup[k.program_prioritas || 'Belum berinduk'] || []).push(k));
+  sel.innerHTML = '<option value="">— pilih Program Bantuan —</option>' + Object.keys(grup).map(g => `<optgroup label="${xE(g)}">${grup[g].map(k => `<option value="${xE(k.kode)}" data-nama="${xE(k.nama_program)}"${k.kode === kini.program_kode ? ' selected' : ''}>${xE(k.kode)} · ${xE(k.nama_program)}</option>`).join('')}</optgroup>`).join('')
+    + `<option value="_lain"${!kini.program_kode && kini.program_penyaluran ? ' selected' : ''}>Lainnya — ketik manual (tidak terpetakan otomatis)</option>`;
+  ktProgUbah();
+}
+function ktProgUbah() {
+  const sel = document.getElementById('kt-program_kode'), inp = document.getElementById('kt-program_penyaluran'); if (!sel || !inp) return;
+  const lain = sel.value === '_lain'; inp.style.display = lain ? '' : 'none';
+  if (!lain && sel.selectedOptions[0] && sel.selectedOptions[0].dataset.nama) inp.value = sel.selectedOptions[0].dataset.nama;
 }
 
 // ════════════════════════════════════════════
@@ -18511,7 +18538,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.16-1736';
+const APP_VERSI='2026.12.16-1802';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
