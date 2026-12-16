@@ -14029,6 +14029,58 @@ function dtKartu(k) {
       <span class="${k.program_kode ? '' : 'no'}" title="Sisi penyaluran">📤 ${k.program_kode ? nsE(k.program_kode) + ' · ' : ''}${nsE(k.program || 'program belum dipilih')}</span></div></div>`;
 }
 
+// ═════════ v185 — BERKAS ONLINE PER BUTIR (Program Bantuan): petugas memeriksa unggahan pemohon ═════════
+// Kotak di bawah "Kelengkapan Berkas" pada detail pengajuan: tiap butir → Lihat · ✓ Sesuai · ✗ Tolak (alasan wajib).
+// Butir "Sesuai" otomatis tercentang di ceklis berkas. Helper: pjEsc, pjList, pjRender, pjDetail, dbApi, toast, bmTampil.
+const BOL_BADGE = { 'Menunggu periksa': ['b-gold', '⏳ Menunggu periksa'], 'Sesuai': ['b-teal', '✓ Sesuai'], 'Ditolak': ['b-red', '✗ Ditolak'] };
+function bolMini(p) {
+  if (!p.bol_jumlah) return '';
+  return ` <span class="badge ${p.bol_periksa ? 'b-gold' : 'b-teal'}" title="Berkas diunggah online">📤 ${p.bol_jumlah} online${p.bol_periksa ? ' · ' + p.bol_periksa + ' perlu diperiksa' : ''}</span>`;
+}
+// sisipkan lencana di daftar pengajuan (tanpa mengubah fungsi lama)
+if (typeof pjBerkasMini === 'function') { const _bmLama = pjBerkasMini; pjBerkasMini = function (p) { const a = _bmLama(p), b = bolMini(p); return b ? (a || '<div style="margin-top:3px"></div>').replace(/<\/div>$/, b + '</div>') : a; }; }
+if (typeof pjBerkasIsi === 'function') {
+  const _biLama = pjBerkasIsi;
+  pjBerkasIsi = async function (no) {
+    await _biLama(no);
+    const box = document.getElementById('pj-berkas-box'); if (!box || document.getElementById('pj-bol-box')) return;
+    const d = document.createElement('div'); d.id = 'pj-bol-box'; d.style.cssText = 'border-top:1px dashed #e0c36a;margin-top:10px;padding-top:8px'; d.innerHTML = '<span class="hint">Memuat berkas online…</span>'; box.appendChild(d);
+    bolMuat(no);
+  };
+}
+async function bolMuat(no) {
+  const el = document.getElementById('pj-bol-box'); if (!el) return;
+  let r; try { r = await dbApi('pengajuan_bol_daftar', { no }); } catch (e) { el.innerHTML = '<span class="hint">Offline — berkas online tidak dapat dimuat.</span>'; return; }
+  if (!r.ok) { el.innerHTML = `<span class="hint">${pjEsc(r.pesan || 'Gagal memuat.')}</span>`; return; }
+  const p = pjList.find(x => x.no_pengajuan === no) || {}, bisa = p.status !== PJ_ST.tolak && p.status !== PJ_ST.terima, U = {}; r.unggahan.forEach(u => { U[u.butir] = u; });
+  const baris = r.butir.map(b => {
+    const u = U[b.nama], bd = u ? BOL_BADGE[u.status] || ['b-gray', u.status] : null;
+    const ak = !u ? `<span class="hint">${b.format === 'Asli/fisik' ? '🏢 dibawa asli ke kantor' : 'belum diunggah'}</span>`
+      : `<button class="btn btn-outline btn-sm" type="button" onclick="bolLihat('${pjEsc(u.id)}',this)">👁 Lihat</button>`
+        + (bisa ? ` <button class="btn btn-primary btn-sm" type="button" ${u.status === 'Sesuai' ? 'disabled' : ''} onclick="bolPeriksa('${pjEsc(no)}','${pjEsc(u.id)}','Sesuai')">✓ Sesuai</button> <button class="btn btn-outline btn-sm" type="button" style="color:var(--red)" onclick="bolTolakBuka('${pjEsc(u.id)}')">✗ Tolak</button>` : '');
+    return `<div class="bol-baris" style="display:flex;gap:8px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;padding:5px 0;border-bottom:1px solid #f3e7bf">
+      <div style="flex:1;min-width:180px"><b style="font-weight:600">${pjEsc(b.nama)}</b>${b.wajib ? ' <b style="color:#c0392b">*</b>' : ''} <span class="hint">(${pjEsc(b.format)})</span>
+        ${u ? `<div style="font-size:11px;color:var(--g500)"><span class="badge ${bd[0]}">${bd[1]}</span> diunggah ${pjEsc(pjTgl(u.diunggah_pada))}${u.diperiksa_oleh ? ' · diperiksa ' + pjEsc(u.diperiksa_oleh) : ''}${u.alasan ? ' · alasan: ' + pjEsc(u.alasan) : ''}</div>` : ''}
+        <div id="bol-tolak-${pjEsc(u ? u.id : '')}" class="hidden" style="margin-top:4px">${u ? `<input type="text" maxlength="300" placeholder="Alasan penolakan (dibaca pemohon), mis. foto buram" id="bol-al-${pjEsc(u.id)}" style="width:100%"><button class="btn btn-sm" type="button" style="margin-top:4px;background:var(--red);color:#fff" onclick="bolPeriksa('${pjEsc(no)}','${pjEsc(u.id)}','Ditolak')">Kirim penolakan</button>` : ''}</div></div>
+      <div style="white-space:nowrap">${ak}</div></div>`;
+  }).join('');
+  el.innerHTML = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px"><strong style="font-size:13px">📤 Berkas diunggah online</strong><span class="hint">${r.unggahan.length} dari ${r.butir.filter(b => b.format !== 'Asli/fisik').length} butir · butir "Sesuai" otomatis tercentang di ceklis</span></div>${baris}
+    ${r.riwayat.length ? `<details style="margin-top:6px"><summary class="hint" style="cursor:pointer">Riwayat unggahan lama (${r.riwayat.length})</summary>${r.riwayat.map(u => `<div style="font-size:11.5px;padding:2px 0">${pjEsc(u.butir)} · ${pjEsc(pjTgl(u.diunggah_pada))} · ${pjEsc(u.status)}${u.alasan ? ' (' + pjEsc(u.alasan) + ')' : ''} <a href="#" onclick="bolLihat('${pjEsc(u.id)}',this);return false">lihat</a></div>`).join('')}</details>` : ''}`;
+}
+async function bolLihat(id, el) { try { const r = await dbApi('pengajuan_bol_file', { id }); if (!r.ok) { toast(r.pesan, true); return; } bmTampil(r, el); } catch (e) { toast('Offline — tidak dapat membuka berkas.', true); } }
+function bolTolakBuka(id) { const d = document.getElementById('bol-tolak-' + id); if (d) { d.classList.toggle('hidden'); const i = document.getElementById('bol-al-' + id); if (i) i.focus(); } }
+async function bolPeriksa(no, id, status) {
+  const alasan = status === 'Ditolak' ? ((document.getElementById('bol-al-' + id) || {}).value || '').trim() : '';
+  if (status === 'Ditolak' && alasan.length < 5) { toast('Tulis alasan penolakan (minimal 5 huruf).', true); return; }
+  try {
+    const r = await dbApi('pengajuan_bol_periksa', { id, status, alasan });
+    if (!r.ok) { toast(r.pesan || 'Gagal menyimpan.', true); return; }
+    const i = pjList.findIndex(x => x.no_pengajuan === no);
+    if (i >= 0) { pjList[i] = { ...pjList[i], ...r.data }; const c = pjList[i]; if (c.bol_periksa) c.bol_periksa = Math.max(0, c.bol_periksa - 1); }
+    toast('✓ ' + r.pesan); pjRender(); pjDetail(no);
+  } catch (e) { toast('Gagal terhubung ke server.', true); }
+}
+
 // ════════════════════════════════════════════
 // v147 (B5) — JURNAL UMUM (MEMORIAL); v148: menu sendiri 📝 Jurnal Umum (Memorial) (satu pintu, tidak lagi tab di Jurnal & Buku Besar): draf → ajukan → WK3 setujui & posting (BM/tahun/nnnn) / tolak.
 // Pilih akun dengan kotak cari (gaya v142), cek seimbang & per dana langsung, peringatan kas/bank, cetak Bukti Memorial.
@@ -18617,7 +18669,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.16-1842';
+const APP_VERSI='2026.12.16-2214';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){

@@ -820,6 +820,42 @@ function htmlBerkas(b,judul,rinci){
     (b.pendukung&&b.pendukung.length?'<div class="sub">Pendukung (bila ada):</div><ul style="margin:4px 0 0 20px">'+b.pendukung.map(li).join('')+'</ul>':'')+
     (CAT_BERKAS?'<p style="font-size:12.5px;margin-top:8px">ℹ️ '+esc(CAT_BERKAS)+'</p>':'');
 }
+// ── v185: unggah berkas per butir (No. Pengajuan + tanggal lahir dikirim lewat POST, tidak di URL) ──
+var BOL={no:'',tgl:'',el:null};
+async function bolPanel(induk,no,tgl){
+  let el=document.getElementById('bol-panel');if(el)el.remove();
+  el=document.createElement('div');el.id='bol-panel';el.className='berkas';el.style.cssText='margin-top:12px;text-align:left';el.innerHTML='<p style="font-size:13px;color:var(--g500)">Memuat daftar unggah berkas…</p>';
+  induk.after?induk.after(el):induk.appendChild(el);BOL={no,tgl,el};
+  try{const r=await api('berkas_online',{no,tanggalLahir:tgl});if(!r.ok){el.innerHTML='<p style="color:var(--red);font-size:13px">'+esc(r.pesan)+'</p>';return;}bolGambar(r.butir,r.boleh_unggah);}
+  catch(e){el.innerHTML='<p style="color:var(--red);font-size:13px">Daftar unggah berkas belum dapat dimuat. Periksa koneksi, lalu buka <b>Cek Status</b>.</p>';}
+}
+function bolAccept(f){return f==='PDF'?'application/pdf':f==='JPG/foto'?'image/*':'image/*,application/pdf';}
+function bolGambar(L,boleh){
+  const ada=L.filter(b=>b.online),sesuai=ada.filter(b=>b.status==='Sesuai'||b.diterima_kantor).length;
+  const st=b=>b.diterima_kantor||b.status==='Sesuai'?'<span style="color:#0f766e;font-weight:700">✅ '+(b.diterima_kantor?'Diterima di kantor':'Sesuai')+'</span>'
+    :b.status==='Ditolak'?'<span style="color:var(--red);font-weight:700">❌ Ditolak</span>'+(b.alasan?'<div style="font-size:12px;color:var(--red)">Alasan: '+esc(b.alasan)+' — silakan unggah ulang.</div>':'')
+    :b.status==='Menunggu periksa'?'<span style="color:#92400e;font-weight:700">⏳ Terkirim, menunggu diperiksa</span>'
+    :!b.online?'<span style="color:var(--g500)">🏢 Bawa ASLI ke kantor</span>':'<span style="color:var(--g500)">Belum diunggah</span>';
+  const bisa=b=>boleh&&b.online&&!b.diterima_kantor&&b.status!=='Sesuai';
+  BOL.el.innerHTML='<h4>📤 Unggah berkas dari HP (tidak perlu bolak-balik ke kantor)</h4>'+
+    '<p style="font-size:12.5px;margin:2px 0 8px">Foto/scan setiap berkas lalu unggah per butir (foto otomatis diperkecil; PDF maks. 3 MB). Petugas akan memeriksa; berkas yang <b>Sesuai</b> tidak perlu dibawa lagi. Butir bertanda 🏢 tetap dibawa asli ke kantor. Terverifikasi: <b>'+sesuai+' / '+ada.length+'</b>.</p>'+
+    L.map((b,i)=>'<div style="border-top:1px solid #eadfb8;padding:8px 0"><div><b>'+esc(b.nama)+'</b>'+(b.wajib?' <b style="color:var(--red)">*</b>':' <span style="font-size:12px;color:var(--g500)">(pendukung)</span>')+
+      (b.online&&b.format!=='PDF/JPG'?' <span style="font-size:12px;color:var(--g500)">('+esc(b.format)+')</span>':'')+(b.ket?' <span style="font-size:12px;color:var(--g500)">— '+esc(b.ket)+'</span>':'')+'</div><div style="margin-top:2px">'+st(b)+'</div>'+
+      (bisa(b)?'<label class="btn-unggah" style="display:inline-block;margin-top:6px;padding:7px 12px;border-radius:8px;background:var(--teal,#0f766e);color:#fff;font-size:13px;cursor:pointer">📎 '+(b.status?'Unggah ulang':'Pilih & unggah')+'<input type="file" data-bol="'+i+'" accept="'+bolAccept(b.format)+'" style="display:none"></label> <span id="bol-msg-'+i+'" style="font-size:12.5px"></span>':'')+'</div>').join('');
+  BOL.el.querySelectorAll('input[data-bol]').forEach(inp=>inp.addEventListener('change',e=>bolUnggah(L[+inp.dataset.bol],e.target,+inp.dataset.bol)));
+}
+async function bolUnggah(b,inp,i){
+  const f=inp.files[0],msg=document.getElementById('bol-msg-'+i);if(!f)return;
+  if(b.format==='PDF'&&f.type!=='application/pdf'){msg.innerHTML='<span style="color:var(--red)">Butir ini harus PDF.</span>';inp.value='';return;}
+  if(b.format==='JPG/foto'&&!/^image\//.test(f.type)){msg.innerHTML='<span style="color:var(--red)">Butir ini harus foto (JPG/PNG).</span>';inp.value='';return;}
+  msg.textContent='Memproses & mengunggah…';inp.disabled=true;
+  try{
+    const k=await kompres(f);
+    const r=await api('berkas_unggah',{no:BOL.no,tanggalLahir:BOL.tgl,butir:b.nama,file:{mime:k.mime,base64:k.base64}});
+    if(!r.ok){msg.innerHTML='<span style="color:var(--red)">'+esc(r.pesan)+'</span>';inp.disabled=false;inp.value='';return;}
+    bolGambar(r.butir,true);
+  }catch(err){msg.innerHTML='<span style="color:var(--red)">'+esc(err.message&&!/fetch|network/i.test(err.message)?err.message:'Gagal mengunggah. Periksa koneksi lalu coba lagi.')+'</span>';inp.disabled=false;inp.value='';}
+}
 function htmlKantor(k){
   k=k||KANTOR;if(!k)return '';
   return '<b>📍 Serahkan berkas ke Kantor BAZNAS Kota Lubuklinggau</b><br>'+esc(k.alamat)+'<br><b>🕘 Jam layanan:</b> '+esc(k.jam)+(k.telp?'<br><b>📞</b> '+esc(k.telp):'');
@@ -1008,6 +1044,7 @@ document.getElementById('fpj').addEventListener('submit',async ev=>{
     document.getElementById('batas-pj').textContent=r.batas_berkas?tglPanjang(r.batas_berkas):(HARI_BATAS+' hari');
     document.getElementById('berkas-hasil').innerHTML=htmlBerkas(r.berkas,'Berkas yang harus diserahkan',(progDipilih()||{}).rinci);
     document.getElementById('kantor-hasil').innerHTML=htmlKantor(r.kantor);
+    bolPanel(document.getElementById('berkas-hasil'),r.no_pengajuan,d.tanggalLahir);   // v185: unggah berkas per butir
     const pw=document.getElementById('hasil-peringatan');
     const tp=(r.peringatan?'⚠️ '+esc(r.peringatan):'')+(r.diwakilkan_anak?(r.peringatan?'<br>':'')+'👨‍👩‍👦 Pengajuan tercatat atas nama anak; orang tua/wali ('+esc(d.nama_pengisi)+') tercatat sebagai pengisi.':'');
     pw.innerHTML=tp;pw.classList.toggle('hidden',!tp);
@@ -1160,6 +1197,7 @@ async function cekStatus(){
         (r.berkas_status==='Belum diserahkan'&&r.batas_berkas&&r.status==='Menunggu verifikasi'?'<div>Batas serah</div><div>'+tglPanjang(r.batas_berkas)+'</div>':'')+'</div>':'')+
       (r.berkas_kurang&&r.berkas_kurang.length?'<div class="berkas" style="margin-top:10px">'+htmlBerkas({wajib:r.berkas_kurang,pendukung:[]},r.berkas_status==='Belum lengkap'?'Berkas yang masih kurang':'Berkas yang harus diserahkan')+'</div>'+
         '<div class="kantor">'+htmlKantor(r.kantor)+'</div>':'');
+    if(r.boleh_unggah)bolPanel(isi,r.no_pengajuan,tgl);   // v185
   }catch(err){box.classList.remove('hidden');isi.innerHTML='<p style="color:var(--red)">Gagal terhubung ke server. Coba lagi.</p>';}
   finally{b.disabled=false;b.textContent='Cek Status';}
 }
