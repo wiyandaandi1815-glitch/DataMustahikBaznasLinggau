@@ -7037,45 +7037,104 @@ function olTampil() {
       <div id="ol-rekap-perlu" style="background:${perlu ? '#fff8e1' : '#fff'};border-radius:12px;box-shadow:var(--shadow);padding:10px 14px;cursor:pointer" onclick="olFilter='Perlu diingatkan';olTampil()"><small style="color:var(--g500)">Perlu diingatkan</small><b style="display:block;font-size:18px">${perlu}</b><small>menunggu ≥ 2 jam, belum diingatkan</small></div>
       <div style="background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:10px 14px"><small style="color:var(--g500)">Hari ini (${hari.split('-').reverse().join('/')})</small><b style="display:block;font-size:18px">${rp(lunasHari.reduce((a, t) => a + t.nilai, 0))}</b><small>${lunasHari.length} lunas · ${tutupHari.length} batal/kedaluwarsa</small></div></div>
     ${r.boleh_wa ? `<div style="margin-bottom:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="btn btn-outline btn-sm" id="ol-sinkron" onclick="olSinkron(this)" ${tunggu.length ? '' : 'disabled'}>🔄 Sinkronkan ${tunggu.length} transaksi Menunggu dengan Midtrans</button><span class="us-k" id="ol-sinkron-hasil">Cocokkan status bila ada notifikasi yang terlewat. Rekonsiliasi saldo tetap lewat laporan settlement Midtrans tiap Jumat.</span></div>` : ''}
-    ${r.boleh_wa ? `<div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-outline btn-sm" id="ol-cair-btn" onclick="olCairBuka()">🏦 Catat dana masuk rekening (${r.data.filter(t => t.status === 'Lunas' && t.posisi_kas === 'Kas di Payment Gateway').length})</button><button type="button" class="btn btn-outline btn-sm" id="ol-ekspor-btn" onclick="olEkspor()">⬇️ Ekspor ke Excel (CSV)</button></div><div id="ol-cair"></div>` : ''}
+    ${olRiwayatHtml(r)}${r.boleh_catat ? '' : '<div class="us-k" style="margin-bottom:8px">👁 Lihat saja — pencatatan dana masuk rekening oleh Wakil Ketua III.</div>'}${r.boleh_wa ? `<div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-outline btn-sm" id="ol-cair-btn" onclick="olCairBuka()">🏦 Catat dana masuk rekening (${r.data.filter(t => t.status === 'Lunas' && t.posisi_kas === 'Kas di Payment Gateway').length})</button><button type="button" class="btn btn-outline btn-sm" id="ol-ekspor-btn" onclick="olEkspor()">⬇️ Ekspor ke Excel (CSV)</button></div><div id="ol-cair"></div>` : ''}
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${st.map(s => `<button type="button" class="us-chip${s === olFilter ? ' on' : ''}" onclick="olFilter='${s}';olTampil()">${s}</button>`).join('')}<button class="btn btn-outline btn-sm" type="button" onclick="olMuat()">↻</button></div>
     <div class="us-wrap"><table class="us-tbl"><thead><tr><th>Waktu / No. transaksi</th><th>Donatur</th><th>Kampanye</th><th class="n">Nilai</th><th>Metode</th><th>Status</th></tr></thead><tbody>
     ${list.map(t => `<tr><td>${olE(wib(t.dibuat_pada))}<div class="us-k mono">${olE(t.order_id)}</div></td>
       <td>${olE(t.nama)}${t.anonim === 'TRUE' ? ' <span class="badge b-gray">Hamba Allah</span>' : ''}<div class="us-k">${olE(t.wa)}${t.muzakiId ? ' · ' + olE(t.muzakiId) : ''}</div></td>
       <td>${olE(t.judul)}${t.jumlah ? ' <span class="badge b-gray">' + olE(t.jumlah) + (t.layanan === 'fitrah' ? ' jiwa' : ' hari') + '</span>' : ''}<div class="us-k">${olE(t.kode_kampanye || ({ zakat: 'Zakat Mal', fitrah: 'Zakat Fitrah ' + (t.tahun_hijriah || '') + ' H', fidyah: 'Fidyah ' + (t.tahun_hijriah || '') + ' H — tanpa hak amil' }[t.layanan] || 'Infak umum'))} · ${olE(t.jenis_dana)}${t.sifat_dana ? ' · ' + olE(t.sifat_dana) : ''}</div></td><td class="n">${rp(t.nilai)}</td>
       <td>${olE(t.payment_type || '-')}${t.bank_va ? '<div class="us-k">' + olE(t.bank_va) + '</div>' : ''}</td>
-      <td><span class="badge ${t.status === 'Lunas' ? 'b-green' : t.status === 'Menunggu pembayaran' ? 'b-gold' : 'b-gray'}">${olE(t.status)}</span>${olPenanda(t, r, wib)}${t.posisi_kas ? '<div class="us-k">' + olE(t.posisi_kas) + '</div>' : ''}${t.nomor_bsz ? '<div class="us-k mono">e-BSZ ' + olE(t.nomor_bsz) + '</div>' : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="hint">Belum ada transaksi.</td></tr>'}
+      <td><span class="badge ${t.status === 'Lunas' ? 'b-green' : t.status === 'Menunggu pembayaran' ? 'b-gold' : 'b-gray'}">${olE(t.status)}</span>${olPenanda(t, r, wib)}${olStatusDana(t, r)}${t.nomor_bsz ? '<div class="us-k mono">e-BSZ ' + olE(t.nomor_bsz) + '</div>' : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="hint">Belum ada transaksi.</td></tr>'}
     </tbody></table></div>`;
 }
 
 // v64: A1 pencairan Midtrans → rekening (MDR dibagi proporsional, dibebankan ke Dana Amil) · A2 ekspor jurnal/Buku Bukti Kas
 const OL_AMIL = { zakat: 12.5, fitrah: 10, fidyah: 0, infak: 20, kampanye: 20 };
-function olCairBuka() {
-  const rp = n => 'Rp' + Math.round(n || 0).toLocaleString('id-ID'), L = olData.data.filter(t => t.status === 'Lunas' && t.posisi_kas === 'Kas di Payment Gateway');
+function olCairBuka(pre) {   // v180: tempel baris rekening koran → tanggal, nominal, no. referensi terisi; transaksi dicentang otomatis (paling awal dulu)
+  const rp = n => 'Rp' + Math.round(n || 0).toLocaleString('id-ID'), L = olData.data.filter(t => t.status === 'Lunas' && t.posisi_kas === 'Kas di Payment Gateway')
+    .sort((a, b) => String(a.waktu_settlement || a.dibuat_pada) < String(b.waktu_settlement || b.dibuat_pada) ? -1 : 1);
   const el = document.getElementById('ol-cair');
   if (!L.length) { el.innerHTML = '<div class="hint">Tidak ada transaksi Lunas yang masih di Payment Gateway.</div>'; return; }
+  const hari = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
   el.innerHTML = `<div style="background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:12px 14px;margin-bottom:10px">
-    <b>Catat dana masuk rekening</b><div class="us-k">Centang transaksi sesuai rincian pencairan (settlement) di dashboard Midtrans, lalu isi nominal yang masuk di rekening koran. Selisih = biaya MDR, dibebankan ke Dana Amil.</div>
-    <div class="us-wrap" style="max-height:260px;overflow:auto;margin:8px 0"><table class="us-tbl"><tbody>${L.map(t => `<tr><td><input type="checkbox" class="ol-cair-c" value="${olE(t.order_id)}" data-n="${t.nilai}" onchange="olCairHitung()" checked></td><td class="mono">${olE(t.order_id)}</td><td>${olE(String(t.waktu_settlement || '').slice(0, 10))}</td><td>${olE(t.payment_type || '')}</td><td class="n">${rp(t.nilai)}</td></tr>`).join('')}</tbody></table></div>
+    <b>Catat dana masuk rekening</b><div class="us-k">① Salin satu baris mutasi dari internet banking (mis. <span class="mono">2026-11-23 09:12:44 FT26327YLGMS\BNK 0110000-MIDTRANS PT-G415645798 2111 IDR 20,000.00</span>) lalu tempel di bawah. ② Periksa transaksi yang tercentang otomatis (paling awal lunas dulu) — sesuaikan dengan rincian settlement di dashboard Midtrans bila perlu. ③ Simpan. Selisih = biaya MDR (Dana Amil).</div>
+    <label style="display:block;margin:8px 0 4px;font-size:12px;font-weight:600">Tempel baris rekening koran</label>
+    <textarea id="ol-cair-tempel" rows="2" style="width:100%;font:inherit;font-size:13px;border:1px solid var(--g200);border-radius:8px;padding:6px 8px" placeholder="tempel di sini…" oninput="olCairTempel(this.value)"></textarea>
+    <div class="us-k" id="ol-cair-baca" style="margin-top:4px"></div>
+    <div class="us-wrap" style="max-height:260px;overflow:auto;margin:8px 0"><table class="us-tbl"><thead><tr><th></th><th>No. transaksi</th><th>Tanggal lunas</th><th>Metode</th><th class="n">Nilai</th></tr></thead><tbody>${L.map(t => `<tr><td><input type="checkbox" class="ol-cair-c" value="${olE(t.order_id)}" data-n="${t.nilai}" onchange="olCairHitung()"></td><td class="mono">${olE(t.order_id)}</td><td>${olE(String(t.waktu_settlement || '').slice(0, 10))}</td><td>${olE(t.payment_type || '')}</td><td class="n">${rp(t.nilai)}</td></tr>`).join('')}</tbody></table></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
-      <label>Tanggal masuk rekening<br><input type="date" id="ol-cair-tgl" value="${new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)}"></label>
-      <label>Rekening<br><select id="ol-cair-rek"><option>BSI</option><option>Bank Sumsel Babel Syariah</option></select></label>
-      <label>Nominal diterima (rekening koran)<br><input id="ol-cair-nil" inputmode="numeric" oninput="olCairHitung()" placeholder="contoh 993000"></label>
+      <label>Tanggal masuk rekening<br><input type="date" id="ol-cair-tgl" value="${hari}" max="${hari}"></label>
+      <label>Rekening<br><select id="ol-cair-rek"><option value="Bank Sumsel Babel Syariah">Bank Sumsel Babel Syariah — Rek. Infaq — ${olE(olData.rek_no || '803-01-03251')}</option></select></label>
+      <label>Nominal diterima (rekening koran)<br><input id="ol-cair-nil" data-rp inputmode="numeric" autocomplete="off" oninput="rpFmt(this);olCairOtomatis()" placeholder="contoh 20.000"></label>
+      <label>No. referensi bank<br><input id="ol-cair-ref" maxlength="40" placeholder="mis. FT26327YLGMS" style="width:150px"></label>
       <button type="button" class="btn btn-primary btn-sm" id="ol-cair-simpan" onclick="olCairSimpan(this)">Simpan</button></div>
-    <div class="us-k" id="ol-cair-info" style="margin-top:6px"></div></div>`;
+    <label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12.5px"><input type="checkbox" id="ol-cair-jurnal" checked> Langsung jurnal ke Penerimaan ZIS (BKM) — dana masuk tercatat di buku &amp; otomatis cocok di Rekonsiliasi Bank</label>
+    <input type="hidden" id="ol-cair-ur"><div class="us-k" id="ol-cair-info" style="margin-top:6px"></div></div>`;
+  if (pre) { document.getElementById('ol-cair-tempel').value = pre.baris || ''; olCairIsi(pre); } else olCairHitung();
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+/** Baca satu baris rekening koran: tanggal, no. referensi, uraian, nominal. */
+function olBacaBaris(t) {
+  t = String(t || '').replace(/\s+/g, ' ').trim(); if (!t) return null;
+  let tg = (t.match(/\b(\d{4})-(\d{2})-(\d{2})\b/) || [])[0] || '';
+  if (!tg) { const m = t.match(/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\b/); if (m) tg = m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2); }
+  const nm = t.match(/IDR\s*([\d.,]+)/i) || t.match(/([\d.,]+[.,]\d{2}|\d{1,3}(?:[.,]\d{3})+)\s*(?:CR|K)?\s*$/i);
+  const ref = (t.match(/\b(FT[A-Z0-9]{6,}|[A-Z]{2,}[0-9][A-Z0-9]{5,})/) || [])[1] || '';
+  let ur = t.replace(/^\s*\d{4}-\d{2}-\d{2}(\s\d{2}:\d{2}(:\d{2})?)?/, '').replace(/^\s*\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}/, '');
+  if (ref) ur = ur.split(' ').filter(w => !w.startsWith(ref)).join(' ');
+  ur = (/IDR\s*[\d.,]+/i.test(ur) ? ur.replace(/IDR\s*[\d.,]+.*$/i, '') : ur.replace(/(?:Rp\.?)?\s*[\d.,]+\s*(?:CR|K)?\s*$/i, '')).trim();
+  return { tanggal: tg, nominal: nm ? +rpBersih(nm[1]) : 0, ref, uraian: ur };
+}
+function olCairTempel(v) { const o = olBacaBaris(v); if (o) olCairIsi(o); }
+function olCairIsi(o) {
+  if (o.tanggal) document.getElementById('ol-cair-tgl').value = o.tanggal;
+  if (o.nominal) document.getElementById('ol-cair-nil').value = Math.round(o.nominal).toLocaleString('id-ID');
+  if (o.ref) document.getElementById('ol-cair-ref').value = o.ref;
+  document.getElementById('ol-cair-ur').value = o.uraian || '';
+  document.getElementById('ol-cair-baca').innerHTML = o.nominal ? `✔ Terbaca: ${o.tanggal ? olE(o.tanggal.split('-').reverse().join('/')) + ' · ' : ''}Rp${Math.round(o.nominal).toLocaleString('id-ID')}${o.ref ? ' · ref ' + olE(o.ref) : ''}${o.uraian ? ' · ' + olE(o.uraian) : ''}` : '<span style="color:var(--red)">Nominal tidak terbaca — isi manual.</span>';
+  olCairOtomatis();
+}
+/** Centang otomatis: transaksi paling awal lunas (sampai tanggal dana masuk) hingga jumlahnya ≥ nominal diterima. */
+function olCairOtomatis() {
+  const n = rpAngka(document.getElementById('ol-cair-nil')), tg = document.getElementById('ol-cair-tgl').value, c = [...document.querySelectorAll('.ol-cair-c')];
+  if (n) { let jml = 0; c.forEach(x => { const t = olData.data.find(d => d.order_id === x.value) || {}, lunas = String(t.waktu_settlement || '').slice(0, 10); x.checked = jml < n && (!tg || !lunas || lunas <= tg); if (x.checked) jml += +x.dataset.n; }); }
   olCairHitung();
 }
 function olCairHitung() {
-  const c = [...document.querySelectorAll('.ol-cair-c:checked')], b = c.reduce((a, x) => a + +x.dataset.n, 0), d = +(document.getElementById('ol-cair-nil').value || '').replace(/\D/g, '') || 0;
-  document.getElementById('ol-cair-info').textContent = `${c.length} transaksi · bruto Rp${b.toLocaleString('id-ID')}` + (d ? ` · diterima Rp${d.toLocaleString('id-ID')} · MDR Rp${(b - d).toLocaleString('id-ID')} (${b ? ((b - d) / b * 100).toFixed(2) : 0}%)` : '');
+  const c = [...document.querySelectorAll('.ol-cair-c:checked')], b = c.reduce((a, x) => a + +x.dataset.n, 0), d = rpAngka(document.getElementById('ol-cair-nil')), m = b - d, maks = Math.round(b * 0.05) + 5000 * c.length;
+  document.getElementById('ol-cair-info').innerHTML = `${c.length} transaksi · bruto Rp${b.toLocaleString('id-ID')}` + (d ? ` · diterima Rp${d.toLocaleString('id-ID')} · MDR Rp${m.toLocaleString('id-ID')} (${b ? (m / b * 100).toFixed(2) : 0}%)` : '')
+    + (d && (m < 0 || m > maks) ? ` <span style="color:var(--red);font-weight:600">— ${m < 0 ? 'dana diterima melebihi bruto: centang transaksi lain' : 'selisih melebihi batas wajar Rp' + maks.toLocaleString('id-ID') + ': periksa centang'}</span>` : d && b ? ' <span style="color:#15803d;font-weight:600">✓ siap disimpan</span>' : '');
 }
 async function olCairSimpan(btn) {
   const ids = [...document.querySelectorAll('.ol-cair-c:checked')].map(x => x.value), info = document.getElementById('ol-cair-info');
   btn.disabled = true;
-  let r; try { r = await dbApi('online_cair', { order_ids: ids, tanggal: document.getElementById('ol-cair-tgl').value, rekening: document.getElementById('ol-cair-rek').value, diterima: +(document.getElementById('ol-cair-nil').value || '').replace(/\D/g, '') }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  let r; try { r = await dbApi('online_cair', { order_ids: ids, tanggal: document.getElementById('ol-cair-tgl').value, rekening: document.getElementById('ol-cair-rek').value, diterima: rpAngka(document.getElementById('ol-cair-nil')),
+    ref_bank: document.getElementById('ol-cair-ref').value, uraian_bank: document.getElementById('ol-cair-ur').value, jurnal: document.getElementById('ol-cair-jurnal').checked }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
   btn.disabled = false;
-  if (!r.ok) { info.textContent = '❌ ' + r.pesan; return; }
-  await olMuat(); const el = document.getElementById('ol-cair'); if (el) el.innerHTML = `<div class="hint">✅ ${olE(r.kode)}: ${r.jumlah} transaksi, bruto Rp${r.bruto.toLocaleString('id-ID')}, diterima Rp${r.diterima.toLocaleString('id-ID')}, MDR Rp${r.mdr.toLocaleString('id-ID')} (Dana Amil).</div>`;
+  if (!r || !r.ok) { const p = (r && r.pesan) || 'Gagal menyimpan.'; info.innerHTML = '<span style="color:var(--red);font-weight:600">❌ ' + olE(p) + '</span>'; toast(p, true); return; }   // v179b: galat jelas terlihat
+  await olMuat(); const el = document.getElementById('ol-cair');
+  if (el) el.innerHTML = `<div class="hint">✅ ${olE(r.kode)}: ${r.jumlah} transaksi, bruto Rp${r.bruto.toLocaleString('id-ID')}, diterima Rp${r.diterima.toLocaleString('id-ID')}, MDR Rp${r.mdr.toLocaleString('id-ID')} (Dana Amil)${r.ref_bank ? ' · ref ' + olE(r.ref_bank) : ''}.${r.jurnal ? ' Terjurnal: ' + olE(r.jurnal === true ? 'BKM' : r.jurnal) + '.' : r.jurnal_pesan ? ' <span style="color:var(--red)">Belum terjurnal: ' + olE(r.jurnal_pesan) + ' — jurnal lewat 📥 Penerimaan ZIS &amp; DSKL.</span>' : ''}</div>`;
+}
+/** Dibuka dari Rekonsiliasi Bank (baris rekening koran bertanda MIDTRANS). */
+async function olCairDari(o) {
+  const b = document.getElementById('tab-ol-btn'); if (!b) { toast('Menu Transaksi Online tidak tersedia untuk akun ini.', true); return; }
+  b.click(); for (let i = 0; i < 60 && !(olData && document.getElementById('ol-cair')); i++) await new Promise(r => setTimeout(r, 250));
+  if (!olData || !olData.boleh_catat) { toast('Pencatatan dana masuk Midtrans oleh Wakil Ketua III.', true); return; }
+  olCairBuka(o);
+}
+/** Riwayat dana masuk rekening (semua yang boleh melihat). */
+function olRiwayatHtml(r) {
+  const c = r.cair || []; if (!c.length) return '';
+  return `<details style="background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:10px 14px;margin-bottom:10px"${c.length <= 5 ? ' open' : ''}><summary style="cursor:pointer;font-weight:700">🏦 Riwayat dana masuk rekening (${c.length})</summary>
+    <div class="us-wrap" style="margin-top:6px"><table class="us-tbl"><thead><tr><th>Tanggal masuk</th><th>No. referensi bank</th><th class="n">Donasi</th><th class="n">Bruto</th><th class="n">MDR</th><th class="n">Diterima</th><th>Jurnal</th></tr></thead><tbody>
+    ${c.map(x => `<tr><td>${olE(String(x.tanggal).split('-').reverse().join('/'))}<div class="us-k mono">${olE(x.kode)}</div></td><td class="mono">${olE(x.ref_bank || '—')}${x.uraian_bank ? '<div class="us-k">' + olE(x.uraian_bank) + '</div>' : ''}</td><td class="n">${x.jumlah}</td><td class="n">Rp${(+x.bruto).toLocaleString('id-ID')}</td><td class="n">Rp${(+x.mdr).toLocaleString('id-ID')}</td><td class="n"><b>Rp${(+x.diterima).toLocaleString('id-ID')}</b></td><td>${x.jurnal ? '✅ ' + olE(x.jurnal) : '<span class="us-k">belum</span>'}</td></tr>`).join('')}</tbody></table></div></details>`;
+}
+/** Status dana per donasi Lunas: sudah masuk rekening atau masih di Midtrans. */
+function olStatusDana(t, r) {
+  if (t.status !== 'Lunas') return t.posisi_kas ? '<div class="us-k">' + olE(t.posisi_kas) + '</div>' : '';
+  if (t.posisi_kas === 'Kas di Payment Gateway') return '<div class="us-k" style="color:#b45309">⏳ Masih di Midtrans (belum masuk rekening)</div>';
+  const k = (String(t.catatan || '').match(/Cair (CR-[\w-]+)/) || [])[1], c = (r.cair || []).find(x => x.kode === k) || {};
+  return `<div class="us-k" style="color:#15803d">✅ Masuk rekening ${olE(String(t.tgl_masuk_bank || c.tanggal || '').slice(0, 10).split('-').reverse().join('/'))}${c.ref_bank ? ' · ' + olE(c.ref_bank) : ''}</div>`;
 }
 function olEkspor() {
   const L = olData.data.filter(t => /^(Lunas|Refund)$/.test(t.status)), q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
@@ -12813,7 +12872,7 @@ function bkmGambar() {
       <button class="btn btn-outline btn-sm" type="button" onclick="bkmDari=document.getElementById('bkm-dari').value;bkmSampai=document.getElementById('bkm-sampai').value;bkmMuat()">Tampilkan</button>
       ${p.input ? '<button class="btn btn-primary btn-sm" type="button" id="bkm-baru" onclick="bkmForm()">+ Penerimaan</button>' : ''}${p.wk3 ? '<button class="btn btn-outline btn-sm" type="button" onclick="bkmImporForm()">📤 Impor BKM dari Buku Bukti Kas</button>' : ''}</div>
     ${d.online.length ? `<div class="bkm-blok" id="bkm-onl"><h4>🌐 Donasi online sudah masuk rekening — belum dijurnal</h4><div class="qb-wrap"><table class="qb-tbl bkm-tbl"><thead><tr><th>Kode cair</th><th>Tanggal</th><th>Rekening</th><th class="r">Transaksi</th><th class="r">Bruto</th><th class="r">MDR</th><th>Bank (CoA)</th><th></th></tr></thead><tbody>
-      ${d.online.map(g => { const s = bank.filter(b => new RegExp(g.rekening.split(' ')[0], 'i').test(b.nama + ' ' + (b.bank || ''))), pil = (s.find(b => b.online) || s.find(b => /infa/i.test(b.nama)) || s[0] || {}).akun;
+      ${d.online.map(g => { const s = bank.filter(b => new RegExp(g.rekening.split(' ')[0], 'i').test(b.nama + ' ' + (b.bank || ''))), pil = (bank.find(b => /03251/.test(b.nama + ' ' + (b.no_rek || ''))) || s.find(b => b.online) || s.find(b => /infa/i.test(b.nama)) || s[0] || {}).akun;   // v179b: Midtrans → Rek. Infaq 803-01-03251
         return `<tr data-kode="${g.kode}"><td class="mono">${nsE(g.kode)}</td><td>${nsTgl(g.tanggal)}</td><td>${nsE(g.rekening)}</td><td class="r">${g.n}</td><td class="r">${bkmRp(g.bruto)}</td><td class="r">${bkmRp(g.mdr)}</td>
           <td><select class="kecil bkm-onl-kas">${bank.map(b => `<option value="${b.akun}" ${b.akun === pil ? 'selected' : ''}>${nsE(b.nama)}</option>`).join('')}</select></td>
           <td>${p.input ? `<button class="btn btn-primary btn-sm" type="button" onclick="bkmOnline('${g.kode}',this)">Jurnal</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
@@ -13116,10 +13175,10 @@ function mutForm() {
   const d = mutD, op = d.akun.map(a => `<option value="${nsE(a.akun)}">${nsE(a.jenis)} · ${nsE(a.nama)} (${nsE(a.dana)}) — ${mutRp(a.saldo)}</option>`).join('');
   nsModal('Mutasi kas/bank', `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
     <label style="font-size:12px">Tanggal *<input type="date" id="mf-tg" value="${d.hari}" min="${d.mulai}" max="${d.hari}" style="width:100%"></label>
-    <label style="font-size:12px">Nilai (Rp) *<input type="number" min="1" id="mf-n" style="width:100%"></label>
+    <label style="font-size:12px">Nilai (Rp) *<input id="mf-n" data-rp inputmode="numeric" autocomplete="off" oninput="rpFmt(this)" placeholder="0" style="width:100%"></label>
     <label style="font-size:12px;grid-column:1/-1">Dari (kas/rekening asal) *<select id="mf-dari" style="width:100%" onchange="mutCek()">${op}</select></label>
     <label style="font-size:12px;grid-column:1/-1">Ke (kas/rekening tujuan) *<select id="mf-ke" style="width:100%" onchange="mutCek()">${op}</select></label>
-    <label style="font-size:12px">Biaya transfer (Rp)<input type="number" min="0" id="mf-by" placeholder="0" style="width:100%"></label>
+    <label style="font-size:12px">Biaya transfer (Rp)<input id="mf-by" data-rp inputmode="numeric" autocomplete="off" oninput="rpFmt(this)" placeholder="0" style="width:100%"></label>
     <label style="font-size:12px">No. referensi bank / slip<input id="mf-ref" maxlength="60" style="width:100%"></label>
     <label style="font-size:12px;grid-column:1/-1">Uraian<input id="mf-ur" maxlength="300" placeholder="otomatis bila kosong" style="width:100%"></label></div>
     <div id="mf-cek" class="hint" style="margin-top:6px"></div>`, `<button class="btn btn-primary" type="button" id="mf-simpan" onclick="mutKirim()">Simpan &amp; jurnal</button>`);
@@ -13180,9 +13239,9 @@ function rknGambar() {
     <details style="margin-top:10px"${d.baris.length && d.baris.length <= 40 ? ' open' : ''}><summary class="hint" style="cursor:pointer">Baris rekening koran ${rknPer(d.periode)} (${d.baris.length})</summary><div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto;margin-top:6px"><thead><tr><th>Tanggal</th><th>Uraian</th><th class="r">Masuk</th><th class="r">Keluar</th><th class="r">Saldo</th><th>Sumber</th><th></th></tr></thead><tbody>
       ${d.baris.map(b => `<tr><td style="white-space:nowrap">${nsTgl(b.tanggal)}</td><td>${nsE(b.uraian)}${b.ref ? `<div class="hint">${nsE(b.ref)}</div>` : ''}</td><td class="r">${b.masuk ? rknRp(b.masuk) : ''}</td><td class="r">${b.keluar ? rknRp(b.keluar) : ''}</td><td class="r">${b.saldo === null ? '' : rknRp(b.saldo)}</td><td class="hint">${nsE(b.sumber || 'impor')}${b.no_jurnal_catat ? ' · dicatat' : ''}</td>
         <td style="white-space:nowrap">${k && !b.no_jurnal_catat && !b.cocok_manual ? `<button class="btn btn-outline btn-sm" type="button" onclick="rknUbahForm('${b.id}')">Ubah</button> <button class="btn btn-outline btn-sm" type="button" onclick="rknHapus('${b.id}')">Hapus</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="hint">Belum ada baris.</td></tr>'}</tbody></table></div></details>
-    <div class="kr-kartu" style="max-width:none;margin-top:10px"><b>Di rekening koran, belum ada di buku (${d.koran_saja.length})</b><div class="hint">Bagi hasil, jasa giro, biaya administrasi, pajak → klik Catat. Transfer masuk dari muzaki → buat BKM di menu Penerimaan lalu akan cocok otomatis.</div>
+    <div class="kr-kartu" style="max-width:none;margin-top:10px"><b>Di rekening koran, belum ada di buku (${d.koran_saja.length})</b><div class="hint">Pilihan sudah disarankan menurut uraian — periksa lalu klik <b>Proses</b>: bagi hasil, jasa giro, biaya administrasi, pajak langsung dijurnal; transfer masuk muzaki → formulir BKM terisi; dana MIDTRANS → Catat dana masuk Donasi Online; pemindahbukuan → formulir Mutasi terisi. Setelah dicatat, baris otomatis cocok.</div>
       <div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto;margin-top:6px"><thead><tr><th>Tanggal</th><th>Uraian</th><th class="r">Masuk</th><th class="r">Keluar</th><th></th></tr></thead><tbody>
-      ${d.koran_saja.map(o => tKor(o, o.abaikan === 'TRUE' ? `<span class="hint">diabaikan</span>${k ? ` <button class="btn btn-outline btn-sm" type="button" onclick="rknCocok('${o.id}','pulihkan')">Pulihkan</button>` : ''}` : k ? `<select id="rkn-j-${o.id}" class="kecil" style="max-width:220px">${opsi.replace(/<option value="(\w+)" data-arah="(\w+)"/g, (m0, c, ar) => `<option value="${c}" ${((o.masuk ? 'masuk' : 'keluar') !== ar) ? 'disabled' : ''}`)}</select> <button class="btn btn-primary btn-sm" type="button" onclick="rknCatat('${o.id}')">Catat</button> <button class="btn btn-outline btn-sm" type="button" onclick="rknPasangForm('${o.id}')">Pasangkan</button> <button class="btn btn-outline btn-sm" type="button" onclick="rknCocok('${o.id}','abaikan')">Abaikan</button>` : '')).join('') || '<tr><td colspan="5" class="hint">Tidak ada.</td></tr>'}</tbody></table></div></div>
+      ${d.koran_saja.map(o => tKor(o, o.abaikan === 'TRUE' ? `<span class="hint">diabaikan</span>${k ? ` <button class="btn btn-outline btn-sm" type="button" onclick="rknCocok('${o.id}','pulihkan')">Pulihkan</button>` : ''}` : k ? `${rknAksiHtml(o)} <button class="btn btn-primary btn-sm" type="button" onclick="rknCatat('${o.id}')">Proses</button> <button class="btn btn-outline btn-sm" type="button" onclick="rknPasangForm('${o.id}')">Pasangkan</button> <button class="btn btn-outline btn-sm" type="button" onclick="rknCocok('${o.id}','abaikan')">Abaikan</button>` : '')).join('') || '<tr><td colspan="5" class="hint">Tidak ada.</td></tr>'}</tbody></table></div></div>
     <div class="kr-kartu" style="max-width:none;margin-top:10px"><b>Di buku, belum ada di rekening koran (${d.buku_saja.length})</b><div class="hint">Setoran dalam perjalanan / transfer belum dikliring — biasanya muncul di koran bulan berikutnya.</div>
       <div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto;margin-top:6px"><thead><tr><th>Tanggal</th><th>Bukti</th><th>Uraian</th><th class="r">Masuk</th><th class="r">Keluar</th></tr></thead><tbody>
       ${d.buku_saja.map(b => `<tr><td>${nsTgl(b.tanggal)}</td><td>${nsE(b.no_bukti || b.no_jurnal)}</td><td>${nsE(b.uraian)}</td><td class="r">${b.masuk ? rknRp(b.masuk) : ''}</td><td class="r">${b.keluar ? rknRp(b.keluar) : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="hint">Tidak ada.</td></tr>'}</tbody></table></div></div>
@@ -13325,10 +13384,62 @@ function rknPasangForm(id) {
   nsModal('Pasangkan manual', `<p class="hint">Koran ${nsTgl(o.tanggal)} · ${nsE(o.uraian)} · ${rknRp(o.masuk || o.keluar)}. Pilih baris buku dengan nilai & arah yang sama:</p>
     ${L.length ? L.map(b => `<div style="margin:4px 0"><button class="btn btn-outline btn-sm" type="button" onclick="rknCocok('${id}','pasang','${nsE(b.kunci)}')">${nsTgl(b.tanggal)} · ${nsE(b.no_bukti || b.no_jurnal)} · ${nsE(b.uraian).slice(0, 60)}</button></div>`).join('') : '<p class="hint">Tidak ada baris buku yang nilainya sama. Catat transaksi di buku dulu (BKM/BKK/Mutasi/Jurnal Umum).</p>'}`, '');
 }
+// v180: tindakan per baris rekening koran (tidak lagi "terkunci") — saran otomatis dari uraian; akun bawaan tidak ada di CoA → pilih akun
+function rknSaran(o) {
+  const u = String(o.uraian || '').toLowerCase(), m = !!o.masuk;
+  if (/midtrans/.test(u) && m) return 'buka:midtrans';
+  if (/bagi ?hasil|bonus|nisbah/.test(u) && m) return 'bagi_hasil';
+  if (/jasa ?giro/.test(u) && m) return 'jasa_giro';
+  if (/pajak|pph/.test(u) && !m) return 'pajak';
+  if (/adm|biaya|fee|charge/.test(u) && !m) return 'biaya_admin';
+  if (m && /baznas/.test(u)) return 'buka:mutasi';
+  if (m && /(trf|transfer|setor\w*)\s*dari|dari\s*-/.test(u)) return 'buka:bkm';   // transfer dari perorangan (termasuk "Pemindahbukuan Trf Dari - NAMA") = penerimaan
+  if (/pemindahbukuan|pindah ?buku|overbook|baznas/.test(u)) return 'buka:mutasi';
+  return m ? 'buka:bkm' : 'buka:bkk';
+}
+function rknAksiHtml(o) {
+  const ar = o.masuk ? 'masuk' : 'keluar', sar = rknSaran(o), d = rknD;
+  const cat = d.catat.filter(c => c.arah === ar).map(c => `<option value="${c.kode}"${c.kode === sar ? ' selected' : ''}>${nsE(c.label)}${c.akun ? ' → ' + nsE(c.akun) : ' (pilih akun)'}</option>`).join('');
+  const buka = (ar === 'masuk' ? [['buka:bkm', 'Transfer/setoran muzaki → buat BKM'], ['buka:midtrans', 'Dana Midtrans → Catat dana masuk'], ['buka:mutasi', 'Pemindahbukuan masuk → Mutasi']] : [['buka:mutasi', 'Pemindahbukuan keluar → Mutasi'], ['buka:bkk', 'Pengeluaran → buat BKK']])
+    .map(b => `<option value="${b[0]}"${b[0] === sar ? ' selected' : ''}>${nsE(b[1])}</option>`).join('');
+  const akun = (d.coa_pilihan || []).map(c => `<option value="${nsE(c.akun)}">${nsE(c.akun)} · ${nsE(c.nama)}</option>`).join('');
+  return `<select id="rkn-j-${o.id}" class="kecil" style="max-width:260px" onchange="rknAksiUbah('${o.id}')"><optgroup label="Catat langsung (jurnal)">${cat}<option value="lain">Akun lain… (pilih akun)</option></optgroup><optgroup label="Buka formulir terisi">${buka}</optgroup></select>
+    <select id="rkn-a-${o.id}" class="kecil" style="max-width:260px;display:${sar !== 'lain' && !sar.startsWith('buka:') && !(d.catat.find(c => c.kode === sar) || {}).akun ? 'inline-block' : 'none'}"><option value="">— pilih akun lawan —</option>${akun}</select>`;
+}
+function rknAksiUbah(id) {
+  const j = document.getElementById('rkn-j-' + id).value, c = rknD.catat.find(x => x.kode === j), a = document.getElementById('rkn-a-' + id);
+  a.style.display = j === 'lain' || (c && !c.akun) ? 'inline-block' : 'none';
+}
+const rknTunggu = async (f, n = 60) => { for (let i = 0; i < n && !f(); i++) await new Promise(r => setTimeout(r, 250)); return f(); };
 async function rknCatat(id) {
-  const j = document.getElementById('rkn-j-' + id).value, c = rknD.catat.find(x => x.kode === j); if (!c) return;
-  if (!confirm('Catat sebagai "' + c.label + '" (akun ' + c.akun + ')?')) return;
-  const r = await dbApi('rk_catat', { id, jenis: j }); toast(r.pesan, !r.ok); if (r.ok) rknMuat();
+  const o = rknD.koran_saja.find(x => x.id === id), j = document.getElementById('rkn-j-' + id).value, aEl = document.getElementById('rkn-a-' + id);
+  if (!o || !j) return;
+  const nilai = o.masuk || o.keluar, isi = (el, v) => { const e = document.getElementById(el); if (e && v !== undefined && v !== '') { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); } };
+  if (j === 'buka:midtrans') { olCairDari({ tanggal: o.tanggal, nominal: nilai, ref: o.ref || '', uraian: o.uraian, baris: [o.tanggal, o.ref, o.uraian, 'IDR ' + nilai].filter(Boolean).join(' ') }); return; }
+  if (j === 'buka:bkm') {
+    const b = document.getElementById('tab-bkm-btn'); if (!b) { toast('Menu Penerimaan ZIS & DSKL tidak tersedia.', true); return; }
+    b.click(); if (!await rknTunggu(() => typeof bkmD !== 'undefined' && bkmD && document.getElementById('bkm-baru'))) { toast('Penerimaan belum termuat — coba lagi.', true); return; }
+    bkmForm(); isi('bkf-tgl', o.tanggal); isi('bkf-nilai', Math.round(nilai).toLocaleString('id-ID')); isi('bkf-cara', 'Transfer');
+    isi('bkf-dari', ((o.uraian || '').match(/dari\s*[-:]?\s*(.+)$/i) || [])[1] || ''); isi('bkf-uraian', (o.uraian || '').slice(0, 300));
+    toast('Formulir BKM terisi dari rekening koran — pilih jenis penerimaan & rekening, lalu simpan.'); return;
+  }
+  if (j === 'buka:mutasi') {
+    const b = document.getElementById('tab-mut-btn'); if (!b) { toast('Menu Mutasi tidak tersedia.', true); return; }
+    b.click(); if (!await rknTunggu(() => typeof mutD !== 'undefined' && mutD)) { toast('Mutasi belum termuat — coba lagi.', true); return; }
+    mutForm(); isi('mf-tg', o.tanggal); isi('mf-n', Math.round(nilai).toLocaleString('id-ID')); isi(o.masuk ? 'mf-ke' : 'mf-dari', rknD.akun); isi('mf-ref', o.ref || ''); isi('mf-ur', (o.uraian || '').slice(0, 300));
+    toast('Formulir Mutasi terisi — pilih rekening ' + (o.masuk ? 'asal' : 'tujuan') + ', lalu simpan.'); return;
+  }
+  if (j === 'buka:bkk') { const b = document.getElementById('tab-bkk-btn'); if (b) b.click(); toast('Buat BKK Rp' + Math.round(nilai).toLocaleString('id-ID') + ' tanggal ' + nsTgl(o.tanggal) + ' (' + (o.uraian || '') + ') — setelah diposting otomatis cocok.'); return; }
+  const c = rknD.catat.find(x => x.kode === j), akun = aEl && aEl.style.display !== 'none' ? aEl.value : '';
+  const jenis = j;
+  if ((j === 'lain' || (c && !c.akun)) && !akun) { toast('Pilih akun lawan dulu.', true); aEl.focus(); return; }
+  const lbl = j === 'lain' ? 'akun ' + akun : '"' + c.label + '" (akun ' + (akun || c.akun) + ')';
+  nsModal('Catat transaksi rekening koran', `<p>${nsTgl(o.tanggal)} · ${nsE(o.uraian || '')} · <b>${rknRp(nilai)}</b> ${o.masuk ? 'masuk' : 'keluar'}</p><p>Dicatat sebagai ${nsE(lbl)} dan otomatis cocok.</p>`,
+    `<button class="btn btn-primary" type="button" id="rkn-catat-ok" onclick="rknCatatKirim('${id}','${jenis}','${nsE(akun)}')">Catat</button>`);
+}
+async function rknCatatKirim(id, jenis, akun) {
+  const b = document.getElementById('rkn-catat-ok'); if (b) b.disabled = true;
+  const r = await dbApi('rk_catat', { id, jenis, akun }); closeModal('modal-nsb'); toast(r.pesan, !r.ok); if (r.ok) rknMuat();
 }
 function rknBaForm() {
   nsModal('Berita Acara Rekonsiliasi — ' + rknPer(rknD.periode), `<p class="hint">Saldo akhir rekening koran ${rknRp(rknD.kontrol.akhir)} (kontrol kelengkapan ✅).</p><input type="hidden" id="rba-sk" value="${rknD.kontrol.akhir ?? ''}">
@@ -13535,8 +13646,8 @@ function prbForm() {
     <label class="w6">Induk Program Nasional BAZNAS RI *<select id="prb-induk" onchange="prbIsiTemplat(this.value)"><option value="">— pilih —</option>${opsi(induk, k.program_prioritas || '')}</select></label>
     <label>Kategori bantuan *<select id="prb-kat"><option value="">— pilih —</option>${opsi(r.kategori, k.kategori)}</select></label>
     <label>Pilar Linggau Juara<select id="prb-pilar"><option value="">—</option>${opsi(r.pilar, k.pilar)}</select></label>
-    <label>Nilai standar (Rp)<input id="prb-std" inputmode="numeric" value="${k.nilai_standar || ''}"></label>
-    <label>Batas maksimal (Rp)<input id="prb-maks" inputmode="numeric" value="${k.nilai_maks || ''}" placeholder="kosong = tanpa batas"></label>
+    <label>Nilai standar (Rp)<input id="prb-std" data-rp inputmode="numeric" autocomplete="off" oninput="rpFmt(this)" value="${k.nilai_standar ? Math.round(k.nilai_standar).toLocaleString('id-ID') : ''}"></label>
+    <label>Batas maksimal (Rp)<input id="prb-maks" data-rp inputmode="numeric" autocomplete="off" oninput="rpFmt(this)" value="${k.nilai_maks ? Math.round(k.nilai_maks).toLocaleString('id-ID') : ''}" placeholder="kosong = tanpa batas"></label>
     <label>Status<select id="prb-aktif"><option value="1"${k.aktif ? ' selected' : ''}>Aktif</option><option value="0"${k.aktif ? '' : ' selected'}>Nonaktif</option></select></label>
     <label class="w6" style="flex-direction:row;align-items:center;gap:8px;font-weight:400;margin-top:22px"><input type="checkbox" id="prb-online"${k.buka_online ? ' checked' : ''}> Tampil di formulir pengajuan online</label></div>
   <div id="prb-templat-ket" class="hint" style="margin:0"></div>
@@ -13680,6 +13791,30 @@ async function prbNasStatusKirim(kode) {
   if (!r.ok) { if (b) b.disabled = false; nsGalat(r.pesan || 'Gagal.'); return; }
   closeModal('modal-nsb'); toast(r.pesan); await prbMuat();
 }
+
+// ═════════ v180 — 💰 KOLOM RUPIAH DINAMIS: format ribuan saat mengetik + tempel dari rekening koran ═════════
+// Pakai: <input data-rp inputmode="numeric" oninput="rpFmt(this)">  ·  baca angka: rpAngka(nilai|elemen).
+// Tempel "20,000.00" / "993.000,00" / "Rp 1.500.000" → 20.000 / 993.000 / 1.500.000 (sen dibuang, tidak dikali 100).
+// Berlaku juga untuk kolom rupiah lama (.ns-rpw input, #bk-nilai).
+function rpBersih(t) { return String(t ?? '').trim().replace(/^rp\.?\s*/i, '').replace(/\s+/g, '').replace(/[,.]\d{1,2}$/, '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 13); }
+function rpAngka(v) { const s = v && typeof v === 'object' && 'value' in v ? v.value : v; return +String(s ?? '').replace(/,\d{0,2}$/, '').replace(/\D/g, '') || 0; }
+function rpFmt(el) {   // koma + ≤2 angka di akhir = sen (dibiarkan tampil, dibuang saat keluar kolom); koma + 3 angka = pemisah ribuan
+  const p = el.selectionStart, pjg = el.value.length; let raw = el.value, dec = '';
+  const m = raw.match(/,(\d{0,2})$/); if (m && !/,\d{3}/.test(raw)) { dec = ',' + m[1]; raw = raw.slice(0, -m[0].length); }
+  const d = raw.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 13);
+  el.value = (d ? (+d).toLocaleString('id-ID') : '') + (d ? dec : '');
+  try { const q = Math.max(0, (p ?? el.value.length) + el.value.length - pjg); el.setSelectionRange(q, q); } catch (e) { }
+}
+(function () {
+  if (typeof document === 'undefined') return;
+  document.addEventListener('paste', e => {
+    const el = e.target; if (!el || !el.matches || !el.matches('input[data-rp], .ns-rpw input, #bk-nilai')) return;
+    const t = (e.clipboardData || window.clipboardData)?.getData('text'); if (t == null) return;
+    e.preventDefault(); const d = rpBersih(t); el.value = d ? (+d).toLocaleString('id-ID') : '';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }, true);
+  document.addEventListener('focusout', e => { const el = e.target; if (el && el.matches && el.matches('input[data-rp]') && /,\d*$/.test(el.value)) { el.value = el.value.replace(/,\d*$/, ''); el.dispatchEvent(new Event('input', { bubbles: true })); } }, true);
+})();
 
 // ════════════════════════════════════════════
 // v147 (B5) — JURNAL UMUM (MEMORIAL); v148: menu sendiri 📝 Jurnal Umum (Memorial) (satu pintu, tidak lagi tab di Jurnal & Buku Besar): draf → ajukan → WK3 setujui & posting (BM/tahun/nnnn) / tolak.
@@ -18237,7 +18372,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.12-1315';
+const APP_VERSI='2026.12.16-1655';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
