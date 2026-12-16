@@ -13273,7 +13273,7 @@ function rknGambar() {
       <tr><td>+ Setoran dalam perjalanan (buku, belum di koran)</td><td class="r">${rknRp(d.rekap.dalam_perjalanan)}</td><td>+ Penerimaan bank belum dicatat</td><td class="r">${rknRp(d.rekap.bank_masuk_belum)}</td></tr>
       <tr><td>− Transfer/cek belum dikliring (buku, belum di koran)</td><td class="r">${rknRp(d.rekap.belum_kliring)}</td><td>− Potongan bank belum dicatat</td><td class="r">${rknRp(d.rekap.bank_keluar_belum)}</td></tr>
       <tr><td><b>Saldo koran disesuaikan</b></td><td class="r"><b>${rknRp(s.kiri)}</b></td><td><b>Saldo buku disesuaikan</b></td><td class="r"><b>${rknRp(s.kanan)}</b></td></tr></tbody></table>
-      ${k ? `<div class="jr-fil" style="margin-top:8px"><button class="btn btn-primary btn-sm" type="button" onclick="rknBaForm()" ${d.kontrol.lolos ? '' : 'disabled title="Kontrol kelengkapan belum lolos"'}>📄 Buat Berita Acara Rekonsiliasi</button></div>` : ''}</div>` : '<div class="hint" style="margin-top:8px">Isi baris rekening koran bulan ini (manual/tempel/impor) dan saldo akhir koran untuk menghitung rekonsiliasi.</div>'}
+      ${k && d.peran.buat_ba ? `<div class="jr-fil" style="margin-top:8px"><button class="btn btn-primary btn-sm" type="button" id="rkn-ba-buat" onclick="rknBaForm()" ${d.kontrol.lolos && !(d.ba_bulan || []).some(b => b.akun === d.akun) ? '' : 'disabled title="Kontrol kelengkapan belum lolos / BA bulan ini sudah ada"'}>📄 Buat Berita Acara Rekonsiliasi</button></div>` : k ? '<div class="hint" style="margin-top:8px">Berita Acara dibuat oleh Bendahara; Wakil Ketua III mengesahkan.</div>' : ''}</div>` : '<div class="hint" style="margin-top:8px">Isi baris rekening koran bulan ini (manual/tempel/impor) dan saldo akhir koran untuk menghitung rekonsiliasi.</div>'}
     <details style="margin-top:10px"${d.baris.length && d.baris.length <= 40 ? ' open' : ''}><summary class="hint" style="cursor:pointer">Baris rekening koran ${rknPer(d.periode)} (${d.baris.length})</summary><div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto;margin-top:6px"><thead><tr><th>Tanggal</th><th>Uraian</th><th class="r">Masuk</th><th class="r">Keluar</th><th class="r">Saldo</th><th>Sumber</th><th></th></tr></thead><tbody>
       ${d.baris.map(b => `<tr><td style="white-space:nowrap">${nsTgl(b.tanggal)}</td><td>${nsE(b.uraian)}${b.ref ? `<div class="hint">${nsE(b.ref)}</div>` : ''}</td><td class="r">${b.masuk ? rknRp(b.masuk) : ''}</td><td class="r">${b.keluar ? rknRp(b.keluar) : ''}</td><td class="r">${b.saldo === null ? '' : rknRp(b.saldo)}</td><td class="hint">${nsE(b.sumber || 'impor')}${b.no_jurnal_catat ? ' · dicatat' : ''}</td>
         <td style="white-space:nowrap">${k && !b.no_jurnal_catat && !b.cocok_manual ? `<button class="btn btn-outline btn-sm" type="button" onclick="rknUbahForm('${b.id}')">Ubah</button> <button class="btn btn-outline btn-sm" type="button" onclick="rknHapus('${b.id}')">Hapus</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="hint">Belum ada baris.</td></tr>'}</tbody></table></div></details>
@@ -13285,8 +13285,8 @@ function rknGambar() {
       ${d.buku_saja.map(b => `<tr><td>${nsTgl(b.tanggal)}</td><td>${nsE(b.no_bukti || b.no_jurnal)}</td><td>${nsE(b.uraian)}</td><td class="r">${b.masuk ? rknRp(b.masuk) : ''}</td><td class="r">${b.keluar ? rknRp(b.keluar) : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="hint">Tidak ada.</td></tr>'}</tbody></table></div></details>
     <details style="margin-top:10px"><summary class="hint" style="cursor:pointer">Transaksi cocok (${d.cocok.length})</summary><table class="jr-tbl" style="table-layout:auto;margin-top:6px"><thead><tr><th>Koran</th><th>Buku</th><th class="r">Nilai</th><th></th></tr></thead><tbody>
       ${d.cocok.map(c => `<tr><td>${nsTgl(c.koran.tanggal)} · ${nsE(c.koran.uraian)}</td><td>${nsTgl(c.buku.tanggal)} · ${nsE(c.buku.no_bukti || c.buku.no_jurnal)}</td><td class="r">${rknRp(c.koran.masuk || c.koran.keluar)}</td><td>${c.manual ? `manual${k ? ` <button class="btn btn-outline btn-sm" type="button" onclick="rknCocok('${c.koran.id}','lepas')">Lepas</button>` : ''}` : '<span class="hint">otomatis</span>'}</td></tr>`).join('')}</tbody></table></details>
-    <details class="kr-kartu rkn-sek" id="rkn-sek-ba" style="max-width:none;margin-top:10px"${d.ba.length ? ' open' : ''}><summary><b>📄 Berita Acara Rekonsiliasi (${d.ba.length})</b></summary><table class="jr-tbl" style="table-layout:auto;margin-top:6px"><thead><tr><th>No. BA</th><th>Bulan</th><th class="r">Saldo koran</th><th class="r">Saldo buku</th><th class="r">Selisih</th><th></th></tr></thead><tbody>
-      ${d.ba.map(b => `<tr><td>${nsE(b.id)}</td><td>${rknPer(b.periode)}</td><td class="r">${rknRp(b.saldo_koran)}</td><td class="r">${rknRp(b.saldo_buku)}</td><td class="r">${b.selisih ? rknRp(b.selisih) : 'sesuai ✅'}</td><td><button class="btn btn-outline btn-sm" type="button" onclick="rknCetakBa('${nsE(b.id)}')">🖨</button></td></tr>`).join('') || '<tr><td colspan="6" class="hint">Belum ada.</td></tr>'}</tbody></table></details>`;
+    <details class="kr-kartu rkn-sek" id="rkn-sek-ba" style="max-width:none;margin-top:10px"${d.ba.length ? ' open' : ''}><summary><b>📄 Berita Acara Rekonsiliasi (${d.ba.length})</b></summary><div style="overflow:auto"><table class="jr-tbl" id="rkn-ba-tbl" style="table-layout:auto;margin-top:6px"><thead><tr><th>No. BA</th><th>Bulan</th><th class="r">Selisih</th><th>Persetujuan</th><th></th></tr></thead><tbody>
+      ${d.ba.map(b => `<tr><td>${nsE(b.id)}</td><td>${rknPer(b.periode)}</td><td class="r">${b.selisih ? rknRp(b.selisih) : 'sesuai ✅'}</td><td>${rknBaAlur(b)}</td><td style="white-space:nowrap">${rknBaAksi(b)}</td></tr>`).join('') || '<tr><td colspan="5" class="hint">Belum ada.</td></tr>'}</tbody></table></div></details>`;
   rknCss();
 }
 // ── v177: kontrol kelengkapan, input manual, tempel, ubah/hapus
@@ -13361,7 +13361,7 @@ function rknSaldoForm() {
     `<button class="btn btn-primary" type="button" onclick="rknSaldoKirim()">Simpan</button>`);
 }
 async function rknSaldoKirim() { const r = await dbApi('rk_saldo', { akun: rknD.akun, periode: rknD.periode, saldo_awal: document.getElementById('rks-aw').value, saldo_akhir: document.getElementById('rks-ak').value });
-  toast(r.pesan, !r.ok); if (r.ok) { closeModal('modal-nsb'); rknMuat(); } }
+  toast(r.pesan, !r.ok); if (r.ok) { if (document.getElementById('modal-nsb')) closeModal('modal-nsb'); rknMuat(); } }
 let rknManualOcr = false;
 function rknManualForm(isi) {
   isi = isi || {}; rknManualOcr = !!isi.baris; const c = rknD.kontrol, p = rknD.periode, mn = p + '-01', mx = p + '-' + String(new Date(+p.slice(0, 4), +p.slice(5, 7), 0).getDate()).padStart(2, '0');
@@ -13408,12 +13408,13 @@ function rknUbahForm(id) {
     `<button class="btn btn-primary" type="button" onclick="rknUbahKirim('${id}')">Simpan</button>`);
 }
 async function rknUbahKirim(id) { const v = x => document.getElementById(x).value;
-  const r = await dbApi('rk_ubah', { id, langkah: 'ubah', tanggal: v('rku-tg'), uraian: v('rku-ur'), masuk: v('rku-ms'), keluar: v('rku-kl'), saldo: v('rku-sd'), ref: v('rku-rf'), alasan: v('rku-al') }); toast(r.pesan, !r.ok); if (r.ok) { closeModal('modal-nsb'); rknMuat(); } }
+  const r = await dbApi('rk_ubah', { id, langkah: 'ubah', tanggal: v('rku-tg'), uraian: v('rku-ur'), masuk: v('rku-ms'), keluar: v('rku-kl'), saldo: v('rku-sd'), ref: v('rku-rf'), alasan: v('rku-al') }); toast(r.pesan, !r.ok); if (r.ok) { if (document.getElementById('modal-nsb')) closeModal('modal-nsb'); rknMuat(); } }
 async function rknHapus(id) { const a = prompt('Alasan menghapus baris ini (mis. dobel input):'); if (a === null) return; const r = await dbApi('rk_ubah', { id, langkah: 'hapus', alasan: a }); toast(r.pesan, !r.ok); if (r.ok) rknMuat(); }
 // ── impor
 const RKN_TEBAK = { tanggal: /tgl|tanggal|date|posting|trans.*date/i, uraian: /keterangan|uraian|desc|remark|deskripsi|narasi|berita|transaksi/i, masuk: /kredit|credit|^cr$|masuk|setoran/i, keluar: /debet|debit|^db$|keluar|penarikan/i, saldo: /saldo|balance/i, ref: /ref|no\.?\s*bukti|cek|seq/i, nilai: /mutasi|amount|nominal|jumlah/i, dk: /^(d\/?k|db\/?cr|cr\/?db|tipe|type)$/i };
 function rknImporForm() {
   nsModal('Impor rekening koran — ' + rknPer(rknD.periode), `<p class="hint">Pilih berkas rekening koran (CSV atau Excel) dari internet banking BSI / Bank Sumsel Babel. Hanya baris bertanggal ${rknPer(rknD.periode)} yang diimpor; baris yang sudah ada dilewati.</p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><span class="hint" style="align-self:center">Belum punya format?</span><button class="btn btn-outline btn-sm" type="button" id="rkn-tpl-csv" onclick="rknTemplat('csv')">⬇ Templat CSV</button><button class="btn btn-outline btn-sm" type="button" id="rkn-tpl-xlsx" onclick="rknTemplat('xlsx')">⬇ Templat Excel</button></div>
     <input type="file" id="rkn-file" accept=".csv,.xls,.xlsx,.txt" onchange="rknBaca(this.files[0])"><div id="rkn-map" style="margin-top:8px"></div>`, `<button class="btn btn-primary" type="button" id="rkn-kirim" disabled onclick="rknKirim()">Impor</button>`);
 }
 async function rknBaca(f) {
@@ -13465,15 +13466,18 @@ function rknPratinjau() {
     <table class="jr-tbl" style="table-layout:auto;margin-top:4px"><thead><tr><th>Tanggal</th><th>Uraian</th><th class="r">Masuk</th><th class="r">Keluar</th><th class="r">Saldo</th></tr></thead><tbody>${di.slice(0, 6).map(b => `<tr><td>${b.tanggal}</td><td>${nsE(b.uraian).slice(0, 60)}</td><td class="r">${b.masuk ? rknRp(b.masuk) : ''}</td><td class="r">${b.keluar ? rknRp(b.keluar) : ''}</td><td class="r">${b.saldo === '' ? '' : rknRp(b.saldo)}</td></tr>`).join('')}</tbody></table>`;
   document.getElementById('rkn-kirim').disabled = !di.length;
 }
-async function rknKirim() {
+async function rknKirim(tambah) {
   const di = rknBaris().filter(b => b.tanggal.slice(0, 7) === rknD.periode), btn = document.getElementById('rkn-kirim'); btn.disabled = true;
-  try { const r = await dbApi('rk_impor', { akun: rknD.akun, periode: rknD.periode, baris: di, sumber_file: rknImp.nama, sumber: rknImpSumber }); if (!r.ok) { btn.disabled = false; return toast(r.pesan, true); }
+  try { const r = await dbApi('rk_impor', { akun: rknD.akun, periode: rknD.periode, baris: di, sumber_file: rknImp.nama, sumber: rknImpSumber, tambah: tambah === true }); if (!r.ok) { btn.disabled = false;
+      if (r.kode === 'SUDAH_ADA') { let w = document.getElementById('rkn-ganda'); if (!w) { w = document.createElement('div'); w.id = 'rkn-ganda'; w.style.cssText = 'background:#fef3c7;border:1px solid #fde68a;border-radius:8px;padding:8px 10px;margin-top:8px;font-size:13px'; (document.getElementById('rkn-map') || btn.parentNode).after(w); }
+        w.innerHTML = `⚠️ ${nsE(r.pesan)}<div style="margin-top:6px"><button class="btn btn-outline btn-sm" type="button" id="rkn-ganda-ok" onclick="rknKirim(true)">Tetap impor (lewati baris yang sama)</button> <button class="btn btn-outline btn-sm" type="button" onclick="closeModal('modal-nsb')">Batal</button></div>`; return; }
+      return toast(r.pesan, true); }
     closeModal('modal-nsb'); toast(r.pesan); rknMuat(); } catch (e) { btn.disabled = false; toast('Gagal terhubung ke server.', true); }
 }
 // ── cocok / catat / BA
 async function rknCocok(id, langkah, buku) {
   let alasan = ''; if (langkah === 'abaikan') { alasan = prompt('Alasan mengabaikan baris ini (mis. koreksi bank yang dibalik):'); if (alasan === null) return; }
-  const r = await dbApi('rk_cocok', { id, langkah, buku, alasan }); toast(r.pesan, !r.ok); if (r.ok) { closeModal('modal-nsb'); rknMuat(); }
+  const r = await dbApi('rk_cocok', { id, langkah, buku, alasan }); toast(r.pesan, !r.ok); if (r.ok) { if (document.getElementById('modal-nsb')) closeModal('modal-nsb'); rknMuat(); }
 }
 function rknPasangForm(id) {
   const o = rknD.koran_saja.find(x => x.id === id), L = rknD.buku_saja.filter(b => o.masuk ? b.masuk === o.masuk : b.keluar === o.keluar);
@@ -13561,7 +13565,8 @@ function rknCetakBa(id) {
     <p>Selisih tak terjelaskan: <b>${b.selisih ? rknRp(b.selisih) : 'Nihil'}</b>. Transaksi cocok: ${R.cocok || 0}.${b.catatan ? ' Catatan: ' + nsE(b.catatan) : ''}</p>
     ${(R.lampiran || []).length ? `<p style="font-size:11px;margin:4px 0">Lampiran rekening koran: ${R.lampiran.map(nsE).join('; ')}.</p>` : ''}
     ${tb(R.buku_saja, 'Di buku, belum ada di rekening koran')}${tb(R.koran_saja, 'Di rekening koran, belum dicatat di buku')}
-    <div class="ttd" style="margin-top:26px"><div>Mengetahui,<br>Wakil Ketua III<div class="nm">${KLM_PEJABAT.wk3}</div></div><div>Lubuk Linggau, ${nsTgl(String(b.dibuat_pada).slice(0, 10))}<br>Dibuat oleh<div class="nm">${nsE(b.dibuat_oleh)}</div></div></div>`);
+    <p style="font-size:11px;margin:10px 0 0">Lubuk Linggau, ${nsTgl(String(b.dibuat_pada).slice(0, 10))} · Status: <b>${nsE(b.status || 'Terbit')}</b></p>
+    <table style="width:100%;margin-top:14px;font-size:10.5px;text-align:center"><tr>${rknBaTtd(b).map(t => `<td style="width:25%;vertical-align:top">${t[0]}<br>${t[1]}<div style="margin-top:34px;font-weight:700;text-decoration:underline">${t[2] ? nsE(t[2]) : '&nbsp;'}</div>${t[3] ? `<div style="color:#166534;font-size:9.5px">✓ disetujui elektronik ${nsE(nsTgl(String(t[3]).slice(0, 10)))} ${nsE(String(t[3]).slice(11, 16))}</div>` : '<div style="color:#999;font-size:9.5px">(belum)</div>'}</td>`).join('')}</tr></table>`);
 }
 // ── v178: 📄 Scan / PDF rekening koran → lampiran (arsip) + baca otomatis (OCR Google Drive) → urai → periksa di Input manual
 const RKN_BLN3 = { jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, agu: 8, ags: 8, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, des: 12, dec: 12 };
@@ -13638,12 +13643,12 @@ function rknLangkah(d) {
     { t: 'Isi saldo awal/akhir koran', ok: c.awal !== null && c.akhir !== null, aksi: 'rknSaldoForm()', tb: 'Isi saldo' },
     { t: 'Masukkan rekening koran', ok: d.koran > 0, aksi: 'rknImporForm()', tb: 'Impor berkas' },
     { t: 'Proses selisih', ok: d.koran > 0 && !aktif && c.lolos, aksi: "document.getElementById('rkn-sek-koran').open=true;document.getElementById('rkn-sek-koran').scrollIntoView({behavior:'smooth'})", tb: 'Lihat selisih' },
-    { t: 'Terbitkan Berita Acara', ok: ba, aksi: 'rknBaForm()', tb: 'Buat BA' }];
+    { t: 'Terbitkan Berita Acara', ok: ba, aksi: d.peran.buat_ba ? 'rknBaForm()' : '', tb: 'Buat BA' }];
 }
 function rknLangkahHtml(d, k) {
   const L = rknLangkah(d), ai = L.findIndex(x => !x.ok);
   return `<div class="rkn-langkah" id="rkn-langkah"><b>Langkah berikutnya:</b>${L.map((x, i) => `<span class="rkn-lk${x.ok ? ' ok' : i === ai ? ' aktif' : ''}">${x.ok ? '✓' : '①②③④'[i]} ${x.t}</span>${i < 3 ? '<span class="pa">→</span>' : ''}`).join('')}
-    ${ai < 0 ? '<b style="color:#166534;margin-left:6px">✅ Bulan ini selesai (BA terbit)</b>' : k && !(ai === 3 && !d.kontrol.lolos) ? `<button class="btn btn-primary btn-sm" type="button" id="rkn-langkah-btn" style="margin-left:auto" onclick="${L[ai].aksi}">${L[ai].tb} →</button>` : ''}</div>`;
+    ${ai < 0 ? '<b style="color:#166534;margin-left:6px">✅ Bulan ini selesai (BA terbit)</b>' : k && L[ai].aksi && !(ai === 3 && !d.kontrol.lolos) ? `<button class="btn btn-primary btn-sm" type="button" id="rkn-langkah-btn" style="margin-left:auto" onclick="${L[ai].aksi}">${L[ai].tb} →</button>` : ''}</div>`;
 }
 function rknLaluHtml(d) {
   const l = d.lalu; if (!l || !l.belum_tutup) return '';
@@ -13680,6 +13685,45 @@ async function rknMassalKirim() {
   const items = rknMassalDaftar(rknD).map(x => ({ id: x.o.id, jenis: x.j }));
   let r; try { r = await dbApi('rk_catat_massal', { items }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
   closeModal('modal-nsb'); toast(r.pesan + (r.gagal && r.gagal.length ? ' ' + r.gagal.slice(0, 2).join('; ') : ''), !r.ok); rknMuat();
+}
+
+// ═════════ v187 — templat impor, peringatan impor ganda, BA berjenjang (Bendahara → Sekretaris → WK III → Ketua), PDF, scan TTD basah ═════════
+const RKN_TAHAP = [['Menunggu pemeriksaan Sekretaris', 'periksa', '✓ Periksa', ['SEKRETARIS']], ['Menunggu pengesahan WK III', 'sahkan', '✓ Sahkan', ['WK3']], ['Menunggu persetujuan Ketua', 'setujui', '✓ Setujui', ['KETUA']]];
+function rknBaTtd(b) { return [['Dibuat oleh', 'Bendahara', b.dibuat_oleh, b.dibuat_pada], ['Diperiksa oleh', 'Sekretaris', b.diperiksa_oleh, b.diperiksa_pada], ['Disahkan oleh', 'Wakil Ketua III', b.disahkan_oleh, b.disahkan_pada], ['Disetujui oleh', 'Ketua', b.disetujui_oleh, b.disetujui_pada]]; }
+function rknBaAlur(b) {
+  if (!b.status) return '<span class="rkn-st ba">Terbit (versi lama)</span>';
+  if (b.status === 'Dikembalikan') return `<span class="rkn-st selisih">↩ Dikembalikan</span><div class="hint">${nsE(b.dikembalikan_oleh)}: ${nsE(b.alasan_kembali)}</div>`;
+  return `<div style="display:flex;gap:3px;flex-wrap:wrap">${rknBaTtd(b).map(t => `<span class="rkn-st ${t[3] ? 'ba' : 'kosong'}" title="${nsE(t[2] || '')}">${t[3] ? '✓' : '⏳'} ${t[1]}</span>`).join('')}</div>${b.status === 'Disetujui' ? '' : `<div class="hint">${nsE(b.status)}</div>`}`;
+}
+function rknBaAksi(b) {
+  const p = rknD.peran || {}, t = RKN_TAHAP.find(x => x[0] === b.status), giliran = t && t[3].includes(p.jabatan) && b.dibuat_oleh !== p.nama;
+  return `<button class="btn btn-outline btn-sm" type="button" title="Cetak" onclick="rknCetakBa('${nsE(b.id)}')">🖨</button> <button class="btn btn-outline btn-sm" type="button" title="Unduh PDF" onclick="rknBaPdf('${nsE(b.id)}',this)">⬇ PDF</button>`
+    + (giliran ? ` <button class="btn btn-primary btn-sm rkn-ba-ok" type="button" onclick="rknBaSetuju('${nsE(b.id)}','${t[1]}')">${t[2]}</button> <button class="btn btn-outline btn-sm" type="button" onclick="rknBaKembali('${nsE(b.id)}')">↩ Kembalikan</button>` : '')
+    + (b.scan_file ? ` <button class="btn btn-outline btn-sm" type="button" title="Scan bertanda tangan" onclick="rknBaScanLihat('${nsE(b.id)}')">👁 Scan</button>` : '')
+    + (rknD.peran.kelola && b.status !== 'Dikembalikan' ? ` <label class="btn btn-outline btn-sm" style="cursor:pointer" title="Unggah scan BA bertanda tangan basah">📎${b.scan_file ? ' Ganti' : ' Scan'}<input type="file" accept="application/pdf,image/*" style="display:none" onchange="rknBaScan('${nsE(b.id)}',this.files[0])"></label>` : '');
+}
+async function rknBaSetuju(id, langkah, alasan) {
+  let r; try { r = await dbApi('rk_ba_setuju', { id, langkah, alasan }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  toast(r.pesan, !r.ok); if (r.ok) { if (document.getElementById('modal-nsb')) closeModal('modal-nsb'); rknMuat(); }
+}
+function rknBaKembali(id) {
+  nsModal('Kembalikan Berita Acara ' + id, '<label style="font-size:12px">Alasan (dibaca Bendahara, minimal 10 huruf)<textarea id="rba-al" rows="3" maxlength="300" style="width:100%"></textarea></label>',
+    `<button class="btn btn-primary" type="button" id="rba-al-ok" onclick="rknBaSetuju('${nsE(id)}','kembalikan',document.getElementById('rba-al').value)">Kembalikan</button>`);
+}
+function rknUnduh(b64, mime, nama) { const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([u8], { type: mime })); a.download = nama; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
+async function rknBaPdf(id, el) { if (el) el.disabled = true; try { const r = await dbApi('rk_ba_pdf', { id }); if (!r.ok) return toast(r.pesan, true); rknUnduh(r.base64, r.mime, r.nama); toast('PDF ' + r.nama + ' diunduh.'); } catch (e) { toast('Gagal terhubung ke server.', true); } finally { if (el) el.disabled = false; } }
+async function rknBaScan(id, f) {
+  if (!f) return; if (f.size > 5 * 1024 * 1024) return toast('Scan maksimal 5 MB.', true);
+  const b64 = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = no; fr.readAsDataURL(f); });
+  const r = await dbApi('rk_ba_scan', { id, file: { mime: f.type, base64: b64 } }).catch(() => ({ ok: false, pesan: 'Gagal terhubung ke server.' })); toast(r.pesan, !r.ok); if (r.ok) rknMuat();
+}
+async function rknBaScanLihat(id) { const r = await dbApi('rk_ba_scan_lihat', { id }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' })); if (!r.ok) return toast(r.pesan, true); if (typeof bmTampil === 'function') bmTampil(r); else rknUnduh(r.base64, r.mime, id + '-scan'); }
+function rknTemplat(jenis) {
+  const p = rknD.periode, H = ['Tanggal', 'Uraian', 'Ref', 'Masuk', 'Keluar', 'Saldo'], R = [[p + '-01', 'Saldo awal / setoran contoh (hapus baris contoh ini)', 'REF001', 100000, '', 100000], [p + '-28', 'Biaya administrasi (contoh)', '', '', 5000, 95000]];
+  const nama = 'templat-rekening-koran-' + p;
+  if (jenis === 'xlsx') { if (typeof XLSX === 'undefined') return toast('Pustaka Excel belum termuat — pakai templat CSV.', true); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([H].concat(R)), 'Rekening Koran'); XLSX.writeFile(wb, nama + '.xlsx'); return; }
+  const csv = [H].concat(R).map(r => r.map(v => /[",;\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(',')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' })); a.download = nama + '.csv'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
 }
 
 // ════════════════════════════════════════════
@@ -18736,7 +18780,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.16-2248';
+const APP_VERSI='2026.12.16-2316';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
