@@ -7240,7 +7240,14 @@ function olPgHtml(asli) {
   return `<div id="ol-pg" style="background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:10px 14px;margin-bottom:10px;border-left:4px solid #b45309">
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:baseline"><b>💳 Saldo Kas di Payment Gateway</b><b style="font-size:18px">${rp(tot)}</b><span class="us-k">${L.length} transaksi Lunas belum masuk rekening (bruto) · perkiraan settlement Jumat ${jumat}: ${rp(tot)} sebelum MDR</span></div>
     <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px">${Object.keys(G).map(g => `<div style="min-width:180px"><small style="color:var(--g500)">${olE(g)}</small><b style="display:block">${rp(G[g].n)}</b>${Object.keys(G[g].sub).length > 1 || /kampanye/.test(g) ? Object.keys(G[g].sub).map(s => `<div class="us-k">· ${olE(s)}: ${rp(G[g].sub[s])}</div>`).join('') : ''}</div>`).join('')}</div>
-    <div class="us-k" style="margin-top:4px">Dana terikat (kampanye, fidyah) hanya untuk peruntukannya — tidak termasuk dana bebas.</div></div>`;
+    <div class="us-k" style="margin-top:4px">Dana terikat (kampanye, fidyah) hanya untuk peruntukannya — tidak termasuk dana bebas.</div>${olPgIngat(L)}</div>`;
+}
+// v189: pengingat settlement — Lunas di Kas PG lebih dari 7 hari / hari Jumat
+function olPgIngat(L) {
+  const hr = new Date(Date.now() + 7 * 36e5), batas = new Date(hr.getTime() - 7 * 864e5).toISOString().slice(0, 10), jumat = hr.getUTCDay() === 5;
+  const lama = L.filter(t => String(t.waktu_settlement || t.dibuat_pada || '').slice(0, 10) <= batas), n = lama.reduce((s, t) => s + t.nilai, 0);
+  if (!lama.length && !jumat) return '';
+  return `<div id="ol-pg-ingat" style="margin-top:6px;padding:6px 10px;border-radius:8px;background:${jumat ? '#fee2e2' : '#fff8e1'};font-size:13px">⏰ ${jumat ? '<b>Hari ini Jumat — jadwal settlement Midtrans.</b> Unduh laporan settlement & Transactions, catat pencairan di sini, lalu cocokkan di 🧮 Rekonsiliasi → Kas di Payment Gateway. ' : ''}${lama.length ? lama.length + ' transaksi (Rp' + Math.round(n).toLocaleString('id-ID') + ') sudah lebih dari 7 hari di Payment Gateway.' : ''}</div>`;
 }
 function olPeralihanHtml(r, asli) {
   const L = asli.filter(t => olDiPg(t) && !t.no_bkm_pg); if (!L.length || !r.boleh_catat) return '';
@@ -13360,6 +13367,7 @@ function rknGambar() {
       <tr><td>Saldo menurut rekening koran</td><td class="r">${rknRp(d.saldo_koran)}</td><td>Saldo menurut buku</td><td class="r">${rknRp(d.saldo_buku)}</td></tr>
       <tr><td>+ Setoran dalam perjalanan (buku, belum di koran)</td><td class="r">${rknRp(d.rekap.dalam_perjalanan)}</td><td>+ Penerimaan bank belum dicatat</td><td class="r">${rknRp(d.rekap.bank_masuk_belum)}</td></tr>
       <tr><td>− Transfer/cek belum dikliring (buku, belum di koran)</td><td class="r">${rknRp(d.rekap.belum_kliring)}</td><td>− Potongan bank belum dicatat</td><td class="r">${rknRp(d.rekap.bank_keluar_belum)}</td></tr>
+      ${d.rekap.dibalik ? `<tr id="rkn-dibalik"><td>+ Dicatat lalu dibalik sesudah akhir bulan (refund / UJI)</td><td class="r">${rknRp(d.rekap.dibalik)}</td><td></td><td></td></tr>` : ''}
       <tr><td><b>Saldo koran disesuaikan</b></td><td class="r"><b>${rknRp(s.kiri)}</b></td><td><b>Saldo buku disesuaikan</b></td><td class="r"><b>${rknRp(s.kanan)}</b></td></tr></tbody></table>
       ${k && d.peran.buat_ba ? `<div class="jr-fil" style="margin-top:8px"><button class="btn btn-primary btn-sm" type="button" id="rkn-ba-buat" onclick="rknBaForm()" ${d.kontrol.lolos && !(d.ba_bulan || []).some(b => b.akun === d.akun) ? '' : 'disabled title="Kontrol kelengkapan belum lolos / BA bulan ini sudah ada"'}>📄 Buat Berita Acara Rekonsiliasi</button></div>` : k ? '<div class="hint" style="margin-top:8px">Berita Acara dibuat oleh Bendahara; Wakil Ketua III mengesahkan.</div>' : ''}</div>` : '<div class="hint" style="margin-top:8px">Isi baris rekening koran bulan ini (manual/tempel/impor) dan saldo akhir koran untuk menghitung rekonsiliasi.</div>'}
     <details style="margin-top:10px"${d.baris.length && d.baris.length <= 40 ? ' open' : ''}><summary class="hint" style="cursor:pointer">Baris rekening koran ${rknPer(d.periode)} (${d.baris.length})</summary><div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto;margin-top:6px"><thead><tr><th>Tanggal</th><th>Uraian</th><th class="r">Masuk</th><th class="r">Keluar</th><th class="r">Saldo</th><th>Sumber</th><th></th></tr></thead><tbody>
@@ -13370,7 +13378,7 @@ function rknGambar() {
       ${d.koran_saja.map(o => tKor(o, o.abaikan === 'TRUE' ? `<span class="hint">diabaikan</span>${k ? ` <button class="btn btn-outline btn-sm" type="button" onclick="rknCocok('${o.id}','pulihkan')">Pulihkan</button>` : ''}` : k ? `${rknAksiHtml(o)} <button class="btn btn-primary btn-sm" type="button" onclick="rknCatat('${o.id}')">Proses</button> <button class="btn btn-outline btn-sm" type="button" onclick="rknPasangForm('${o.id}')">Pasangkan</button> <button class="btn btn-outline btn-sm" type="button" onclick="rknCocok('${o.id}','abaikan')">Abaikan</button>` : '')).join('') || '<tr><td colspan="5" class="hint">Tidak ada.</td></tr>'}</tbody></table></div></details>
     <details class="kr-kartu rkn-sek" id="rkn-sek-buku" style="max-width:none;margin-top:10px"${d.buku_saja.length ? ' open' : ''}><summary><b>Di buku, belum ada di rekening koran (${d.buku_saja.length})</b></summary><div class="hint">Setoran dalam perjalanan / transfer belum dikliring — biasanya muncul di koran bulan berikutnya.</div>
       <div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto;margin-top:6px"><thead><tr><th>Tanggal</th><th>Bukti</th><th>Uraian</th><th class="r">Masuk</th><th class="r">Keluar</th></tr></thead><tbody>
-      ${d.buku_saja.map(b => `<tr><td>${nsTgl(b.tanggal)}</td><td>${nsE(b.no_bukti || b.no_jurnal)}</td><td>${nsE(b.uraian)}</td><td class="r">${b.masuk ? rknRp(b.masuk) : ''}</td><td class="r">${b.keluar ? rknRp(b.keluar) : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="hint">Tidak ada.</td></tr>'}</tbody></table></div></details>
+      ${d.buku_saja.map(b => `<tr><td>${nsTgl(b.tanggal)}</td><td>${nsE(b.no_bukti || b.no_jurnal)}</td><td>${nsE(b.uraian)}${b.dibalik ? ` <span class="rkn-st kosong">↩ dibalik ${nsTgl(b.dibalik)}</span>` : ''}</td><td class="r">${b.masuk ? rknRp(b.masuk) : ''}</td><td class="r">${b.keluar ? rknRp(b.keluar) : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="hint">Tidak ada.</td></tr>'}</tbody></table></div></details>
     <details style="margin-top:10px"><summary class="hint" style="cursor:pointer">Transaksi cocok (${d.cocok.length})</summary><table class="jr-tbl" style="table-layout:auto;margin-top:6px"><thead><tr><th>Koran</th><th>Buku</th><th class="r">Nilai</th><th></th></tr></thead><tbody>
       ${d.cocok.map(c => `<tr><td>${nsTgl(c.koran.tanggal)} · ${nsE(c.koran.uraian)}</td><td>${nsTgl(c.buku.tanggal)} · ${nsE(c.buku.no_bukti || c.buku.no_jurnal)}</td><td class="r">${rknRp(c.koran.masuk || c.koran.keluar)}</td><td>${c.manual ? `manual${k ? ` <button class="btn btn-outline btn-sm" type="button" onclick="rknCocok('${c.koran.id}','lepas')">Lepas</button>` : ''}` : '<span class="hint">otomatis</span>'}</td></tr>`).join('')}</tbody></table></details>
     <details class="kr-kartu rkn-sek" id="rkn-sek-ba" style="max-width:none;margin-top:10px"${d.ba.length ? ' open' : ''}><summary><b>📄 Berita Acara Rekonsiliasi (${d.ba.length})</b></summary><div style="overflow:auto"><table class="jr-tbl" id="rkn-ba-tbl" style="table-layout:auto;margin-top:6px"><thead><tr><th>No. BA</th><th>Bulan</th><th class="r">Selisih</th><th>Persetujuan</th><th></th></tr></thead><tbody>
@@ -13634,7 +13642,7 @@ function rknBaForm() {
     <div id="rba-cek" class="hint" style="margin:6px 0"></div><label style="font-size:12px">Penjelasan / catatan (wajib bila ada selisih)<textarea id="rba-cat" rows="3" maxlength="500" style="width:100%"></textarea></label>`,
     `<button class="btn btn-primary" type="button" onclick="rknBaKirim()">Simpan &amp; cetak</button>`); rknBaCek();
 }
-function rknBaCek() { const d = rknD, sk = +document.getElementById('rba-sk').value || 0, kiri = sk + d.rekap.dalam_perjalanan - d.rekap.belum_kliring, kanan = d.saldo_buku + d.rekap.bank_masuk_belum - d.rekap.bank_keluar_belum, s = Math.round((kiri - kanan) * 100) / 100;
+function rknBaCek() { const d = rknD, sk = +document.getElementById('rba-sk').value || 0, kiri = sk + d.rekap.dalam_perjalanan - d.rekap.belum_kliring + (d.rekap.dibalik || 0), kanan = d.saldo_buku + d.rekap.bank_masuk_belum - d.rekap.bank_keluar_belum, s = Math.round((kiri - kanan) * 100) / 100;
   document.getElementById('rba-cek').innerHTML = s ? `<span style="color:#b91c1c">Selisih tak terjelaskan ${rknRp(s)}</span>` : '<span style="color:#166534">Sesuai ✅</span>'; }
 async function rknBaKirim() {
   const r = await dbApi('rk_ba', { akun: rknD.akun, periode: rknD.periode, saldo_koran: document.getElementById('rba-sk').value, catatan: document.getElementById('rba-cat').value });
@@ -14278,6 +14286,88 @@ async function bolPeriksa(no, id, status) {
     if (i >= 0) { pjList[i] = { ...pjList[i], ...r.data }; const c = pjList[i]; if (c.bol_periksa) c.bol_periksa = Math.max(0, c.bol_periksa - 1); }
     toast('✓ ' + r.pesan); pjRender(); pjDetail(no);
   } catch (e) { toast('Gagal terhubung ke server.', true); }
+}
+
+// ═════════ v189 — 💳 REKONSILIASI KAS DI PAYMENT GATEWAY (akun 11011201) di menu 🧮 Rekonsiliasi ═════════
+// Rekening "Kas di Payment Gateway" (grup Payment Gateway): pembanding = laporan Transactions Midtrans (CSV/Excel) → koran disusun otomatis per order;
+// pencairan (bruto − MDR = neto) & MDR dikontrol; saldo per jenis dana; Lunas belum dijurnal → tombol Jurnal ke Kas PG (WK III); pengingat settlement Jumat.
+const _rpgGambarAsli = rknGambar, _rpgLangkahAsli = rknLangkah;
+rknGambar = function () { _rpgGambarAsli(); if (rknD && rknD.pg) rpgTambah(); };
+rknLangkah = function (d) {
+  if (!d.pg) return _rpgLangkahAsli(d);
+  const g = d.pg, ba = (d.ba_bulan || []).some(b => b.akun === d.akun), aktif = d.koran_saja.filter(o => o.abaikan !== 'TRUE').length, bk = d.buku_saja.filter(b => !b.dibalik).length;
+  return [
+    { t: 'Impor laporan Transactions Midtrans', ok: g.impor.n > 0, aksi: 'rpgImporForm()', tb: 'Impor laporan' },
+    { t: 'Cocokkan per order', ok: d.koran > 0 && !aktif && !bk && !g.belum_jurnal.length, aksi: "rpgKe('rpg-panel')", tb: 'Lihat selisih' },
+    { t: 'Kontrol pencairan & MDR', ok: g.cair.every(c => c.ok_hitung && c.ok_jurnal) && g.mdr.ok, aksi: "rpgKe('rpg-cair')", tb: 'Lihat kontrol' },
+    { t: 'Terbitkan Berita Acara', ok: ba, aksi: d.peran.buat_ba ? 'rknBaForm()' : '', tb: 'Buat BA' }];
+};
+function rpgKe(id) { const el = document.getElementById(id); if (el) { if (el.tagName === 'DETAILS') el.open = true; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
+function rpgTambah() {
+  const d = rknD, g = d.pg, k = d.peran.kelola, wk3 = d.peran.jabatan === 'WK3', rp = rknRp, ok = b => b ? '<span style="color:#166534">✓</span>' : '<span style="color:#b91c1c">✗</span>';
+  const m = document.getElementById('rkn-masuk');
+  if (m) m.innerHTML = `<b>Laporan Midtrans</b><button class="btn btn-primary btn-sm" type="button" id="rpg-impor-btn" onclick="rpgImporForm()">⬆ Impor laporan Transactions Midtrans</button><button class="btn btn-outline btn-sm" type="button" id="rpg-segar-btn" onclick="rpgSegarkan(this)">🔄 Segarkan</button>
+    <span class="hint">${g.impor.n ? `${g.impor.n} transaksi ${rknPer(d.periode)} · terakhir ${nsTgl(g.impor.terakhir)} oleh ${nsE(g.impor.oleh || '-')}` : 'Belum ada laporan bulan ini — unduh dari Dashboard Midtrans → Transactions → Download (CSV/Excel).'}</span>`;
+  const sb = document.getElementById('rkn-isi-saldo'); if (sb) sb.remove();
+  const sk = document.getElementById('rkn-sek-koran');
+  if (sk) { sk.querySelectorAll('select, button[onclick^="rknCatat"], #rkn-massal-btn').forEach(x => x.remove()); const h = sk.querySelector('.hint'); if (h) h.innerHTML = 'Lunas di laporan Midtrans tetapi belum ada di buku Kas di Payment Gateway. Bila transaksinya ada di Transaksi Online → klik <b>Jurnal ke Kas PG</b> di atas; bila tidak dikenal → periksa di Dashboard Midtrans, lalu <b>Abaikan</b> dengan alasan.'; }
+  const lebih = g.belum_jurnal.length ? `<div class="kr-kartu" id="rpg-belum" style="max-width:none;margin-top:8px;background:#fff8e1"><b>📒 ${g.belum_jurnal.length} transaksi Lunas belum dijurnal ke Kas di Payment Gateway</b> (${rp(g.belum_jurnal.reduce((s, t) => s + t.nilai, 0))})
+      <div class="hint">${g.belum_jurnal.slice(0, 8).map(t => `${nsE(t.order_id)} · ${nsTgl(t.tanggal)} · ${rp(t.nilai)}`).join('<br>')}${g.belum_jurnal.length > 8 ? '<br>…' : ''}</div>
+      ${wk3 ? `<button class="btn btn-primary btn-sm" type="button" id="rpg-jurnal-btn" style="margin-top:6px" onclick="rpgJurnal(this)">📒 Jurnal ke Kas PG</button>` : '<div class="hint">Jurnal oleh Wakil Ketua III.</div>'}</div>` : '';
+  const ingat = g.ingat.n ? `<div class="rkn-lalu" id="rpg-ingat" style="${g.ingat.jumat ? 'background:#fee2e2;border-color:#fca5a5' : ''}">⏰ ${g.ingat.jumat ? '<b>Hari ini Jumat — jadwal settlement Midtrans.</b> ' : ''}${g.ingat.n} transaksi (${rp(g.ingat.nilai)}) sudah lebih dari 7 hari di Payment Gateway. Cek apakah dana sudah masuk rekening, lalu catat pencairannya di Transaksi Online (unggah laporan settlement).</div>` : '';
+  const sbuku = d.saldo_buku - (g.dibalik || 0);
+  const dana = `<div class="kr-kartu" id="rpg-dana" style="max-width:none;margin-top:8px"><b>Saldo Kas di Payment Gateway per jenis dana — ${nsTgl(d.akhir)}</b>
+      <table class="jr-tbl" style="table-layout:auto;margin-top:6px"><tbody>${g.dana.per_dana.map(q => `<tr><td>${nsE(q.dana)}</td><td class="r">${rp(q.nilai)}</td></tr>`).join('') || '<tr><td colspan="2" class="hint">Tidak ada saldo.</td></tr>'}
+      <tr><td><b>Jumlah (${g.dana.transaksi} transaksi)</b></td><td class="r"><b>${rp(g.dana.total)}</b></td></tr>
+      <tr><td>Saldo buku besar${g.dibalik ? ' (tanpa jurnal yang dibalik sesudah akhir bulan)' : ''}</td><td class="r">${rp(sbuku)} ${ok(g.cocok_dana)}</td></tr></tbody></table>
+      <div class="hint">Dana terikat (kampanye, fidyah, kurban) hanya untuk peruntukannya — ikut tercantum di Berita Acara.</div></div>`;
+  const cair = `<details class="kr-kartu rkn-sek" id="rpg-cair" style="max-width:none;margin-top:8px"${g.cair.length ? ' open' : ''}><summary><b>Pencairan Midtrans ke rekening — ${rknPer(d.periode)} (${g.cair.length})</b></summary>
+      <div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto;margin-top:6px"><thead><tr><th>Tanggal</th><th>Kode</th><th>Rekening</th><th class="r">Bruto</th><th class="r">MDR</th><th class="r">Neto</th><th>Bruto − MDR = neto</th><th>Jurnal pemindahan</th><th>Rekening koran bank</th></tr></thead><tbody>
+      ${g.cair.map(c => `<tr><td>${nsTgl(c.tanggal)}</td><td>${nsE(c.kode)}${c.lama ? `<div class="hint">+${c.lama} transaksi jalur lama</div>` : ''}</td><td>${nsE(c.rekening || '')}</td><td class="r">${rp(c.bruto)}</td><td class="r">${rp(c.mdr)}</td><td class="r">${rp(c.neto)}</td>
+        <td>${ok(c.ok_hitung)}${c.ok_hitung ? '' : ` bank didebet ${rp(c.jurnal_bank)}`}</td><td>${c.no_jurnal ? ok(c.ok_jurnal) + ' ' + nsE(c.no_jurnal) : '✗ belum dijurnal'}</td>
+        <td>${c.bank === 'cocok' ? '<span style="color:#166534">✓ cocok</span>' : c.bank === 'kosong' ? '<span class="hint">koran bank belum diisi</span>' : '<span style="color:#b45309">⏳ belum cocok</span>'}</td></tr>`).join('') || '<tr><td colspan="9" class="hint">Belum ada pencairan bulan ini.</td></tr>'}</tbody></table></div>
+      <div class="hint" id="rpg-mdr">Kontrol MDR ${rknPer(d.periode)}: laporan settlement ${rp(g.mdr.settlement)} · jurnal beban MDR ${rp(g.mdr.jurnal)} ${ok(g.mdr.ok)}</div></details>`;
+  const info = (g.uji || g.lama || (d.batal || []).length) ? `<div class="hint" style="margin-top:6px">Tidak ikut dicocokkan: ${[g.uji ? g.uji + ' transaksi UJI' : '', g.lama ? g.lama + ' transaksi jalur lama (dicatat saat cair, tidak lewat Kas PG)' : '', (d.batal || []).length ? (d.batal.length / 2) + ' jurnal yang dibalik di bulan yang sama (refund/UJI)' : ''].filter(Boolean).join(' · ')}.</div>` : '';
+  const pn = document.createElement('div'); pn.id = 'rpg-panel'; pn.innerHTML = ingat + lebih + dana + cair + info;
+  const at = document.getElementById('rkn-lekat'); if (at) at.after(pn);
+}
+async function rpgSegarkan(btn) { btn.disabled = true; try { const r = await dbApi('rk_pg_segarkan', {}); toast(r.pesan, !r.ok); if (r.ok) rknMuat(); } catch (e) { toast('Gagal terhubung ke server.', true); } finally { btn.disabled = false; } }
+async function rpgJurnal(btn) {
+  btn.disabled = true; let r; try { r = await dbApi('online_jurnal_pg', { order_ids: rknD.pg.belum_jurnal.map(t => t.order_id) }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  toast(r.pesan + (r.gagal && r.gagal.length ? ' ' + r.gagal.slice(0, 2).join('; ') : ''), !r.ok); btn.disabled = false; if (r.ok) rknMuat();
+}
+// ── impor laporan Transactions Midtrans
+let rpgImp = null;
+const RPG_KOL = [['order', /order.?id|^order$|no\.?\s*pesanan/i], ['trx', /transaction.?id|id.?transaksi/i], ['status', /transaction.?status|^status|status.?transaksi/i], ['settle', /settlement.?(time|date)|waktu.?settle/i],
+  ['waktu', /transaction.?(time|date)|^(time|date|tanggal|waktu)/i], ['gross', /gross|amount|jumlah|nominal|nilai/i], ['bayar', /payment.?(type|method)|metode|channel/i]];
+function rpgImporForm() {
+  nsModal('Impor laporan Transactions Midtrans', `<p class="hint">Dashboard Midtrans → <b>Transactions</b> → pilih rentang tanggal → <b>Download</b> (CSV/Excel). Semua bulan dalam berkas ikut diimpor; order yang sudah ada diperbarui (status berubah, mis. refund), tidak dobel.</p>
+    <input type="file" id="rpg-file" accept=".csv,.xls,.xlsx,.txt" onchange="rpgBaca(this.files[0])"><div id="rpg-prev" style="margin-top:8px"></div>`, `<button class="btn btn-primary" type="button" id="rpg-kirim" disabled onclick="rpgKirim()">Impor</button>`);
+}
+async function rpgBaca(f) {
+  if (!f) return; let aoa;
+  if (/\.(csv|txt)$/i.test(f.name)) aoa = rknCsv(await f.text());
+  else { if (typeof XLSX === 'undefined') return toast('Pustaka Excel belum termuat — muat ulang halaman, atau simpan laporan sebagai CSV.', true);
+    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: false, raw: false }); aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' }); }
+  const h = aoa.findIndex(r => r.some(c => RPG_KOL[0][1].test(String(c).trim()))), el = document.getElementById('rpg-prev');
+  if (h < 0) { el.innerHTML = '<div style="color:#b91c1c">Kolom "Order ID" tidak ditemukan — pastikan ini laporan Transactions Midtrans.</div>'; document.getElementById('rpg-kirim').disabled = true; return; }
+  const kol = aoa[h].map(c => String(c).trim()), ix = {};
+  RPG_KOL.forEach(([k, re]) => { const i = kol.findIndex((c, j) => re.test(c) && !Object.values(ix).includes(j)); if (i >= 0) ix[k] = i; });
+  const jam = v => { const m = String(v || '').match(/(\d{1,2}:\d{2}(:\d{2})?)/); if (m) return m[1].length === 5 ? m[1] + ':00' : m[1].padStart(8, '0'); if (typeof v === 'number' && v % 1) { const s = Math.round((v % 1) * 86400); return [s / 3600 | 0, (s % 3600) / 60 | 0, s % 60].map(n => String(n).padStart(2, '0')).join(':'); } return '00:00:00'; };
+  const L = aoa.slice(h + 1).filter(r => r.some(c => String(c).trim())).map(r => { const w = ix.settle >= 0 && String(r[ix.settle]).trim() ? r[ix.settle] : ix.waktu >= 0 ? r[ix.waktu] : '', tg = rknTgl(typeof w === 'number' ? Math.floor(w) : w);
+    return { order_id: String(r[ix.order] || '').trim(), transaction_id: ix.trx >= 0 ? String(r[ix.trx]).trim() : '', status: ix.status >= 0 ? String(r[ix.status]).trim().toLowerCase() : '', waktu: tg ? tg + ' ' + jam(w) : '', gross: ix.gross >= 0 ? rknAngka(r[ix.gross]) : 0, payment_type: ix.bayar >= 0 ? String(r[ix.bayar]).trim() : '' }; })
+    .filter(b => b.order_id);
+  rpgImp = { nama: f.name, baris: L };
+  const st = {}; L.forEach(b => st[b.status || '(kosong)'] = (st[b.status || '(kosong)'] || 0) + 1);
+  const lunas = L.filter(b => /^(settlement|capture|success)$/.test(b.status)), bl = [...new Set(L.map(b => b.waktu.slice(0, 7)).filter(Boolean))].sort();
+  el.innerHTML = `<div class="hint">${L.length} transaksi terbaca · bulan ${bl.map(rknPer).join(', ') || '—'} · Lunas (settlement): <b>${lunas.length}</b> = ${rknRp(lunas.reduce((s, b) => s + b.gross, 0))}<br>Status: ${Object.keys(st).map(s => nsE(s) + ' ' + st[s]).join(' · ')}${ix.status === undefined ? '<br><span style="color:#b91c1c">Kolom status tidak ditemukan.</span>' : ''}</div>
+    <table class="jr-tbl" id="rpg-prev-tbl" style="table-layout:auto;margin-top:4px"><thead><tr><th>Order ID</th><th>Waktu</th><th>Status</th><th class="r">Gross</th></tr></thead><tbody>${L.slice(0, 6).map(b => `<tr><td>${nsE(b.order_id)}</td><td>${nsE(b.waktu)}</td><td>${nsE(b.status)}</td><td class="r">${rknRp(b.gross)}</td></tr>`).join('')}</tbody></table>`;
+  document.getElementById('rpg-kirim').disabled = !L.length || ix.status === undefined || ix.gross === undefined;
+}
+async function rpgKirim() {
+  const btn = document.getElementById('rpg-kirim'); btn.disabled = true;
+  try { const r = await dbApi('rk_pg_impor', { baris: rpgImp.baris, sumber_file: rpgImp.nama }); if (!r.ok) { btn.disabled = false; return toast(r.pesan, true); }
+    closeModal('modal-nsb'); toast(r.pesan); rknMuat(); } catch (e) { btn.disabled = false; toast('Gagal terhubung ke server.', true); }
 }
 
 // ════════════════════════════════════════════
@@ -18868,7 +18958,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.16-2356';
+const APP_VERSI='2026.12.17-0023';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
