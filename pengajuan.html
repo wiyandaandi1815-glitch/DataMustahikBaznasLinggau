@@ -266,7 +266,9 @@ footer{text-align:center;font-size:12px;color:var(--g500);padding:20px 16px 32px
       <div class="info-kecil" style="font-size:13px;color:#475569;margin-bottom:8px">Pilih jawaban yang sesuai. Yang tidak diketahui boleh dilewati; petugas akan menanyakannya saat kunjungan.</div>
       <div id="pj-tambah"></div></div></div>
     <div class="card"><h2>D. BANTUAN YANG DIAJUKAN</h2><div class="body grid">
-      <div><label>Jenis bantuan <span class="req">*</span></label><select id="kategoriBantuan"><option value="">— Pilih —</option>
+      <div class="full" id="prog-wrap"><label>Program bantuan yang diajukan <span class="req">*</span></label><select id="programKode"><option value="">— Memuat daftar program… —</option></select>
+        <div class="hint" id="prog-ket" style="font-size:12.5px;margin-top:4px">Pilih program yang paling sesuai dengan kebutuhan Anda. Daftar berkas akan menyesuaikan program yang dipilih.</div></div>
+      <div id="kat-wrap" class="hidden"><label>Jenis bantuan <span class="req">*</span></label><select id="kategoriBantuan"><option value="">— Pilih —</option>
         <option value="Zakat Konsumtif">Kebutuhan hidup sehari-hari</option>
         <option value="Bantuan Pendidikan">Pendidikan / biaya sekolah</option>
         <option value="Bantuan Kesehatan">Kesehatan / berobat</option>
@@ -804,16 +806,18 @@ document.querySelectorAll('input.rp').forEach(el=>el.addEventListener('input',()
   const p=Math.max(0,el.value.length-sisi);try{el.setSelectionRange(p,p);}catch(e){}
 }));
 // ── Daftar berkas per jenis bantuan (dari server) ──
-let BERKAS=null,KANTOR=null,CAT_BERKAS='',HARI_BATAS=14;
+let BERKAS=null,KANTOR=null,CAT_BERKAS='',HARI_BATAS=14,PROGRAM=[];   // v179: program bantuan (dari Program Bantuan › syarat per program)
 async function muatBerkas(){
   if(BERKAS)return BERKAS;
-  try{const r=await api('daftar_berkas');if(r.ok){BERKAS=r.berkas;KANTOR=r.kantor;CAT_BERKAS=r.catatan_berkas;HARI_BATAS=r.hari_batas||14;}}catch(e){}
+  try{const r=await api('daftar_berkas');if(r.ok){BERKAS=r.berkas;KANTOR=r.kantor;CAT_BERKAS=r.catatan_berkas;HARI_BATAS=r.hari_batas||14;PROGRAM=r.program||[];}}catch(e){}
   return BERKAS;
 }
-function htmlBerkas(b,judul){
+function htmlBerkas(b,judul,rinci){
   if(!b)return '';
-  return '<h4>📎 '+esc(judul)+'</h4><ol>'+b.wajib.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>'+
-    (b.pendukung&&b.pendukung.length?'<div class="sub">Pendukung (bila ada):</div><ul style="margin:4px 0 0 20px">'+b.pendukung.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'')+
+  const rc={};(rinci||[]).forEach(x=>{rc[x.nama]=x;});   // v179: format & keterangan per butir
+  const li=x=>{const o=rc[x],t=o?[o.format&&o.format!=='PDF/JPG'?o.format:'',o.ket||''].filter(Boolean).join(' · '):'';return '<li>'+esc(x)+(t?' <span style="color:var(--g500);font-size:12px">('+esc(t)+')</span>':'')+'</li>';};
+  return '<h4>📎 '+esc(judul)+'</h4><ol>'+b.wajib.map(li).join('')+'</ol>'+
+    (b.pendukung&&b.pendukung.length?'<div class="sub">Pendukung (bila ada):</div><ul style="margin:4px 0 0 20px">'+b.pendukung.map(li).join('')+'</ul>':'')+
     (CAT_BERKAS?'<p style="font-size:12.5px;margin-top:8px">ℹ️ '+esc(CAT_BERKAS)+'</p>':'');
 }
 function htmlKantor(k){
@@ -823,13 +827,31 @@ function htmlKantor(k){
 function tglPanjang(s){const d=new Date(String(s).slice(0,10)+'T00:00:00');return isNaN(d)?esc(s):d.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
+// ── v179: pilih PROGRAM bantuan (kategori diisi otomatis dari program; tanpa daftar program → pilihan jenis bantuan lama) ──
+function progDipilih(){const k=v('programKode');return k?PROGRAM.find(p=>p.kode===k)||null:null;}
+async function muatProgram(){
+  await muatBerkas();const sel=document.getElementById('programKode');
+  if(!PROGRAM.length){document.getElementById('prog-wrap').classList.add('hidden');document.getElementById('kat-wrap').classList.remove('hidden');return;}
+  const kat=[...document.querySelectorAll('#kategoriBantuan option')].filter(o=>o.value),lbl={};kat.forEach(o=>{lbl[o.value]=o.textContent;});
+  const urut=kat.map(o=>o.value).concat([...new Set(PROGRAM.map(p=>p.kategori))].filter(k=>!lbl[k]));
+  sel.innerHTML='<option value="">— Pilih program —</option>'+urut.map(k=>{const a=PROGRAM.filter(p=>p.kategori===k);return a.length?'<optgroup label="'+esc(lbl[k]||k)+'">'+a.map(p=>'<option value="'+esc(p.kode)+'">'+esc(p.nama)+'</option>').join('')+'</optgroup>':'';}).join('');
+  try{const o=JSON.parse(sessionStorage.getItem('draf_fpj')||'null');if(o&&o.programKode&&PROGRAM.some(p=>p.kode===o.programKode)){sel.value=o.programKode;sel.dispatchEvent(new Event('change',{bubbles:true}));}}catch(e){}   // draf: pulihkan program setelah daftar termuat
+}
+document.getElementById('programKode').addEventListener('change',()=>{
+  const pg=progDipilih(),ks=document.getElementById('kategoriBantuan');
+  if(pg&&!ks.querySelector('option[value="'+CSS.escape(pg.kategori)+'"]')){const o=document.createElement('option');o.value=pg.kategori;o.textContent=pg.kategori;ks.appendChild(o);}
+  ks.value=pg?pg.kategori:'';ks.dispatchEvent(new Event('change'));
+});
+muatProgram();
 document.getElementById('kategoriBantuan').addEventListener('change',async()=>{
   const k=v('kategoriBantuan'),pv=document.getElementById('berkas-pv');
   document.getElementById('pend-wrap').classList.toggle('hidden',!/pendidikan|beasiswa/i.test(k));
   if(!k){pv.classList.add('hidden');return;}
   await muatBerkas();
-  if(!BERKAS||!BERKAS[k]){pv.classList.add('hidden');return;}
-  pv.innerHTML=htmlBerkas(BERKAS[k],'Berkas yang perlu disiapkan (diserahkan ke kantor setelah mengirim formulir)');
+  const pg=progDipilih();   // v179: berkas mengikuti program yang dipilih
+  const bk=pg?pg.berkas:(BERKAS&&BERKAS[k]);
+  if(!bk){pv.classList.add('hidden');return;}
+  pv.innerHTML=htmlBerkas(bk,'Berkas yang perlu disiapkan untuk '+(pg?pg.nama:'jenis bantuan ini')+' (diserahkan ke kantor setelah mengirim formulir)',pg?pg.rinci:null);
   pv.classList.remove('hidden');
 });
 document.querySelectorAll('input[name=diisi]').forEach(r=>r.addEventListener('change',()=>{
@@ -937,6 +959,7 @@ document.getElementById('fpj').addEventListener('submit',async ev=>{
   ['nama','nik','noKK','jenisKelamin','statusKeluarga','tempatLahir','tanggalLahir','alamat','kecamatan','kelurahan','provinsi','kota','kodeWilayah','rt','rw','telepon','email',
    'pekerjaan','penghasilan','totalPengeluaran','jumlahAnggota','jumlahTanggungan','kondisiRumah','kategoriBantuan','kebutuhanUtama','alasan',
    'nama_pengisi','hubungan_pengisi','hp_pengisi','nik_pengisi','lembagaPendidikan','jenjangPendidikan','prodiKelas','semester','statusKuliah','kelas'].forEach(k=>d[k]=v(k));
+  d.program_kode=PROGRAM.length?v('programKode'):'';   // v179
   if(!/pendidikan|beasiswa/i.test(d.kategoriBantuan)){d.lembagaPendidikan='';d.jenjangPendidikan='';d.prodiKelas='';d.semester='';d.kelas='';}
   if(!KELAS_JENJANG[d.jenjangPendidikan])d.kelas='';
   const rf=refBerkas();if(rf.pj)d.ref_pj=rf.pj;
@@ -956,7 +979,7 @@ document.getElementById('fpj').addEventListener('submit',async ev=>{
   else if(window.PJ_WL&&!PJ_WL.valid())s.push('Kecamatan & kelurahan dipilih dari daftar');   // v97
   if(!/^(\+?62|0)8\d{7,12}$/.test(d.telepon.replace(/[\s-]/g,'')))s.push('Nomor HP/WA yang benar (08…)');
   if(d.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email))s.push('Format email yang benar (contoh nama@gmail.com)');
-  if(!d.kategoriBantuan)s.push('Jenis bantuan');
+  if(PROGRAM.length&&!d.program_kode)s.push('Program bantuan');else if(!d.kategoriBantuan)s.push('Jenis bantuan');   // v179
   if(d.alasan.length<10)s.push('Alasan pengajuan (min. 10 huruf)');
   if(KELAS_JENJANG[d.jenjangPendidikan]&&!d.kelas)s.push('Kelas');
   if(!dok.ktp&&!rf.ktp)s.push(anak?'Foto KTP orang tua/wali':'Foto KTP');
@@ -980,10 +1003,10 @@ document.getElementById('fpj').addEventListener('submit',async ev=>{
     document.getElementById('no-pj').textContent=r.no_pengajuan;
     if(r.kantor)KANTOR=r.kantor;if(r.catatan_berkas)CAT_BERKAS=r.catatan_berkas;
     const opt=document.querySelector('#kategoriBantuan option[value="'+CSS.escape(r.kategoriBantuan||d.kategoriBantuan)+'"]');
-    document.getElementById('hasil-info').innerHTML='<div>Nama</div><div>'+esc(r.nama||d.nama)+'</div><div>Jenis bantuan</div><div>'+esc(opt?opt.textContent:d.kategoriBantuan)+'</div>'+
+    document.getElementById('hasil-info').innerHTML='<div>Nama</div><div>'+esc(r.nama||d.nama)+'</div><div>Jenis bantuan</div><div>'+esc(opt?opt.textContent:d.kategoriBantuan)+'</div>'+(r.program?'<div>Program</div><div>'+esc(r.program)+'</div>':'')+
       '<div>Tanggal</div><div>'+new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'</div>';
     document.getElementById('batas-pj').textContent=r.batas_berkas?tglPanjang(r.batas_berkas):(HARI_BATAS+' hari');
-    document.getElementById('berkas-hasil').innerHTML=htmlBerkas(r.berkas,'Berkas yang harus diserahkan');
+    document.getElementById('berkas-hasil').innerHTML=htmlBerkas(r.berkas,'Berkas yang harus diserahkan',(progDipilih()||{}).rinci);
     document.getElementById('kantor-hasil').innerHTML=htmlKantor(r.kantor);
     const pw=document.getElementById('hasil-peringatan');
     const tp=(r.peringatan?'⚠️ '+esc(r.peringatan):'')+(r.diwakilkan_anak?(r.peringatan?'<br>':'')+'👨‍👩‍👦 Pengajuan tercatat atas nama anak; orang tua/wali ('+esc(d.nama_pengisi)+') tercatat sebagai pengisi.':'');

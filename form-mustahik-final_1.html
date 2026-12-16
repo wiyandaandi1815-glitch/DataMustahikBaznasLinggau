@@ -4166,7 +4166,8 @@ function dokPermohonan(d){
   const b=!d; d=d||{};
   const r=(l,v)=>`<tr><td class="lbl" style="width:32mm">${l}</td><td class="sep">:</td><td>${dV(v)}</td></tr>`;
   const kat=b?'':(d.kategoriBantuan||'');
-  const bk=(window._dokBerkas&&kat&&window._dokBerkas[kat]&&window._dokBerkas[kat].wajib)||[];
+  let bk=(window._dokBerkas&&kat&&window._dokBerkas[kat]&&window._dokBerkas[kat].wajib)||[];
+  try{const s=!b&&d.syarat_berkas&&JSON.parse(d.syarat_berkas);if(s&&Array.isArray(s.wajib))bk=s.wajib;}catch(e){}   // v179: syarat program yang dikunci di pengajuan
   const lamp=bk.length?bk.map(x=>`<li>${dE(x)};</li>`).join(''):Array(5).fill('<li><span class="isi">&nbsp;</span></li>').join('');
   return `<div class="hal">
     <div style="text-align:right;margin-top:4mm">${dTempatTgl(b?null:d)}</div>
@@ -7542,7 +7543,7 @@ function atGambar() {
   if (!tab.some(t => t[0] === atTab)) atTab = 'katalog';
   document.getElementById('at-sub').innerHTML = tab.map(t => `<button type="button" class="${t[0] === atTab ? 'on' : ''}" onclick="atTab='${t[0]}';atEdit=null;atGambar()">${t[1]}</button>`).join('');
   const isi = document.getElementById('at-isi');
-  if (atTab === 'katalog') isi.innerHTML = atEdit ? atFormKatalog() : atDaftarKatalog();
+  if (atTab === 'katalog') isi.innerHTML = `<div class="at-kotak">🎯 Katalog Bantuan kini dikelola di menu <b>Program Bantuan</b> (Pendistribusian & Pendayagunaan): program daerah berinduk Program Nasional BAZNAS RI, lengkap dengan syarat berkas per program. Datanya sama — tidak ada yang dipindah atau dihapus.<div style="margin-top:10px"><button class="btn btn-primary btn-sm" type="button" id="at-ke-prb" onclick="document.getElementById('tab-prb-btn').click()">Buka 🎯 Program Bantuan</button></div></div>`;   // v179
   else if (atTab === 'libur') isi.innerHTML = atFormLibur();
   else if (atTab === 'kantor') isi.innerHTML = atFormKantor();
   else if (atTab === 'gaji') { isi.innerHTML = '<div class="hint">Memuat…</div>'; agMuat(); }
@@ -8823,15 +8824,10 @@ function dsTabelPrioritas() {
         <td>${ro ? '' : `<button class="btn btn-outline btn-sm" type="button" onclick="dsHubungkan('${dsE(p.program)}')">+ Hubungkan</button>`}</td></tr>`
       : p.lokal.map((k, i) => `<tr>${i ? '<td></td><td></td>' : `<td rowspan="1"><b>${dsE(p.program)}</b></td><td>${dsE(p.pilar_baznas)}</td>`}<td>${dsE(k.nama)} <span class="rk-k">${dsE(k.kode)}${k.aktif ? '' : ' · nonaktif'}</span></td>
         <td>${k.diatur ? '✅ ' + dsE(krit(k)) : '<span style="color:#b45309">⚠️ belum diatur</span>'}</td><td>${ro ? '' : `<button class="btn btn-outline btn-sm" type="button" onclick="dsAtur('${dsE(k.kode)}')">Atur</button>`}</td></tr>`).join('')).join('')}
-    </tbody></table></div><div class="hint" style="margin:4px 0 0">Kriteria awal dari kompilasi internal (acuan sementara sampai juknis BAZNAS RI). "+ Hubungkan" membuat program baru di Katalog dengan isian dari templat.</div>`;
+    </tbody></table></div><div class="hint" style="margin:4px 0 0">Kriteria awal dari kompilasi internal (acuan sementara sampai juknis BAZNAS RI). "+ Hubungkan" membuat program daerah baru di menu 🎯 Program Bantuan dengan isian dari templat.</div>`;
 }
-function dsAtur(kode) { atTab = 'katalog'; atBukaItem(kode); window.scrollTo(0, 0); }
-function dsHubungkan(p) {
-  atTab = 'katalog'; atBukaItem('');
-  const sel = document.getElementById('at-pp'); if (sel) { sel.value = p; atIsiTemplat(p); }
-  const nm = document.getElementById('at-nama'); if (nm && !nm.value) nm.value = p;
-  window.scrollTo(0, 0);
-}
+function dsAtur(kode) { prbBukaDari(kode, ''); }   // v179: dikelola di menu 🎯 Program Bantuan
+function dsHubungkan(p) { prbBukaDari('', p); }
 // v94: isian Desil DTSEN di form mustahik (hasil cek Dinsos/SIKS-NG)
 (function () {
   const ph = document.getElementById('f-penghasilan'), fld = ph && ph.closest('.field');
@@ -13417,6 +13413,275 @@ async function rknLampLihat(id) { const r = await dbApi('rk_lampiran_aksi', { id
 async function rknLampHapus(id) { const a = prompt('Alasan menghapus lampiran ini:'); if (a === null) return; const r = await dbApi('rk_lampiran_aksi', { id, langkah: 'hapus', alasan: a }); toast(r.pesan, !r.ok); if (r.ok) rknMuat(); }
 
 // ════════════════════════════════════════════
+// v179 — 🎯 PROGRAM BANTUAN: Program Nasional BAZNAS RI (induk) → Program daerah BAZNAS Kota Lubuklinggau (Katalog Bantuan)
+// Lihat: semua petugas · Tambah/Ubah/Nonaktifkan: Wakil Ketua III (dijaga juga di server). Tidak ada hapus permanen.
+// Syarat berkas terstruktur per program (wajib/opsional · format · keterangan) dipakai formulir pengajuan online.
+// ════════════════════════════════════════════
+let prbData = null, prbPrn = null, prbTab = 'daerah', prbEdit = null, prbLihat = null, prbNasEdit = null, prbCari = '', prbSt = 'aktif';
+const prbE = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const prbRp = n => n ? 'Rp' + Math.round(n).toLocaleString('id-ID') : '—';
+const PRB_CEPAT = ['KTP pemohon', 'Kartu Keluarga (KK)', 'SKTM dari kelurahan', 'Pas foto terbaru', 'Foto rumah (depan & dalam)'];
+(function () {
+  if (typeof document === 'undefined') return;
+  const pasang = () => {
+    const bar = document.querySelector('.tab-bar'); if (!bar || document.getElementById('tab-prb-btn')) return;
+    const b = document.createElement('button'); b.className = 'tab-btn'; b.id = 'tab-prb-btn'; b.type = 'button'; b.innerHTML = '🎯 Program Bantuan';
+    b.onclick = function () { switchTab('t-prb', this); prbMuat(); };
+    bar.appendChild(b);
+    const p = document.createElement('div'); p.id = 't-prb'; p.className = 'tab-pane';
+    p.innerHTML = `<div class="main"><div class="pg-title">🎯 Program Bantuan</div>
+      <div class="pg-sub">Program daerah BAZNAS Kota Lubuklinggau, masing-masing berinduk satu Program Nasional BAZNAS RI. Syarat berkas per program tampil di formulir pengajuan online. Semua petugas dapat melihat; perubahan oleh Wakil Ketua III dan tercatat di Log.</div>
+      <div class="rk-sub" id="prb-sub"></div><div id="prb-isi"><div class="hint">Memuat…</div></div></div>`;
+    const imp = document.getElementById('t-import'); (imp ? imp.parentNode : document.body).insertBefore(p, imp || null);
+    const st = document.createElement('style'); st.textContent = `#t-prb .prb-f{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px 14px;margin-bottom:12px}
+#t-prb .prb-f>*{grid-column:span 3;min-width:0}#t-prb .prb-f>.w6{grid-column:span 6}#t-prb .prb-f>.w12{grid-column:1/-1}
+#t-prb .prb-f label{font-size:12px;font-weight:600;color:var(--g600,#444);display:flex;flex-direction:column;gap:5px}
+#t-prb input:not([type=checkbox]),#t-prb select,#t-prb textarea{font:inherit;font-size:13px;padding:7px 9px;border:1px solid var(--g200);border-radius:8px;background:#fff;width:100%;box-sizing:border-box;min-height:36px}
+#t-prb input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--primary,#0a7a5a)}
+#t-prb .prb-cek{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 16px;font-size:13px}
+#t-prb .prb-cek label{display:flex;gap:8px;align-items:center;font-weight:400}
+#t-prb .prb-bag{font-size:13px;font-weight:700;margin:16px 0 10px;padding-top:12px;border-top:1px solid var(--g100,#eee)}
+#t-prb .prb-bag .rk-k{font-weight:400}
+#t-prb .prb-kotak{background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:16px 18px;margin-bottom:14px}
+#t-prb .prb-aksi{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;padding-top:12px;border-top:1px solid var(--g100,#eee);flex-wrap:wrap}
+#t-prb .prb-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}#t-prb .prb-bar input{max-width:260px}#t-prb .prb-bar select{max-width:150px}
+#t-prb tr.prb-grp td{background:var(--teal-light,#e6f6f1);font-weight:700;color:var(--teal-dark,#0a5c46);font-size:12.5px}
+#t-prb tr.prb-off td{opacity:.55}
+#t-prb .prb-syt td{vertical-align:middle;padding:5px 6px}#t-prb .prb-syt td.n{white-space:nowrap;width:1%}
+#t-prb .prb-syt select{min-width:96px}#t-prb .prb-chip{border:1px dashed var(--g300,#cbd5e1);background:#fff;border-radius:14px;padding:3px 10px;font-size:12px;cursor:pointer}
+#t-prb .prb-chip:hover{border-color:var(--teal)}#t-prb .prb-warn{background:#fff8e1;border:1px solid #f0d78c;border-radius:8px;padding:8px 12px;font-size:12.5px;margin-bottom:10px}
+#t-prb .prb-dl{display:grid;grid-template-columns:170px minmax(0,1fr);gap:6px 12px;font-size:13px}#t-prb .prb-dl>div:nth-child(odd){color:var(--g500)}
+@media(max-width:900px){#t-prb .prb-f>*{grid-column:span 6}}@media(max-width:560px){#t-prb .prb-f>*,#t-prb .prb-f>.w6{grid-column:1/-1}#t-prb .prb-dl{grid-template-columns:1fr}}`;
+    document.head.appendChild(st);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang); else pasang();
+})();
+
+async function prbMuat() {
+  const isi = document.getElementById('prb-isi'); if (!isi) return;
+  isi.innerHTML = '<div class="hint">Memuat…</div>';
+  let a, b; try { [a, b] = await Promise.all([dbApi('pengaturan_baca', {}), dbApi('prn_daftar', {})]); } catch (e) { isi.innerHTML = '<div class="hint" style="color:var(--red)">Gagal terhubung ke server.</div>'; return; }
+  if (!a || !a.ok || !b || !b.ok) { isi.innerHTML = '<div class="hint" style="color:var(--red)">' + prbE((a && a.pesan) || (b && b.pesan) || 'Gagal memuat.') + '</div>'; return; }
+  prbData = a; prbPrn = b; prbGambar();
+}
+function prbGambar() {
+  const tab = [['daerah', 'Program daerah (' + prbData.katalog.filter(k => k.aktif).length + ')'], ['nasional', 'Program Nasional BAZNAS RI (' + prbPrn.data.filter(p => p.aktif).length + ')']];
+  document.getElementById('prb-sub').innerHTML = tab.map(t => `<button type="button" id="prb-tab-${t[0]}" class="${t[0] === prbTab ? 'on' : ''}" onclick="prbTab='${t[0]}';prbEdit=null;prbLihat=null;prbNasEdit=null;prbGambar()">${t[1]}</button>`).join('');
+  const isi = document.getElementById('prb-isi');
+  if (prbTab === 'nasional') isi.innerHTML = prbNasEdit ? prbFormNas() : prbDaftarNas();
+  else isi.innerHTML = prbEdit ? prbForm() : prbLihat ? prbDetail() : prbDaftar();
+}
+const prbBoleh = () => !!(prbData && prbData.boleh_ubah);
+
+// ── Program daerah ──
+function prbSaring(k) {
+  if (prbSt === 'aktif' && !k.aktif) return false; if (prbSt === 'nonaktif' && k.aktif) return false;
+  const q = prbCari.trim().toLowerCase(); return !q || [k.kode, k.nama_program, k.kategori, k.pilar, k.program_prioritas].join(' ').toLowerCase().includes(q);
+}
+function prbBaris(k) {
+  const w = k.syarat.filter(s => s.wajib).length, o = k.syarat.length - w, ro = !prbBoleh();
+  return `<tr class="${k.aktif ? '' : 'prb-off'}" data-kode="${prbE(k.kode)}"><td>${prbE(k.kode)}</td><td><b>${prbE(k.nama_program)}</b>${k.aktif ? '' : ' <span class="at-tag">nonaktif</span>'}<div class="rk-k">${prbE(k.kategori)} · ${prbE(k.pilar || 'tanpa pilar')}</div></td>
+    <td>${k.asnaf_boleh.length ? k.asnaf_boleh.map(s => '<span class="at-tag">' + prbE(s) + '</span>').join('') : '<span class="rk-k">semua</span>'}</td>
+    <td class="n">${prbRp(k.nilai_standar)}<div class="rk-k">${k.nilai_maks ? 'maks ' + prbRp(k.nilai_maks) : 'tanpa batas'}</div></td>
+    <td class="n">${w} wajib<div class="rk-k">${o} opsional</div></td><td>${k.buka_online ? '✅ tampil' : '<span class="rk-k">tidak</span>'}</td>
+    <td style="white-space:nowrap;text-align:right"><button class="btn btn-outline btn-sm" type="button" onclick="prbBukaLihat('${prbE(k.kode)}')">Lihat</button>
+    ${ro ? '' : `<button class="btn btn-outline btn-sm" type="button" onclick="prbBuka('${prbE(k.kode)}')">Ubah</button> <button class="btn btn-outline btn-sm" type="button" onclick="prbStatus('${prbE(k.kode)}')">${k.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>`}</td></tr>`;
+}
+function prbDaftar() {
+  const K = prbData.katalog.filter(prbSaring), P = prbPrn.data, nm = P.map(p => p.nama), ro = !prbBoleh();
+  const grup = P.map(p => ({ judul: p.kode + ' · ' + p.nama + (p.aktif ? '' : ' (nonaktif)'), isi: K.filter(k => k.program_prioritas === p.nama) }))
+    .concat([{ judul: '⚠️ Belum berinduk Program Nasional', isi: K.filter(k => !nm.includes(k.program_prioritas)) }]).filter(g => g.isi.length);
+  const tanpa = prbData.katalog.filter(k => k.aktif && !nm.includes(k.program_prioritas)).length;
+  return `${tanpa ? `<div class="prb-warn">⚠️ <b>${tanpa} program aktif belum berinduk</b> Program Nasional BAZNAS RI. ${ro ? '' : 'Lengkapi lewat tombol <b>Ubah</b> — program aktif tidak dapat disimpan tanpa induk.'}</div>` : ''}
+  <div class="prb-bar"><input id="prb-cari" placeholder="Cari kode, nama, kategori…" value="${prbE(prbCari)}" oninput="prbCari=this.value;prbGambarDaftar()">
+    <select id="prb-st" onchange="prbSt=this.value;prbGambarDaftar()">${[['aktif', 'Aktif'], ['semua', 'Semua'], ['nonaktif', 'Nonaktif']].map(o => `<option value="${o[0]}"${o[0] === prbSt ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>
+    <span style="flex:1"></span>${ro ? '' : '<button class="btn btn-primary btn-sm" type="button" id="prb-tambah" onclick="prbBuka(\'\')">+ Tambah program</button>'}</div>
+  <div id="prb-tabel">${prbTabel(grup)}</div>`;
+}
+function prbTabel(grup) {
+  if (!grup.length) return '<div class="hint">Tidak ada program yang cocok.</div>';
+  return `<div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>Kode</th><th>Program daerah</th><th>Asnaf</th><th class="n">Standar / Maks</th><th class="n">Syarat berkas</th><th>Online</th><th></th></tr></thead><tbody>
+  ${grup.map(g => `<tr class="prb-grp"><td colspan="7">${prbE(g.judul)} <span class="rk-k">(${g.isi.length})</span></td></tr>` + g.isi.map(prbBaris).join('')).join('')}</tbody></table></div>`;
+}
+function prbGambarDaftar() {   // saring tanpa menggambar ulang kotak cari (fokus tetap)
+  const K = prbData.katalog.filter(prbSaring), P = prbPrn.data, nm = P.map(p => p.nama);
+  const grup = P.map(p => ({ judul: p.kode + ' · ' + p.nama + (p.aktif ? '' : ' (nonaktif)'), isi: K.filter(k => k.program_prioritas === p.nama) }))
+    .concat([{ judul: '⚠️ Belum berinduk Program Nasional', isi: K.filter(k => !nm.includes(k.program_prioritas)) }]).filter(g => g.isi.length);
+  const el = document.getElementById('prb-tabel'); if (el) el.innerHTML = prbTabel(grup);
+}
+function prbBukaLihat(kode) { prbLihat = prbData.katalog.find(k => k.kode === kode) || null; prbGambar(); }
+function prbDetail() {
+  const k = prbLihat, ro = !prbBoleh(), dl = (a, b) => `<div>${a}</div><div>${b}</div>`, tg = a => a && a.length ? a.map(s => '<span class="at-tag">' + prbE(s) + '</span>').join('') : '<span class="rk-k">tidak dibatasi</span>';
+  return `<div class="prb-kotak"><div class="rk-h" style="font-weight:700">${prbE(k.kode)} · ${prbE(k.nama_program)}${k.aktif ? '' : ' <span class="at-tag">nonaktif</span>'}</div>
+  <div class="prb-dl" style="margin-top:10px">${dl('Induk Program Nasional', prbE(k.program_prioritas || '— belum berinduk —'))}${dl('Kategori · pilar', prbE(k.kategori) + ' · ' + prbE(k.pilar || '—'))}
+    ${dl('Nilai standar / maksimal', prbRp(k.nilai_standar) + ' / ' + (k.nilai_maks ? prbRp(k.nilai_maks) : 'tanpa batas'))}${dl('Sumber dana', tg(k.sumber_boleh))}${dl('Asnaf', tg(k.asnaf_boleh))}
+    ${dl('Sasaran · kelayakan', prbE(k.sasaran || '—') + (k.desil_min || k.desil_maks ? ' · ' + prbE(k.desil_dasar) + ' ' + (k.desil_min || 1) + '–' + (k.desil_maks || 10) : '') + (k.usia_min || k.usia_maks ? ' · usia ' + (k.usia_min || 0) + '–' + (k.usia_maks || '…') + ' th' : ''))}
+    ${dl('Formulir online', k.buka_online ? '✅ tampil untuk dipilih pemohon' : 'tidak tampil (hanya diinput petugas)')}${dl('Diubah', prbE(k.diubah_oleh || '—') + ' · ' + prbE(String(k.diubah_pada || '').slice(0, 10)))}</div>
+  <div class="prb-bag">Syarat berkas (${k.syarat.length})</div>
+  ${k.syarat.length ? `<div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>#</th><th>Berkas</th><th>Sifat</th><th>Format</th><th>Keterangan</th></tr></thead><tbody>${k.syarat.map((s, i) => `<tr><td>${i + 1}</td><td>${prbE(s.nama)}</td><td>${s.wajib ? '<b>Wajib</b>' : 'Opsional'}</td><td>${prbE(s.format)}</td><td>${prbE(s.ket || '')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="hint">Belum ada syarat — formulir memakai daftar berkas per kategori.</div>'}
+  <div class="prb-aksi">${ro ? '' : `<button class="btn btn-primary btn-sm" type="button" onclick="prbBuka('${prbE(k.kode)}')">Ubah</button>`}<button class="btn btn-outline btn-sm" type="button" onclick="prbLihat=null;prbGambar()">Kembali</button></div></div>`;
+}
+function prbBuka(kode) {
+  const k = prbData.katalog.find(x => x.kode === kode);
+  prbEdit = k ? JSON.parse(JSON.stringify(k)) : { kode: '', nama_program: '', kategori: '', pilar: '', program_prioritas: '', sumber_boleh: [], asnaf_boleh: [], asnaf_situasional: [], nilai_standar: 0, nilai_maks: 0, aktif: true, buka_online: true, syarat: [], desil_dasar: 'Desil pengeluaran' };
+  prbLihat = null; prbGambar();
+}
+function prbForm() {
+  const k = prbEdit, r = prbData, opsi = (a, v) => a.map(x => `<option${x === v ? ' selected' : ''}>${prbE(x)}</option>`).join('');
+  const cek = (nm, a, pilih) => `<div class="prb-cek">${a.map(x => `<label><input type="checkbox" name="${nm}" value="${prbE(x)}"${(pilih || []).includes(x) ? ' checked' : ''}>${prbE(x)}</label>`).join('')}</div>`;
+  const induk = r.program_nasional.concat(k.program_prioritas && !r.program_nasional.includes(k.program_prioritas) ? [k.program_prioritas] : []);
+  return `<div class="prb-kotak"><div class="rk-h" style="font-weight:700">${k.kode ? 'Ubah ' + prbE(k.kode) : 'Program daerah baru'}</div>
+  <div class="prb-f" style="margin-top:10px"><label class="w6">Nama program *<input id="prb-nama" maxlength="120" value="${prbE(k.nama_program)}" placeholder="mis. Linggau Sehat – bantuan biaya berobat"></label>
+    <label class="w6">Induk Program Nasional BAZNAS RI *<select id="prb-induk" onchange="prbIsiTemplat(this.value)"><option value="">— pilih —</option>${opsi(induk, k.program_prioritas || '')}</select></label>
+    <label>Kategori bantuan *<select id="prb-kat"><option value="">— pilih —</option>${opsi(r.kategori, k.kategori)}</select></label>
+    <label>Pilar Linggau Juara<select id="prb-pilar"><option value="">—</option>${opsi(r.pilar, k.pilar)}</select></label>
+    <label>Nilai standar (Rp)<input id="prb-std" inputmode="numeric" value="${k.nilai_standar || ''}"></label>
+    <label>Batas maksimal (Rp)<input id="prb-maks" inputmode="numeric" value="${k.nilai_maks || ''}" placeholder="kosong = tanpa batas"></label>
+    <label>Status<select id="prb-aktif"><option value="1"${k.aktif ? ' selected' : ''}>Aktif</option><option value="0"${k.aktif ? '' : ' selected'}>Nonaktif</option></select></label>
+    <label class="w6" style="flex-direction:row;align-items:center;gap:8px;font-weight:400;margin-top:22px"><input type="checkbox" id="prb-online"${k.buka_online ? ' checked' : ''}> Tampil di formulir pengajuan online</label></div>
+  <div id="prb-templat-ket" class="hint" style="margin:0"></div>
+  <div class="prb-bag">Syarat berkas <span class="rk-k">(urutan = urutan tampil di formulir · wajib menentukan status "Lengkap" · maks. 20)</span></div>
+  <div id="prb-syarat">${prbSyaratHtml()}</div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px"><button class="btn btn-outline btn-sm" type="button" id="prb-syt-tambah" onclick="prbSytTambah('')">+ Tambah syarat</button>
+    <span class="rk-k">Cepat:</span>${PRB_CEPAT.map(n => `<button type="button" class="prb-chip" onclick="prbSytTambah('${prbE(n)}')">+ ${prbE(n)}</button>`).join('')}</div>
+  <div class="prb-bag">Sumber dana yang boleh <span class="rk-k">(tidak dicentang = tidak dibatasi)</span></div>${cek('prb-sd', r.sumber.filter(s => s !== 'Dana Non-Halal'), k.sumber_boleh)}
+  <div class="prb-bag">Asnaf yang boleh <span class="rk-k">(tidak dicentang = tidak dibatasi)</span></div>${cek('prb-as', r.asnaf, k.asnaf_boleh)}
+  <div class="prb-bag">Asnaf situasional <span class="rk-k">(bagian dari asnaf yang boleh; penerima yang hanya ber-asnaf ini → peringatan "sertakan alasan")</span></div>${cek('prb-sit', r.asnaf, k.asnaf_situasional)}
+  <div class="prb-bag">Kelayakan <span class="rk-k">(kosong = tidak diatur; di luar kriteria → peringatan, bukan blokir)</span></div>
+  <div class="prb-f"><label>Sasaran<select id="prb-sas"><option value="">—</option>${opsi(['Perorangan', 'Keluarga', 'Lembaga'], k.sasaran || '')}</select></label>
+    <label>Dasar desil<select id="prb-dd">${opsi(['Desil pengeluaran', 'Desil BAZNAS', 'Desil DTSEN'], k.desil_dasar || 'Desil pengeluaran')}</select></label>
+    <label>Desil minimal<input id="prb-dmin" type="number" min="1" max="10" value="${k.desil_min || ''}"></label><label>Desil maksimal<input id="prb-dmaks" type="number" min="1" max="10" value="${k.desil_maks || ''}"></label>
+    <label>Usia minimal (th)<input id="prb-umin" type="number" min="1" max="120" value="${k.usia_min || ''}"></label><label>Usia maksimal (th)<input id="prb-umaks" type="number" min="1" max="120" value="${k.usia_maks || ''}"></label></div>
+  <div class="prb-aksi"><button class="btn btn-primary btn-sm" type="button" id="prb-simpan" onclick="prbSimpan()">Simpan</button><button class="btn btn-outline btn-sm" type="button" onclick="prbEdit=null;prbGambar()">Batal</button></div></div>`;
+}
+function prbSyaratHtml() {
+  const s = prbEdit.syarat, fm = prbData.syarat_format || ['PDF/JPG', 'PDF', 'JPG/foto', 'Asli/fisik'];
+  if (!s.length) return '<div class="hint">Belum ada syarat. Tambahkan butir di bawah, atau pilih induk untuk mengisi dari templat.</div>';
+  return `<div class="rk-wrap"><table class="rk-tbl prb-syt"><thead><tr><th>#</th><th>Nama berkas</th><th>Sifat</th><th>Format</th><th>Keterangan (opsional)</th><th></th></tr></thead><tbody>
+  ${s.map((b, i) => `<tr><td class="n">${i + 1}</td><td><input class="prb-syt-nama" maxlength="200" value="${prbE(b.nama)}" placeholder="mis. Surat keterangan dokter"></td>
+    <td><select class="prb-syt-wajib"><option value="1"${b.wajib ? ' selected' : ''}>Wajib</option><option value="0"${b.wajib ? '' : ' selected'}>Opsional</option></select></td>
+    <td><select class="prb-syt-fmt">${fm.map(f => `<option${f === b.format ? ' selected' : ''}>${prbE(f)}</option>`).join('')}</select></td>
+    <td><input class="prb-syt-ket" maxlength="200" value="${prbE(b.ket || '')}" placeholder="mis. maks. 1 bulan terakhir"></td>
+    <td class="n"><button class="btn btn-outline btn-sm" type="button" title="Naik" aria-label="Naik" onclick="prbSytGeser(${i},-1)"${i ? '' : ' disabled'}>↑</button> <button class="btn btn-outline btn-sm" type="button" title="Turun" aria-label="Turun" onclick="prbSytGeser(${i},1)"${i < s.length - 1 ? '' : ' disabled'}>↓</button> <button class="btn btn-outline btn-sm" type="button" title="Hapus butir" aria-label="Hapus butir" onclick="prbSytHapus(${i})">✕</button></td></tr>`).join('')}</tbody></table></div>`;
+}
+function prbSytBaca() {   // isi layar → prbEdit.syarat (sebelum digambar ulang)
+  const tr = [...document.querySelectorAll('#prb-syarat tbody tr')]; if (!tr.length) return;
+  prbEdit.syarat = tr.map(t => ({ nama: t.querySelector('.prb-syt-nama').value.trim(), wajib: t.querySelector('.prb-syt-wajib').value === '1', format: t.querySelector('.prb-syt-fmt').value, ket: t.querySelector('.prb-syt-ket').value.trim() }));
+}
+function prbSytGambar() { document.getElementById('prb-syarat').innerHTML = prbSyaratHtml(); }
+function prbSytTambah(nama) {
+  prbSytBaca(); if (prbEdit.syarat.length >= 20) { toast('Syarat berkas maksimal 20 butir.', true); return; }
+  if (nama && prbEdit.syarat.some(b => b.nama.toLowerCase() === nama.toLowerCase())) { toast('Syarat itu sudah ada.', true); return; }
+  prbEdit.syarat.push({ nama, wajib: true, format: /foto/i.test(nama) ? 'JPG/foto' : 'PDF/JPG', ket: '' }); prbSytGambar();
+  if (!nama) { const a = document.querySelectorAll('#prb-syarat .prb-syt-nama'); if (a.length) a[a.length - 1].focus(); }
+}
+function prbSytGeser(i, d) { prbSytBaca(); const s = prbEdit.syarat, j = i + d; if (j < 0 || j >= s.length) return; [s[i], s[j]] = [s[j], s[i]]; prbSytGambar(); }
+function prbSytHapus(i) { prbSytBaca(); prbEdit.syarat.splice(i, 1); prbSytGambar(); }
+function prbIsiTemplat(nama) {
+  const t = (prbData.prioritas_templat || {})[nama], ket = document.getElementById('prb-templat-ket'); if (!t) { if (ket) ket.textContent = ''; return; }
+  const set = (id, v) => { const el = document.getElementById(id); if (el && !el.value && v) el.value = v; };
+  set('prb-sas', t.sasaran); set('prb-dmin', t.desil_min); set('prb-dmaks', t.desil_maks); set('prb-umin', t.usia_min); set('prb-umaks', t.usia_maks);
+  if ((t.desil_min || t.desil_maks) && document.getElementById('prb-dd').value === 'Desil pengeluaran') document.getElementById('prb-dd').value = 'Desil DTSEN';
+  const centang = (nm, a) => { if (a && a.length && !document.querySelector('input[name="' + nm + '"]:checked')) document.querySelectorAll('input[name="' + nm + '"]').forEach(c => { c.checked = a.includes(c.value); }); };
+  centang('prb-as', t.asnaf); centang('prb-sit', t.asnaf_situasional); centang('prb-sd', t.sumber);
+  prbSytBaca();
+  if (!prbEdit.syarat.length) {
+    (prbData.berkas_umum_prioritas || []).forEach(n => prbEdit.syarat.push({ nama: n, wajib: true, format: /foto/i.test(n) ? 'JPG/foto' : 'PDF/JPG', ket: '' }));
+    (t.berkas || []).forEach(n => { if (!prbEdit.syarat.some(b => b.nama.toLowerCase() === n.toLowerCase())) prbEdit.syarat.push({ nama: n, wajib: false, format: /foto/i.test(n) ? 'JPG/foto' : 'PDF/JPG', ket: '' }); });
+    prbEdit.syarat = prbEdit.syarat.slice(0, 20); prbSytGambar();
+  }
+  const pe = document.getElementById('prb-pilar'), cocok = ((prbData.pilar_info || {}).peta_pilar || []).filter(m => String(m.pilar_baznas).replace(/\W/g, '') === String(t.pilar_baznas || '').replace(/\W/g, ''));
+  if (pe && !pe.value && cocok.length === 1) pe.value = cocok[0].pilar;
+  if (ket) ket.innerHTML = '📋 Terisi dari templat induk: pilar BAZNAS <b>' + prbE(t.pilar_baznas) + '</b>' + (t.asnaf_utama ? ' · asnaf utama <b>' + prbE(t.asnaf_utama.join(', ')) + '</b>' : '') + (t.indikator ? ' · indikator: ' + prbE(t.indikator) : '') + ' — periksa & sesuaikan sebelum menyimpan.';
+}
+const prbAngka = id => Number(String(document.getElementById(id).value || '').replace(/\D/g, '')) || 0;
+const prbCentang = nm => [...document.querySelectorAll('input[name="' + nm + '"]:checked')].map(i => i.value);
+async function prbKirim(item) {
+  let r; try { r = await dbApi('katalog_simpan', { item }); } catch (e) { toast('Gagal terhubung ke server.', true); return null; }
+  if (!r || !r.ok) { toast((r && r.pesan) || 'Gagal menyimpan.', true); return null; }
+  return r;
+}
+async function prbSimpan() {
+  prbSytBaca();
+  const g = id => document.getElementById(id).value, kosong = prbEdit.syarat.findIndex(b => !b.nama);
+  if (kosong >= 0) { toast('Nama berkas pada syarat nomor ' + (kosong + 1) + ' masih kosong — isi atau hapus butirnya.', true); return; }
+  const item = { kode: prbEdit.kode, nama_program: g('prb-nama'), program_prioritas: g('prb-induk'), kategori: g('prb-kat'), pilar: g('prb-pilar'), nilai_standar: prbAngka('prb-std'), nilai_maks: prbAngka('prb-maks'),
+    aktif: g('prb-aktif') === '1', buka_online: document.getElementById('prb-online').checked, syarat: prbEdit.syarat,
+    sumber_boleh: prbCentang('prb-sd'), asnaf_boleh: prbCentang('prb-as'), asnaf_situasional: prbCentang('prb-sit'),
+    sasaran: g('prb-sas'), desil_dasar: g('prb-dd'), desil_min: g('prb-dmin'), desil_maks: g('prb-dmaks'), usia_min: g('prb-umin'), usia_maks: g('prb-umaks') };
+  const b = document.getElementById('prb-simpan'); b.disabled = true;
+  const r = await prbKirim(item); b.disabled = false; if (!r) return;
+  toast(r.pesan); prbEdit = null; await prbMuat();
+}
+function prbStatus(kode) {
+  const k = prbData.katalog.find(x => x.kode === kode); if (!k) return;
+  nsModal((k.aktif ? 'Nonaktifkan ' : 'Aktifkan ') + k.kode, k.aktif
+    ? `<p>Program <b>${prbE(k.nama_program)}</b> tidak lagi dapat dipilih di usulan & formulir online. Data penyaluran lama tetap tercatat (tidak dihapus).</p>`
+    : `<p>Program <b>${prbE(k.nama_program)}</b> dapat dipilih kembali.${k.program_prioritas ? '' : ' <b>Program ini belum berinduk — lengkapi lewat Ubah terlebih dahulu.</b>'}</p>`,
+    `<button class="btn btn-primary" type="button" id="prb-st-ok" onclick="prbStatusKirim('${prbE(kode)}')">${k.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>`);
+}
+async function prbStatusKirim(kode) {
+  const k = prbData.katalog.find(x => x.kode === kode), b = document.getElementById('prb-st-ok'); if (b) b.disabled = true;
+  let r; try { r = await dbApi('katalog_simpan', { item: Object.assign({}, k, { aktif: !k.aktif }) }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  if (!r || !r.ok) { if (b) b.disabled = false; nsGalat((r && r.pesan) || 'Gagal.'); return; }
+  closeModal('modal-nsb'); toast(r.pesan); await prbMuat();
+}
+
+/** Dibuka dari menu lain (Desil & Kelayakan): ubah program, atau program baru dengan induk + isian templat. */
+async function prbBukaDari(kode, induk) {
+  const b = document.getElementById('tab-prb-btn'); if (!b) return;
+  switchTab('t-prb', b); prbTab = 'daerah'; prbLihat = null; prbNasEdit = null; await prbMuat(); if (!prbData) return;
+  prbBuka(kode || '');
+  if (!kode && induk) { const s = document.getElementById('prb-induk'); if (s) { s.value = induk; prbIsiTemplat(induk); } const nm = document.getElementById('prb-nama'); if (nm && !nm.value) nm.value = induk; }
+  window.scrollTo(0, 0);
+}
+
+// ── Program Nasional ──
+function prbDaftarNas() {
+  const ro = !prbBoleh();
+  return `<div class="prb-bar"><div class="hint" style="margin:0;flex:1">Daftar induk dari BAZNAS RI (awal: 13 Program Prioritas 2026–2031). Ganti nama ikut memperbarui induk program daerah, peta program di Rekap, dan target Indikator. Program yang masih menjadi induk program daerah aktif tidak dapat dinonaktifkan; tidak ada hapus permanen.</div>
+    ${ro ? '' : '<button class="btn btn-primary btn-sm" type="button" id="prb-nas-tambah" onclick="prbNasBuka(\'\')">+ Tambah program nasional</button>'}</div>
+  <div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>Kode</th><th>Program Nasional BAZNAS RI</th><th class="n">Program daerah</th><th>Templat acuan</th>${ro ? '' : '<th></th>'}</tr></thead><tbody>
+  ${prbPrn.data.map(p => `<tr class="${p.aktif ? '' : 'prb-off'}"><td>${prbE(p.kode)}</td><td><b>${prbE(p.nama)}</b>${p.aktif ? '' : ' <span class="at-tag">nonaktif</span>'}${p.keterangan ? '<div class="rk-k">' + prbE(p.keterangan) + '</div>' : ''}${p.templat && p.templat !== p.nama ? '<div class="rk-k">nama awal: ' + prbE(p.templat) + '</div>' : ''}</td>
+    <td class="n"><a href="#" data-n="${prbE(p.nama)}" onclick="prbTab='daerah';prbCari=this.dataset.n;prbSt='semua';prbGambar();return false">${p.daerah_aktif} aktif</a>${p.daerah_nonaktif ? '<div class="rk-k">' + p.daerah_nonaktif + ' nonaktif</div>' : ''}</td>
+    <td>${p.ada_templat ? '✅ asnaf · indikator · berkas' : '<span class="rk-k">—</span>'}</td>
+    ${ro ? '' : `<td style="white-space:nowrap;text-align:right"><button class="btn btn-outline btn-sm" type="button" onclick="prbNasBuka('${prbE(p.kode)}')">Ubah</button> <button class="btn btn-outline btn-sm" type="button" onclick="prbNasStatus('${prbE(p.kode)}')">${p.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button></td>`}</tr>`).join('')}
+  </tbody></table></div>`;
+}
+function prbNasBuka(kode) { const p = prbPrn.data.find(x => x.kode === kode); prbNasEdit = p ? Object.assign({}, p) : { kode: '', nama: '', keterangan: '', urutan: '', aktif: true }; prbGambar(); }
+function prbFormNas() {
+  const p = prbNasEdit;
+  return `<div class="prb-kotak"><div class="rk-h" style="font-weight:700">${p.kode ? 'Ubah ' + prbE(p.kode) : 'Program nasional baru'}</div>
+  <div class="prb-f" style="margin-top:10px"><label class="w6">Nama program nasional *<input id="prn-nama" maxlength="120" value="${prbE(p.nama)}"></label>
+    <label>Urutan<input id="prn-urut" type="number" min="1" max="99" value="${p.urutan || ''}" placeholder="otomatis"></label>
+    <label>Status<select id="prn-aktif"><option value="1"${p.aktif ? ' selected' : ''}>Aktif</option><option value="0"${p.aktif ? '' : ' selected'}>Nonaktif</option></select></label>
+    <label class="w12">Keterangan<input id="prn-ket" maxlength="300" value="${prbE(p.keterangan || '')}" placeholder="mis. dasar SK/juknis BAZNAS RI"></label></div>
+  ${p.kode && p.daerah_aktif ? `<div class="hint">Menjadi induk ${p.daerah_aktif} program daerah aktif — bila nama diganti, induknya ikut berganti otomatis.</div>` : ''}
+  <div class="prb-aksi"><button class="btn btn-primary btn-sm" type="button" id="prn-simpan" onclick="prbNasSimpan()">Simpan</button><button class="btn btn-outline btn-sm" type="button" onclick="prbNasEdit=null;prbGambar()">Batal</button></div></div>`;
+}
+async function prbNasKirim(item) {
+  let r; try { r = await dbApi('prn_simpan', { item }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  return r || { ok: false, pesan: 'Gagal.' };
+}
+async function prbNasSimpan() {
+  const g = id => document.getElementById(id).value, b = document.getElementById('prn-simpan'); b.disabled = true;
+  const r = await prbNasKirim({ kode: prbNasEdit.kode, nama: g('prn-nama'), keterangan: g('prn-ket'), urutan: g('prn-urut'), aktif: g('prn-aktif') === '1' }); b.disabled = false;
+  if (!r.ok) { toast(r.pesan || 'Gagal menyimpan.', true); return; }
+  toast(r.pesan); prbNasEdit = null; await prbMuat();
+}
+function prbNasStatus(kode) {
+  const p = prbPrn.data.find(x => x.kode === kode); if (!p) return;
+  nsModal((p.aktif ? 'Nonaktifkan ' : 'Aktifkan ') + p.kode, p.aktif ? `<p><b>${prbE(p.nama)}</b> tidak lagi dapat dipilih sebagai induk. ${p.daerah_aktif ? '<b>Masih menjadi induk ' + p.daerah_aktif + ' program daerah aktif</b> — pindahkan induknya dulu.' : ''}</p>` : `<p><b>${prbE(p.nama)}</b> dapat dipilih kembali sebagai induk.</p>`,
+    `<button class="btn btn-primary" type="button" id="prn-st-ok" onclick="prbNasStatusKirim('${prbE(kode)}')">${p.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>`);
+}
+async function prbNasStatusKirim(kode) {
+  const p = prbPrn.data.find(x => x.kode === kode), b = document.getElementById('prn-st-ok'); if (b) b.disabled = true;
+  const r = await prbNasKirim({ kode: p.kode, nama: p.nama, keterangan: p.keterangan, urutan: p.urutan, aktif: !p.aktif });
+  if (!r.ok) { if (b) b.disabled = false; nsGalat(r.pesan || 'Gagal.'); return; }
+  closeModal('modal-nsb'); toast(r.pesan); await prbMuat();
+}
+
+// ════════════════════════════════════════════
 // v147 (B5) — JURNAL UMUM (MEMORIAL); v148: menu sendiri 📝 Jurnal Umum (Memorial) (satu pintu, tidak lagi tab di Jurnal & Buku Besar): draf → ajukan → WK3 setujui & posting (BM/tahun/nnnn) / tolak.
 // Pilih akun dengan kotak cari (gaya v142), cek seimbang & per dana langsung, peringatan kas/bank, cetak Bukti Memorial.
 // ════════════════════════════════════════════
@@ -14094,7 +14359,7 @@ function krTampil(k) {
 (function(){
   const SB_GRUP=[
     {ik:'💰',nama:'Pengumpulan',isi:['#tab-mz-btn','#tab-ol-btn','#tab-pg-btn','#tab-kt-btn','#tab-hl-btn','#tab-qb-btn','#tab-dam-btn']},
-    {ik:'🤲',nama:'Pendistribusian & Pendayagunaan',isi:['#tab-pj-btn','#tab-us-btn','@survei','@monitoring','[onclick^="switchTab(\'t-daftar\'"]','[onclick^="switchTab(\'t-form\'"]','#tab-lb-btn','#tab-lmb-btn','#tab-bcn-btn','#tab-io-btn']},
+    {ik:'🤲',nama:'Pendistribusian & Pendayagunaan',isi:['#tab-pj-btn','#tab-us-btn','@survei','@monitoring','[onclick^="switchTab(\'t-daftar\'"]','[onclick^="switchTab(\'t-form\'"]','#tab-lb-btn','#tab-lmb-btn','#tab-bcn-btn','#tab-io-btn','#tab-prb-btn']},
     {ik:'📊',nama:'Keuangan, Pelaporan & Akuntansi',isi:['!Perencanaan','#tab-rkat-btn',   // v136: peta menu lengkap; '#tab-r-*' = menu rencana (segera)
       '!Transaksi','#tab-bkm-btn','#tab-r-terima-btn','#tab-kh-btn','#tab-r-kas-btn','#tab-bh-btn','#tab-r-bank-btn','#tab-pc-btn','#tab-r-kaskecil-btn','#tab-bkk-btn','#tab-mut-btn','#tab-r-mutasi-btn','#tab-ju-btn','#tab-r-jurnal-btn','#tab-rv-btn','#tab-r-reversal-btn',   // v151: menu jadi B5/B6 di tempatnya
       '!Proses','#tab-ham-btn','#tab-r-hakamil-btn','#tab-r-susut-btn','#tab-tp-btn','#tab-r-tutup-btn',
@@ -16917,7 +17182,8 @@ async function pjBerkasCfg(){
   try{PJ_BERKAS=JSON.parse(lsGet(PJ_BERKAS_LS)||'null');}catch(e){}
   return PJ_BERKAS;
 }
-function pjBerkasDaftar(cfg,kategori){return cfg&&cfg.berkas?(cfg.berkas[kategori]||cfg.berkas['Zakat Konsumtif']):null;}
+function pjBerkasDaftar(cfg,kategori,p){if(p&&p.syarat_berkas){try{const s=JSON.parse(p.syarat_berkas);if(s&&Array.isArray(s.wajib))return{wajib:s.wajib,pendukung:s.pendukung||[],program:s.program||''};}catch(e){}}   // v179: syarat yang dikunci saat diajukan
+  return cfg&&cfg.berkas?(cfg.berkas[kategori]||cfg.berkas['Zakat Konsumtif']):null;}
 function pjBerkasTerima(p){try{return JSON.parse(p.berkas_diterima||'[]');}catch(e){return[];}}
 function pjTglPanjang(s){if(!s)return '';const d=new Date(String(s).length===10?s+'T00:00:00':s);return isNaN(d)?String(s):d.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});}
 function pjBerkasBadge(st){return st?`<span class="badge ${st==='Lengkap'?'b-teal':st==='Belum lengkap'?'b-gold':'b-gray'}">📎 ${pjEsc(st)}</span>`:'';}
@@ -16933,7 +17199,7 @@ function pjBerkasPanel(p,final){
 async function pjBerkasIsi(no){
   const box=document.getElementById('pj-berkas-box');if(!box)return;
   const p=pjList.find(x=>x.no_pengajuan===no);if(!p)return;
-  const cfg=await pjBerkasCfg(),b=pjBerkasDaftar(cfg,p.kategoriBantuan);
+  const cfg=await pjBerkasCfg(),b=pjBerkasDaftar(cfg,p.kategoriBantuan,p);
   if(!document.getElementById('pj-berkas-box'))return;
   if(!b){box.innerHTML='Daftar berkas belum dapat dimuat (offline). Coba muat ulang saat online.';return;}
   const ada=pjBerkasTerima(p),bisaUbah=p.status!==PJ_ST.tolak&&p.status!==PJ_ST.terima;
@@ -16941,7 +17207,7 @@ async function pjBerkasIsi(no){
   const info=p.tgl_berkas?`<div style="font-size:11.5px;color:var(--g500);margin-top:2px">Terakhir diterima ${pjEsc(pjTgl(p.tgl_berkas))} oleh ${pjEsc(p.petugas_berkas)} · <span class="mono">${pjEsc(p.no_tanda_terima)}</span>${+p.berkas_ke>1?' (penyerahan ke-'+pjEsc(p.berkas_ke)+')':''}</div>`:'';
   const batas=p.berkas_status==='Belum diserahkan'&&p.batas_berkas&&p.status===PJ_ST.menunggu?` <span style="font-size:11.5px;color:#c0392b">· batas serah ${pjEsc(pjTglPanjang(p.batas_berkas))}</span>`:'';
   box.innerHTML=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><strong style="font-size:13px">📎 Kelengkapan Berkas</strong>${pjBerkasBadge(p.berkas_status||'Belum diserahkan')}${batas}</div>${info}
-    <div style="font-size:11.5px;color:var(--g500);margin:6px 0 4px">Jenis bantuan: <strong>${pjEsc(p.kategoriBantuan)}</strong> · centang berkas yang <strong>diserahkan pemohon di kantor</strong> (<b style="color:#c0392b">*</b> wajib).</div>
+    <div style="font-size:11.5px;color:var(--g500);margin:6px 0 4px">Jenis bantuan: <strong>${pjEsc(p.kategoriBantuan)}</strong>${b&&b.program?' · program <strong>'+pjEsc(b.program)+'</strong>':''} · centang berkas yang <strong>diserahkan pemohon di kantor</strong> (<b style="color:#c0392b">*</b> wajib).</div>
     <div class="pj-2col"><div>${b.wajib.map(x=>cek(x,true)).join('')}</div><div>${b.pendukung.map(x=>cek(x,false)).join('')}</div></div>
     <div style="margin-top:6px"><label style="font-size:11.5px">Berkas lain yang diterima (opsional)</label><input id="pj-bk-lain" type="text" maxlength="300" value="${pjEsc(p.berkas_lainnya)}" ${bisaUbah?'':'disabled'}/></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
@@ -16964,7 +17230,7 @@ async function pjBerkasSimpan(no){
 }
 function cetakTandaTerima(no,w){
   const p=pjList.find(x=>x.no_pengajuan===no);if(!p)return;
-  const b=pjBerkasDaftar(PJ_BERKAS,p.kategoriBantuan)||{wajib:[],pendukung:[]};
+  const b=pjBerkasDaftar(PJ_BERKAS,p.kategoriBantuan,p)||{wajib:[],pendukung:[]};
   const ada=pjBerkasTerima(p),kurang=b.wajib.filter(x=>!ada.includes(x));
   const k=(PJ_BERKAS&&PJ_BERKAS.kantor)||{};
   const baris=b.wajib.map((x,i)=>`<tr><td class="c">${i+1}</td><td>${dE(x)}</td><td class="c">Wajib</td><td class="c"><b class="kotak">${ada.includes(x)?'✓':''}</b></td></tr>`).join('')+
@@ -17067,7 +17333,7 @@ function cetakFormulirSurvei(no){
   const isi=svPrefill(p);
   const anggotaN=Math.min(12,Math.max(6,(+p.jumlahAnggota||0)+1));
   const cards=[...form.querySelectorAll('.card')].filter(c=>c.querySelector('.card-header h2')&&!SV_LEWATI.includes(c.id));
-  const kurang=(()=>{const b=pjBerkasDaftar(PJ_BERKAS,p.kategoriBantuan);if(!b)return[];const a=pjBerkasTerima(p);return b.wajib.filter(x=>!a.includes(x));})();
+  const kurang=(()=>{const b=pjBerkasDaftar(PJ_BERKAS,p.kategoriBantuan,p);if(!b)return[];const a=pjBerkasTerima(p);return b.wajib.filter(x=>!a.includes(x));})();
   const css=DOK_CSS+`
     .sv-info{border:1px solid #000;padding:3px 6px;font-size:9.5pt;margin-bottom:4px}
     .sv-info table{width:100%;border-collapse:collapse}.sv-info td{padding:0 3px;vertical-align:top;width:50%}
@@ -17971,7 +18237,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.12-0004';
+const APP_VERSI='2026.12.12-1315';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
