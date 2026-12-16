@@ -13874,6 +13874,87 @@ function rpFmt(el) {   // koma + ≤2 angka di akhir = sen (dibiarkan tampil, di
   document.addEventListener('focusout', e => { const el = e.target; if (el && el.matches && el.matches('input[data-rp]') && /,\d*$/.test(el.value)) { el.value = el.value.replace(/,\d*$/, ''); el.dispatchEvent(new Event('input', { bubbles: true })); } }, true);
 })();
 
+// ═════════ v182 — 🔎 DROPDOWN DENGAN KOTAK CARI (berlaku di seluruh aplikasi) ═════════
+// Setiap <select> tunggal dengan ≥ 10 pilihan: klik → panel pilihan + kotak cari (cari banyak kata, tanpa beda huruf besar/kecil & aksen, juga cocok ke kode/nilai).
+// Panah ↑/↓ memilih, Enter menetapkan, Esc menutup. Pilihan nonaktif tetap tampil (abu-abu). Perangkat sentuh tetap memakai pemilih bawaan.
+// Kecualikan dropdown tertentu dengan atribut data-nocari. Nilai ditetapkan ke <select> asli + event input/change, jadi semua logika lama tetap jalan.
+const CP_MIN = 10;
+let cpPanel = null, cpSel = null, cpIdx = -1, cpDaftar = [];
+const cpNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const cpE = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function cpBoleh(el) {
+  return el && el.tagName === 'SELECT' && !el.multiple && !el.disabled && !el.hasAttribute('data-nocari') && el.options.length >= CP_MIN
+    && !(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+}
+function cpTutup(fokus) { if (cpPanel) { cpPanel.remove(); cpPanel = null; } const s = cpSel; cpSel = null; cpIdx = -1; cpDaftar = []; if (fokus && s) try { s.focus(); } catch (e) { } }
+function cpBuka(sel) {
+  cpTutup(); cpSel = sel;
+  if (!document.getElementById('cp-css')) { const st = document.createElement('style'); st.id = 'cp-css'; st.textContent = `
+.cp-pn{position:fixed;z-index:100000;background:#fff;border:1px solid var(--g200,#dbe2ea);border-radius:10px;box-shadow:0 12px 32px rgba(15,23,42,.18);display:flex;flex-direction:column;overflow:hidden;font-size:13px}
+.cp-pn input{margin:8px;padding:7px 10px 7px 30px;border:1px solid var(--g200,#dbe2ea);border-radius:8px;font:inherit;font-size:13px;outline:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 10px center}
+.cp-pn input:focus{border-color:var(--teal,#10b981);box-shadow:0 0 0 3px rgba(16,185,129,.15)}
+.cp-ls{overflow:auto;padding:0 4px 6px}
+.cp-g{font-size:11px;font-weight:700;color:var(--g500,#64748b);padding:6px 8px 2px;text-transform:uppercase;letter-spacing:.03em}
+.cp-o{padding:6px 10px;border-radius:6px;cursor:pointer;line-height:1.35}
+.cp-o.on{background:var(--teal-light,#e6f6f1)}.cp-o.pil{font-weight:700;color:var(--teal-dark,#0a5c46)}.cp-o.off{color:#b6bec9;cursor:not-allowed}
+.cp-o mark{background:#fef08a;color:inherit;padding:0;border-radius:2px}
+.cp-ks{padding:10px;color:var(--g500,#64748b);text-align:center}.cp-jm{font-size:11px;color:var(--g500,#64748b);padding:0 12px 6px}`; document.head.appendChild(st); }
+  const p = document.createElement('div'); p.className = 'cp-pn'; p.setAttribute('role', 'listbox'); p.id = 'cp-panel';
+  p.innerHTML = `<input type="text" id="cp-cari" autocomplete="off" placeholder="Ketik untuk mencari…" aria-label="Cari pilihan"><div class="cp-jm" id="cp-jm"></div><div class="cp-ls" id="cp-ls"></div>`;
+  document.body.appendChild(p); cpPanel = p;
+  const r = sel.getBoundingClientRect(), w = Math.min(Math.max(r.width, 300), window.innerWidth - 16), bawah = window.innerHeight - r.bottom - 8, atas = r.top - 8, tinggi = Math.min(360, Math.max(bawah, atas));
+  p.style.width = w + 'px'; p.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px'; p.style.maxHeight = tinggi + 'px';
+  if (bawah >= 220 || bawah >= atas) p.style.top = (r.bottom + 4) + 'px'; else p.style.bottom = (window.innerHeight - r.top + 4) + 'px';
+  const inp = p.querySelector('#cp-cari');
+  inp.addEventListener('input', () => cpIsi(inp.value));
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); cpGeser(e.key === 'ArrowDown' ? 1 : -1); }
+    else if (e.key === 'Enter') { e.preventDefault(); const o = cpDaftar[cpIdx]; if (o) cpPilih(o); }
+    else if (e.key === 'Escape') { e.preventDefault(); cpTutup(true); }
+    else if (e.key === 'Tab') cpTutup();
+  });
+  p.addEventListener('mousedown', e => { if (e.target !== inp) e.preventDefault(); });
+  p.querySelector('#cp-ls').addEventListener('click', e => { const d = e.target.closest('.cp-o'); if (!d || d.classList.contains('off')) return; cpPilih(cpDaftar[+d.dataset.i]); });
+  cpIsi(''); setTimeout(() => inp.focus(), 0);
+}
+function cpIsi(q) {
+  const sel = cpSel; if (!sel) return; const kata = cpNorm(q).split(' ').filter(Boolean), ls = cpPanel.querySelector('#cp-ls');
+  cpDaftar = []; let html = '', grupLama = null, n = 0;
+  [...sel.options].forEach(o => {
+    const teks = o.textContent.trim(), g = o.parentElement && o.parentElement.tagName === 'OPTGROUP' ? o.parentElement.label : '';
+    const hay = cpNorm(teks + ' ' + o.value + ' ' + g); if (kata.length && !kata.every(k => hay.includes(k))) return;
+    if (!teks && !o.value) return;
+    if (g !== grupLama) { if (g) html += `<div class="cp-g">${cpE(g)}</div>`; grupLama = g; }
+    let tampil = cpE(teks || o.value); kata.forEach(k => { if (k.length > 1) tampil = tampil.replace(new RegExp('(' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>'); });
+    const i = cpDaftar.length; cpDaftar.push(o); n++;
+    html += `<div class="cp-o${o.disabled ? ' off' : ''}${o.selected ? ' pil' : ''}" data-i="${i}" role="option" aria-selected="${o.selected}">${tampil}</div>`;
+  });
+  ls.innerHTML = html || '<div class="cp-ks">Tidak ada yang cocok.</div>';
+  cpPanel.querySelector('#cp-jm').textContent = (kata.length ? n + ' cocok dari ' : '') + sel.options.length + ' pilihan';
+  cpIdx = kata.length ? cpDaftar.findIndex(o => !o.disabled) : cpDaftar.findIndex(o => o.selected); cpTerang();
+}
+function cpGeser(d) { if (!cpDaftar.length) return; let i = cpIdx; for (let k = 0; k < cpDaftar.length; k++) { i = (i + d + cpDaftar.length) % cpDaftar.length; if (!cpDaftar[i].disabled) break; } cpIdx = i; cpTerang(); }
+function cpTerang() { if (!cpPanel) return; cpPanel.querySelectorAll('.cp-o.on').forEach(x => x.classList.remove('on')); const el = cpPanel.querySelector(`.cp-o[data-i="${cpIdx}"]`); if (el) { el.classList.add('on'); el.scrollIntoView({ block: 'nearest' }); } }
+function cpPilih(o) {
+  const sel = cpSel; if (!sel || !o || o.disabled) return;
+  const berubah = sel.value !== o.value || sel.selectedIndex !== o.index; sel.selectedIndex = o.index;
+  cpTutup(true); if (berubah) { sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); }
+}
+(function () {
+  if (typeof document === 'undefined') return;
+  document.addEventListener('mousedown', e => {
+    if (cpPanel && !cpPanel.contains(e.target)) { const lama = cpSel; cpTutup(); if (e.target === lama) { e.preventDefault(); return; } }
+    const s = e.target && e.target.closest ? e.target.closest('select') : null;
+    if (e.button !== 0 || !cpBoleh(s)) return;
+    e.preventDefault(); s.focus(); cpBuka(s);
+  }, true);
+  document.addEventListener('keydown', e => {   // F4 / Alt+↓ pada dropdown yang sedang fokus → panel cari
+    const s = document.activeElement; if (!cpPanel && cpBoleh(s) && (e.key === 'F4' || (e.altKey && e.key === 'ArrowDown'))) { e.preventDefault(); cpBuka(s); }
+  }, true);
+  window.addEventListener('resize', () => cpTutup());
+  document.addEventListener('scroll', e => { if (cpPanel && !cpPanel.contains(e.target)) cpTutup(); }, true);
+})();
+
 // ════════════════════════════════════════════
 // v147 (B5) — JURNAL UMUM (MEMORIAL); v148: menu sendiri 📝 Jurnal Umum (Memorial) (satu pintu, tidak lagi tab di Jurnal & Buku Besar): draf → ajukan → WK3 setujui & posting (BM/tahun/nnnn) / tolak.
 // Pilih akun dengan kotak cari (gaya v142), cek seimbang & per dana langsung, peringatan kas/bank, cetak Bukti Memorial.
@@ -18430,7 +18511,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.16-1709';
+const APP_VERSI='2026.12.16-1736';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
