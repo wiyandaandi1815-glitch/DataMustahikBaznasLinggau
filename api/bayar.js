@@ -12,7 +12,7 @@ module.exports = async (req, res) => {
     layanan: b.layanan, niat: b.niat === true, npwp: b.npwp, nik: b.nik, alamat: b.alamat,   // v47 zakat/infak umum
     kelas: b.kelas, jiwa: Array.isArray(b.jiwa) ? b.jiwa.slice(0, 25) : undefined, hari: b.hari, atas_nama: b.atas_nama };   // v48 fitrah/fidyah
   try {
-    const o = await panggil('bayar_siapkan', { kunci_internal: process.env.GATEWAY_INTERNAL_KEY, data });
+    const o = await panggil('bayar_siapkan', { kunci_internal: process.env.GATEWAY_INTERNAL_KEY, lingkungan: process.env.MIDTRANS_LINGKUNGAN || (M.PROD ? 'produksi' : 'sandbox'), data });   // v188: transaksi sandbox ditandai UJI
     if (!o.ok) { res.status(200).send(JSON.stringify({ ok: false, pesan: o.pesan })); return; }
     const situs = process.env.SITE_URL || ('https://' + (req.headers['x-forwarded-host'] || req.headers.host));
     const s = await M.buatSnap(o, situs + '/kabar.html#bayar-' + o.order_id);
