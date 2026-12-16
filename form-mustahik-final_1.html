@@ -13229,6 +13229,7 @@ function rknGambar() {
       ${kartu(d.cocok.length, 'Transaksi cocok')}${kartu(d.koran_saja.filter(o => o.abaikan !== 'TRUE').length + ' / ' + d.buku_saja.length, 'Belum cocok', 'koran / buku')}
       ${s ? kartu(rknRp(s.selisih), 'Selisih tak terjelaskan', '', Math.abs(s.selisih) < 0.01 ? 'background:#dcfce7' : 'background:#fee2e2') : ''}</div>
     ${rknKontrolHtml(d, k)}
+    ${rknBerdampingHtml(d, a, k)}
     ${(d.lampiran || []).length ? `<div class="hint" style="margin-top:6px">📎 Lampiran rekening koran: ${d.lampiran.map(l => `<span style="white-space:nowrap">${nsE(l.nama)} (${Math.round(l.ukuran / 1024)} KB${l.ocr_status ? ', ' + nsE(l.ocr_status) : ''}) <a href="javascript:void 0" onclick="rknLampLihat('${nsE(l.id)}')">lihat</a>${k ? ` · <a href="javascript:void 0" onclick="rknLampHapus('${nsE(l.id)}')">hapus</a>` : ''}</span>`).join(' · ')}</div>` : ''}
     ${s ? `<div class="kr-kartu" style="max-width:none;margin-top:10px"><b>Rekonsiliasi ${rknPer(d.periode)}</b><table class="jr-tbl" style="table-layout:auto;margin-top:6px"><tbody>
       <tr><td>Saldo menurut rekening koran</td><td class="r">${rknRp(d.saldo_koran)}</td><td>Saldo menurut buku</td><td class="r">${rknRp(d.saldo_buku)}</td></tr>
@@ -13251,6 +13252,63 @@ function rknGambar() {
       ${d.ba.map(b => `<tr><td>${nsE(b.id)}</td><td>${rknPer(b.periode)}</td><td class="r">${rknRp(b.saldo_koran)}</td><td class="r">${rknRp(b.saldo_buku)}</td><td class="r">${b.selisih ? rknRp(b.selisih) : 'sesuai ✅'}</td><td><button class="btn btn-outline btn-sm" type="button" onclick="rknCetakBa('${nsE(b.id)}')">🖨</button></td></tr>`).join('') || '<tr><td colspan="6" class="hint">Belum ada.</td></tr>'}</tbody></table></div>`;
 }
 // ── v177: kontrol kelengkapan, input manual, tempel, ubah/hapus
+// ── v181: tampilan berdampingan — Catatan di buku ⟷ Rekening koran bank, ✓ cocok / SELISIH, kartu saldo & penjelasan selisih otomatis ──
+let rknHanyaSelisih = false;
+function rknBerdampingHtml(d, a, k) {
+  if (!document.getElementById('rkn-dp-css')) { const st = document.createElement('style'); st.id = 'rkn-dp-css'; st.textContent = `
+.rkdp{background:#fff;border-radius:14px;box-shadow:var(--shadow);margin-top:12px;overflow:hidden}
+.rkdp-h{display:flex;align-items:center;gap:8px;padding:9px 14px;background:var(--g50,#f8fafc);border-bottom:1px solid var(--g100,#eee);font-size:12.5px;color:var(--g600,#475569);flex-wrap:wrap}
+.rkdp-h b{color:var(--g800,#1e293b)}.rkdp-h .sp{flex:1}
+.rkdp-g{display:grid;grid-template-columns:minmax(0,1fr) 74px minmax(0,1fr);gap:0 6px;padding:10px 14px 4px}
+.rkdp-j{font-size:12px;font-weight:800;letter-spacing:.04em;color:var(--teal-dark,#0a5c46);padding:4px 2px 8px}
+.rkdp-k,.rkdp-r{display:grid;grid-template-columns:52px minmax(0,1fr) 112px;align-items:center;min-height:38px;border-bottom:1px solid var(--g100,#eef2f7);font-size:13px}
+.rkdp-k.th{min-height:30px;background:var(--teal-light,#e6f6f1);font-size:11.5px;font-weight:700;color:var(--teal-dark,#0a5c46);border-radius:6px;border:0}
+.rkdp-k>div,.rkdp-r>div{padding:5px 6px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.rkdp-k .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rkdp-k.sel{background:#fff7d6}.rkdp-k.sel .u{font-weight:600;color:#92400e}.rkdp-k.ab{opacity:.5}
+.rkdp-m{display:flex;align-items:center;justify-content:center;min-height:38px;border-bottom:1px solid transparent}
+.rkdp-m.th{min-height:30px}
+.rkdp-ok{width:22px;height:22px;border-radius:50%;background:#dcfce7;color:#15803d;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
+.rkdp-sel{background:#facc15;color:#713f12;font-size:10.5px;font-weight:800;border-radius:10px;padding:2px 8px;letter-spacing:.03em}
+.rkdp-pr{font-size:11px;margin-left:6px;cursor:pointer;color:var(--teal-dark,#0a5c46);text-decoration:underline;white-space:nowrap}
+.rkdp-f{display:grid;grid-template-columns:repeat(2,minmax(150px,200px)) minmax(0,1fr);gap:10px;padding:12px 14px 14px}
+.rkdp-s{background:var(--g50,#f1f5f9);border-radius:10px;padding:10px 12px}.rkdp-s small{display:block;font-size:11px;font-weight:800;letter-spacing:.04em;color:var(--g500,#64748b)}.rkdp-s b{font-size:18px}
+.rkdp-x{border-radius:10px;padding:10px 14px;color:#fff;background:var(--teal-dark,#0a5c46);font-size:13px}.rkdp-x b{display:block;color:#fde047;font-size:12px;letter-spacing:.03em;margin-bottom:3px}
+.rkdp-x.ok{background:#15803d}.rkdp-x.ok b{color:#dcfce7}
+.rkdp-kosong{grid-column:1/-1;padding:14px;color:var(--g500);font-size:13px;text-align:center}
+@media(max-width:760px){.rkdp-g{grid-template-columns:1fr}.rkdp-m{justify-content:flex-start;min-height:0;padding:2px 0}.rkdp-m.th{display:none}.rkdp-k,.rkdp-r{grid-template-columns:46px minmax(0,1fr) 96px}.rkdp-f{grid-template-columns:1fr 1fr}.rkdp-x{grid-column:1/-1}}`; document.head.appendChild(st); }
+  const rp = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(Math.round(n * 100) / 100).toLocaleString('id-ID'), nil = o => (+o.masuk || 0) - (+o.keluar || 0), tg = t => String(t || '').slice(8, 10) + '/' + String(t || '').slice(5, 7);
+  const baris = [];
+  d.cocok.forEach(c => baris.push({ t: c.koran.tanggal, b: c.buku, k: c.koran, st: 'ok' }));
+  d.buku_saja.forEach(b => baris.push({ t: b.tanggal, b, k: null, st: 'sel' }));
+  d.koran_saja.forEach(o => baris.push({ t: o.tanggal, b: null, k: o, st: o.abaikan === 'TRUE' ? 'ab' : 'sel' }));
+  baris.sort((x, y) => String(x.t) < String(y.t) ? -1 : String(x.t) > String(y.t) ? 1 : 0);
+  const tampil = rknHanyaSelisih ? baris.filter(x => x.st === 'sel') : baris;
+  const sel = (teks) => `<div class="rkdp-k sel"><div></div><div class="u">${teks}</div><div class="n"></div></div>`;
+  const kiri = x => x.b ? `<div class="rkdp-k${x.st === 'sel' ? ' sel' : x.st === 'ab' ? ' ab' : ''}"><div>${tg(x.b.tanggal)}</div><div title="${nsE((x.b.no_bukti || x.b.no_jurnal || '') + ' · ' + (x.b.uraian || ''))}">${nsE(x.b.uraian || x.b.no_bukti || x.b.no_jurnal || '')}</div><div class="n">${rp(nil(x.b))}</div></div>`
+    : x.st === 'ab' ? `<div class="rkdp-k ab"><div></div><div class="u">Diabaikan</div><div class="n"></div></div>` : sel('Belum dicatat di buku');
+  const kanan = x => x.k ? `<div class="rkdp-k${x.st === 'sel' ? ' sel' : x.st === 'ab' ? ' ab' : ''}"><div>${tg(x.k.tanggal)}</div><div title="${nsE(x.k.uraian || '')}">${nsE(x.k.uraian || '')}${x.st === 'sel' && k ? `<span class="rkdp-pr" onclick="rknKeAksi('${x.k.id}')">Proses</span>` : ''}</div><div class="n">${rp(nil(x.k))}</div></div>` : sel('Belum ada di rekening');
+  const tengah = x => `<div class="rkdp-m">${x.st === 'ok' ? '<span class="rkdp-ok" title="cocok">✓</span>' : x.st === 'sel' ? '<span class="rkdp-sel">SELISIH</span>' : ''}</div>`;
+  const kepala = '<div class="rkdp-k th"><div>TGL</div><div>KETERANGAN</div><div class="n">JUMLAH (RP)</div></div>';
+  const sb = +d.saldo_buku || 0, sk = d.saldo_koran === null || d.saldo_koran === undefined ? null : +d.saldo_koran, selisih = sk === null ? null : Math.round((sb - sk) * 100) / 100;
+  // penjelasan selisih: jumlahkan per penyebab
+  const jml = (L, f) => L.filter(f).reduce((s, o) => s + Math.abs(nil(o)), 0), aktif = d.koran_saja.filter(o => o.abaikan !== 'TRUE');
+  const sebab = [[jml(d.buku_saja, o => nil(o) > 0), 'setoran/penerimaan di buku belum masuk rekening'], [jml(d.buku_saja, o => nil(o) < 0), 'pengeluaran di buku belum didebet bank'],
+    [jml(aktif, o => nil(o) > 0), 'penerimaan di rekening (mis. bagi hasil/transfer) belum dicatat'], [jml(aktif, o => nil(o) < 0), 'potongan bank (mis. biaya admin) belum dicatat']].filter(x => x[0] > 0.004);
+  const sisa = selisih === null ? 0 : Math.round((selisih - (jml(d.buku_saja, o => nil(o) > 0) - jml(d.buku_saja, o => nil(o) < 0) - jml(aktif, o => nil(o) > 0) + jml(aktif, o => nil(o) < 0))) * 100) / 100;
+  const daftarSebab = sebab.map(x => 'Rp' + x[0].toLocaleString('id-ID') + ' ' + x[1]).join(' + ');
+  const kotak = selisih === null ? `<div class="rkdp-x"><b>SALDO AKHIR REKENING KORAN BELUM DIISI</b>${sebab.length ? 'Belum cocok: ' + daftarSebab + '. ' : ''}Isi saldo akhir koran (💰) agar selisih dihitung.</div>`
+    : Math.abs(selisih) < 0.005 && !sebab.length ? `<div class="rkdp-x ok"><b>SALDO SAMA ✓</b>Buku dan rekening koran sudah cocok untuk ${rknPer(d.periode)}.</div>`
+    : `<div class="rkdp-x"><b>SELISIH RP ${Math.abs(selisih).toLocaleString('id-ID')}, PENYEBABNYA:</b>${sebab.length ? sebab.map(x => 'Rp' + x[0].toLocaleString('id-ID') + ' ' + x[1]).join(' + ') + '.' : ''}${Math.abs(sisa) > 0.004 ? ` <span style="color:#fde047">Rp${Math.abs(sisa).toLocaleString('id-ID')} belum terjelaskan — periksa saldo awal, baris terlewat atau salah ketik.</span>` : ''}</div>`;
+  const nAda = baris.filter(x => x.st === 'sel').length;
+  return `<div class="rkdp" id="rkn-dp"><div class="rkdp-h"><span>●●●</span><b>Rekonsiliasi Bank · ${nsE(a.nama || d.akun)} · ${rknPer(d.periode)}</b>${d.kontrol && d.kontrol.awal !== null ? ' · saldo awal ' + rknRp(d.kontrol.awal) : ''}<span class="sp"></span>
+      <span>${d.cocok.length} cocok · ${nAda} selisih</span><label style="display:flex;gap:5px;align-items:center;cursor:pointer;white-space:nowrap"><input type="checkbox" id="rkn-dp-sel" ${rknHanyaSelisih ? 'checked' : ''} onchange="rknHanyaSelisih=this.checked;rknGambar()"> hanya selisih</label></div>
+    <div class="rkdp-g"><div class="rkdp-j">CATATAN DI BUKU</div><div></div><div class="rkdp-j">REKENING KORAN BANK</div>
+      ${kepala}<div class="rkdp-m th"></div>${kepala}
+      ${tampil.length ? tampil.map(x => kiri(x) + tengah(x) + kanan(x)).join('') : `<div class="rkdp-kosong">${baris.length ? 'Tidak ada selisih 🎉' : 'Belum ada transaksi bulan ini — impor/input rekening koran dulu.'}</div>`}</div>
+    <div class="rkdp-f"><div class="rkdp-s"><small>SALDO BUKU</small><b>${rknRp(sb)}</b></div><div class="rkdp-s"><small>SALDO BANK</small><b>${sk === null ? '—' : rknRp(sk)}</b></div>${kotak}</div></div>`;
+}
+function rknKeAksi(id) { const el = document.getElementById('rkn-j-' + id); if (!el) return; el.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => el.focus(), 300); }
 function rknKontrolHtml(d, k) {
   const c = d.kontrol, ok = c.lolos, warna = ok ? '#dcfce7' : '#fef3c7';
   return `<div class="kr-kartu" style="max-width:none;margin-top:10px;background:${warna}"><b>Kontrol kelengkapan rekening koran ${rknPer(d.periode)}</b> ${ok ? '✅ lolos' : c.selisih !== null ? '❌ belum lolos' : '⏳ lengkapi saldo'}
@@ -18372,7 +18430,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.16-1655';
+const APP_VERSI='2026.12.16-1709';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
