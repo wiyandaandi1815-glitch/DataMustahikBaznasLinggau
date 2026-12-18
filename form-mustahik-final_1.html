@@ -13218,7 +13218,14 @@ function hkuCetak(id) {
 // Helper: nsE, nsTgl, nsModal, toast, dbApi, klmKop, klmCetakHtml, KLM_PEJABAT, terbilang.
 const khD = { kas: null, bank: null }, khF = { kas: {}, bank: {} };
 const khRp = v => (v < 0 ? '−' : '') + 'Rp' + Math.abs(Math.round(+v || 0)).toLocaleString('id-ID');
-const khIsi = m => document.getElementById(m === 'bank' ? 'bh-isi' : 'kh-isi');
+const khIsi = m => document.getElementById(m === 'bank' ? 'bkb-bank' : 'bkb-kas');   // v193: buku pindah ke menu 📒 Buku Kas & Bank
+let bkbMode = 'kas';
+function bkbMuat() {
+  const el = document.getElementById('bkb-isi'); if (!el) return;
+  el.innerHTML = `<div class="pc-sub" style="display:flex;gap:6px;margin:0 0 10px">${['kas', 'bank'].map(m => `<button class="btn btn-sm ${m === bkbMode ? 'btn-primary' : 'btn-outline'}" type="button" id="bkb-${m}-btn" onclick="bkbMode='${m}';bkbMuat()">${m === 'kas' ? '💵 Buku Kas' : '🏦 Buku Bank'}</button>`).join('')}</div>
+    <div id="bkb-kas"${bkbMode === 'kas' ? '' : ' style="display:none"'}></div><div id="bkb-bank"${bkbMode === 'bank' ? '' : ' style="display:none"'}></div>`;
+  if (khD[bkbMode]) khGambar(bkbMode); khMuat(bkbMode);
+}
 async function khMuat(mode) {
   const el = khIsi(mode); if (!el) return; if (!khD[mode]) el.innerHTML = '<div class="hint">Memuat buku ' + (mode === 'bank' ? 'bank' : 'kas') + '…</div>';
   try { const r = await dbApi('kh_buku', { mode, ...khF[mode] }); if (!r.ok) { el.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; } khD[mode] = r; khF[mode] = { akun: r.akun, dari: r.dari, sampai: r.sampai }; khGambar(mode); }
@@ -14380,45 +14387,64 @@ async function rpgKirim() {
     closeModal('modal-nsb'); toast(r.pesan); rknMuat(); } catch (e) { btn.disabled = false; toast('Gagal terhubung ke server.', true); }
 }
 
-// ═════════ v191 — 📄 REKAPITULASI KAS HARIAN & LAPORAN HARIAN BANK (tampilan layar + cetak A4 potret / PDF) di menu 💵 Kas Harian / 🏦 Bank Harian ═════════
+// ═════════ v191/v193 — 💵 DAILY CASH & 🏦 DAILY BANK RECAPITULATION (halaman laporan; tampilan layar = kertas cetak A4 potret / PDF / Excel) ═════════
 // Data dari jurnal (aksi lh_data). Hitung fisik kas, kasbon per akun kas (ubah wajib alasan), rekonsiliasi harian bank & penanda tangan tersimpan (lh_simpan / lh_ttd).
 const LH = { kas: null, bank: null }, LH_F = { kas: {}, bank: {} };
 const LH_BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const lhTglPanjang = t => { const [y, m, d] = String(t || '').split('-'); return y ? (+d) + ' ' + LH_BLN[+m - 1] + ' ' + y : ''; };
 const lhRp = v => { const n = Math.round(+v || 0); return (n < 0 ? '(' : '') + Math.abs(n).toLocaleString('id-ID') + (n < 0 ? ')' : ''); };
 const lhSek = () => { const n = new Date(); return { tgl: n.toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' }), jam: n.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':') }; };
-const LH_TTD_LABEL = ['Dibuat oleh', 'Diperiksa oleh', 'Diketahui oleh'];
+const LH_TTD_LABEL = ['Dibuat oleh', 'Diperiksa oleh', 'Disetujui oleh'];
 const lhTtdBawaan = () => [{ nama: '', jabatan: 'Bendahara' }, { nama: (typeof KLM_PEJABAT !== 'undefined' ? KLM_PEJABAT.wk3 : ''), jabatan: 'Wakil Ketua III' }, { nama: (typeof KLM_PEJABAT !== 'undefined' ? KLM_PEJABAT.ketua : ''), jabatan: 'Ketua' }];
 const LH_PCH_LABEL = { k100000: 'Kertas 100.000', k50000: 'Kertas 50.000', k20000: 'Kertas 20.000', k10000: 'Kertas 10.000', k5000: 'Kertas 5.000', k2000: 'Kertas 2.000', k1000: 'Kertas 1.000', l1000: 'Logam 1.000', l500: 'Logam 500', l200: 'Logam 200', l100: 'Logam 100' };
 const LH_RC = { plus: '(+) Setoran dalam perjalanan', minus: '(−) Transaksi bank belum dicatat', lain: '(±) Lain-lain' };
-// tombol di menu Kas Harian / Bank Harian
-const _lhKhGambarAsli = khGambar;
-khGambar = function (mode) {
-  _lhKhGambarAsli(mode); const el = khIsi(mode), bar = el && el.querySelector('.jr-fil'); if (!bar) return;
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-primary btn-sm'; b.id = 'lh-buka-' + mode; b.textContent = mode === 'bank' ? '📄 Laporan Harian Bank' : '📄 Rekapitulasi Kas Harian';
-  b.onclick = () => lhBuka(mode); bar.insertBefore(b, bar.firstChild);
-};
-function lhBuka(mode) { LH_F[mode].tanggal = LH_F[mode].tanggal || new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10); LH_F[mode].akun = LH_F[mode].akun || (khF[mode] || {}).akun || 'semua'; lhMuat(mode); }
+// v193: halaman menu 💵 Daily Cash / 🏦 Daily Bank langsung menampilkan laporan (buku lama → menu 📒 Buku Kas & Bank). Tanpa input transaksi di sini.
+const lhIsi = m => document.getElementById(m === 'bank' ? 'bh-isi' : 'kh-isi');
+const lhHari = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+const lhGeser = (t, n) => new Date(Date.parse(t + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+(function () { if (typeof document === 'undefined') return; const c = document.createElement('style'); c.textContent = `
+  .lh-gulir{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px}
+  .lh-lembar{background:#fff;border:1px solid #d1d5db;box-shadow:0 2px 10px rgba(0,0,0,.08);padding:16px 18px;margin:0 auto 16px;font-family:Arial,Helvetica,sans-serif;font-size:12.5px;color:#000;width:760px;min-width:760px;box-sizing:border-box}
+  .lh-tbl{width:100%;border-collapse:collapse}.lh-tbl th,.lh-tbl td{border:1px solid #9ca3af;padding:3px 6px;vertical-align:top}.lh-tbl th{background:#f1f5f9}.lh-tbl .r{text-align:right;white-space:nowrap}
+  .lh-tbl .b td{font-weight:700}.lh-tbl .gh td{font-weight:700;background:#f8fafc}.lh-tbl .st td{font-weight:700}.lh-tbl .akhir td{font-weight:700;border-top:2.5px solid #000;border-bottom:2.5px double #000}
+  .lh-tbl input,.lh-tbl select{width:100%;box-sizing:border-box}.lh-merah{color:#b91c1c;font-weight:700}.lh-hijau{color:#166534;font-weight:700}
+  .lh-ttd{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center;margin-top:18px}.lh-ttd input{width:100%;text-align:center}
+  .lh-fil{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end;margin:0 0 12px}.lh-fil .field{margin:0}
+  /* tabel laporan bebas dari gaya tabel global aplikasi (kolom lengket, monospace, warna kepala) */
+  .lh-lembar table.lh-tbl{min-width:0!important;width:100%!important;border-collapse:collapse!important;border-spacing:0!important;font-size:12px!important;margin:0}.lh-lembar .lh-tbl input{padding:3px 5px!important;min-height:0!important;height:auto!important}
+  .lh-lembar .lh-tbl th,.lh-lembar .lh-tbl td{position:static!important;left:auto!important;z-index:auto!important;min-width:0!important;max-width:none!important;white-space:normal!important;font-family:inherit!important;font-size:inherit!important;letter-spacing:0!important;color:#000!important;background:#fff!important;font-weight:400!important;text-align:left!important;padding:3px 6px!important;border:1px solid #9ca3af!important;vertical-align:top!important}
+  .lh-lembar .lh-tbl th{background:#f1f5f9!important;font-weight:700!important;text-align:center!important}.lh-lembar .lh-tbl td::after,.lh-lembar .lh-tbl th::after{display:none!important}
+  .lh-lembar .lh-tbl td.r{text-align:right!important;white-space:nowrap!important}.lh-lembar .lh-tbl .b td,.lh-lembar .lh-tbl .st td,.lh-lembar .lh-tbl .akhir td{font-weight:700!important}
+  .lh-lembar .lh-tbl .gh td{font-weight:700!important;background:#f8fafc!important}.lh-lembar .lh-tbl .akhir td{border-top:2.5px solid #000!important;border-bottom:2.5px double #000!important}
+  .lh-lembar .lh-tbl td.lh-merah{color:#b91c1c!important;font-weight:700!important}.lh-lembar .lh-tbl td.lh-hijau{color:#166534!important;font-weight:700!important}`; document.head.appendChild(c); })();
+function lhBuka(mode) { LH_F[mode].tanggal = LH_F[mode].tanggal || lhHari(); LH_F[mode].akun = LH_F[mode].akun || 'semua'; lhMuat(mode); }
 async function lhMuat(mode) {
-  const el = khIsi(mode); if (!el) return; el.innerHTML = '<div class="hint">Menyusun laporan…</div>';
-  try { const r = await dbApi('lh_data', { jenis: mode, tanggal: LH_F[mode].tanggal, akun: LH_F[mode].akun }); if (!r.ok) { el.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)} <button class="btn btn-outline btn-sm" type="button" onclick="khMuat('${mode}')">‹ Kembali</button></div>`; return; }
+  const el = lhIsi(mode); if (!el) return; const t0 = Date.now(); el.innerHTML = '<div class="hint" id="lh-memuat">Menyusun laporan… <span>0</span> detik</div>';
+  const tk = setInterval(() => { const s = document.querySelector('#lh-memuat span'); if (s) s.textContent = Math.round((Date.now() - t0) / 1000); else clearInterval(tk); }, 1000);
+  try { const r = await dbApi('lh_data', { jenis: mode, tanggal: LH_F[mode].tanggal, akun: LH_F[mode].akun }); clearInterval(tk);
+    if (!r.ok) { el.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)} <button class="btn btn-outline btn-sm" type="button" onclick="lhMuat('${mode}')">Coba lagi</button></div>`; return; }
     LH[mode] = r; if (r.info) toast(r.info); lhGambar(mode); }
-  catch (e) { el.innerHTML = `<div class="ns-kosong">Gagal terhubung ke server. <button class="btn btn-outline btn-sm" type="button" onclick="lhMuat('${mode}')">Coba lagi</button></div>`; }
+  catch (e) { clearInterval(tk); el.innerHTML = `<div class="ns-kosong">${nsE(e && e.message || 'Gagal terhubung ke server.')} <button class="btn btn-outline btn-sm" type="button" onclick="lhMuat('${mode}')">Coba lagi</button></div>`; }
 }
+function lhPindah(mode, n) { LH_F[mode].tanggal = n ? lhGeser(document.getElementById('lh-tgl').value || LH_F[mode].tanggal, n) : document.getElementById('lh-tgl').value; const a = document.getElementById('lh-akun'); if (a) LH_F[mode].akun = a.value; lhMuat(mode); }
 function lhGambar(mode) {
-  const d = LH[mode], el = khIsi(mode), bank = mode === 'bank', lain = bank ? 'kas' : 'bank', el2 = khIsi(lain);
-  if (el2 && el2.querySelector('.lh-lembar')) { if (khD[lain]) khGambar(lain); else el2.innerHTML = ''; }   // satu laporan harian terbuka sekaligus (id isian unik)
-  el.innerHTML = `<style>.lh-lembar{background:#fff;border-radius:10px;box-shadow:var(--shadow);padding:14px 16px;margin-bottom:14px;font-family:Arial,Helvetica,sans-serif;font-size:13px}
-    .lh-tbl{width:100%;border-collapse:collapse}.lh-tbl th,.lh-tbl td{border:1px solid #cbd5e1;padding:3px 6px;vertical-align:top}.lh-tbl th{background:#f1f5f9}.lh-tbl .r{text-align:right;white-space:nowrap}
-    .lh-tbl .b td{font-weight:700}.lh-tbl .gh td{font-weight:700;background:#f8fafc}.lh-tbl .sh td{font-style:italic;padding-left:14px}.lh-tbl .st td{font-weight:700}.lh-tbl .akhir td{font-weight:700;border-top:2.5px solid #000;border-bottom:2.5px double #000}
-    .lh-tbl input{width:100%;box-sizing:border-box}.lh-merah{color:#b91c1c;font-weight:700}.lh-hijau{color:#166534;font-weight:700}.lh-ttd{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center;margin-top:18px}.lh-ttd input{width:100%;text-align:center}</style>
-    <div class="jr-fil" style="margin:0 0 10px"><button class="btn btn-outline btn-sm" type="button" onclick="khMuat('${mode}')">‹ Buku ${bank ? 'bank' : 'kas'}</button>
-      <div class="field" style="margin:0"><label>Tanggal</label><input type="date" id="lh-tgl" value="${d.tanggal}"></div>
-      ${bank ? `<div class="field" style="margin:0"><label>Rekening</label><select id="lh-rek"><option value="semua">Semua rekening</option>${d.rekening.map(a => `<option value="${nsE(a.akun)}"${a.akun === LH_F.bank.akun ? ' selected' : ''}>${nsE(a.nama)}${a.no_rek ? ' – ' + nsE(a.no_rek) : ''}</option>`).join('')}</select></div>` : ''}
-      <button class="btn btn-outline btn-sm" type="button" id="lh-tampil" onclick="LH_F['${mode}'].tanggal=document.getElementById('lh-tgl').value;${bank ? "LH_F.bank.akun=document.getElementById('lh-rek').value;" : ''}lhMuat('${mode}')">Tampilkan</button>
-      <button class="btn btn-primary btn-sm" type="button" id="lh-cetak" onclick="lhCetak('${mode}')">🖨 Cetak</button>${d.peran.ekspor ? `<button class="btn btn-outline btn-sm" type="button" id="lh-ekspor" onclick="lhEkspor('${mode}')">⬇ Ekspor Excel</button>` : ''}</div>
-    ${d.laporan.map((l, i) => `<div class="lh-lembar" id="lh-lembar-${i}">${lhLembar(mode, l, i, false)}</div>`).join('')}`;
+  const d = LH[mode], el = lhIsi(mode), bank = mode === 'bank', lain = bank ? 'kas' : 'bank', el2 = lhIsi(lain);
+  if (el2 && el2.querySelector('.lh-lembar')) el2.innerHTML = '';   // satu laporan terbuka (id isian unik)
+  const pil = bank ? [['semua', 'Semua rekening'], ...d.rekening.map(a => [a.akun, a.nama + (a.no_rek ? ' – ' + a.no_rek : '')])] : [['semua', 'Semua (gabungan)'], ...d.kas_akun.map(a => [a.akun, a.nama])];
+  el.innerHTML = `<div class="lh-fil"><button class="btn btn-outline btn-sm" type="button" id="lh-mundur" title="Hari sebelumnya" onclick="lhPindah('${mode}',-1)">◀</button>
+      <div class="field"><label>Tanggal</label><input type="date" id="lh-tgl" value="${d.tanggal}" max="${lhHari()}" onchange="lhPindah('${mode}',0)"></div>
+      <button class="btn btn-outline btn-sm" type="button" id="lh-maju" title="Hari berikutnya" onclick="lhPindah('${mode}',1)"${d.tanggal >= lhHari() ? ' disabled' : ''}>▶</button>
+      <div class="field"><label>${bank ? 'Rekening' : 'Akun kas'}</label><select id="lh-akun" onchange="lhPindah('${mode}',0)">${pil.map(([v, t]) => `<option value="${nsE(v)}"${v === LH_F[mode].akun ? ' selected' : ''}>${nsE(t)}</option>`).join('')}</select></div>
+      <button class="btn btn-primary btn-sm" type="button" id="lh-cetak" onclick="lhCetak('${mode}')">🖨 Cetak</button><button class="btn btn-outline btn-sm" type="button" id="lh-pdf" onclick="toast('Pilih “Simpan sebagai PDF” pada jendela cetak.');lhCetak('${mode}')">📄 PDF</button>
+      ${d.peran.ekspor ? `<button class="btn btn-outline btn-sm" type="button" id="lh-ekspor" onclick="lhEkspor('${mode}')">⬇ Ekspor Excel</button>` : ''}
+      ${bank ? `<button class="btn btn-outline btn-sm" type="button" id="lh-opname" onclick="const b=document.getElementById('tab-rkn-btn');if(b)b.click()">🧮 Rekonsiliasi</button>` : `<button class="btn btn-outline btn-sm" type="button" id="lh-opname" onclick="lhOpname()">🧮 Opname</button>`}</div>
+    <div class="lh-gulir">${d.laporan.map((l, i) => `<div class="lh-lembar" id="lh-lembar-${i}">${lhLembar(mode, l, i, false)}</div>`).join('')}</div>`;
   d.laporan.forEach((_, i) => lhHitungUlang(mode, i));
+}
+async function lhOpname() {
+  const a = LH_F.kas.akun && LH_F.kas.akun !== 'semua' ? LH_F.kas.akun : (LH.kas.kas_akun[0] || {}).akun;
+  try { const r = await dbApi('kh_buku', { mode: 'kas', akun: a, dari: LH.kas.tanggal, sampai: LH.kas.tanggal }); if (!r.ok) return toast(r.pesan, true); khD.kas = r; khF.kas = { akun: r.akun, dari: r.dari, sampai: r.sampai };
+    if (!r.peran || !r.peran.opname) return toast('Opname kas oleh Bendahara / WK III.', true); khOpnameForm(); } catch (e) { toast('Gagal terhubung ke server.', true); }
 }
 /** Nilai isian (dari layar bila ada, kalau tidak dari yang tersimpan). */
 function lhNilai(mode, i) {
@@ -14438,37 +14464,37 @@ function lhTtd(mode) { const t = LH[mode].ttd || lhTtdBawaan(); return [0, 1, 2]
 /** Satu lembar laporan (layar: cetak=false dengan isian; cetak: nilai saja). */
 function lhLembar(mode, l, i, cetak, val, ttd) {
   const d = LH[mode], bank = mode === 'bank', isi = d.peran.isi && !cetak, s = lhSek(), v = val || lhNilai(mode, i), E = nsE;
-  let rows = `<tr class="b"><td></td><td></td><td></td><td>Saldo Awal</td><td class="r">${lhRp(l.saldo_awal)}</td><td></td></tr>`;
+  let rows = `<tr class="b"><td></td><td></td><td>Beginning Balance</td><td class="r">${lhRp(l.saldo_awal)}</td><td></td></tr>`;
   l.grup.forEach(g => {
-    rows += `<tr class="gh"><td colspan="6">${g.kode}. ${E(g.label)}</td></tr>`; let dana = '', n = 0;
-    g.baris.forEach(b => { if (bank && 'AB'.includes(g.kode) && b.dana !== dana) { dana = b.dana; rows += `<tr class="sh"><td colspan="6">Dana ${E(dana === 'Infak' ? 'Infak/Sedekah' : dana === 'APBD' ? 'APBD/Hibah' : dana)}</td></tr>`; }
-      rows += `<tr><td class="r">${++n}</td><td>${E(b.no_bukti)}</td><td>${E(b.pihak || '')}</td><td>${E(b.uraian)}${b.lawan_nama && !cetak ? `<div class="hint" style="font-size:11px">${E(b.lawan_nama)}</div>` : ''}</td><td class="r">${b.debit ? lhRp(b.debit) : ''}</td><td class="r">${b.kredit ? lhRp(b.kredit) : ''}</td></tr>`; });
-    rows += `<tr class="st"><td></td><td colspan="3">Subtotal ${E(g.label)}</td><td class="r">${lhRp(g.debit)}</td><td class="r">${lhRp(g.kredit)}</td></tr>`;
+    rows += `<tr class="gh"><td colspan="5">${g.kode}. ${E(g.label)}</td></tr>`;
+    g.baris.forEach((b, n) => { rows += `<tr><td class="r">${n + 1}</td><td style="white-space:nowrap">${E(b.no_bukti)}</td><td>${b.pihak ? `<b>${E(b.pihak)}</b> – ` : ''}${E(b.uraian)}${!cetak && b.lawan_nama ? `<div style="font-size:11px;color:#6b7280">${E(b.lawan)} ${E(b.lawan_nama)}</div>` : ''}</td><td class="r">${b.debit ? lhRp(b.debit) : ''}</td><td class="r">${b.kredit ? lhRp(b.kredit) : ''}</td></tr>`; });
+    rows += `<tr class="st"><td></td><td colspan="2">Subtotal ${E(g.label)}</td><td class="r">${lhRp(g.debit)}</td><td class="r">${lhRp(g.kredit)}</td></tr>`;
   });
-  if (!l.grup.length) rows += `<tr><td colspan="6" style="text-align:center;font-style:italic">Tidak ada transaksi pada tanggal ini.</td></tr>`;
-  rows += `<tr class="st"><td></td><td colspan="3">Jumlah mutasi</td><td class="r">${lhRp(l.total_debit)}</td><td class="r">${lhRp(l.total_kredit)}</td></tr>
-    <tr class="akhir"><td></td><td colspan="3">Saldo Akhir</td><td class="r">${lhRp(l.saldo_akhir)}</td><td></td></tr>`;
+  if (!l.grup.length) rows += `<tr><td colspan="5" style="text-align:center;font-style:italic">Tidak ada transaksi pada tanggal ini.</td></tr>`;
+  rows += `<tr class="st"><td></td><td colspan="2">Total Transaksi</td><td class="r">${lhRp(l.total_debit)}</td><td class="r">${lhRp(l.total_kredit)}</td></tr>
+    <tr class="akhir"><td></td><td colspan="2">Ending Balance</td><td class="r">${lhRp(l.saldo_akhir)}</td><td></td></tr>`;
   const kp = ['Zakat', 'Infak', 'Amil', 'APBD', 'Nonhalal'], jk = Object.values(l.komposisi).reduce((a, b) => a + b, 0);
-  const komp = `<div style="margin-top:6px" id="lh-komp-${i}">Komposisi saldo akhir per dana: ${kp.map(k => `${k} ${lhRp(l.komposisi[k] || 0)}`).join(' | ')}${Math.abs(jk - l.saldo_akhir) >= 0.5 || !l.komposisi_ok ? ` <span class="lh-merah">⚠ Jumlah komposisi ${lhRp(jk)} ≠ Saldo Akhir ${lhRp(l.saldo_akhir)}</span>` : ''}</div>`;
+  const komp = `<div style="margin-top:6px" id="lh-komp-${i}"><b>Komposisi saldo akhir per dana:</b> ${kp.map(k => `${k} ${lhRp(l.komposisi[k] || 0)}`).join(' | ')}${Math.abs(jk - l.saldo_akhir) >= 0.5 || !l.komposisi_ok ? ` <span class="lh-merah">⚠ Jumlah komposisi ${lhRp(jk)} ≠ Ending Balance ${lhRp(l.saldo_akhir)}</span>` : ''}
+    ${(l.komposisi_akun || []).length > 1 ? `<div><b>Saldo per akun:</b> ${l.komposisi_akun.map(a => `${E(a.akun)} ${E(a.nama)} ${lhRp(a.saldo)}`).join(' | ')}</div>` : ''}</div>`;
   let bawah = '';
   if (!bank) {
     const pc = d.pecahan.map(([k, nil]) => `<tr><td>${LH_PCH_LABEL[k]}</td><td class="r" style="width:90px">${isi ? `<input type="number" min="0" id="lh-pc-${i}-${k}" value="${v.pecahan[k] || ''}" oninput="lhHitungUlang('kas',${i})" style="text-align:right">` : (v.pecahan[k] || 0).toLocaleString('id-ID')}</td><td class="r">× ${lhRp(nil)}</td><td class="r" id="lh-pj-${i}-${k}">${lhRp((v.pecahan[k] || 0) * nil)}</td></tr>`).join('');
     const kbr = l.kasbon.map(k => { const vv = v.kasbon[k.akun] || { nilai: k.nilai }, ub = k.ubah;
-      return `<tr><td colspan="3">Uang muka/kasbon belum dipertanggungjawabkan — ${E(k.nama)}${ub ? `<div style="font-size:11px">Otomatis ${lhRp(ub.otomatis)} → diubah ${lhRp(ub.nilai)} oleh ${E(ub.oleh)} (${E(String(ub.pada).slice(0, 16).replace('T', ' '))}); alasan: ${E(ub.alasan)}</div>` : ''}
+      return `<tr><td colspan="3">Cash Advance belum dipertanggungjawabkan — ${E(k.nama)}${ub ? `<div style="font-size:11px">Otomatis ${lhRp(ub.otomatis)} → diubah ${lhRp(ub.nilai)} oleh ${E(ub.oleh)} (${E(String(ub.pada).slice(0, 16).replace('T', ' '))}); alasan: ${E(ub.alasan)}</div>` : ''}
         ${isi ? `<input id="lh-kba-${i}-${k.akun}" placeholder="Alasan (wajib bila nilai otomatis ${lhRp(k.otomatis)} diubah)" style="margin-top:3px;font-size:12px" value="">` : ''}</td>
         <td class="r">${isi ? `<input type="number" min="0" id="lh-kb-${i}-${k.akun}" value="${vv.nilai}" oninput="lhHitungUlang('kas',${i})" style="text-align:right">` : lhRp(vv.nilai)}</td></tr>`; }).join('');
-    bawah = `<div style="margin-top:12px;page-break-inside:avoid"><b>Hitung Fisik Kas</b><table class="lh-tbl" style="margin-top:4px"><thead><tr><th>Pecahan</th><th>Lembar/keping</th><th>Nilai</th><th>Jumlah</th></tr></thead><tbody>${pc}
+    bawah = `<div style="margin-top:12px;page-break-inside:avoid"><b>Cash Count</b><table class="lh-tbl" style="margin-top:4px"><thead><tr><th>Pecahan</th><th>Lembar/keping</th><th>Nilai</th><th>Jumlah</th></tr></thead><tbody>${pc}
       <tr class="st"><td colspan="3">Jumlah Fisik Uang Tunai</td><td class="r" id="lh-jf-${i}"></td></tr>${kbr}
-      <tr class="st"><td colspan="3">Total Uang Muka/Kasbon belum dipertanggungjawabkan</td><td class="r" id="lh-tk-${i}"></td></tr>
-      <tr class="st"><td colspan="3">Total Hitung Kas (Fisik + Kasbon)</td><td class="r" id="lh-th-${i}"></td></tr>
-      <tr class="st"><td colspan="3">Saldo Akhir menurut buku</td><td class="r">${lhRp(l.saldo_akhir)}</td></tr>
+      <tr class="st"><td colspan="3">Total Cash Advance</td><td class="r" id="lh-tk-${i}"></td></tr>
+      <tr class="st"><td colspan="3">Total Cash Count (Fisik + Cash Advance)</td><td class="r" id="lh-th-${i}"></td></tr>
+      <tr class="st"><td colspan="3">Ending Balance menurut buku</td><td class="r">${lhRp(l.saldo_akhir)}</td></tr>
       <tr class="akhir"><td colspan="3">Selisih Lebih/(Kurang)</td><td class="r" id="lh-sel-${i}"></td></tr>
       <tr><td colspan="4">Keterangan selisih: ${isi ? `<input id="lh-ket-${i}" maxlength="300" value="${E(v.ket_selisih || '')}">` : E(v.ket_selisih || '-')}</td></tr></tbody></table>
-      ${(l.simpan.riwayat || []).length ? `<div style="font-size:11px;margin-top:4px"><b>Catatan perubahan kasbon:</b> ${l.simpan.riwayat.map(r => `${E(r.akun)}: ${lhRp(r.awal)} → ${lhRp(r.baru)} oleh ${E(r.oleh)} ${E(String(r.pada).slice(0, 16).replace('T', ' '))} (${E(r.alasan)})`).join('; ')}</div>` : ''}</div>`;
+      ${(l.simpan.riwayat || []).length ? `<div style="font-size:11px;margin-top:4px"><b>Catatan perubahan cash advance:</b> ${l.simpan.riwayat.map(r => `${E(r.akun)}: ${lhRp(r.awal)} → ${lhRp(r.baru)} oleh ${E(r.oleh)} ${E(String(r.pada).slice(0, 16).replace('T', ' '))} (${E(r.alasan)})`).join('; ')}</div>` : ''}</div>`;
   } else {
     const rc = (v.rincian || []);
-    bawah = `<div style="margin-top:12px;page-break-inside:avoid"><b>Rekonsiliasi</b><table class="lh-tbl" style="margin-top:4px"><tbody>
-      <tr><td colspan="2">Saldo menurut buku</td><td class="r" style="width:150px">${lhRp(l.saldo_akhir)}</td></tr>
+    bawah = `<div style="margin-top:12px;page-break-inside:avoid"><b>Rekonsiliasi Rekening Koran</b><table class="lh-tbl" style="margin-top:4px"><tbody>
+      <tr><td colspan="2">Saldo menurut buku (Ending Balance)</td><td class="r" style="width:150px">${lhRp(l.saldo_akhir)}</td></tr>
       <tr><td colspan="2">Saldo menurut rekening koran${l.koran_otomatis != null && !cetak ? ` <span class="hint">(Rekonsiliasi: ${lhRp(l.koran_otomatis)})</span>` : ''}</td><td class="r">${isi ? `<input type="number" id="lh-koran-${i}" value="${v.saldo_koran == null ? '' : v.saldo_koran}" oninput="lhHitungUlang('bank',${i})" style="text-align:right">` : v.saldo_koran == null ? '-' : lhRp(v.saldo_koran)}</td></tr>
       </tbody><tbody id="lh-rc-${i}">${isi ? rc.map(q => lhRcBaris(i, q)).join('') : rc.map(q => `<tr><td>${LH_RC[q.jenis]}</td><td>${E(q.uraian)}</td><td class="r">${lhRp(q.nilai)}</td></tr>`).join('')}</tbody><tbody>
       ${isi ? `<tr><td colspan="3"><button class="btn btn-outline btn-sm" type="button" id="lh-rc-tambah-${i}" onclick="document.getElementById('lh-rc-${i}').insertAdjacentHTML('beforeend',lhRcBaris(${i},{jenis:'plus',uraian:'',nilai:''}))">+ Rincian</button></td></tr>` : ''}
@@ -14478,11 +14504,11 @@ function lhLembar(mode, l, i, cetak, val, ttd) {
   }
   const t = ttd || lhTtd(mode), eT = isi && i === 0, tt = `<div class="lh-ttd" style="page-break-inside:avoid">${[0, 1, 2].map(j => `<div>${LH_TTD_LABEL[j]},<br>${eT ? `<input id="lh-ttd-j${j}" value="${E(t[j].jabatan)}">` : E(t[j].jabatan)}<div style="height:${cetak ? 56 : 30}px"></div>${eT ? `<input id="lh-ttd-n${j}" value="${E(t[j].nama)}" placeholder="Nama">` : `<b><u>${E(t[j].nama || '( ........................ )')}</u></b>`}</div>`).join('')}</div>`;
   const simpanBtn = isi ? `<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" type="button" id="lh-simpan-${i}" onclick="lhSimpan('${mode}',${i},this)">💾 Simpan isian</button>${i === 0 ? `<button class="btn btn-outline btn-sm" type="button" id="lh-ttd-simpan" onclick="lhTtdSimpan('${mode}',this)">💾 Simpan penanda tangan</button>` : ''}</div>` : '';
-  return `<div style="display:flex;justify-content:space-between;font-size:12px"><b>BAZNAS KOTA LUBUKLINGGAU</b><span>Tanggal cetak: ${s.tgl} · Jam cetak: ${s.jam}${cetak ? '' : ' · Halaman 1 dari 1'}</span></div>
-    <div style="text-align:center;margin:6px 0 8px"><div class="lh-judul" style="font-size:16px;font-weight:700">${E(l.judul)}</div>${bank ? `<div>${E(l.sub)}</div>` : ''}<div>${lhTglPanjang(d.tanggal)}</div></div>
-    <table class="lh-tbl"><thead><tr><th style="width:28px">No</th><th style="width:150px">No. Bukti (BKM/BKK)</th><th>Nama Muzaki/Mustahik/Pihak</th><th>Uraian</th><th style="width:100px">Debit</th><th style="width:100px">Kredit</th></tr></thead><tbody>${rows}</tbody></table>
+  return `<div style="display:flex;justify-content:space-between;font-size:11px"><b>BAZNAS KOTA LUBUKLINGGAU</b><span>Date/Time: ${s.tgl} ${s.jam}${cetak ? '' : ' · Page 1 of 1'}</span></div>
+    <div style="text-align:center;margin:6px 0 8px"><div class="lh-judul" style="font-size:16px;font-weight:700">${E(l.judul)}</div><div>Per ${lhTglPanjang(d.tanggal)}</div><div style="font-size:12px">${E(l.sub || '')}</div></div>
+    <table class="lh-tbl"><thead><tr><th style="width:28px">No</th><th style="width:140px">No. Bukti</th><th>Uraian</th><th style="width:105px">Debit</th><th style="width:105px">Credit</th></tr></thead><tbody>${rows}</tbody></table>
     ${komp}${bawah}${tt}${simpanBtn}
-    <div style="font-size:11px;margin-top:8px">Dicetak oleh: ${E(d.peran.nama)} – ${s.tgl} ${s.jam}</div>`;
+    <div style="font-size:11px;margin-top:8px">Printed by: ${E(d.peran.nama)} – ${s.tgl} ${s.jam}</div>`;
 }
 function lhRcBaris(i, q) { return `<tr class="lh-rc-baris"><td style="width:230px"><select oninput="lhHitungUlang('bank',${i})">${Object.keys(LH_RC).map(k => `<option value="${k}"${k === q.jenis ? ' selected' : ''}>${LH_RC[k]}</option>`).join('')}</select></td><td><input class="lh-rc-u" maxlength="200" value="${nsE(q.uraian || '')}" placeholder="Rincian"></td><td class="r"><input class="lh-rc-n" type="number" value="${q.nilai === '' ? '' : q.nilai}" oninput="lhHitungUlang('bank',${i})" style="text-align:right"></td></tr>`; }
 /** Hitung ulang bagian hitung fisik / rekonsiliasi di layar. */
@@ -14511,7 +14537,7 @@ async function lhTtdSimpan(mode, btn) {
 }
 function lhCetak(mode) {
   const d = LH[mode], s = lhSek(), ttd = lhTtd(mode), vals = d.laporan.map((_, i) => lhNilai(mode, i)), hit = d.laporan.map((_, i) => lhHitungUlang(mode, i));
-  const css = `@page{size:A4 portrait;margin:15mm;@top-right{content:"Halaman " counter(page) " dari " counter(pages);font:9pt Arial,Helvetica,sans-serif}@bottom-left{content:"Dicetak oleh: ${String(d.peran.nama).replace(/["\\]/g, '')} – ${s.tgl} ${s.jam}";font:8pt Arial,Helvetica,sans-serif}}
+  const css = `@page{size:A4 portrait;margin:15mm;@top-right{content:"Page " counter(page) " of " counter(pages);font:9pt Arial,Helvetica,sans-serif}@bottom-left{content:"Printed by: ${String(d.peran.nama).replace(/["\\]/g, '')} – ${s.tgl} ${s.jam}";font:8pt Arial,Helvetica,sans-serif}}
     body{font-family:Arial,Helvetica,sans-serif;font-size:10pt;color:#000;margin:0}.lh-judul{font-size:14pt!important}.lh-lembar{page-break-after:always}.lh-lembar:last-child{page-break-after:auto}
     .lh-tbl{width:100%;border-collapse:collapse}.lh-tbl th,.lh-tbl td{border:1px solid #444;padding:2px 5px;vertical-align:top}.lh-tbl th{background:#eee}.lh-tbl .r{text-align:right;white-space:nowrap}
     thead{display:table-header-group}tr{page-break-inside:avoid;break-inside:avoid}.lh-tbl .b td,.lh-tbl .gh td,.lh-tbl .st td{font-weight:700}.lh-tbl .sh td{font-style:italic;padding-left:12px}
@@ -14531,17 +14557,17 @@ function lhEkspor(mode) {
   if (typeof XLSX === 'undefined') return toast('Pustaka Excel belum termuat, coba lagi.', true);
   const d = LH[mode], wb = XLSX.utils.book_new();
   d.laporan.forEach((l, i) => {
-    const v = lhNilai(mode, i), x = lhHitungUlang(mode, i), aoa = [['BAZNAS KOTA LUBUKLINGGAU'], [l.judul], mode === 'bank' ? [l.sub] : [], [lhTglPanjang(d.tanggal)], [], ['No', 'No. Bukti', 'Nama Pihak', 'Uraian', 'Debit', 'Kredit'], ['', '', '', 'Saldo Awal', l.saldo_awal, '']];
+    const v = lhNilai(mode, i), x = lhHitungUlang(mode, i), aoa = [['BAZNAS KOTA LUBUKLINGGAU'], [l.judul], ['Per ' + lhTglPanjang(d.tanggal)], [l.sub || ''], [], ['No', 'No. Bukti', 'Nama Pihak', 'Uraian', 'Debit', 'Credit'], ['', '', '', 'Beginning Balance', l.saldo_awal, '']];
     l.grup.forEach(g => { aoa.push([g.kode + '. ' + g.label]); g.baris.forEach((b, n) => aoa.push([n + 1, b.no_bukti, b.pihak, b.uraian, b.debit || '', b.kredit || ''])); aoa.push(['', '', '', 'Subtotal ' + g.label, g.debit, g.kredit]); });
-    aoa.push(['', '', '', 'Saldo Akhir', l.saldo_akhir, ''], [], ['Komposisi per dana'], ...Object.keys(l.komposisi).map(k => ['', '', '', k, l.komposisi[k]]));
+    aoa.push(['', '', '', 'Ending Balance', l.saldo_akhir, ''], [], ['Komposisi per dana'], ...Object.keys(l.komposisi).map(k => ['', '', '', k, l.komposisi[k]]));
     if (mode === 'kas') { aoa.push([], ['Hitung Fisik Kas']); d.pecahan.forEach(([k, n]) => aoa.push(['', LH_PCH_LABEL[k], v.pecahan[k] || 0, n, (v.pecahan[k] || 0) * n]));
       aoa.push(['', 'Jumlah fisik', '', '', x.jf], ...l.kasbon.map(k => ['', 'Kasbon ' + k.nama, '', '', (v.kasbon[k.akun] || {}).nilai || 0]), ['', 'Total hitung kas', '', '', x.th], ['', 'Selisih lebih/(kurang)', '', '', x.sel], ['', 'Keterangan', v.ket_selisih || '']); }
     else { aoa.push([], ['Rekonsiliasi'], ['', 'Saldo menurut buku', '', '', l.saldo_akhir], ['', 'Saldo rekening koran', '', '', v.saldo_koran == null ? '' : v.saldo_koran], ...(v.rincian || []).map(q => ['', LH_RC[q.jenis], q.uraian, '', q.nilai]), ['', 'Selisih belum dijelaskan', '', '', x.sel == null ? '' : x.sel]); }
     const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [6, 26, 28, 44, 15, 15].map(w => ({ wch: w }));
-    let nm = (mode === 'kas' ? 'Kas Harian' : String(l.nama || l.akun)).replace(/[\\\/\?\*\[\]:]/g, ' ').slice(0, 28) || 'Lap'; if (wb.SheetNames.includes(nm)) nm += ' ' + (i + 1);
+    let nm = (mode === 'kas' ? 'Daily Cash' : String(l.nama || l.akun)).replace(/[\\\/\?\*\[\]:]/g, ' ').slice(0, 28) || 'Lap'; if (wb.SheetNames.includes(nm)) nm += ' ' + (i + 1);
     XLSX.utils.book_append_sheet(wb, ws, nm);
   });
-  XLSX.writeFile(wb, `${mode === 'kas' ? 'rekap-kas-harian' : 'laporan-harian-bank'}-${d.tanggal}.xlsx`);
+  XLSX.writeFile(wb, `${mode === 'kas' ? 'daily-cash' : 'daily-bank'}-${d.tanggal}.xlsx`);
 }
 
 // ═════════ v192 — 🪙 KAS KECIL: TRANSAKSI PETTY CASH & MASTER (sub-tab di menu Kas Kecil v169) ═════════
@@ -14555,9 +14581,13 @@ const ptRp = v => Math.round(+v || 0).toLocaleString('id-ID');
   @media (max-width:760px){.pt-row{grid-template-columns:1fr 1fr}.pt-row .pt-c-akun,.pt-row .pt-c-ur{grid-column:1/-1}}
   .pt-tot{text-align:right;font-weight:700;font-size:16px;margin-top:8px}.pt-ok{color:#166534}.pt-chip{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700}`; document.head.appendChild(c); })();
 async function ptMuat() {
-  const el = document.getElementById('pc-sub-isi'); if (!el) return; el.innerHTML = '<div class="hint">Memuat transaksi petty cash…</div>';
-  try { const r = await dbApi('pt_data', { dari: ptDari, sampai: ptSampai }); if (!r.ok) { el.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; } ptD = r; ptDari = r.dari; ptSampai = r.sampai; ptGambar(true); }
-  catch (e) { el.innerHTML = '<div class="ns-kosong">Gagal terhubung ke server. <button class="btn btn-outline btn-sm" type="button" onclick="ptMuat()">Coba lagi</button></div>'; }
+  const el = document.getElementById('pc-sub-isi'); if (!el) return; const t0 = Date.now();   // v193: hitungan detik + pesan bila server tidak menjawab (40 detik)
+  el.innerHTML = '<div class="hint" id="pt-memuat">Memuat transaksi petty cash… <span>0</span> detik</div>';
+  const tk = setInterval(() => { const x = document.querySelector('#pt-memuat span'); if (x) x.textContent = Math.round((Date.now() - t0) / 1000); else clearInterval(tk); }, 1000);
+  const ulang = '<button class="btn btn-outline btn-sm" type="button" onclick="ptMuat()">Coba lagi</button>';
+  try { const r = await dbApi('pt_data', { dari: ptDari, sampai: ptSampai }); clearInterval(tk); const e2 = document.getElementById('pc-sub-isi') || el;
+    if (!r.ok) { e2.innerHTML = `<div class="ns-kosong">${nsE(r.pesan || 'Server menolak permintaan.')} ${ulang}</div>`; return; } ptD = r; ptDari = r.dari; ptSampai = r.sampai; ptGambar(true); }
+  catch (e) { clearInterval(tk); (document.getElementById('pc-sub-isi') || el).innerHTML = `<div class="ns-kosong">${nsE(e && e.message || 'Gagal terhubung ke server.')} ${ulang}</div>`; }
 }
 function ptGambar(sudah) {
   if (!sudah || !ptD) return ptMuat(); const d = ptD, el = document.getElementById('pc-sub-isi'), p = d.peran;
@@ -15238,8 +15268,9 @@ async function pnwWwnSimpan(i) {
 // ════════════════════════════════════════════
 const KEU_RENCANA = {
   terima: { ik: '📥', nama: 'Penerimaan ZIS & DSKL', tahap: 3, isi: ['Bukti Kas Masuk (BKM) bernomor otomatis: tunai di loket (dengan BSZ), transfer bank, donasi online (modul Transaksi Online), setoran UPZ, natura.', 'Hak amil & hak UPZ langsung terjurnal pada saat penerimaan dicatat (keputusan 4 Des 2026).', 'Pilihan jenis zakat/infak mengikuti Nisab & Jenis Zakat dan Tarif Hak Amil.', 'BSZ (Bukti Setor Zakat) tercetak untuk pengurang penghasilan kena pajak.'] },
-  kas: { ik: '💵', nama: 'Kas Harian', tahap: 3, isi: ['Buku kas per kas dana (Zakat, Infak, Amil) dengan saldo berjalan harian.', 'Berita Acara opname/penghitungan kas dengan saksi.', 'Semua mutasi berasal dari BKM/BKK/Mutasi — tidak diketik ulang.'] },
-  bank: { ik: '🏦', nama: 'Bank Harian', tahap: 3, isi: ['Buku bank per rekening riil (BSI & Bank Sumsel Babel: Zakat, Infak, Operasional, konvensional).', 'Impor rekening koran (CSV) untuk mencocokkan transaksi otomatis.', 'Bagi hasil rekening syariah → penerimaan; jasa giro rekening konvensional → Dana Non-Halal.'] },
+  kas: { ik: '💵', nama: 'Daily Cash', tahap: 3, isi: ['Buku kas per kas dana (Zakat, Infak, Amil) dengan saldo berjalan harian.', 'Berita Acara opname/penghitungan kas dengan saksi.', 'Semua mutasi berasal dari BKM/BKK/Mutasi — tidak diketik ulang.'] },
+  bank: { ik: '🏦', nama: 'Daily Bank', tahap: 3, isi: ['Buku bank per rekening riil (BSI & Bank Sumsel Babel: Zakat, Infak, Operasional, konvensional).', 'Impor rekening koran (CSV) untuk mencocokkan transaksi otomatis.', 'Bagi hasil rekening syariah → penerimaan; jasa giro rekening konvensional → Dana Non-Halal.'] },
+  bukukas: { ik: '📒', nama: 'Buku Kas & Bank', tahap: 3, isi: ['Buku kas & bank per akun dengan rentang tanggal dan saldo berjalan (v174).'] },   // v193
   kaskecil: { ik: '🪙', nama: 'Kas Kecil (Petty Cash)', tahap: 3, isi: ['Sistem imprest: plafon, pengisian, uang muka, pertanggungjawaban (PJUM 2 formulir per A4), pengisian kembali.', 'Peringatan bila saldo mendekati batas minimum.'] },
   mutasi: { ik: '🔁', nama: 'Mutasi Kas/Bank', tahap: 3, isi: ['Pemindahbukuan antar rekening, setoran kas ke bank, penarikan bank ke kas (Bukti Mutasi).', 'Jurnal dua sisi otomatis; dana tidak berpindah kompartemen tanpa persetujuan.'] },
   jurnal: { ik: '📝', nama: 'Jurnal Umum (Memorial)', tahap: 2, isi: ['Transaksi di luar kas & bank: penyusutan, akrual gaji, reklasifikasi, koreksi, pinjaman antardana.', 'Pembuat ≠ penyetuju: dicatat Bidang Keuangan, disetujui Wakil Ketua III.', 'Wajib seimbang (debet = kredit) dan bernomor BM otomatis.'] },
@@ -15270,8 +15301,9 @@ const KEU_AKTIF = {
   periode: { btn: 'tab-pnw-btn', pane: 't-pnw', isi: 'pnw-isi', sub: 'Status periode (dari Tutup Periode) · nomor terakhir semua bukti · wewenang pembuat–pemeriksa–penyetuju &amp; batas persetujuan Ketua', muat: () => pnwMuat(typeof pnwD !== 'undefined' && !!pnwD) },   // v155 B10
   rekon: { btn: 'tab-rkn-btn', pane: 't-rkn', isi: 'rkn-isi', sub: 'Impor rekening koran (CSV/Excel) · cocok otomatis dengan buku bank · catat bagi hasil, jasa giro (Dana Non-Halal), biaya admin, pajak · Berita Acara Rekonsiliasi per bulan', muat: () => rknMuat() },   // v176
   mutasi: { btn: 'tab-mut-btn', pane: 't-mut', isi: 'mut-isi', sub: 'Bukti Mutasi bernomor: setoran kas ke bank, penarikan bank ke kas, pemindahbukuan antar rekening · jurnal dua sisi otomatis · satu dana (antar dana lewat Jurnal Umum)', muat: () => mutMuat() },   // v175
-  kas: { btn: 'tab-kh-btn', pane: 't-kh', isi: 'kh-isi', sub: 'Buku kas per akun Kas Besar dari jurnal (saldo berjalan, akun lawan, ringkasan harian) · opname/penghitungan kas dengan 2 saksi → Berita Acara', muat: () => khMuat('kas') },   // v174
-  bank: { btn: 'tab-bh-btn', pane: 't-bh', isi: 'bh-isi', sub: 'Buku bank per rekening riil &amp; penampung online dari jurnal (saldo berjalan, akun lawan, ringkasan harian) · cetak &amp; ekspor', muat: () => khMuat('bank') },   // v174
+  kas: { btn: 'tab-kh-btn', pane: 't-kh', isi: 'kh-isi', sub: 'Daily Cash Recapitulation per tanggal dari jurnal terposting · cash count · cetak / PDF / Excel · input transaksi lewat Penerimaan ZIS, Buku Kas Keluar &amp; Mutasi', muat: () => lhBuka('kas') },   // v193 (v174: buku kas → 📒 Buku Kas &amp; Bank)
+  bank: { btn: 'tab-bh-btn', pane: 't-bh', isi: 'bh-isi', sub: 'Daily Bank Recapitulation per rekening per tanggal dari jurnal terposting · rekonsiliasi rekening koran · cetak / PDF / Excel', muat: () => lhBuka('bank') },   // v193
+  bukukas: { btn: 'tab-bkb-btn', pane: 't-bkb', isi: 'bkb-isi', sub: 'Buku kas &amp; bank per akun dari jurnal (rentang tanggal, saldo berjalan, akun lawan, ringkasan harian) · opname kas · cetak &amp; ekspor', muat: () => bkbMuat() },   // v193
   hakamil: { btn: 'tab-ham-btn', pane: 't-ham', isi: 'hku-isi', sub: 'Hak amil terbentuk per jenis dana &amp; kanal (dari jurnal) vs batas · hak UPZ per UPZ: kewajiban, dibayar, sisa · bayar lewat Nota Dinas → disposisi WK III → SPP Dana Amil → Ketua · pemantauan Dana Amil', muat: () => hkuMuat() },   // v171
   terima: { btn: 'tab-bkm-btn', pane: 't-bkm', isi: 'bkm-isi', sub: 'Bukti Kas Masuk bernomor · hak amil &amp; hak UPZ terjurnal otomatis (Tarif Hak Amil) · donasi online per kode cair · impor BKM Buku Bukti Kas sejak awal pembukuan', muat: () => bkmMuat() },   // v170
   kaskecil: { btn: 'tab-pc-btn', pane: 't-pc', isi: 'pc-isi', sub: 'Buku kas kecil (dari jurnal) · pengeluaran langsung maks. Rp1.000.000 · uang muka &amp; PJUM · pengisian kembali lewat Nota Dinas → disposisi WK III → SPP → Ketua · opname &amp; Berita Acara', muat: () => pcMuat() },   // v169
@@ -15335,7 +15367,7 @@ function krTampil(k) {
     {ik:'📊',nama:'Keuangan, Pelaporan & Akuntansi',isi:['!Perencanaan','#tab-rkat-btn',   // v136: peta menu lengkap; '#tab-r-*' = menu rencana (segera)
       '!Transaksi','#tab-bkm-btn','#tab-r-terima-btn','#tab-kh-btn','#tab-r-kas-btn','#tab-bh-btn','#tab-r-bank-btn','#tab-pc-btn','#tab-r-kaskecil-btn','#tab-bkk-btn','#tab-mut-btn','#tab-r-mutasi-btn','#tab-ju-btn','#tab-r-jurnal-btn','#tab-rv-btn','#tab-r-reversal-btn',   // v151: menu jadi B5/B6 di tempatnya
       '!Proses','#tab-ham-btn','#tab-r-hakamil-btn','#tab-r-susut-btn','#tab-tp-btn','#tab-r-tutup-btn',
-      '!Buku','#tab-jurnal-btn','#tab-nr-btn','#tab-r-neraca-btn','#tab-rkn-btn','#tab-r-rekon-btn',
+      '!Buku','#tab-bkb-btn','#tab-jurnal-btn','#tab-nr-btn','#tab-r-neraca-btn','#tab-rkn-btn','#tab-r-rekon-btn',
       '!Laporan','#tab-r-lapkeu-btn','#tab-r-laphakamil-btn','#tab-asl-btn','#tab-r-lapasnaf-btn','#tab-r-lapinfak-btn','#tab-r-lapupz-btn','#tab-r-rasio-btn',
       '!Pengaturan','#tab-coa-btn','#tab-saldoawal-btn','#tab-tarifamil-btn','#tab-nisab-btn','#tab-asp-btn','#tab-r-asnafpersen-btn','#tab-dt-btn','#tab-r-program-btn','#tab-rek-btn','#tab-r-rekening-btn','#tab-r-periode-btn','#tab-pnw-btn']},
     {ik:'🗂',nama:'Administrasi, SDM, Umum & Komunikasi',isi:['#tab-ppid-btn','#tab-pegawai-btn','#tab-gaji-btn','#tab-kasbon-btn','#tab-klm-btn']},
@@ -19240,7 +19272,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.18-1758';
+const APP_VERSI='2026.12.18-2107';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
