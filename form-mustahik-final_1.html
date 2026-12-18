@@ -12767,19 +12767,43 @@ function pcGambar() {
   const A = d.antrean, nA = Object.values(A).reduce((a, b) => a + b, 0), txtA = [A['isi:Nota Dinas'] && `${A['isi:Nota Dinas']} Nota Dinas pengisian menunggu disposisi`, A.um && `${A.um} uang muka menunggu disposisi`,
     A['isi:Disposisi'] && `${A['isi:Disposisi']} pengisian menunggu SPP`, A['isi:SPP'] && `${A['isi:SPP']} SPP pengisian menunggu persetujuan Ketua`, A['isi:Disetujui Ketua'] && `${A['isi:Disetujui Ketua']} pengisian siap dicairkan`,
     A['um:serah'] && `${A['um:serah']} uang muka siap diserahkan`].filter(Boolean);
-  const sub = (k, t, n) => `<button type="button" class="${pcTab === k ? 'on' : ''}" onclick="pcTab='${k}';pcGambar()">${t}${n ? `<span class="pc-n">${n}</span>` : ''}</button>`;
-  el.innerHTML = `${nA ? `<div class="pc-antre">📋 <b>Menunggu Anda:</b> ${txtA.join(' · ')}</div>` : ''}
-    <div class="pc-kas">${d.kas.map(k => { const pr = k.plafon ? Math.min(100, Math.max(0, Math.round(k.saldo / k.plafon * 100))) : 0, w = !k.plafon ? '#94a3b8' : pr < k.batas_persen ? '#dc2626' : pr < 50 ? '#d97706' : '#0d7c66';
+  if (pcTab === 'buku') pcTab = 'det'; if (pcTab === 'trx') pcTab = 'pt';   // v195: tab lama dilebur
+  if (pcTab === 'atur' && !p.wk3) pcTab = 'pt';
+  const hal = PC_HAL[pcTab] || PC_HAL.pt, kartu = pcTab === 'pt';
+  const pilihKas = `<div class="field" style="margin:0"><label>Kas kecil</label><select id="pc-kas-pilih" onchange="pcKas=this.value;pcGambar()">${d.kas.map(k => `<option value="${k.akun}"${k.akun === pcKas ? ' selected' : ''}>${nsE(k.nama)} (${k.akun})</option>`).join('')}</select></div>`;
+  const aksi = { isi: () => { const k = d.kas.find(x => x.akun === pcKas) || {}; return p.keu ? `<button class="btn btn-primary btn-sm" type="button" id="pc-isi-ajukan" onclick="pcIsiAjukan(pcKas)" ${k.isi_aktif || !k.isi_kembali ? 'disabled' : ''}>🔄 Ajukan pengisian</button><span class="pc-m">perlu diisi kembali <b>${pcRp(k.isi_kembali)}</b></span>` : ''; },
+    opname: () => p.keu ? `<button class="btn btn-primary btn-sm" type="button" id="pc-opname-baru" onclick="pcOpnameForm(pcKas)">🧮 Opname baru</button>` : '',
+    um: () => p.keu ? `<button class="btn btn-primary btn-sm" type="button" onclick="pcUmForm(pcKas)">+ Uang muka</button>` : '' }[pcTab];
+  el.innerHTML = `<h3 class="pc-judul" id="pc-judul">${hal.t}</h3>${nA ? `<div class="pc-antre">📋 <b>Menunggu Anda:</b> ${txtA.join(' · ')}</div>` : ''}
+    ${kartu ? '' : `<div class="pc-bar-atas">${pcTab === 'atur' || pcTab === 'sum' ? '' : pilihKas}${aksi ? aksi() : ''}</div>`}
+    ${!kartu ? '' : `<div class="pc-kas">${d.kas.map(k => { const pr = k.plafon ? Math.min(100, Math.max(0, Math.round(k.saldo / k.plafon * 100))) : 0, w = !k.plafon ? '#94a3b8' : pr < k.batas_persen ? '#dc2626' : pr < 50 ? '#d97706' : '#0d7c66';
       return `<div class="pc-k ${k.akun === pcKas ? 'on' : ''}" data-kas="${k.akun}" onclick="pcKas='${k.akun}';pcGambar()"><div style="display:flex;justify-content:space-between;gap:6px"><b>${nsE(k.nama)}</b><span class="pc-m">${nsE(k.dana)} · ${nsE(k.akun)}</span></div>
         <div style="display:flex;justify-content:space-between;margin-top:8px"><span>Saldo <b style="font-size:16px">${pcRp(k.saldo)}</b></span><span class="pc-m">plafon ${pcRp(k.plafon)}</span></div>
         <div class="pc-bar"><div style="width:${pr}%;background:${w}"></div></div><div class="pc-m">Pemegang: <b>${nsE(k.pemegang || '—')}</b> · perlu diisi kembali <b>${pcRp(k.isi_kembali)}</b>${k.isi_aktif ? ' · <b>pengisian sedang diproses</b>' : ''}</div>
         ${k.peringatan.map(x => `<span class="pc-w">⚠ ${nsE(x)}</span>`).join('')}
         ${p.keu ? `<div class="pc-tb" onclick="event.stopPropagation()"><button class="btn btn-primary btn-sm" type="button" onclick="ptForm('${k.akun}','OUT')">− Cash OUT</button><button class="btn btn-outline btn-sm" type="button" onclick="ptForm('${k.akun}','IN')">+ Cash IN</button><button class="btn btn-outline btn-sm" type="button" onclick="pcUmForm('${k.akun}')">+ Uang muka</button>
-          <button class="btn btn-outline btn-sm" type="button" onclick="pcIsiAjukan('${k.akun}')" ${k.isi_aktif || !k.isi_kembali ? 'disabled' : ''}>🔄 Ajukan pengisian</button><button class="btn btn-outline btn-sm" type="button" onclick="pcOpnameForm('${k.akun}')">🧮 Opname</button></div>` : ''}</div>`; }).join('')}</div>
-    <div class="pc-sub">${sub('pt', '🧾 Transaksi Petty Cash')}${sub('buku', '📒 Buku kas kecil')}${sub('trx', '🧾 Pengeluaran (v169)')}${sub('um', '💵 Uang muka', (A.um || 0) + (A['um:serah'] || 0))}${sub('isi', '🔄 Pengisian kembali', (A['isi:Nota Dinas'] || 0) + (A['isi:Disposisi'] || 0) + (A['isi:SPP'] || 0) + (A['isi:Disetujui Ketua'] || 0))}${sub('opname', '🧮 Opname')}${p.wk3 ? sub('atur', '⚙ Master') : ''}</div>
-    <div id="pc-sub-isi"></div>
+          <button class="btn btn-outline btn-sm" type="button" onclick="pcIsiAjukan('${k.akun}')" ${k.isi_aktif || !k.isi_kembali ? 'disabled' : ''}>🔄 Ajukan pengisian</button><button class="btn btn-outline btn-sm" type="button" onclick="pcOpnameForm('${k.akun}')">🧮 Opname</button></div>` : ''}</div>`; }).join('')}</div>`}
+    <div id="pc-sub-isi"></div>${pcTab === 'pt' ? '<div id="pc-lama"></div>' : ''}
     <div class="hint" style="margin-top:12px">Pengeluaran langsung maks. <b>${pcRp(d.batas)}</b> per transaksi; di atas itu lewat 🧾 Klaim Operasional. Pengisian kembali lewat Nota Dinas → disposisi WK III → SPP → Ketua.</div>`;
-  ({ pt: () => ptGambar(), atur: () => ptAturGambar(), buku: pcBuku, trx: pcTrx, um: pcUm, isi: pcIsi, opname: pcOpname }[pcTab] || pcBuku)();   // v192: pt & atur
+  ({ pt: () => { ptGambar(); pcTrxLama(); }, atur: () => ptAturGambar(), det: pcBuku, sum: pcRingkas, um: pcUm, isi: pcIsi, opname: pcOpname }[pcTab] || (() => ptGambar()))();   // v192: pt & atur · v195: halaman per submenu
+  pcMenuSorot();
+}
+// v195: halaman Kas Kecil per submenu sidebar
+const PC_HAL = { pt: { t: '🧾 Transaksi Petty Cash' }, um: { t: '📋 Daftar Uang Muka (v169)' }, isi: { t: '🔄 Pengisian Kembali' }, opname: { t: '🧮 Opname Kas Kecil' },
+  sum: { t: '📊 Petty Cash – Summary' }, det: { t: '📊 Petty Cash – Details' }, atur: { t: '⚙ Master Petty Cash' } };
+function pcTrxLama() {   // pengeluaran lama (v169) tetap terbaca di halaman Transaksi
+  const el = document.getElementById('pc-lama'), L = pcD.trx.filter(t => t.kas === pcKas && t.jenis !== 'Uang Muka'); if (!el || !L.length) return;
+  el.innerHTML = `<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">🗂 Riwayat pengeluaran lama (v169) — ${L.length} transaksi</summary><div id="pc-lama-isi"></div></details>`;
+  pcTrx('pc-lama-isi');
+}
+function pcRingkas() {
+  const R = pcD.kas.map(k => { const b = k.buku, db = b.mutasi.reduce((a, m) => a + m.debet, 0), kr = b.mutasi.reduce((a, m) => a + m.kredit, 0); return { k, b, db, kr, akhir: b.saldo_awal + db - kr }; }), b0 = (R[0] || {}).b || {};
+  document.getElementById('pc-sub-isi').innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:8px"><div class="field" style="margin:0"><label>Dari</label><input type="date" id="pc-dari" value="${b0.dari || ''}"></div>
+      <div class="field" style="margin:0"><label>Sampai</label><input type="date" id="pc-sampai" value="${b0.sampai || ''}"></div><button class="btn btn-outline btn-sm" type="button" onclick="pcDari=document.getElementById('pc-dari').value;pcSampai=document.getElementById('pc-sampai').value;pcMuat()">Tampilkan</button></div>
+    ${pcTbl(['Kas kecil', 'Plafon', 'Saldo awal', 'Debet', 'Kredit', 'Saldo akhir', 'Transaksi'], R.map(x => `<tr><td><b>${nsE(x.k.nama)}</b><div class="pc-m">${nsE(x.k.akun)} · ${nsE(x.k.dana)}</div></td><td class="r">${pcRp(x.k.plafon)}</td><td class="r">${pcRp(x.b.saldo_awal)}</td>
+      <td class="r">${pcRp(x.db)}</td><td class="r">${pcRp(x.kr)}</td><td class="r"><b>${pcRp(x.akhir)}</b></td><td class="r">${x.b.mutasi.length}</td></tr>`).join('')
+      + `<tr><td><b>Jumlah</b></td><td class="r">${pcRp(R.reduce((a, x) => a + x.k.plafon, 0))}</td><td class="r"><b>${pcRp(R.reduce((a, x) => a + x.b.saldo_awal, 0))}</b></td><td class="r"><b>${pcRp(R.reduce((a, x) => a + x.db, 0))}</b></td><td class="r"><b>${pcRp(R.reduce((a, x) => a + x.kr, 0))}</b></td><td class="r"><b>${pcRp(R.reduce((a, x) => a + x.akhir, 0))}</b></td><td class="r">${R.reduce((a, x) => a + x.b.mutasi.length, 0)}</td></tr>`)}
+    <div class="hint">Rincian per transaksi: 📊 Laporan → Petty Cash – Details.</div>`;
 }
 const pcKasNm = a => ((pcD.kas.find(k => k.akun === a) || {}).nama || a);
 const pcTbl = (h, rows, n) => `<div class="qb-wrap"><table class="qb-tbl pc-tbl"><thead><tr>${h.map(x => `<th class="${/Nilai|Debet|Kredit|Saldo/.test(x) ? 'r' : ''}">${x}</th>`).join('')}</tr></thead><tbody>${rows || `<tr><td colspan="${n || h.length}" class="pc-m">Belum ada data.</td></tr>`}</tbody></table></div>`;
@@ -12792,9 +12816,9 @@ function pcBuku() {
       return `<tr><td>${nsTgl(m.tanggal)}</td><td class="mono" style="font-size:11.5px">${nsE(m.no_bukti || m.no_jurnal)}</td><td>${nsE(m.uraian)}${m.status === 'dibalik' ? ' <span class="pc-m">(dibalik)</span>' : ''}</td><td class="r">${m.debet ? pcRp(m.debet) : ''}</td><td class="r">${m.kredit ? pcRp(m.kredit) : ''}</td><td class="r">${pcRp(s)}</td></tr>`; }).join('')
       + `<tr><td colspan="3"><b>Jumlah</b></td><td class="r"><b>${pcRp(b.mutasi.reduce((a, m) => a + m.debet, 0))}</b></td><td class="r"><b>${pcRp(b.mutasi.reduce((a, m) => a + m.kredit, 0))}</b></td><td class="r"><b>${pcRp(s)}</b></td></tr>`)}`;
 }
-function pcTrx() {
+function pcTrx(elId) {
   const L = pcD.trx.filter(t => t.kas === pcKas && t.jenis !== 'Uang Muka'), p = pcD.peran;
-  document.getElementById('pc-sub-isi').innerHTML = pcTbl(['Tanggal', 'No. bukti', 'Jenis', 'Uraian', 'Nilai', 'Status', ''], L.map(t => `<tr data-id="${t.id}"><td>${nsTgl(t.tanggal)}</td><td class="mono" style="font-size:11.5px">${nsE(t.no_bukti)}</td>
+  document.getElementById(elId || 'pc-sub-isi').innerHTML = pcTbl(['Tanggal', 'No. bukti', 'Jenis', 'Uraian', 'Nilai', 'Status', ''], L.map(t => `<tr data-id="${t.id}"><td>${nsTgl(t.tanggal)}</td><td class="mono" style="font-size:11.5px">${nsE(t.no_bukti)}</td>
     <td>${nsE(t.jenis)}${t.kode_trx ? '<div class="pc-m">' + nsE(t.kode_trx) + ' · ' + nsE(t.akun) + '</div>' : ''}</td><td>${nsE(t.uraian)}${t.toko ? '<div class="pc-m">' + nsE(t.toko) + '</div>' : ''}${t.kendaraan ? '<div class="pc-m">🚗 ' + nsE(t.kendaraan) + '</div>' : ''}</td>
     <td class="r">${pcRp(t.nilai)}</td><td>${pcChip(t.status)}${t.alasan_batal ? '<div class="pc-m">' + nsE(t.alasan_batal) + '</div>' : ''}</td>
     <td style="white-space:nowrap">${t.ada_foto ? `<button class="btn btn-outline btn-sm" type="button" onclick="pcFotoLihat('${t.id}')">📷</button> ` : ''}${t.jenis === 'PJUM' ? `<button class="btn btn-outline btn-sm" type="button" onclick="pcCetakPjum('${t.um_ref}')">🖨</button> ` : ''}${p.wk3 && t.status === 'posted' ? `<button class="btn btn-outline btn-sm" type="button" style="color:var(--red)" onclick="pcBatal('${t.id}')">Batal</button>` : ''}</td></tr>`).join(''));
@@ -12859,7 +12883,7 @@ async function pcKeluarSimpan(kas, tetap) {
   const data = { kas, tanggal: v('pcf-tgl'), nilai: v('pcf-nilai'), kode_trx: v('pcf-kode'), uraian: v('pcf-uraian'), toko: v('pcf-toko'), penerima: v('pcf-penerima'), kendaraan: v('pcf-kend'), asnaf: v('pcf-asnaf'), foto: pcFotoData, tetap: !!tetap };
   const r = await dbApi('pc_keluar', data);
   if (r.kode === 'GANDA') { if (confirm(r.pesan)) return pcKeluarSimpan(kas, true); return nsGalat(r.pesan); }
-  if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); toast(r.pesan); pcTab = 'trx'; pcMuat();
+  if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); toast(r.pesan); pcTab = 'pt'; pcMuat();
 }
 function pcUmForm(kas) {
   const k = pcD.kas.find(x => x.akun === kas);
@@ -12976,6 +13000,65 @@ function pcCetakBa(id) {
     <tr><td colspan="2"><b>Selisih</b></td><td class="r"><b>${o.selisih ? Math.round(o.selisih).toLocaleString('id-ID') : 'sesuai (0)'}</b></td></tr></tbody></table>
     ${o.penjelasan ? `<p>Penjelasan selisih: ${nsE(o.penjelasan)}</p>` : ''}<p>Demikian Berita Acara ini dibuat dengan sebenarnya.</p>
     ${pcTtd(`Pemegang Kas Kecil<div class="nm">${nsE(o.pemegang || '')}</div>`, `Pemeriksa<div class="nm">${nsE(o.pemeriksa)}</div>`)}<div style="text-align:center;margin-top:16px">Mengetahui,<br>Wakil Ketua III<div class="nm" style="margin-top:60px;font-weight:700;text-decoration:underline">${KLM_PEJABAT.wk3}</div></div>`);
+}
+// ═════════ v195 — 🪙 Kas Kecil di SIDEBAR: menu buka-tutup dengan submenu (tab di dalam halaman dihapus) ═════════
+// Submenu memakai satu halaman t-pc (pcTab). "segera" = belum dibangun. ⚙ Master Petty Cash pindah ke grup Pengaturan (WK III saja).
+const PC_MENU = [['pt', '🧾 Transaksi Petty Cash'], ['>ca', '💵 Cash Advance', [['um', '📋 Daftar Uang Muka (v169)'], ['~', '➕ Creation DP'], ['~', '✅ Settlement']]],
+  ['~', '💳 Piutang Pegawai'], ['isi', '🔄 Pengisian Kembali'], ['opname', '🧮 Opname'],
+  ['>lap', '📊 Laporan', [['sum', 'Petty Cash – Summary'], ['det', 'Petty Cash – Details'], ['~', 'Outstanding UM – Summary'], ['~', 'Outstanding UM – Details'], ['~', 'Kartu Uang Muka per Pegawai']]]];
+(function () {
+  if (typeof document === 'undefined') return;
+  const c = document.createElement('style'); c.textContent = `.tab-bar #tab-pc-btn{display:flex;align-items:center;gap:4px}.tab-bar #tab-pc-btn .pc-pnh{margin-left:auto;font-size:11px;color:var(--g400,#94a3b8);transition:transform .15s}
+.tab-bar .pc-m-buka #tab-pc-btn .pc-pnh{transform:rotate(90deg)}.tab-bar .pc-sisi{margin-left:14px;border-left:1px solid var(--g200);padding-left:4px}.tab-bar .pc-m-g:not(.pc-m-buka)>.pc-sisi{display:none}
+.tab-bar .pc-sisi .tab-btn{font-size:12.5px!important;padding:7px 10px!important}.tab-bar button.pc-tg{width:100%;border:0;background:transparent;cursor:pointer;text-align:left;display:flex;gap:4px;align-items:center;font:inherit;font-size:12.5px;padding:7px 10px;border-radius:8px;color:var(--g700)}
+.tab-bar button.pc-tg:hover{background:var(--g50)}.tab-bar .pc-tg .pc-pnh{margin-left:auto;font-size:11px;color:var(--g400,#94a3b8);transition:transform .15s}.tab-bar .pc-m-buka>.pc-tg .pc-pnh{transform:rotate(90deg)}
+.tab-bar .pc-sisi .sb-segera{display:flex;align-items:center;gap:4px;color:var(--g500)}.tab-bar.sb-mencari .pc-sisi{display:block!important}
+#pc-isi .pc-judul{margin:0 0 10px;font-size:16px}#pc-isi .pc-bar-atas{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px}`;
+  document.head.appendChild(c);
+  const uji = typeof navigator !== 'undefined' && navigator.webdriver;
+  function pasang() {
+    const bar = document.querySelector('.tab-bar[data-sb]'), h = document.getElementById('tab-pc-btn'); if (!bar || !h || !h.closest('.tab-bar')) return false;
+    if (!document.getElementById('pcm-pt')) {
+      const g = document.createElement('div'); g.className = 'pc-m-g'; g.id = 'pc-menu'; h.parentNode.insertBefore(g, h); g.appendChild(h);
+      if (!h.querySelector('.pc-pnh')) h.insertAdjacentHTML('beforeend', '<span class="pc-pnh">▸</span>');
+      const isi = document.createElement('div'); isi.className = 'pc-sisi'; g.appendChild(isi);
+      const item = (k, t, box) => { if (k === '~') { const d = document.createElement('div'); d.className = 'tab-btn sb-segera'; d.innerHTML = nsE(t) + '<small>segera</small>'; box.appendChild(d); return; }
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'tab-btn pc-mn'; b.id = 'pcm-' + k; b.dataset.pc = k; b.textContent = t; b.onclick = () => pcBuka(k); box.appendChild(b); };
+      PC_MENU.forEach(([k, t, sub]) => { if (k[0] !== '>') return item(k, t, isi);
+        const w = document.createElement('div'); w.className = 'pc-m-g' + (uji ? ' pc-m-buka' : ''); w.id = 'pcm-' + k.slice(1);
+        const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'pc-tg'; tg.innerHTML = nsE(t) + '<span class="pc-pnh">▸</span>'; tg.onclick = () => w.classList.toggle('pc-m-buka');
+        const si = document.createElement('div'); si.className = 'pc-sisi'; w.append(tg, si); sub.forEach(([a, b]) => item(a, b, si)); isi.appendChild(w); });
+      h.onclick = function (e) { if (e) e.stopPropagation(); const pane = document.getElementById('t-pc'), buka = g.classList.contains('pc-m-buka'), hp = window.innerWidth <= 900;
+        if (buka) { g.classList.remove('pc-m-buka'); return; } g.classList.add('pc-m-buka');   // ▸/▾ buka-tutup; di HP hanya membuka daftar submenu
+        if (!hp && !(pane && pane.classList.contains('active'))) pcBuka(pcTab && PC_HAL[pcTab] && pcTab !== 'atur' ? pcTab : 'pt'); };
+    }
+    if (!document.getElementById('tab-ptm-btn')) {   // ⚙ Master Petty Cash di grup PENGATURAN
+      const rek = document.getElementById('tab-rek-btn') || document.getElementById('tab-r-rekening-btn'), box = rek ? rek.parentNode : bar.querySelector('.sb-s[data-s="Pengaturan"] .sb-sisi');
+      if (box) { const b = document.createElement('button'); b.type = 'button'; b.className = 'tab-btn pc-mn'; b.id = 'tab-ptm-btn'; b.dataset.pc = 'atur'; b.textContent = '⚙ Master Petty Cash'; b.style.display = 'none'; b.onclick = () => pcBuka('atur');
+        if (rek && rek.nextSibling) box.insertBefore(b, rek.nextSibling); else box.appendChild(b); }
+    }
+    return true;
+  }
+  const sinkron = () => {   // hak akses: ikut tombol Kas Kecil (aturan lama); Master hanya WK III
+    pasang(); const h = document.getElementById('tab-pc-btn'), g = document.getElementById('pc-menu'), m = document.getElementById('tab-ptm-btn'); if (!h) return;
+    const lihat = h.style.display !== 'none' && !h.hidden && !h.classList.contains('hk-kunci');
+    if (g) { const d = lihat ? '' : 'none'; if (g.style.display !== d) g.style.display = d; }
+    if (m) { const d = lihat && typeof jabatanSaya === 'function' && jabatanSaya() === 'WK3' ? '' : 'none'; if (m.style.display !== d) m.style.display = d; }
+  };
+  const mulai = () => { sinkron(); setInterval(sinkron, 1500); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(mulai, 300)); else setTimeout(mulai, 300);
+})();
+/** Buka halaman Kas Kecil sesuai submenu; grup otomatis terbuka & submenu disorot. */
+function pcBuka(k) {
+  pcTab = k; const b = document.querySelector(`.tab-bar .pc-mn[data-pc="${k}"]`); switchTab('t-pc', b);
+  const g = document.getElementById('pc-menu'); if (g && k !== 'atur') g.classList.add('pc-m-buka'); if (b) { const w = b.closest('.pc-sisi') && b.closest('.pc-sisi').parentNode; if (w && w.classList.contains('pc-m-g')) w.classList.add('pc-m-buka'); }
+  document.body.classList.remove('sb-buka'); pcMuat();
+}
+function pcMenuSorot() {
+  const pane = document.getElementById('t-pc'); if (!pane || !pane.classList.contains('active')) return;
+  const b = document.querySelector(`.tab-bar .pc-mn[data-pc="${pcTab}"]`); if (!b || b.classList.contains('active')) return;
+  document.querySelectorAll('.tab-bar .tab-btn.active').forEach(x => x.classList.remove('active')); b.classList.add('active');
+  const g = document.getElementById('pc-menu'); if (g && pcTab !== 'atur') g.classList.add('pc-m-buka'); const w = b.closest('.pc-sisi') && b.closest('.pc-sisi').parentNode; if (w && w.classList.contains('pc-m-g')) w.classList.add('pc-m-buka');
 }
 
 // ═════════ v170 — 📥 PENERIMAAN ZIS & DSKL (menu "segera" yang sudah ada, kini aktif lewat KEU_AKTIF.terima) ═════════
@@ -15255,7 +15338,7 @@ const KEU_AKTIF = {
   bukukas: { btn: 'tab-bkb-btn', pane: 't-bkb', isi: 'bkb-isi', sub: 'Buku kas &amp; bank per akun dari jurnal (rentang tanggal, saldo berjalan, akun lawan, ringkasan harian) · opname kas · cetak &amp; ekspor', muat: () => bkbMuat() },   // v193
   hakamil: { btn: 'tab-ham-btn', pane: 't-ham', isi: 'hku-isi', sub: 'Hak amil terbentuk per jenis dana &amp; kanal (dari jurnal) vs batas · hak UPZ per UPZ: kewajiban, dibayar, sisa · bayar lewat Nota Dinas → disposisi WK III → SPP Dana Amil → Ketua · pemantauan Dana Amil', muat: () => hkuMuat() },   // v171
   terima: { btn: 'tab-bkm-btn', pane: 't-bkm', isi: 'bkm-isi', sub: 'Bukti Kas Masuk bernomor · hak amil &amp; hak UPZ terjurnal otomatis (Tarif Hak Amil) · donasi online per kode cair · impor BKM Buku Bukti Kas sejak awal pembukuan', muat: () => bkmMuat() },   // v170
-  kaskecil: { btn: 'tab-pc-btn', pane: 't-pc', isi: 'pc-isi', sub: 'Buku kas kecil (dari jurnal) · pengeluaran langsung maks. Rp1.000.000 · uang muka &amp; PJUM · pengisian kembali lewat Nota Dinas → disposisi WK III → SPP → Ketua · opname &amp; Berita Acara', muat: () => pcMuat() },   // v169
+  kaskecil: { btn: 'tab-pc-btn', pane: 't-pc', isi: 'pc-isi', sub: 'Pilih submenu Kas Kecil di sidebar: Transaksi Petty Cash · Cash Advance · Pengisian Kembali (Nota Dinas → disposisi WK III → SPP → Ketua) · Opname · Laporan', muat: () => pcMuat() },   // v169
   rekening: { btn: 'tab-rek-btn', pane: 't-rek', isi: 'rek-isi', sub: 'Rekening bank &amp; kas per dana (dari CoA) · kas kecil imprest (plafon, pemegang, pengisian kembali) · kode transaksi untuk Klaim Operasional &amp; Kas Kecil', muat: () => rkkMuat() },   // v167 C1
   program: { btn: 'tab-dt-btn', pane: 't-dt', isi: 'dt-isi', sub: 'Kartu dana per kampanye: target → terkumpul → hak amil → dana program → tersalur → <b>sisa dana terikat</b> · dua sisi: pos RKAT pengumpulan &amp; Program Bantuan', muat: () => dtMuat() },   // v184
   reversal: { btn: 'tab-rv-btn', pane: 't-rv', isi: 'rv-isi', sub: 'Diajukan Keuangan → disetujui WK3 → Jurnal Balik (jurnal asli tidak dihapus)', muat: () => rvMuat(typeof rvD !== 'undefined' && !!rvD) }
@@ -19223,7 +19306,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.18-2137';
+const APP_VERSI='2026.12.18-2306';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
