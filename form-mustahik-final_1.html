@@ -12737,7 +12737,7 @@ function klmCetakHtml(html) { const w = window.open('', '_blank'); if (!w) retur
 // Buku kas kecil (dari jurnal — klaim yang dibayar dari kas kecil ikut), pengeluaran langsung ≤ Rp1.000.000 (foto/scan nota + kode transaksi → jurnal),
 // uang muka (disposisi WK III → serah → PJUM, formulir 2 per A4), pengisian kembali (Nota Dinas → disposisi WK III → SPP → Ketua → cair), opname + Berita Acara.
 // Helper dipakai: nsE, nsModal, nsF, nsRpIn, nsGalat, nsTgl, terbilang, klmKop, klmCetakHtml, klmFoto-serupa (pcFoto).
-let pcD = null, pcKas = '', pcTab = 'buku', pcDari = '', pcSampai = '', pcFotoData = null;
+let pcD = null, pcKas = '', pcTab = 'pt', pcDari = '', pcSampai = '', pcFotoData = null;
 const pcRp = v => (v < 0 ? '−' : '') + 'Rp' + Math.abs(Math.round(+v || 0)).toLocaleString('id-ID');
 const PC_WARNA = { 'Nota Dinas': '#ede9fe;color:#5b21b6', 'Disposisi': '#fef3c7;color:#92400e', 'SPP': '#ffedd5;color:#9a3412', 'Disetujui Ketua': '#dcfce7;color:#166534', 'Selesai': '#0d7c66;color:#fff',
   'Ditolak': '#fee2e2;color:#991b1b', 'Dibatalkan': '#e5e7eb;color:#6b7280', 'batal': '#e5e7eb;color:#6b7280', 'posted': '#dcfce7;color:#166534', 'Menunggu disposisi': '#fef3c7;color:#92400e', 'Disetujui': '#e0f2fe;color:#075985', 'Terbuka': '#ffedd5;color:#9a3412' };
@@ -12774,12 +12774,12 @@ function pcGambar() {
         <div style="display:flex;justify-content:space-between;margin-top:8px"><span>Saldo <b style="font-size:16px">${pcRp(k.saldo)}</b></span><span class="pc-m">plafon ${pcRp(k.plafon)}</span></div>
         <div class="pc-bar"><div style="width:${pr}%;background:${w}"></div></div><div class="pc-m">Pemegang: <b>${nsE(k.pemegang || '—')}</b> · perlu diisi kembali <b>${pcRp(k.isi_kembali)}</b>${k.isi_aktif ? ' · <b>pengisian sedang diproses</b>' : ''}</div>
         ${k.peringatan.map(x => `<span class="pc-w">⚠ ${nsE(x)}</span>`).join('')}
-        ${p.keu ? `<div class="pc-tb" onclick="event.stopPropagation()"><button class="btn btn-primary btn-sm" type="button" onclick="pcKeluarForm('${k.akun}')">+ Pengeluaran</button><button class="btn btn-outline btn-sm" type="button" onclick="pcUmForm('${k.akun}')">+ Uang muka</button>
+        ${p.keu ? `<div class="pc-tb" onclick="event.stopPropagation()"><button class="btn btn-primary btn-sm" type="button" onclick="ptForm('${k.akun}','OUT')">− Cash OUT</button><button class="btn btn-outline btn-sm" type="button" onclick="ptForm('${k.akun}','IN')">+ Cash IN</button><button class="btn btn-outline btn-sm" type="button" onclick="pcUmForm('${k.akun}')">+ Uang muka</button>
           <button class="btn btn-outline btn-sm" type="button" onclick="pcIsiAjukan('${k.akun}')" ${k.isi_aktif || !k.isi_kembali ? 'disabled' : ''}>🔄 Ajukan pengisian</button><button class="btn btn-outline btn-sm" type="button" onclick="pcOpnameForm('${k.akun}')">🧮 Opname</button></div>` : ''}</div>`; }).join('')}</div>
-    <div class="pc-sub">${sub('buku', '📒 Buku kas kecil')}${sub('trx', '🧾 Pengeluaran')}${sub('um', '💵 Uang muka', (A.um || 0) + (A['um:serah'] || 0))}${sub('isi', '🔄 Pengisian kembali', (A['isi:Nota Dinas'] || 0) + (A['isi:Disposisi'] || 0) + (A['isi:SPP'] || 0) + (A['isi:Disetujui Ketua'] || 0))}${sub('opname', '🧮 Opname')}</div>
+    <div class="pc-sub">${sub('pt', '🧾 Transaksi Petty Cash')}${sub('buku', '📒 Buku kas kecil')}${sub('trx', '🧾 Pengeluaran (v169)')}${sub('um', '💵 Uang muka', (A.um || 0) + (A['um:serah'] || 0))}${sub('isi', '🔄 Pengisian kembali', (A['isi:Nota Dinas'] || 0) + (A['isi:Disposisi'] || 0) + (A['isi:SPP'] || 0) + (A['isi:Disetujui Ketua'] || 0))}${sub('opname', '🧮 Opname')}${p.wk3 ? sub('atur', '⚙ Master') : ''}</div>
     <div id="pc-sub-isi"></div>
     <div class="hint" style="margin-top:12px">Pengeluaran langsung maks. <b>${pcRp(d.batas)}</b> per transaksi; di atas itu lewat 🧾 Klaim Operasional. Pengisian kembali lewat Nota Dinas → disposisi WK III → SPP → Ketua.</div>`;
-  ({ buku: pcBuku, trx: pcTrx, um: pcUm, isi: pcIsi, opname: pcOpname }[pcTab] || pcBuku)();
+  ({ pt: () => ptGambar(), atur: () => ptAturGambar(), buku: pcBuku, trx: pcTrx, um: pcUm, isi: pcIsi, opname: pcOpname }[pcTab] || pcBuku)();   // v192: pt & atur
 }
 const pcKasNm = a => ((pcD.kas.find(k => k.akun === a) || {}).nama || a);
 const pcTbl = (h, rows, n) => `<div class="qb-wrap"><table class="qb-tbl pc-tbl"><thead><tr>${h.map(x => `<th class="${/Nilai|Debet|Kredit|Saldo/.test(x) ? 'r' : ''}">${x}</th>`).join('')}</tr></thead><tbody>${rows || `<tr><td colspan="${n || h.length}" class="pc-m">Belum ada data.</td></tr>`}</tbody></table></div>`;
@@ -14542,6 +14542,114 @@ function lhEkspor(mode) {
     XLSX.utils.book_append_sheet(wb, ws, nm);
   });
   XLSX.writeFile(wb, `${mode === 'kas' ? 'rekap-kas-harian' : 'laporan-harian-bank'}-${d.tanggal}.xlsx`);
+}
+
+// ═════════ v192 — 🪙 KAS KECIL: TRANSAKSI PETTY CASH & MASTER (sub-tab di menu Kas Kecil v169) ═════════
+// Form Cash IN/OUT ramah HP: Cash/Bank Type → Transaction Type → Jenis → Tanggal; rincian banyak baris (akun CoA dgn pencarian, pegawai, uraian, nominal, bukti).
+let ptD = null, ptDari = '', ptSampai = '';
+const ptRp = v => Math.round(+v || 0).toLocaleString('id-ID');
+(function () { if (typeof document === 'undefined') return; const c = document.createElement('style'); c.textContent = `
+  .pt-ban{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;border-radius:10px;padding:8px 12px;margin:0 0 10px;font-weight:700}
+  .pt-form .pt-h{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}.pt-form label{font-size:12px;display:block}.pt-form select,.pt-form input{width:100%;box-sizing:border-box;padding:8px;font:inherit;font-size:14px;border:1px solid var(--g200);border-radius:8px}
+  .pt-row{border:1px solid var(--g200);border-radius:10px;padding:8px;margin-top:8px;display:grid;grid-template-columns:2fr 1.2fr 2fr 1fr 1.2fr auto;gap:6px;align-items:end;background:#fafafa}
+  @media (max-width:760px){.pt-row{grid-template-columns:1fr 1fr}.pt-row .pt-c-akun,.pt-row .pt-c-ur{grid-column:1/-1}}
+  .pt-tot{text-align:right;font-weight:700;font-size:16px;margin-top:8px}.pt-ok{color:#166534}.pt-chip{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700}`; document.head.appendChild(c); })();
+async function ptMuat() {
+  const el = document.getElementById('pc-sub-isi'); if (!el) return; el.innerHTML = '<div class="hint">Memuat transaksi petty cash…</div>';
+  try { const r = await dbApi('pt_data', { dari: ptDari, sampai: ptSampai }); if (!r.ok) { el.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; } ptD = r; ptDari = r.dari; ptSampai = r.sampai; ptGambar(true); }
+  catch (e) { el.innerHTML = '<div class="ns-kosong">Gagal terhubung ke server. <button class="btn btn-outline btn-sm" type="button" onclick="ptMuat()">Coba lagi</button></div>'; }
+}
+function ptGambar(sudah) {
+  if (!sudah || !ptD) return ptMuat(); const d = ptD, el = document.getElementById('pc-sub-isi'), p = d.peran;
+  const lebih = d.kas.filter(k => k.lebih_plafon), L = d.trx.filter(t => !pcKas || t.kas === pcKas);
+  el.innerHTML = `${lebih.map(k => `<div class="pt-ban" id="pt-ban-${k.kode}">⚠ ${nsE(k.nama)}: Saldo melebihi plafon, setorkan kelebihan ke bank (saldo Rp${ptRp(k.saldo)} · plafon Rp${ptRp(k.plafon)} · lebih Rp${ptRp(k.saldo - k.plafon)}).</div>`).join('')}
+    <div class="jr-fil" style="margin:0 0 8px">${p.isi ? `<button class="btn btn-primary btn-sm" type="button" id="pt-out-btn" onclick="ptForm(pcKas,'OUT')">− Cash OUT</button><button class="btn btn-outline btn-sm" type="button" id="pt-in-btn" onclick="ptForm(pcKas,'IN')">+ Cash IN</button>
+      <button class="btn btn-outline btn-sm" type="button" id="pt-setor-btn" onclick="ptForm(pcKas,'OUT','Setor')">🏦 Setor kelebihan</button>` : ''}
+      <div class="field" style="margin:0"><label>Dari</label><input type="date" id="pt-dari" value="${d.dari}"></div><div class="field" style="margin:0"><label>Sampai</label><input type="date" id="pt-smp" value="${d.sampai}"></div>
+      <button class="btn btn-outline btn-sm" type="button" onclick="ptDari=document.getElementById('pt-dari').value;ptSampai=document.getElementById('pt-smp').value;ptMuat()">Tampilkan</button></div>
+    ${pcTbl(['Tanggal', 'No. Bukti', 'Jenis', 'Rincian', 'Nilai', 'Status', ''], L.map(t => `<tr${t.status === 'batal' ? ' style="opacity:.55"' : ''}><td>${nsTgl(t.tanggal)}</td><td><b>${nsE(t.no_bukti)}</b><div class="pc-m">${nsE(t.dibuat_oleh)}</div></td>
+      <td><span class="pt-chip" style="background:${t.jenis === 'IN' ? '#dcfce7;color:#166534' : t.tipe === 'Setor' ? '#e0f2fe;color:#075985' : '#fee2e2;color:#991b1b'}">${t.tipe === 'Setor' ? 'Setor (pindah buku)' : t.jenis === 'IN' ? 'Cash IN' : 'Cash OUT'}</span></td>
+      <td>${t.rinci.map(b => `<div>${nsE(b.akun)} · ${nsE(b.uraian)}${b.pegawai ? ' — <i>' + nsE(b.pegawai) + '</i>' : ''} <b>Rp${ptRp(b.nilai)}</b>${b.ada_berkas ? ` <a href="#" onclick="ptBukti('${t.id}',${b.baris});return false">📎</a>` : ''}</div>`).join('')}</td>
+      <td class="r">${ptRp(t.total)}</td><td>${t.status === 'batal' ? `batal<div class="pc-m">${nsE(t.alasan_batal)}</div>` : 'tercatat'}</td>
+      <td>${p.wk3 && t.status === 'posted' ? `<button class="btn btn-outline btn-sm" type="button" onclick="ptBatal('${t.id}','${nsE(t.no_bukti)}')">Batal</button>` : ''}</td></tr>`).join(''), 7)}
+    <div class="hint">Cash OUT maks. Rp${ptRp(d.batas)} per transaksi (di atasnya lewat 🧾 Klaim Operasional) · bukti foto/PDF wajib · saldo tidak boleh minus · pengisian petty cash lewat tab 🔄 Pengisian kembali (Nota Dinas → SPP).</div>`;
+}
+const ptKasDari = a => ptD.kas.find(k => k.akun === a) || ptD.kas[0];
+function ptForm(kas, jenis, tipe) {
+  if (!ptD) return ptMuat().then(() => ptForm(kas, jenis, tipe)); const k = ptKasDari(kas), hari = ptD.hari;
+  nsModal('Transaksi Petty Cash', `<div class="pt-form"><div class="pt-h">
+      <label>Cash/Bank Type<select id="pt-kas" onchange="ptUlang()">${ptD.kas.map(x => `<option value="${x.akun}"${x.akun === k.akun ? ' selected' : ''}>${nsE(x.nama)} (${x.kode})</option>`).join('')}</select></label>
+      <label>Transaction Type<select id="pt-jenis" onchange="ptUlang(true)"><option value="IN"${jenis === 'IN' ? ' selected' : ''}>Cash IN (Pemasukan)</option><option value="OUT"${jenis !== 'IN' ? ' selected' : ''}>Cash OUT (Pengeluaran)</option></select></label>
+      <label>Jenis<select id="pt-tipe" onchange="ptUlang()"></select></label>
+      <label>Transaction Date<input type="date" id="pt-tgl" value="${hari}" max="${hari}"></label>
+      <label id="pt-tj-l" style="display:none">Setor ke (Kas Besar/Bank)<select id="pt-tujuan"></select></label></div>
+    <div id="pt-info" class="hint" style="margin-top:6px"></div><div id="pt-rows"></div>
+    <button class="btn btn-outline btn-sm" type="button" id="pt-tambah" style="margin-top:8px" onclick="ptBaris()">+ Baris</button><div class="pt-tot">Total Rp<span id="pt-total">0</span></div></div>`,
+    `<button class="btn btn-primary" type="button" id="pt-simpan" onclick="ptSimpan(this)">Simpan</button>`);
+  ptUlang(true, tipe); ptBaris();
+}
+function ptUlang(gantiJenis, tipe) {
+  const k = ptKasDari(document.getElementById('pt-kas').value), j = document.getElementById('pt-jenis').value, ts = document.getElementById('pt-tipe');
+  if (gantiJenis) ts.innerHTML = j === 'OUT' ? `<option value="Pengeluaran">Pengeluaran</option><option value="Setor"${tipe === 'Setor' ? ' selected' : ''}>Setor kelebihan ke Kas Besar/Bank</option>` : `<option value="Penerimaan">Penerimaan lain / pengembalian</option><option value="Pengisian">Pengisian Petty Cash</option>`;
+  const t = ts.value, setor = t === 'Setor', isi = t === 'Pengisian';
+  document.getElementById('pt-tj-l').style.display = setor ? '' : 'none';
+  document.getElementById('pt-tujuan').innerHTML = k.tujuan.map(x => `<option value="${x.akun}">${nsE(x.nama)}${x.no_rek ? ' – ' + nsE(x.no_rek) : ''}</option>`).join('');
+  document.getElementById('pt-info').innerHTML = isi ? '<b style="color:#b45309">Pengisian petty cash dibuat lewat tab 🔄 Pengisian kembali (Nota Dinas → disposisi WK III → SPP → Ketua); setelah dicairkan otomatis tercatat sebagai Cash IN.</b>'
+    : setor ? `Pindah buku: Dr ${nsE(document.getElementById('pt-tujuan').selectedOptions[0] ? document.getElementById('pt-tujuan').selectedOptions[0].text : '')} / Cr ${nsE(k.nama)}. Bukti opsional.` : j === 'OUT' ? `Akun beban/penyaluran dana <b>${nsE(k.dana)}</b>. Bukti wajib tiap baris. Maks. Rp${ptRp(ptD.batas)} per transaksi.` : `Akun penerimaan dana <b>${nsE(k.dana)}</b>, piutang/uang muka, atau titipan.`;
+  document.getElementById('pt-simpan').disabled = isi; document.getElementById('pt-tambah').style.display = setor || isi ? 'none' : '';
+  const rows = document.querySelectorAll('#pt-rows .pt-row'); if (setor && rows.length > 1) [...rows].slice(1).forEach(r => r.remove());
+  document.querySelectorAll('#pt-rows .pt-row').forEach(r => { const s = r.querySelector('.pt-akun'), v = s.value; s.innerHTML = ptAkunOpsi(); s.value = v; r.querySelector('.pt-c-akun').style.display = setor ? 'none' : ''; r.style.display = isi ? 'none' : ''; });
+  ptTotal();
+}
+function ptAkunOpsi(q) {
+  const k = ptKasDari(document.getElementById('pt-kas').value), L = document.getElementById('pt-jenis').value === 'OUT' ? k.akun_out : k.akun_in, s = String(q || '').toLowerCase();
+  return '<option value="">— pilih akun —</option>' + L.filter(a => !s || (a.akun + ' ' + a.nama_lengkap).toLowerCase().includes(s)).map(a => `<option value="${a.akun}">${a.akun} – ${nsE(a.nama)}</option>`).join('');
+}
+function ptBaris() {
+  const w = document.getElementById('pt-rows'), n = w.children.length + 1, div = document.createElement('div'); div.className = 'pt-row';
+  div.innerHTML = `<label class="pt-c-akun">Akun CoA<input class="pt-cari" placeholder="🔍 cari kode/nama" oninput="const s=this.parentNode.querySelector('.pt-akun'),v=s.value;s.innerHTML=ptAkunOpsi(this.value);s.value=v"><select class="pt-akun">${ptAkunOpsi()}</select></label>
+    <label>Pegawai/Pihak<select class="pt-peg"><option value="">—</option>${['Pimpinan', 'Amil'].map(g => `<optgroup label="${g}">${ptD.pegawai.filter(p => p.kelompok === g).map(p => `<option value="${p.id}">${nsE(p.nama)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+    <label class="pt-c-ur">Uraian<input class="pt-ur" maxlength="200"></label>
+    <label>Nominal<input class="pt-nil" inputmode="numeric" oninput="const v=this.value.replace(/\\D/g,'');this.value=v?(+v).toLocaleString('id-ID'):'';ptTotal()"></label>
+    <label>Bukti<input type="file" class="pt-file" accept="image/jpeg,image/png,application/pdf"></label>
+    <button class="btn btn-outline btn-sm" type="button" title="Hapus baris" onclick="if(document.querySelectorAll('#pt-rows .pt-row').length>1){this.parentNode.remove();ptTotal()}">✕</button>`;
+  w.appendChild(div); ptUlang();
+}
+function ptTotal() { let s = 0; document.querySelectorAll('#pt-rows .pt-nil').forEach(e => { s += +(e.value.replace(/\D/g, '')) || 0; }); const t = document.getElementById('pt-total'); if (t) t.textContent = ptRp(s); return s; }
+const ptBaca = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(f); });
+async function ptSimpan(btn) {
+  nsGalat(''); const g = id => document.getElementById(id), tipe = g('pt-tipe').value, rinci = [];
+  for (const r of document.querySelectorAll('#pt-rows .pt-row')) {
+    const f = r.querySelector('.pt-file').files[0]; if (f && f.size > 4 * 1024 * 1024) return nsGalat('Bukti maksimal 4 MB per berkas (' + f.name + ').');
+    rinci.push({ akun: r.querySelector('.pt-akun').value, id_pegawai: r.querySelector('.pt-peg').value, uraian: r.querySelector('.pt-ur').value.trim(), nilai: +(r.querySelector('.pt-nil').value.replace(/\D/g, '')) || 0,
+      berkas: f ? { base64: await ptBaca(f), mime: f.type, nama: f.name } : null });
+  }
+  btn.disabled = true; let r;
+  try { r = await dbApi('pt_simpan', { kas: g('pt-kas').value, jenis: g('pt-jenis').value, tipe, tanggal: g('pt-tgl').value, tujuan: g('pt-tujuan').value, rinci }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  btn.disabled = false; if (!r.ok) return nsGalat(r.pesan);
+  closeModal('modal-nsb'); toast(r.pesan, !!r.lebih_plafon); pcMuat();
+}
+async function ptBatal(id, no) { const a = prompt('Alasan pembatalan ' + no + ' (min. 10 huruf):'); if (a === null) return; const r = await dbApi('pt_batal', { id, alasan: a }); toast(r.pesan, !r.ok); if (r.ok) pcMuat(); }
+async function ptBukti(id, baris) { const w = window.open('', '_blank'); const r = await dbApi('pt_berkas', { id_trx: id, baris }); if (!r.ok) { if (w) w.close(); return toast(r.pesan, true); }
+  const u = 'data:' + r.mime + ';base64,' + r.base64; if (w) w.document.write(r.mime === 'application/pdf' ? `<iframe src="${u}" style="border:0;width:100%;height:100vh"></iframe>` : `<img src="${u}" style="max-width:100%">`); }
+// ── ⚙ Master Kas Kecil (WK III) ──
+function ptAturGambar() {
+  if (!ptD) return ptMuat().then(ptAturGambar); const a = ptD.atur, el = document.getElementById('pc-sub-isi'), um = a.akun.uang_muka || {};
+  el.innerHTML = `<div class="kr-kartu pt-form" style="max-width:none"><b>Kode kas</b><div class="pt-h" style="margin-top:6px">${ptD.kas.map(k => `<label>${nsE(k.nama)} (${k.akun}) · plafon Rp${ptRp(k.plafon)}<input class="pt-kk" data-akun="${k.akun}" value="${nsE(k.kode)}" maxlength="4"></label>`).join('')}</div>
+      <div class="hint">Plafon & pemegang diatur di 🏦 Rekening &amp; Kas.</div>
+    <b style="display:block;margin-top:12px">Kategori uang muka</b>${pcTbl(['Kode', 'Nama', 'Batas (hari kerja)', 'Dihitung setelah', 'Aktif'], a.kategori.map((k, i) => `<tr class="pt-kat"><td><input value="${nsE(k.kode)}" class="k-kode" maxlength="6"></td><td><input value="${nsE(k.nama)}" class="k-nama"></td><td><input type="number" min="0" max="60" value="${k.batas}" class="k-batas"></td><td><input value="${nsE(k.acuan)}" class="k-acuan"></td><td><input type="checkbox" class="k-aktif"${k.aktif === false ? '' : ' checked'}></td></tr>`).join(''))}
+    <b style="display:block;margin-top:12px">Akun uang muka & piutang (kode CoA)</b><div class="pt-h" style="margin-top:6px">${['Amil', 'Zakat', 'Infak', 'APBD'].map(k => `<label>Uang Muka – dana ${k}<input class="pt-um" data-dana="${k}" value="${nsE(um[k] || '')}" maxlength="8"></label>`).join('')}
+      <label>Piutang Uang Muka<input id="pt-pum" value="${nsE(a.akun.piutang_um || '')}" maxlength="8"></label><label>Piutang Pegawai<input id="pt-ppg" value="${nsE(a.akun.piutang_pegawai || '')}" maxlength="8"></label></div>
+    <b style="display:block;margin-top:12px">Kelompok pegawai</b>${pcTbl(['Nama', 'Jabatan', 'Kelompok'], ptD.pegawai.map(p => `<tr><td>${nsE(p.nama)}</td><td>${nsE(p.jabatan)}</td><td><select class="pt-kel" data-id="${p.id}"><option${p.kelompok === 'Pimpinan' ? ' selected' : ''}>Pimpinan</option><option${p.kelompok === 'Amil' ? ' selected' : ''}>Amil</option></select></td></tr>`).join(''))}
+    <div class="hint">Hari libur nasional untuk hitung hari kerja memakai daftar Hari Libur yang sudah ada.</div>
+    <button class="btn btn-primary btn-sm" type="button" id="pt-atur-simpan" style="margin-top:10px" onclick="ptAturSimpan(this)">💾 Simpan master</button></div>`;
+}
+async function ptAturSimpan(btn) {
+  const q = s => [...document.querySelectorAll(s)], kode_kas = {}, kelompok = {}, uang_muka = {};
+  q('.pt-kk').forEach(e => kode_kas[e.dataset.akun] = e.value); q('.pt-kel').forEach(e => kelompok[e.dataset.id] = e.value); q('.pt-um').forEach(e => uang_muka[e.dataset.dana] = e.value.trim());
+  const kategori = q('.pt-kat').map(r => ({ kode: r.querySelector('.k-kode').value, nama: r.querySelector('.k-nama').value, batas: +r.querySelector('.k-batas').value, acuan: r.querySelector('.k-acuan').value, aktif: r.querySelector('.k-aktif').checked }));
+  btn.disabled = true; let r; try { r = await dbApi('pt_atur', { kode_kas, kategori, kelompok, akun: { uang_muka, piutang_um: document.getElementById('pt-pum').value.trim(), piutang_pegawai: document.getElementById('pt-ppg').value.trim() } }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  btn.disabled = false; toast(r.pesan, !r.ok); if (r.ok) { ptD = null; ptMuat().then(() => { pcTab = 'atur'; ptAturGambar(); }); }
 }
 
 // ════════════════════════════════════════════
@@ -19132,7 +19240,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.18-1728';
+const APP_VERSI='2026.12.18-1758';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
