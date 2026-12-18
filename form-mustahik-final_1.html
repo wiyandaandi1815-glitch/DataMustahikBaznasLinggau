@@ -7272,7 +7272,7 @@ async function olUji(order, uji) {
 let olSet = null;
 function olSetHtml() {
   return `<div id="ol-set" style="background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:12px 14px;margin-bottom:10px;border-left:4px solid #0f766e">
-    <b>① Unggah laporan settlement Midtrans</b> <span class="us-k">(CSV/Excel dari Dashboard Midtrans → Settlement/Transactions; kolom Order ID, Gross Amount, Fee/MDR, Net Amount, Settlement Date)</span>
+    <b>① Unggah laporan settlement Midtrans</b> <span class="us-k">(CSV/Excel dari Dashboard Midtrans → Transactions/Settlement. Dikenali: Order ID, Amount/Gross Amount, Transaction status, Transaction type; Fee/MDR & Net Amount bila ada — bila tidak ada, MDR = bruto − dana masuk rekening)</span>
     <div style="margin-top:6px"><input type="file" id="ol-set-file" accept=".csv,.xls,.xlsx,.txt" onchange="olSetBaca(this.files[0])"></div><div id="ol-set-hasil" style="margin-top:8px"></div></div>`;
 }
 async function olSetBaca(f) {
@@ -7288,27 +7288,34 @@ function olSetAngka(v) { if (typeof v === 'number') return v; const s = String(v
 function olSetCocok(aoa, nama) {
   const out = document.getElementById('ol-set-hasil'), h = aoa.findIndex(r => r.some(c => /order/i.test(String(c)))); if (h < 0) { out.innerHTML = '<span style="color:var(--red)">Kolom "Order ID" tidak ditemukan di laporan.</span>'; return; }
   const H = aoa[h].map(c => String(c).toLowerCase().trim()), cari = (re, no) => H.findIndex(c => re.test(c) && !(no && no.test(c)));
-  const iO = cari(/order/), iG = cari(/gross|bruto/) >= 0 ? cari(/gross|bruto/) : cari(/amount|nominal/, /net|fee|settle/), iF = cari(/fee|mdr|biaya|commission|potongan/), iN = cari(/\bnet|neto|nett|settlement amount/), iT = cari(/settle.*(date|time)|tanggal settle|settlement$/);
+  const iO = cari(/order/), iG = cari(/gross|bruto/) >= 0 ? cari(/gross|bruto/) : cari(/amount|nominal/, /net|fee|settle/), iF = cari(/fee|mdr|biaya|commission|potongan/), iN = cari(/\bnet|neto|nett|settlement amount/), iT = cari(/settle.*(date|time)|tanggal settle|settlement$/), iS = cari(/transaction status|^status/), iY = cari(/transaction type|^type$|^jenis/), tanpaFee = iF < 0 && iN < 0;   // v190: ekspor Transactions (tanpa kolom fee)
+  const refund = new Set(), sudah = new Set(); aoa.slice(h + 1).forEach(r => { const id = String(r[iO] || '').trim(); if (/refund|chargeback/i.test(String(iY >= 0 ? r[iY] : '') + ' ' + String(iS >= 0 ? r[iS] : ''))) refund.add(id); });
   const rp = n => 'Rp' + Math.round(n || 0).toLocaleString('id-ID'), data = olData.data, B = [];
-  aoa.slice(h + 1).forEach(r => { const id = String(r[iO] || '').trim(); if (!/^ONL-/.test(id)) return;
-    const g = olSetAngka(r[iG]), f = iF >= 0 ? olSetAngka(r[iF]) : NaN, n = iN >= 0 ? olSetAngka(r[iN]) : NaN, mdr = !isNaN(f) ? Math.abs(f) : !isNaN(n) && !isNaN(g) ? g - n : NaN;
+  aoa.slice(h + 1).forEach(r => { const id = String(r[iO] || '').trim(); if (!/^ONL-/.test(id) || sudah.has(id)) return; sudah.add(id);
+    const stM = iS >= 0 ? String(r[iS]).trim().toLowerCase() : '', g = olSetAngka(r[iG]), f = iF >= 0 ? olSetAngka(r[iF]) : NaN, n = iN >= 0 ? olSetAngka(r[iN]) : NaN, mdr = !isNaN(f) ? Math.abs(f) : !isNaN(n) && !isNaN(g) ? g - n : NaN;
     const t = data.find(x => x.order_id === id), tg = iT >= 0 ? String(r[iT] instanceof Date ? r[iT].toISOString() : r[iT]).slice(0, 10) : '';
-    const ket = !t ? 'tidak ada di aplikasi' : t.uji === 'TRUE' ? 'transaksi UJI' : t.status !== 'Lunas' ? 'status ' + t.status : /^Bank /.test(t.posisi_kas || '') ? 'sudah masuk rekening ' + (t.tgl_masuk_bank || '') : Math.round(g) !== Math.round(t.nilai) ? 'bruto beda (aplikasi ' + rp(t.nilai) + ')' : isNaN(mdr) || mdr < 0 || mdr > g ? 'MDR tidak terbaca' : '';
+    const ket = refund.has(id) ? 'refund di Midtrans' : stM && !/settle|success|capture|sukses|berhasil/.test(stM) ? 'status Midtrans: ' + stM : !t ? 'tidak ada di aplikasi' : t.uji === 'TRUE' ? 'transaksi UJI' : t.status !== 'Lunas' ? 'status ' + t.status : /^Bank /.test(t.posisi_kas || '') ? 'sudah masuk rekening ' + (t.tgl_masuk_bank || '') : Math.round(g) !== Math.round(t.nilai) ? 'bruto beda (aplikasi ' + rp(t.nilai) + ')' : !tanpaFee && (isNaN(mdr) || mdr < 0 || mdr > g) ? 'MDR tidak terbaca' : '';
     B.push({ id, g, mdr, tg, ok: !ket, ket }); });
   if (!B.length) { out.innerHTML = '<span style="color:var(--red)">Tidak ada baris Order ID "ONL-…" di laporan.</span>'; return; }
   const ok = B.filter(b => b.ok), tg = ok.map(b => b.tg).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)).sort().pop() || new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10), br = ok.reduce((a, b) => a + b.g, 0), md = ok.reduce((a, b) => a + b.mdr, 0);
-  olSet = { nama, B, ok };
+  olSet = { nama, B, ok, tanpaFee, br };
   out.innerHTML = `<b>② Hasil pencocokan per nomor transaksi</b> <span class="us-k">${olE(nama)} · ${B.length} baris · ✓ ${ok.length} siap dicatat${B.length - ok.length ? ' · ✗ ' + (B.length - ok.length) + ' dilewati' : ''}</span>
     <div class="us-wrap" style="max-height:260px;overflow:auto;margin:6px 0"><table class="us-tbl" id="ol-set-tbl"><thead><tr><th></th><th>No. transaksi</th><th>Settlement</th><th class="n">Bruto</th><th class="n">MDR</th><th class="n">Neto</th><th>Keterangan</th></tr></thead><tbody>
     ${B.map(b => `<tr${b.ok ? '' : ' style="opacity:.6"'}><td>${b.ok ? '✓' : '✗'}</td><td class="mono">${olE(b.id)}</td><td>${olE(b.tg)}</td><td class="n">${rp(b.g)}</td><td class="n">${isNaN(b.mdr) ? '—' : rp(b.mdr)}</td><td class="n">${isNaN(b.mdr) ? '—' : rp(b.g - b.mdr)}</td><td class="us-k">${olE(b.ket || 'cocok')}</td></tr>`).join('')}</tbody></table></div>
     ${ok.length ? `<b>③ Catat dana masuk rekening</b><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:4px">
       <label>Tanggal masuk rekening<br><input type="date" id="ol-set-tgl" value="${tg}"></label><label>No. referensi bank (opsional)<br><input id="ol-set-ref" maxlength="40" style="width:150px" placeholder="mis. FT26327YLGMS"></label>
-      <button type="button" class="btn btn-primary btn-sm" id="ol-set-simpan" onclick="olSetSimpan(this)">✔ Catat ${ok.length} transaksi · neto ${rp(br - md)}</button></div>
-      <div class="us-k" style="margin-top:4px">Bruto ${rp(br)} − MDR ${rp(md)} (Dana Amil, dari laporan) = neto ${rp(br - md)} — harus sama dengan dana masuk di rekening koran.</div>` : ''}`;
+      ${tanpaFee ? `<label>Dana masuk rekening (neto, sesuai rekening koran)<br><input type="number" id="ol-set-neto" min="1" max="${br}" style="width:150px" oninput="olSetNeto()"></label>` : ''}
+      <button type="button" class="btn btn-primary btn-sm" id="ol-set-simpan" onclick="olSetSimpan(this)"${tanpaFee ? ' disabled' : ''}>✔ Catat ${ok.length} transaksi${tanpaFee ? '' : ' · neto ' + rp(br - md)}</button></div>
+      <div class="us-k" id="ol-set-mdr" style="margin-top:4px">${tanpaFee ? `Laporan tanpa kolom fee: isi dana yang masuk di rekening koran — MDR = bruto ${rp(br)} − dana masuk, dibagi ke tiap transaksi sebanding nilainya (Dana Amil).` : `Bruto ${rp(br)} − MDR ${rp(md)} (Dana Amil, dari laporan) = neto ${rp(br - md)} — harus sama dengan dana masuk di rekening koran.`}</div>` : ''}`;
+}
+function olSetNeto() {
+  const n = Math.round(+document.getElementById('ol-set-neto').value || 0), br = olSet.br, b = document.getElementById('ol-set-simpan'), rp = v => 'Rp' + Math.round(v || 0).toLocaleString('id-ID'), sah = n > 0 && n <= br;
+  b.disabled = !sah; document.getElementById('ol-set-mdr').innerHTML = sah ? `Bruto ${rp(br)} − dana masuk ${rp(n)} = MDR <b>${rp(br - n)}</b> (${(100 * (br - n) / br).toFixed(2)}%), dibagi sebanding nilai transaksi.` : `Dana masuk harus antara Rp1 dan bruto ${rp(br)}.`;
 }
 async function olSetSimpan(btn) {
   const ok = olSet.ok, mdr_per = {}; ok.forEach(b => { mdr_per[b.id] = Math.round(b.mdr); }); btn.disabled = true;
-  let r; try { r = await dbApi('online_cair', { order_ids: ok.map(b => b.id), tanggal: document.getElementById('ol-set-tgl').value, rekening: 'Bank Sumsel Babel Syariah', mdr_per, ref_bank: document.getElementById('ol-set-ref').value, uraian_bank: 'Laporan settlement ' + olSet.nama, jurnal: true }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  const neto = olSet.tanpaFee ? Math.round(+document.getElementById('ol-set-neto').value || 0) : undefined;   // v190: laporan tanpa fee → MDR dari dana masuk
+  let r; try { r = await dbApi('online_cair', { order_ids: ok.map(b => b.id), tanggal: document.getElementById('ol-set-tgl').value, rekening: 'Bank Sumsel Babel Syariah', ...(olSet.tanpaFee ? { diterima: neto } : { mdr_per }), ref_bank: document.getElementById('ol-set-ref').value, uraian_bank: 'Laporan settlement ' + olSet.nama, jurnal: true }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
   btn.disabled = false; if (!r.ok) { toast(r.pesan, true); return; }
   toast(`✅ ${r.kode}: ${r.jumlah} transaksi, neto Rp${r.diterima.toLocaleString('id-ID')} (MDR Rp${r.mdr.toLocaleString('id-ID')})${r.jurnal ? ' · jurnal ' + r.jurnal : ''}`); olMuat();
 }
@@ -14339,7 +14346,7 @@ async function rpgJurnal(btn) {
 // ── impor laporan Transactions Midtrans
 let rpgImp = null;
 const RPG_KOL = [['order', /order.?id|^order$|no\.?\s*pesanan/i], ['trx', /transaction.?id|id.?transaksi/i], ['status', /transaction.?status|^status|status.?transaksi/i], ['settle', /settlement.?(time|date)|waktu.?settle/i],
-  ['waktu', /transaction.?(time|date)|^(time|date|tanggal|waktu)/i], ['gross', /gross|amount|jumlah|nominal|nilai/i], ['bayar', /payment.?(type|method)|metode|channel/i]];
+  ['waktu', /transaction.?(time|date)|^(time|date|tanggal|waktu)/i], ['gross', /gross|amount|jumlah|nominal|nilai/i], ['bayar', /payment.?(type|method)|metode|channel/i], ['tipe', /transaction.?type|^type$|^jenis/i]];
 function rpgImporForm() {
   nsModal('Impor laporan Transactions Midtrans', `<p class="hint">Dashboard Midtrans → <b>Transactions</b> → pilih rentang tanggal → <b>Download</b> (CSV/Excel). Semua bulan dalam berkas ikut diimpor; order yang sudah ada diperbarui (status berubah, mis. refund), tidak dobel.</p>
     <input type="file" id="rpg-file" accept=".csv,.xls,.xlsx,.txt" onchange="rpgBaca(this.files[0])"><div id="rpg-prev" style="margin-top:8px"></div>`, `<button class="btn btn-primary" type="button" id="rpg-kirim" disabled onclick="rpgKirim()">Impor</button>`);
@@ -14355,8 +14362,11 @@ async function rpgBaca(f) {
   RPG_KOL.forEach(([k, re]) => { const i = kol.findIndex((c, j) => re.test(c) && !Object.values(ix).includes(j)); if (i >= 0) ix[k] = i; });
   const jam = v => { const m = String(v || '').match(/(\d{1,2}:\d{2}(:\d{2})?)/); if (m) return m[1].length === 5 ? m[1] + ':00' : m[1].padStart(8, '0'); if (typeof v === 'number' && v % 1) { const s = Math.round((v % 1) * 86400); return [s / 3600 | 0, (s % 3600) / 60 | 0, s % 60].map(n => String(n).padStart(2, '0')).join(':'); } return '00:00:00'; };
   const L = aoa.slice(h + 1).filter(r => r.some(c => String(c).trim())).map(r => { const w = ix.settle >= 0 && String(r[ix.settle]).trim() ? r[ix.settle] : ix.waktu >= 0 ? r[ix.waktu] : '', tg = rknTgl(typeof w === 'number' ? Math.floor(w) : w);
-    return { order_id: String(r[ix.order] || '').trim(), transaction_id: ix.trx >= 0 ? String(r[ix.trx]).trim() : '', status: ix.status >= 0 ? String(r[ix.status]).trim().toLowerCase() : '', waktu: tg ? tg + ' ' + jam(w) : '', gross: ix.gross >= 0 ? rknAngka(r[ix.gross]) : 0, payment_type: ix.bayar >= 0 ? String(r[ix.bayar]).trim() : '' }; })
+    return { order_id: String(r[ix.order] || '').trim(), transaction_id: ix.trx >= 0 ? String(r[ix.trx]).trim() : '', status: ix.status >= 0 ? String(r[ix.status]).trim().toLowerCase().replace(/^settled$/, 'settlement') : '', waktu: tg ? tg + ' ' + jam(w) : '', gross: ix.gross >= 0 ? rknAngka(r[ix.gross]) : 0, payment_type: ix.bayar >= 0 ? String(r[ix.bayar]).trim() : '' }; })
     .filter(b => b.order_id);
+  // v190: kolom "Transaction type" (Payment/Refund) — satu order bisa muncul dua kali; refund menang, lalu Lunas
+  if (ix.tipe >= 0) aoa.slice(h + 1).forEach(r => { if (/refund|chargeback/i.test(String(r[ix.tipe]))) L.filter(b => b.order_id === String(r[ix.order] || '').trim()).forEach(b => b.status = 'refund'); });
+  const pr = s => /refund|chargeback/.test(s) ? 3 : /^(settlement|capture|success)$/.test(s) ? 2 : 1, G = {}; L.forEach(b => { const o = G[b.order_id]; if (!o || pr(b.status) > pr(o.status)) G[b.order_id] = b; }); L.length = 0; Object.values(G).forEach(b => L.push(b));
   rpgImp = { nama: f.name, baris: L };
   const st = {}; L.forEach(b => st[b.status || '(kosong)'] = (st[b.status || '(kosong)'] || 0) + 1);
   const lunas = L.filter(b => /^(settlement|capture|success)$/.test(b.status)), bl = [...new Set(L.map(b => b.waktu.slice(0, 7)).filter(Boolean))].sort();
@@ -18958,7 +18968,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.17-0023';
+const APP_VERSI='2026.12.17-0048';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
