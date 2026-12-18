@@ -7444,16 +7444,19 @@ function rkTabel(judul, g, urut) {
 }
 function rkRingkas() {
   const r = rkData, lk2 = r.pos.filter(p => p.lembar === 'lk2'), sum = (a, k) => a.reduce((s, p) => s + p[k], 0);
-  const pagu2 = sum(lk2, 'pagu'), real2 = sum(lk2, 'realisasi'), cad2 = lk2.reduce((s, p) => s + (p.cadangan || 0), 0), terpeta = sum(r.pos.filter(p => p.lembar !== 'lk1'), 'realisasi');   // v184: lk1 = penghimpunan
+  const pagu2 = sum(lk2, 'pagu'), real2 = sum(lk2, 'realisasi'), cad2 = lk2.reduce((s, p) => s + (p.cadangan || 0), 0), terpeta = sum(r.pos.filter(p => p.lembar !== 'lk1'), 'realisasi') - r.pos.reduce((s, p) => s + (p.real_ops || 0), 0);   // v196: realisasi lk3 dari jurnal bukan data Penyaluran   // v184: lk1 = penghimpunan
   const real1 = sum(r.pos.filter(p => p.lembar === 'lk1'), 'realisasi'), blm1 = (r.belum_kumpul || []).reduce((s, b) => s + b.nilai, 0);
   const pagu1 = sum(r.pos.filter(p => p.lembar === 'lk1'), 'pagu'), pagu3 = sum(r.pos.filter(p => p.lembar === 'lk3'), 'pagu');
+  const real3 = sum(r.pos.filter(p => p.lembar === 'lk3'), 'realisasi'), blm3 = (r.belum_ops || []).reduce((s, b) => s + b.nilai, 0);   // v196
   const pc = rkPct(real2, pagu2);
   let h = `<div class="rk-kartu">
     <div><small>Pagu penyaluran (lk2)</small><b>${rkJt(pagu2)}</b><span>${lk2.length} pos</span></div>
     <div><small>Realisasi terpetakan</small><b>${rkJt(real2)}</b><span>${pc}% dari pagu</span><div class="rk-bar"><i style="width:${Math.min(pc, 100)}%"></i></div></div>
     <div><small>Sisa pagu penyaluran</small><b>${rkJt(pagu2 - real2 - cad2)}</b><span>dicadangkan usulan ${rkJt(cad2)}</span></div>
     <div><small>Target jiwa penyaluran</small><b>${Math.round(sum(lk2, 'volume')).toLocaleString('id-ID')}</b><span>${r.jiwa_unik.toLocaleString('id-ID')} jiwa unik (NIK) tersalur ${rkE(r.tahun)}</span></div>
-    <div><small>Pengumpulan (lk1): realisasi / target</small><b>${rkJt(real1)}</b><span>${rkPct(real1, pagu1)}% dari ${rkJt(pagu1)} · operasional (lk3) ${rkJt(pagu3)}</span><div class="rk-bar"><i style="width:${Math.min(rkPct(real1, pagu1), 100)}%"></i></div></div>
+    <div><small>Pengumpulan (lk1): realisasi / target</small><b>${rkJt(real1)}</b><span>${rkPct(real1, pagu1)}% dari ${rkJt(pagu1)}</span><div class="rk-bar"><i style="width:${Math.min(rkPct(real1, pagu1), 100)}%"></i></div></div>
+    <div><small>Operasional (lk3): realisasi / pagu</small><b>${rkJt(real3)}</b><span>${rkPct(real3, pagu3)}% dari ${rkJt(pagu3)} · sisa ${rkJt(pagu3 - real3)}</span><div class="rk-bar"><i class="${rkPct(real3, pagu3) > 100 ? 'lebih' : ''}" style="width:${Math.min(rkPct(real3, pagu3), 100)}%"></i></div></div>
+    ${blm3 ? `<div style="border:1px solid #fde68a"><small>Beban operasional belum masuk pos lk3</small><b style="color:#92400e">${rkJt(blm3)}</b><span><a href="#" onclick="rkTab='pos';rkLembar='lk3';rkTampil();return false">${r.belum_ops.length} akun → atur</a></span></div>` : ''}
     ${blm1 ? `<div style="border:1px solid #fde68a"><small>Penerimaan belum masuk pos lk1</small><b style="color:#92400e">${rkJt(blm1)}</b><span><a href="#" onclick="rkTab='pos';rkLembar='lk1';rkTampil();return false">${r.belum_kumpul.length} akun → atur</a></span></div>` : ''}
     ${r.realisasi_total - terpeta > 0 ? `<div style="border:1px solid #f5c6c0"><small>Penyaluran belum dipetakan</small><b style="color:var(--red)">${rkJt(r.realisasi_total - terpeta)}</b><span><a href="#" onclick="rkTab='peta';rkTampil();return false">${r.belum_dipetakan.length} kode → petakan</a></span></div>` : ''}</div>`;
   const pl2 = lk2.map(p => Object.assign({}, p, { pilar_lbl: p.pilar ? rkPilarLbl(p.pilar) : '', misi_lbl: rkMisiLbl(p.pilar) }));   // v120
@@ -7482,13 +7485,13 @@ function rkPos() {
     <span class="hint">${pos.length} pos · ${rkRp(pos.reduce((s, p) => s + p.pagu, 0))}</span></div>
     <div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>Pos anggaran</th><th>Pilar · Sumber/Asnaf</th><th class="n">Pagu</th><th class="n">Realisasi</th><th class="n">Sisa</th><th class="n">Jiwa</th>${r.boleh_ubah ? '<th></th>' : ''}</tr></thead><tbody>
     ${pos.map(p => { const pc = rkPct(p.realisasi, p.pagu); return `<tr><td><b>${rkE(p.nama)}</b><div class="rk-k">${rkE(p.keterangan)}</div><div class="rk-k mono">${rkE(p.kode_pos)}${p.bidang ? ' · ' + rkE(p.kelompok + ' / ' + p.bidang) : ''}</div></td>
-      <td>${p.pilar ? rkE(p.pilar.replace('Linggau Juara ', '🏙 ')) + '<div class="rk-k">' + rkE(rkPeta1(p.pilar).pilar_baznas || '') + '</div>' : p.lembar === 'lk2' ? '<span class="badge b-gold">belum</span>' : '–'}<div class="rk-k">${rkE(p.sumber_dana)}${p.asnaf ? ' · ' + rkE(p.asnaf) : ''}${p.program_daerah ? ' · <span class="badge b-green" title="Program Bantuan">🎯 ' + rkE(p.program_daerah) + '</span>' : p.lembar === 'lk2' ? ' · <span class="badge b-gray">belum ke program</span>' : ''}${p.program_kode ? ' · prog ' + rkE(p.program_kode) : ''}${p.lembar === 'lk1' ? rkAkunBadge(p) : ''}</div></td>
+      <td>${p.pilar ? rkE(p.pilar.replace('Linggau Juara ', '🏙 ')) + '<div class="rk-k">' + rkE(rkPeta1(p.pilar).pilar_baznas || '') + '</div>' : p.lembar === 'lk2' ? '<span class="badge b-gold">belum</span>' : '–'}<div class="rk-k">${rkE(p.sumber_dana)}${p.asnaf ? ' · ' + rkE(p.asnaf) : ''}${p.program_daerah ? ' · <span class="badge b-green" title="Program Bantuan">🎯 ' + rkE(p.program_daerah) + '</span>' : p.lembar === 'lk2' ? ' · <span class="badge b-gray">belum ke program</span>' : ''}${p.program_kode ? ' · prog ' + rkE(p.program_kode) : ''}${p.lembar === 'lk1' || p.lembar === 'lk3' ? rkAkunBadge(p) : ''}</div></td>
       <td class="n">${rkRp(p.pagu)}${p.volume ? `<div class="rk-k">${p.volume.toLocaleString('id-ID')} × ${p.frekuensi || 1} × ${rkRp(p.unit_cost)}</div>` : ''}</td>
       <td class="n">${rkRp(p.realisasi)}<div class="rk-bar"><i class="${pc > 100 ? 'lebih' : ''}" style="width:${Math.min(pc, 100)}%"></i></div><div class="rk-k">${pc}% · ${p.transaksi} trx</div>${p.lembar === 'lk1' ? rkKmpHtml(p) : ''}</td>
       <td class="n" style="${p.pagu - p.realisasi - (p.cadangan || 0) < 0 ? 'color:var(--red);font-weight:700' : ''}">${rkRp(p.pagu - p.realisasi - (p.cadangan || 0))}${p.cadangan ? '<div class="rk-k">cadangan ' + rkRp(p.cadangan) + '</div>' : ''}</td>
       <td class="n">${p.lembar === 'lk1' ? '–' : p.jiwa.toLocaleString('id-ID')}${p.lembar === 'lk2' && p.volume ? ' / ' + Math.round(p.volume).toLocaleString('id-ID') : ''}</td>
-      ${r.boleh_ubah ? `<td>${p.lembar === 'lk2' ? `<button class="btn btn-outline btn-sm" type="button" onclick="rkAtur('${rkE(p.kode_pos)}')">Atur</button>` : p.lembar === 'lk1' ? `<button class="btn btn-outline btn-sm" type="button" onclick="rkAturKumpul('${rkE(p.kode_pos)}')">Atur</button>` : ''}</td>` : ''}</tr>`; }).join('') || '<tr><td colspan="7" class="hint">Tidak ada pos.</td></tr>'}
-    </tbody></table></div>${rkLembar === 'lk1' || rkLembar === 'semua' ? rkBelumKumpulHtml() : ''}`;
+      ${r.boleh_ubah ? `<td>${p.lembar === 'lk2' ? `<button class="btn btn-outline btn-sm" type="button" onclick="rkAtur('${rkE(p.kode_pos)}')">Atur</button>` : p.lembar === 'lk1' || p.lembar === 'lk3' ? `<button class="btn btn-outline btn-sm" type="button" onclick="rkAturKumpul('${rkE(p.kode_pos)}')">Atur</button>` : ''}</td>` : ''}</tr>`; }).join('') || '<tr><td colspan="7" class="hint">Tidak ada pos.</td></tr>'}
+    </tbody></table></div>${rkLembar === 'lk1' || rkLembar === 'semua' ? rkBelumKumpulHtml() : ''}${rkLembar === 'lk3' || rkLembar === 'semua' ? rkBelumOpsHtml() : ''}`;
 }
 function rkModal(judul, isi, tombol) {
   let m = document.getElementById('modal-rk');
@@ -7513,7 +7516,7 @@ async function rkAturSimpan(kode) {
   closeModal('modal-rk'); rkMuat();
 }
 // ═════════ v184 — sisi PENGHIMPUNAN: realisasi pos lk1 dari semua penerimaan terjurnal (akun 4xxxxxxx), kampanye = rincian ═════════
-function rkAkunBadge(p) { return p.akun_efektif ? ` · <span class="badge ${p.akun_tebakan ? 'b-gray' : 'b-green'}" title="Akun penerimaan CoA (awalan)">🧾 ${rkE(p.akun_efektif.replace(/,/g, ', '))}${p.akun_tebakan ? ' (tebakan)' : ''}</span>` : ' · <span class="badge b-gold">akun belum diatur</span>'; }
+function rkAkunBadge(p) { return p.akun_efektif ? ` · <span class="badge ${p.akun_tebakan ? 'b-gray' : 'b-green'}" title="${p.lembar === 'lk3' ? 'Akun beban CoA (awalan)' : 'Akun penerimaan CoA (awalan)'}">🧾 ${rkE(p.akun_efektif.replace(/,/g, ', '))}${p.akun_tebakan ? ' (tebakan)' : ''}</span>` : ' · <span class="badge b-gold">akun belum diatur</span>'; }
 function rkKmpHtml(p) {
   const L = p.kampanye || []; if (!L.length) return '';
   return `<div class="rk-k" style="text-align:left;margin-top:4px">${L.slice(0, 4).map(k => `📣 ${rkE(k.judul || k.kode)} <b>${rkRp(k.nilai)}</b>${k.target ? ' / ' + rkJt(k.target) : ''}${k.terhubung ? '' : ' <span title="kampanye belum memilih pos ini">·</span>'}`).join('<br>')}${L.length > 4 ? '<br>+' + (L.length - 4) + ' kampanye lain' : ''}</div>`;
@@ -7525,6 +7528,7 @@ function rkBelumKumpulHtml() {
 }
 function rkAturKumpul(kode) {
   const p = rkData.pos.find(x => x.kode_pos === kode); if (!p) return;
+  if (p.lembar === 'lk3') return rkAturOps(p);   // v196
   rkModal('Atur pos pengumpulan', `<div style="margin-bottom:10px"><b>${rkE(p.nama)}</b><div class="rk-k mono">${rkE(p.kode_pos)} · target ${rkRp(p.pagu)}</div></div>
     <div class="field"><label>Akun penerimaan (awalan kode CoA, pisahkan dengan koma)</label><input id="rk-f-akun" class="mono" maxlength="120" value="${rkE(p.akun_terima || '')}" placeholder="${rkE(p.akun_efektif || '4102')}">
       <div class="rk-k" style="margin-top:3px">Kosongkan = tebakan otomatis dari nama pos${p.akun_tebakan ? ' (sekarang: <b class="mono">' + rkE(p.akun_efektif) + '</b>)' : ''}. Contoh: <span class="mono">4102</span> zakat perorangan · <span class="mono">4102010</span> zakat fitrah · <span class="mono">410101</span> zakat entitas · <span class="mono">4201</span> infak terikat · <span class="mono">4202</span> infak tidak terikat · <span class="mono">420104</span> CSR. Bila dua pos memakai awalan yang bertumpuk, transaksi masuk ke awalan yang <b>paling panjang</b> (tidak terhitung ganda).</div></div>
@@ -7672,6 +7676,20 @@ async function rkPilarSimpan(btn) {
   const r = await dbApi('pilar_peta_simpan', { peta }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' }));
   btn.disabled = false; ps.style.color = r.ok ? '' : 'var(--red)'; ps.textContent = r.pesan || '';
   if (r.ok && r.peta_pilar) rkData.pilar_info.peta_pilar = r.peta_pilar;
+}
+
+// ═════════ v196 — sisi OPERASIONAL: realisasi pos lk3 dari jurnal beban 53–56 (petty cash, BKK, klaim, jurnal umum) ═════════
+function rkBelumOpsHtml() {
+  const B = rkData.belum_ops || []; if (!B.length) return `<div class="hint" style="margin-top:8px">✅ Semua beban operasional terjurnal ${rkE(rkData.tahun)} (akun 53–56) sudah masuk pos operasional (lk3).</div>`;
+  return `<div class="rk-h" style="margin-top:14px">Beban operasional terjurnal yang belum masuk pos lk3</div><div class="hint" style="margin-bottom:6px">Tambahkan awalan akun beban ke pos yang sesuai lewat tombol <b>Atur</b> (mis. <span class="mono">5301</span>), atau pilih pos RKAT saat mencatat Cash OUT.</div>
+    <div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>Akun</th><th class="n">Nilai</th><th class="n">Trx</th></tr></thead><tbody>${B.map(b => `<tr><td><span class="mono">${rkE(b.akun)}</span> ${rkE(String(b.nama).replace(/^Beban > /, ''))}</td><td class="n">${rkRp(b.nilai)}</td><td class="n">${b.transaksi}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function rkAturOps(p) {
+  rkModal('Atur pos operasional', `<div style="margin-bottom:10px"><b>${rkE(p.nama)}</b><div class="rk-k mono">${rkE(p.kode_pos)} · pagu ${rkRp(p.pagu)} · KKeu ${rkE(p.kkeu || '-')}</div></div>
+    <div class="field"><label>Akun beban (awalan kode CoA 53–56, pisahkan dengan koma)</label><input id="rk-f-akun" class="mono" maxlength="120" value="${rkE(p.akun_terima || '')}" placeholder="${rkE(p.akun_efektif || '5301')}">
+      <div class="rk-k" style="margin-top:3px">Kosongkan = tebakan otomatis dari KKeu SIMBA${p.akun_tebakan ? ' (sekarang: <b class="mono">' + rkE(p.akun_efektif) + '</b>)' : ''}. Realisasi dihitung dari semua jurnal beban berawalan akun ini (petty cash, BKK, klaim, jurnal umum); baris Cash OUT yang memilih pos langsung masuk pos itu.</div></div>
+    <div id="rk-f-galat" class="hint" style="color:var(--red)"></div>`,
+    `<button class="btn btn-outline" type="button" onclick="closeModal('modal-rk')">Batal</button><button class="btn btn-primary" type="button" id="rk-f-simpan" onclick="rkAturKumpulSimpan('${rkE(p.kode_pos)}')">Simpan</button>`);
 }
 
 // ════════════════════════════════════════════
@@ -14610,6 +14628,7 @@ const ptRp = v => Math.round(+v || 0).toLocaleString('id-ID');
   .pt-ban{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;border-radius:10px;padding:8px 12px;margin:0 0 10px;font-weight:700}
   .pt-form .pt-h{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}.pt-form label{font-size:12px;display:block}.pt-form select,.pt-form input{width:100%;box-sizing:border-box;padding:8px;font:inherit;font-size:14px;border:1px solid var(--g200);border-radius:8px}
   .pt-row{border:1px solid var(--g200);border-radius:10px;padding:8px;margin-top:8px;display:grid;grid-template-columns:2fr 1.2fr 2fr 1fr 1.2fr auto;gap:6px;align-items:end;background:#fafafa}
+  .pt-row .pt-c-pos{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px}.pt-row .pt-c-pos select{flex:1;min-width:220px}.pt-sisa.lebih{color:#b45309;font-weight:700}
   @media (max-width:760px){.pt-row{grid-template-columns:1fr 1fr}.pt-row .pt-c-akun,.pt-row .pt-c-ur{grid-column:1/-1}}
   .pt-tot{text-align:right;font-weight:700;font-size:16px;margin-top:8px}.pt-ok{color:#166534}.pt-chip{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700}`; document.head.appendChild(c); })();
 async function ptMuat() {
@@ -14669,27 +14688,42 @@ function ptAkunOpsi(q) {
 }
 function ptBaris() {
   const w = document.getElementById('pt-rows'), n = w.children.length + 1, div = document.createElement('div'); div.className = 'pt-row';
-  div.innerHTML = `<label class="pt-c-akun">Akun CoA<input class="pt-cari" placeholder="🔍 cari kode/nama" oninput="const s=this.parentNode.querySelector('.pt-akun'),v=s.value;s.innerHTML=ptAkunOpsi(this.value);s.value=v"><select class="pt-akun">${ptAkunOpsi()}</select></label>
+  div.innerHTML = `<label class="pt-c-akun">Akun CoA<input class="pt-cari" placeholder="🔍 cari kode/nama" oninput="const s=this.parentNode.querySelector('.pt-akun'),v=s.value;s.innerHTML=ptAkunOpsi(this.value);s.value=v;ptRkat()"><select class="pt-akun" onchange="ptRkat()">${ptAkunOpsi()}</select></label>
     <label>Pegawai/Pihak<select class="pt-peg"><option value="">—</option>${['Pimpinan', 'Amil'].map(g => `<optgroup label="${g}">${ptD.pegawai.filter(p => p.kelompok === g).map(p => `<option value="${p.id}">${nsE(p.nama)}</option>`).join('')}</optgroup>`).join('')}</select></label>
     <label class="pt-c-ur">Uraian<input class="pt-ur" maxlength="200"></label>
     <label>Nominal<input class="pt-nil" inputmode="numeric" oninput="const v=this.value.replace(/\\D/g,'');this.value=v?(+v).toLocaleString('id-ID'):'';ptTotal()"></label>
     <label>Bukti<input type="file" class="pt-file" accept="image/jpeg,image/png,application/pdf"></label>
-    <button class="btn btn-outline btn-sm" type="button" title="Hapus baris" onclick="if(document.querySelectorAll('#pt-rows .pt-row').length>1){this.parentNode.remove();ptTotal()}">✕</button>`;
+    <button class="btn btn-outline btn-sm" type="button" title="Hapus baris" onclick="if(document.querySelectorAll('#pt-rows .pt-row').length>1){this.parentNode.remove();ptTotal()}">✕</button>
+    <div class="pt-c-pos" style="display:none">📊 Pos RKAT<select class="pt-pos" onchange="this.dataset.manual='1';ptRkat()"></select><span class="pt-sisa"></span></div>`;
   w.appendChild(div); ptUlang();
 }
-function ptTotal() { let s = 0; document.querySelectorAll('#pt-rows .pt-nil').forEach(e => { s += +(e.value.replace(/\D/g, '')) || 0; }); const t = document.getElementById('pt-total'); if (t) t.textContent = ptRp(s); return s; }
+function ptTotal() { let s = 0; document.querySelectorAll('#pt-rows .pt-nil').forEach(e => { s += +(e.value.replace(/\D/g, '')) || 0; }); const t = document.getElementById('pt-total'); if (t) t.textContent = ptRp(s); ptRkat(); return s; }
+// v196: pos RKAT operasional (lk3) per baris Cash OUT — otomatis dari awalan akun, bisa diganti; melebihi sisa pagu hanya peringatan (tetap bisa disimpan)
+const ptPosCocok = a => { let best = null, pj = 0; (ptD.rkat || []).forEach(p => String(p.akun || '').split(',').forEach(k => { if (k && a.indexOf(k) === 0 && k.length > pj) { pj = k.length; best = p; } })); return best; };
+function ptRkat() {
+  if (!ptD) return; const tp = document.getElementById('pt-tipe'), keluar = tp && tp.value === 'Pengeluaran' && document.getElementById('pt-jenis').value === 'OUT', P = ptD.rkat || [], pakai = {};
+  const rows = [...document.querySelectorAll('#pt-rows .pt-row')];
+  rows.forEach(r => { const box = r.querySelector('.pt-c-pos'); if (!box) return; const a = r.querySelector('.pt-akun').value, ops = keluar && P.length && /^5[3-6]/.test(a), sel = box.querySelector('.pt-pos');
+    box.style.display = ops ? '' : 'none'; if (!ops) { sel.value = ''; return; }
+    const v = sel.dataset.manual ? sel.value : ((ptPosCocok(a) || {}).kode_pos || '');
+    sel.innerHTML = `<option value="">— tanpa pos (ikut awalan akun) —</option>` + P.map(p => `<option value="${nsE(p.kode_pos)}">${nsE(p.nama)}${p.bidang ? ' · ' + nsE(p.bidang) : ''} · sisa Rp${ptRp(p.sisa)}</option>`).join(''); sel.value = v;
+    const k = sel.value || ((ptPosCocok(a) || {}).kode_pos || ''); if (k) pakai[k] = (pakai[k] || 0) + (+(r.querySelector('.pt-nil').value.replace(/\D/g, '')) || 0); r.dataset.pos = k; });
+  rows.forEach(r => { const sp = r.querySelector('.pt-sisa'); if (!sp || r.querySelector('.pt-c-pos').style.display === 'none') return; const p = P.find(x => x.kode_pos === r.dataset.pos);
+    if (!p) { sp.className = 'pt-sisa'; sp.textContent = 'belum terhubung ke pos RKAT'; return; } const lebih = pakai[p.kode_pos] > p.sisa;
+    sp.className = 'pt-sisa' + (lebih ? ' lebih' : ''); sp.textContent = lebih ? `⚠ melebihi sisa pagu Rp${ptRp(Math.max(0, p.sisa))} (tetap bisa disimpan)` : `sisa pagu Rp${ptRp(p.sisa)} → setelah transaksi Rp${ptRp(p.sisa - (pakai[p.kode_pos] || 0))}`; });
+}
 const ptBaca = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(f); });
 async function ptSimpan(btn) {
   nsGalat(''); const g = id => document.getElementById(id), tipe = g('pt-tipe').value, rinci = [];
   for (const r of document.querySelectorAll('#pt-rows .pt-row')) {
     const f = r.querySelector('.pt-file').files[0]; if (f && f.size > 4 * 1024 * 1024) return nsGalat('Bukti maksimal 4 MB per berkas (' + f.name + ').');
-    rinci.push({ akun: r.querySelector('.pt-akun').value, id_pegawai: r.querySelector('.pt-peg').value, uraian: r.querySelector('.pt-ur').value.trim(), nilai: +(r.querySelector('.pt-nil').value.replace(/\D/g, '')) || 0,
+    const ps = r.querySelector('.pt-pos'); rinci.push({ kode_pos: ps && r.querySelector('.pt-c-pos').style.display !== 'none' ? ps.value : '', akun: r.querySelector('.pt-akun').value, id_pegawai: r.querySelector('.pt-peg').value, uraian: r.querySelector('.pt-ur').value.trim(), nilai: +(r.querySelector('.pt-nil').value.replace(/\D/g, '')) || 0,
       berkas: f ? { base64: await ptBaca(f), mime: f.type, nama: f.name } : null });
   }
   btn.disabled = true; let r;
   try { r = await dbApi('pt_simpan', { kas: g('pt-kas').value, jenis: g('pt-jenis').value, tipe, tanggal: g('pt-tgl').value, tujuan: g('pt-tujuan').value, rinci }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
   btn.disabled = false; if (!r.ok) return nsGalat(r.pesan);
-  closeModal('modal-nsb'); toast(r.pesan, !!r.lebih_plafon); pcMuat();
+  closeModal('modal-nsb'); toast(r.pesan, !!r.lebih_plafon || !!(r.peringatan_rkat && r.peringatan_rkat.length)); pcMuat();
 }
 async function ptBatal(id, no) { const a = prompt('Alasan pembatalan ' + no + ' (min. 10 huruf):'); if (a === null) return; const r = await dbApi('pt_batal', { id, alasan: a }); toast(r.pesan, !r.ok); if (r.ok) pcMuat(); }
 async function ptBukti(id, baris) { const w = window.open('', '_blank'); const r = await dbApi('pt_berkas', { id_trx: id, baris }); if (!r.ok) { if (w) w.close(); return toast(r.pesan, true); }
@@ -19306,7 +19340,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.18-2306';
+const APP_VERSI='2026.12.18-2347';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
