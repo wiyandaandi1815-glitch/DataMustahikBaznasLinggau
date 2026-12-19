@@ -12793,7 +12793,7 @@ function pcGambar() {
     opname: () => p.keu ? `<button class="btn btn-primary btn-sm" type="button" id="pc-opname-baru" onclick="pcOpnameForm(pcKas)">🧮 Opname baru</button>` : '',
     um: () => p.keu ? `<button class="btn btn-primary btn-sm" type="button" onclick="pcUmForm(pcKas)">+ Uang muka</button>` : '' }[pcTab];
   el.innerHTML = `<h3 class="pc-judul" id="pc-judul">${hal.t}</h3>${nA ? `<div class="pc-antre">📋 <b>Menunggu Anda:</b> ${txtA.join(' · ')}</div>` : ''}
-    ${kartu || pcTab === 'pt' ? '' : `<div class="pc-bar-atas">${pcTab === 'atur' || pcTab === 'sum' ? '' : pilihKas}${aksi ? aksi() : ''}</div>`}
+    ${kartu || ['pt', 'cdp', 'stl'].includes(pcTab) ? '' : `<div class="pc-bar-atas">${pcTab === 'atur' || pcTab === 'sum' ? '' : pilihKas}${aksi ? aksi() : ''}</div>`}
     ${!kartu ? '' : `<div class="pc-kas">${d.kas.map(k => { const pr = k.plafon ? Math.min(100, Math.max(0, Math.round(k.saldo / k.plafon * 100))) : 0, w = !k.plafon ? '#94a3b8' : pr < k.batas_persen ? '#dc2626' : pr < 50 ? '#d97706' : '#0d7c66';
       return `<div class="pc-k ${k.akun === pcKas ? 'on' : ''}" data-kas="${k.akun}" onclick="pcKas='${k.akun}';pcGambar()"><div style="display:flex;justify-content:space-between;gap:6px"><b>${nsE(k.nama)}</b><span class="pc-m">${nsE(k.dana)} · ${nsE(k.akun)}</span></div>
         <div style="display:flex;justify-content:space-between;margin-top:8px"><span>Saldo <b style="font-size:16px">${pcRp(k.saldo)}</b></span><span class="pc-m">plafon ${pcRp(k.plafon)}</span></div>
@@ -12803,11 +12803,12 @@ function pcGambar() {
           <button class="btn btn-outline btn-sm" type="button" onclick="pcIsiAjukan('${k.akun}')" ${k.isi_aktif || !k.isi_kembali ? 'disabled' : ''}>🔄 Ajukan pengisian</button><button class="btn btn-outline btn-sm" type="button" onclick="pcOpnameForm('${k.akun}')">🧮 Opname</button></div>` : ''}</div>`; }).join('')}</div>`}
     <div id="pc-sub-isi"></div>${pcTab === 'pt' ? '<div id="pc-lama"></div>' : ''}
     <div class="hint" style="margin-top:12px">Pengeluaran langsung maks. <b>${pcRp(d.batas)}</b> per transaksi; di atas itu lewat 🧾 Klaim Operasional. Pengisian kembali lewat Nota Dinas → disposisi WK III → SPP → Ketua.</div>`;
-  ({ pt: () => { ptGambar(); pcTrxLama(); }, atur: () => ptAturGambar(), det: pcBuku, sum: pcRingkas, um: pcUm, isi: pcIsi, opname: pcOpname }[pcTab] || (() => ptGambar()))();   // v192: pt & atur · v195: halaman per submenu
+  ({ pt: () => { ptGambar(); pcTrxLama(); }, atur: () => ptAturGambar(), det: pcBuku, sum: pcRingkas, cdp: () => cavMuat('cdp'), stl: () => cavMuat('stl'), um: pcUm, isi: pcIsi, opname: pcOpname }[pcTab] || (() => ptGambar()))();   // v192: pt & atur · v195: halaman per submenu
   pcMenuSorot();
 }
 // v195: halaman Kas Kecil per submenu sidebar
 const PC_HAL = { pt: { t: '🧾 Transaksi Petty Cash' }, um: { t: '📋 Daftar Uang Muka (v169)' }, isi: { t: '🔄 Pengisian Kembali' }, opname: { t: '🧮 Opname Kas Kecil' },
+  cdp: { t: '💵 Cash Advance – Creation (DP)' }, stl: { t: '💵 Cash Advance – Expense/Settlement' },
   sum: { t: '📊 Petty Cash – Summary' }, det: { t: '📊 Petty Cash – Details' }, atur: { t: '⚙ Master Petty Cash' } };
 function pcTrxLama() {   // pengeluaran lama (v169) tetap terbaca di halaman Transaksi
   const el = document.getElementById('pc-lama'), L = pcD.trx.filter(t => t.kas === pcKas && t.jenis !== 'Uang Muka'); if (!el || !L.length) return;
@@ -13021,7 +13022,7 @@ function pcCetakBa(id) {
 }
 // ═════════ v195 — 🪙 Kas Kecil di SIDEBAR: menu buka-tutup dengan submenu (tab di dalam halaman dihapus) ═════════
 // Submenu memakai satu halaman t-pc (pcTab). "segera" = belum dibangun. ⚙ Master Petty Cash pindah ke grup Pengaturan (WK III saja).
-const PC_MENU = [['pt', '🧾 Transaksi Petty Cash'], ['>ca', '💵 Cash Advance', [['um', '📋 Daftar Uang Muka (v169)'], ['~', '➕ Creation DP'], ['~', '✅ Settlement']]],
+const PC_MENU = [['pt', '🧾 Transaksi Petty Cash'], ['>ca', '💵 Cash Advance', [['cdp', '➕ Creation (DP)'], ['stl', '✅ Expense/Settlement'], ['um', '📋 Daftar Uang Muka (v169)']]],
   ['~', '💳 Piutang Pegawai'], ['isi', '🔄 Pengisian Kembali'], ['opname', '🧮 Opname'],
   ['>lap', '📊 Laporan', [['sum', 'Petty Cash – Summary'], ['det', 'Petty Cash – Details'], ['~', 'Outstanding UM – Summary'], ['~', 'Outstanding UM – Details'], ['~', 'Kartu Uang Muka per Pegawai']]]];
 (function () {
@@ -14645,7 +14646,7 @@ let ptF = { kas: '', jenis: 'semua' }, ptHal = 1, ptDok = null;
 const ptTglTampil = t => t ? t.slice(8, 10) + '/' + t.slice(5, 7) + '/' + t.slice(0, 4) : '';
 const ptWkt = w => w ? ptTglTampil(String(w).slice(0, 10)) + ' ' + String(w).slice(11, 16) : '';
 const ptStatus = t => t.status === 'draft' ? '<span class="pt-st dr">Draft</span>' : t.status === 'posted' ? '<span class="pt-st po">Posted</span>' : '<span class="pt-st bt">Batal</span>';
-const ptJenisTeks = t => t.jenis === 'IN' ? 'Cash IN' : t.tipe === 'Setor' ? 'Cash OUT (Setor)' : 'Cash OUT';
+const ptJenisTeks = t => t.jenis === 'IN' ? 'Cash IN' : t.tipe === 'Setor' ? 'Cash OUT (Setor)' : t.tipe === 'Uang Muka' ? 'Cash Advance (DP)' : t.tipe === 'Settlement' ? 'Settlement' : 'Cash OUT';
 (function () { if (typeof document === 'undefined') return; const c = document.createElement('style'); c.textContent = `
   .pt-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}.pt-bar h4{margin:0;font-size:15px}
   .pt-kotak{border:1px solid #d1d5db;border-radius:6px;margin-bottom:12px;background:#fff}.pt-kotak>.kp{background:#f3f4f6;border-bottom:1px solid #d1d5db;padding:6px 12px;font-weight:700;font-size:13px;display:flex;justify-content:space-between;align-items:center}
@@ -14697,11 +14698,11 @@ async function ptSubmit(id, no) {
 }
 // ── Layar 2: detail transaksi ──
 const ptKasDari = a => ptD.kas.find(k => k.akun === a) || ptD.kas[0];
-function ptKodeDaftar(kas, jenis) { const k = ptKasDari(kas); return jenis === 'OUT' ? k.akun_out.concat(k.tujuan.map(t => ({ akun: t.akun, nama: 'Setor ke ' + t.nama + (t.no_rek ? ' – ' + t.no_rek : ''), nama_lengkap: 'Setor kelebihan ke ' + t.nama, setor: true }))) : k.akun_in; }
+function ptKodeDaftar(kas, jenis) { const k = ptKasDari(kas); return jenis === 'OUT' ? k.akun_out.concat((ptDok && ptDok.tanpaSetor ? [] : k.tujuan).map(t => ({ akun: t.akun, nama: 'Setor ke ' + t.nama + (t.no_rek ? ' – ' + t.no_rek : ''), nama_lengkap: 'Setor kelebihan ke ' + t.nama, setor: true }))) : k.akun_in; }
 function ptKodeNama(kas, jenis, a) { const x = ptKodeDaftar(kas, jenis).find(o => o.akun === a); return x ? x.nama : ''; }
 function ptBaru() { const fk = document.getElementById('pt-f-kas'), fj = document.getElementById('pt-f-jenis'); if (fk) ptF.kas = fk.value; if (fj) ptF.jenis = fj.value; const k = ptKasDari(ptF.kas); ptDok = { id: '', no: '', status: 'baru', kas: k.akun, jenis: ptF.jenis === 'IN' ? 'IN' : 'OUT', tanggal: ptD.hari, deskripsi: '', rinci: [] }; ptDokGambar(); }
 function ptBuka(id) {
-  const t = ptD.trx.find(x => x.id === id); if (!t) return;
+  const t = ptD.trx.find(x => x.id === id); if (!t) return; if (t.tipe === 'Uang Muka' || t.tipe === 'Settlement') return pcBuka(t.tipe === 'Uang Muka' ? 'cdp' : 'stl');   // v198
   ptDok = { id: t.id, no: t.no_bukti, status: t.status, kas: t.kas, jenis: t.jenis, tanggal: t.tanggal, deskripsi: t.deskripsi || '', no_jurnal: t.no_jurnal, t,
     rinci: t.rinci.map(b => ({ akun: b.akun, ref: b.ref || '', uraian: b.uraian, nilai: b.nilai, kode_pos: b.kode_pos || '', ada_berkas: b.ada_berkas, salin_dari: b.baris, baris: b.baris })) };
   ptDokGambar();
@@ -14740,7 +14741,7 @@ function ptDokGambar() {
 }
 // ── Popup Add Detail Item ──
 function ptItem(i) {
-  ptDokBaca(); const d = ptDok, b = i >= 0 ? d.rinci[i] : { akun: '', ref: '', uraian: d.deskripsi, nilai: '', kode_pos: '' }, keluar = d.jenis === 'OUT';
+  if (!ptDok._gambar) ptDokBaca(); const d = ptDok, b = i >= 0 ? d.rinci[i] : { akun: '', ref: '', uraian: d.deskripsi, nilai: '', kode_pos: '' }, keluar = d.jenis === 'OUT';
   nsModal(i >= 0 ? 'Edit Detail Item' : 'Add Detail Item', `<div class="pt-fg pt-fgp">
       <label>Transaction Code <span style="color:#b91c1c">*</span></label><div><div style="display:flex;gap:4px"><input id="pti-kode" placeholder="ketik kode/nama akun" value="${nsE(b.akun ? b.akun + ' – ' + ptKodeNama(d.kas, d.jenis, b.akun) : '')}" oninput="ptiDaftar(this.value)" onfocus="ptiDaftar(this.value.split(' – ')[0])" autocomplete="off">
         <button class="btn btn-outline btn-sm" type="button" title="Cari" onclick="ptiDaftar('')">🔍</button></div><input type="hidden" id="pti-akun" value="${nsE(b.akun)}"><div class="pti-daftar" id="pti-daftar" style="display:none"></div></div>
@@ -14782,7 +14783,7 @@ async function ptiSimpan(i) {
   if (!setor && d.rinci.some((b, j) => j !== i && ptKodeDaftar(d.kas, d.jenis).find(o => o.akun === b.akun && o.setor))) return nsGalat('Transaksi setor hanya satu baris.');
   const ps = g('pti-pos'), b = { akun: a, ref: g('pti-ref').value.trim(), uraian: ur, nilai: nil, kode_pos: ps && ps.closest('div').style.display !== 'none' ? ps.value : '' };
   if (f) b.berkas = { base64: await ptBaca(f), mime: f.type, nama: f.name }; else if (lama.berkas) b.berkas = lama.berkas; else if (lama.ada_berkas) { b.ada_berkas = true; b.salin_dari = lama.salin_dari; b.baris = lama.baris; }
-  if (i >= 0) d.rinci[i] = b; else d.rinci.push(b); closeModal('modal-nsb'); ptDokGambar();
+  if (i >= 0) d.rinci[i] = b; else d.rinci.push(b); closeModal('modal-nsb'); if (d._gambar) d._gambar(); else ptDokGambar();   // v198: dipakai juga Settlement
 }
 async function ptKirim(mode, btn) {
   ptDokBaca(); const d = ptDok, gl = document.getElementById('pt-d-galat'); gl.textContent = '';
@@ -14839,6 +14840,134 @@ async function ptAturSimpan(btn) {
   btn.disabled = true; let r; try { r = await dbApi('pt_atur', { kode_kas, kode_no, kode_trx, kategori, kelompok, akun: { uang_muka, piutang_um: document.getElementById('pt-pum').value.trim(), piutang_pegawai: document.getElementById('pt-ppg').value.trim() } }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
   btn.disabled = false; toast(r.pesan, !r.ok); if (r.ok) { ptD = null; ptMuat().then(() => { pcTab = 'atur'; ptAturGambar(); }); }
 }
+
+// ═════════ v198 — 💵 CASH ADVANCE: Creation (DP) & Expense/Settlement — pola SOLOs (Layar 1 cari & daftar → Layar 2 detail → popup) ═════════
+// Data: aksi ca_data (+ pt_data untuk Transaction Code & pos RKAT). Gaya tabel/form memakai kelas .pt-* (pettycash-block).
+let cavD = null, cavF = { kas: '', peg: '', status: 'semua', dari: '', sampai: '' }, cavDok = null, cavMode = 'cdp';
+const CAV_ST = { draft: ['Draft', 'dr'], menunggu_wk3: ['Menunggu Persetujuan WK III', 'dr'], menunggu_dana: ['Menunggu Dana', 'dr'], cair: ['Cair (outstanding)', 'po'], selesai: ['Selesai', 'po'], ditolak: ['Ditolak', 'bt'], hapus: ['Batal', 'bt'] };
+const cavStatus = u => u.terlambat ? '<span class="pt-st" style="background:#fee2e2;color:#991b1b">Terlambat</span>' : `<span class="pt-st ${(CAV_ST[u.status] || ['', 'bt'])[1]}">${(CAV_ST[u.status] || [u.status])[0]}</span>`;
+async function cavMuat(mode) {
+  cavMode = mode || cavMode; const el = document.getElementById('pc-sub-isi'); if (!el) return; el.innerHTML = '<div class="hint">Memuat Cash Advance…</div>';
+  let r, p; try { [r, p] = await Promise.all([dbApi('ca_data', { dari: cavF.dari, sampai: cavF.sampai }), ptD ? Promise.resolve(null) : dbApi('pt_data', {})]); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  const e2 = document.getElementById('pc-sub-isi') || el;
+  if (!r.ok) { e2.innerHTML = `<div class="ns-kosong">${nsE(r.pesan || 'Server menolak.')} <button class="btn btn-outline btn-sm" type="button" onclick="cavMuat()">Coba lagi</button></div>`; return; }
+  if (p && p.ok) ptD = p; cavD = r; cavF.dari = r.dari; cavF.sampai = r.sampai; if (!cavF.kas) cavF.kas = (r.kas[0] || {}).akun; cavDok = null; cavGambar();
+}
+function cavAntre() { const a = cavD.antre, t = []; if (a.setuju) t.push(`${a.setuju} DP menunggu persetujuan WK III`); if (a.dana) t.push(`${a.dana} DP menunggu dana`); if (a.terlambat) t.push(`<b style="color:#991b1b">${a.terlambat} UM terlambat (lewat jatuh tempo)</b>`);
+  return t.length ? `<div class="pc-antre" id="ca-antre">📋 ${t.join(' · ')}</div>` : ''; }
+// ── Layar 1 ──
+function cavGambar() {
+  const d = cavD, el = document.getElementById('pc-sub-isi'), p = d.peran, dp = cavMode === 'cdp';
+  const L = d.um.filter(u => u.kas === cavF.kas && (!cavF.peg || u.id_pegawai === cavF.peg) && (dp ? u.status !== 'hapus' : ['cair', 'selesai'].includes(u.status)) && (cavF.status === 'semua' || (cavF.status === 'terlambat' ? u.terlambat : u.status === cavF.status)));
+  const sts = dp ? [['semua', 'Semua'], ['draft', 'Draft'], ['menunggu_wk3', 'Menunggu Persetujuan WK III'], ['menunggu_dana', 'Menunggu Dana'], ['cair', 'Cair (outstanding)'], ['terlambat', 'Terlambat'], ['selesai', 'Selesai'], ['ditolak', 'Ditolak']] : [['semua', 'Semua'], ['cair', 'Belum settle'], ['terlambat', 'Terlambat'], ['selesai', 'Selesai']];
+  const aksi = u => dp ? (u.status === 'draft' && p.isi ? `<button class="btn btn-primary btn-sm ca-submit" type="button" onclick="event.stopPropagation();cavSubmitId('${u.id}')">Submit</button>` : '')
+      + (u.status === 'menunggu_wk3' && p.wk3 ? `<button class="btn btn-primary btn-sm ca-setuju" type="button" onclick="event.stopPropagation();cavPutus('${u.id}','setuju')">Setuju</button> <button class="btn btn-outline btn-sm ca-tolak" type="button" onclick="event.stopPropagation();cavPutus('${u.id}','tolak')">Tolak</button>` : '')
+      + (u.status === 'menunggu_dana' && p.isi ? `<button class="btn btn-primary btn-sm ca-cair" type="button" onclick="event.stopPropagation();cavCair('${u.id}')">Cairkan</button>` : '')
+    : (u.status === 'cair' && p.isi ? `<button class="btn btn-primary btn-sm ca-settle" type="button" onclick="event.stopPropagation();cavSetBuka('${u.id}')">${u.set ? 'Lanjut draf' : 'Settle'}</button>` : '');
+  el.innerHTML = `${cavAntre()}<div class="pt-bar"><h4>${dp ? 'Cash Advance – Creation (DP)' : 'Cash Advance – Expense/Settlement'}</h4>${p.isi ? `<button class="btn btn-primary btn-sm" type="button" id="ca-baru" onclick="${dp ? 'cavBaru()' : 'cavSetBaru()'}">+ New</button>` : ''}</div>
+    <div class="pt-kotak"><div class="kp">Search ${dp ? 'Cash Advance' : 'Settlement'}</div><div class="ki"><div class="pt-fg">
+      <label>Cash/Bank Type</label><select id="ca-f-kas">${d.kas.map(k => `<option value="${k.akun}"${k.akun === cavF.kas ? ' selected' : ''}>${nsE(k.nama)} – ${k.akun}</option>`).join('')}</select>
+      <label>Pegawai</label><select id="ca-f-peg"><option value="">Semua pegawai</option>${d.pegawai.map(g => `<option value="${g.id}"${g.id === cavF.peg ? ' selected' : ''}>${nsE(g.nama)}</option>`).join('')}</select>
+      <label>Status</label><select id="ca-f-st">${sts.map(([v, t]) => `<option value="${v}"${v === cavF.status ? ' selected' : ''}>${t}</option>`).join('')}</select>
+      <label>Tanggal acuan dari</label><input type="date" id="ca-f-dari" value="${d.dari}"><label>sampai</label><input type="date" id="ca-f-smp" value="${d.sampai}">
+      <span></span><div><button class="btn btn-outline btn-sm" type="button" id="ca-cari" onclick="cavUmCari()">🔍 Search</button></div></div><div class="hint">UM yang masih terbuka selalu tampil.</div></div></div>
+    <div class="pt-kotak"><div class="kp">${dp ? 'Cash Advance List' : 'Settlement List'} <span style="font-weight:400">${L.length} UM</span></div><div class="ki pt-gulir"><table class="pt-tb" id="ca-daftar"><thead><tr>
+      ${dp ? '<th>#</th><th>No. UM</th><th>JournalNo</th><th>Pegawai</th><th>Kategori</th><th>Tgl acuan</th><th>Jatuh tempo</th><th class="r">Amount</th><th>Status</th><th>Aksi</th>'
+        : '<th>#</th><th>No. UM</th><th>Pegawai</th><th class="r">Nilai DP</th><th>Jatuh tempo</th><th>No. Settlement</th><th class="r">Realisasi</th><th class="r">Selisih</th><th>Status</th><th>Aksi</th>'}</tr></thead><tbody>
+      ${L.length ? L.map((u, i) => `<tr class="klik" data-id="${u.id}" onclick="${dp ? `cavBuka('${u.id}')` : `cavSetBuka('${u.id}')`}"${u.terlambat ? ' style="color:#991b1b"' : ''}><td>${i + 1}</td><td><b>${nsE(u.no_um)}</b></td>
+        ${dp ? `<td>${nsE(u.no_bukti)}</td><td>${nsE(u.pegawai)}</td><td>${nsE(u.kategori)}</td><td>${ptTglTampil(u.tgl_acuan)}</td><td>${ptTglTampil(u.jatuh_tempo)}</td><td class="r">${ptRp(u.nilai)}</td>`
+          : `<td>${nsE(u.pegawai)}</td><td class="r">${ptRp(u.nilai)}</td><td>${ptTglTampil(u.jatuh_tempo)}</td><td>${nsE(u.no_set || '')}${u.set && u.set.status === 'draft' ? ' <span class="pt-st dr">Draft</span>' : ''}</td><td class="r">${u.no_set ? ptRp(u.realisasi) : ''}</td><td class="r">${u.no_set ? (u.selisih > 0 ? 'kembali ' : u.selisih < 0 ? 'kurang ' : '') + ptRp(Math.abs(u.selisih)) : ''}</td>`}
+        <td>${cavStatus(u)}${u.alasan_tolak ? `<div class="pc-m">${nsE(u.alasan_tolak)}</div>` : ''}</td><td>${aksi(u)}</td></tr>`).join('') : `<tr><td colspan="10" style="text-align:center;color:#6b7280">Tidak ada data.</td></tr>`}</tbody></table></div></div>
+    <div class="hint">${dp ? `DP ≤ Rp${ptRp(d.batas)} cair saat Submit; di atasnya menunggu persetujuan WK III · saldo kurang → Menunggu Dana (Cairkan setelah pengisian) · satu pegawai satu UM terbuka · jatuh tempo = tanggal acuan + batas hari kerja kategori.` : 'Settlement: jurnal balik DP + jurnal realisasi; selisih kembali tunai / kurang bayar (dari petty cash). Bukti wajib tiap detail.'}</div>`;
+}
+function cavUmCari() { const g = id => document.getElementById(id).value; cavF.kas = g('ca-f-kas'); cavF.peg = g('ca-f-peg'); cavF.status = g('ca-f-st'); cavF.dari = g('ca-f-dari'); cavF.sampai = g('ca-f-smp'); cavMuat(); }
+async function cavKirim(aksi, data, pesanOk) { let r; try { r = await dbApi(aksi, data); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; } toast(r.pesan, !r.ok || /Menunggu Dana|⚠/.test(r.pesan || '')); if (r.ok) { ptD = null; await cavMuat(); } return r; }
+async function cavSubmitId(id) { const u = cavD.um.find(x => x.id === id); if (!confirm('Submit DP ' + u.no_um + ' Rp' + ptRp(u.nilai) + '?')) return;
+  cavKirim('ca_simpan', { id, mode: 'submit', kas: u.kas, id_pegawai: u.id_pegawai, kategori: u.kategori, tgl_acuan: u.tgl_acuan, tanggal: (u.trx || {}).tanggal || cavD.hari, deskripsi: u.deskripsi, nilai: u.nilai }); }
+async function cavPutus(id, k) { let alasan = ''; if (k === 'tolak') { alasan = prompt('Alasan penolakan (min. 10 huruf):'); if (alasan === null) return; } else if (!confirm('Setujui uang muka ini?')) return; cavKirim('ca_putus', { id, keputusan: k, alasan }); }
+async function cavCair(id) { if (!confirm('Cairkan DP ini dari petty cash?')) return; cavKirim('ca_cair', { id }); }
+// ── Layar 2: Creation (DP) ──
+function cavBaru() { cavDok = { id: '', status: 'baru', kas: document.getElementById('ca-f-kas').value, id_pegawai: '', kategori: (cavD.kategori[0] || {}).kode, tgl_acuan: cavD.hari, tanggal: cavD.hari, deskripsi: '', nilai: '' }; cavDokGambar(); }
+function cavBuka(id) { const u = cavD.um.find(x => x.id === id); cavDok = Object.assign({}, u, { tanggal: (u.trx || {}).tanggal || u.tgl_acuan }); cavDokGambar(); }
+function cavDokBaca() { const g = id => document.getElementById(id); if (!g('ca-d-desk') || !['baru', 'draft'].includes(cavDok.status)) return;
+  cavDok.kas = g('ca-d-kas').value; cavDok.id_pegawai = g('ca-d-peg').value; cavDok.kategori = g('ca-d-kat').value; cavDok.tgl_acuan = g('ca-d-acu').value; cavDok.tanggal = g('ca-d-tgl').value; cavDok.deskripsi = g('ca-d-desk').value; cavDok.nilai = +(g('ca-d-nil').value.replace(/\D/g, '')) || 0; }
+function cavJt(acu, n) { if (!acu) return ''; let d = new Date(acu + 'T00:00:00Z'), k = 0; while (k < n) { d = new Date(d.getTime() + 864e5); const w = d.getUTCDay(); if (w && w !== 6) k++; } return d.toISOString().slice(0, 10); }
+function cavDokGambar() {
+  const u = cavDok, el = document.getElementById('pc-sub-isi'), ubah = ['baru', 'draft'].includes(u.status), k = cavD.kas.find(x => x.akun === u.kas) || cavD.kas[0], kat = cavD.kategori.find(x => x.kode === u.kategori) || cavD.kategori[0] || {}, p = cavD.peran;
+  const nil = +u.nilai || 0, bal = k.saldo - (ubah ? nil : 0), jt = u.jatuh_tempo && !ubah ? u.jatuh_tempo : cavJt(u.tgl_acuan, +kat.batas || 0);
+  el.innerHTML = `<div class="pt-bar"><h4 id="ca-d-judul">${u.status === 'baru' ? 'Add New Cash Advance (DP) – ' + nsE(k.kode_no) : 'Cash Advance ' + nsE(u.no_um) + ' – ' + nsE(u.no_bukti)} ${u.status === 'baru' ? '' : cavStatus(u)}</h4><div>
+      <button class="btn btn-outline btn-sm" type="button" id="ca-d-batal" onclick="cavDok=null;cavGambar()">${ubah ? 'Cancel' : '← Kembali'}</button>
+      ${ubah && p.isi ? `<button class="btn btn-outline btn-sm" type="button" id="ca-d-save" onclick="cavSimpan('draft',this)">💾 Save</button><button class="btn btn-primary btn-sm" type="button" id="ca-d-submit" onclick="cavSimpan('submit',this)">✔ Submit</button>` : ''}
+      ${u.status === 'draft' && p.isi ? `<button class="btn btn-outline btn-sm" type="button" id="ca-d-hapus" onclick="cavHapus()">🗑 Hapus draf</button>` : ''}
+      ${u.status === 'menunggu_wk3' && p.wk3 ? `<button class="btn btn-primary btn-sm" type="button" onclick="cavPutus('${u.id}','setuju')">Setuju</button> <button class="btn btn-outline btn-sm" type="button" onclick="cavPutus('${u.id}','tolak')">Tolak</button>` : ''}
+      ${u.status === 'menunggu_dana' && p.isi ? `<button class="btn btn-primary btn-sm" type="button" onclick="cavCair('${u.id}')">Cairkan</button>` : ''}</div></div>
+    <div class="pt-kotak"><div class="kp">Header</div><div class="ki"><div class="pt-fg">
+      <label>Sumber dana</label>${ubah ? `<select id="ca-d-kas" onchange="cavDokBaca();cavDokGambar()">${cavD.kas.map(x => `<option value="${x.akun}"${x.akun === u.kas ? ' selected' : ''}>${nsE(x.nama)} – ${x.akun}</option>`).join('')}</select>` : `<input readonly value="${nsE(k.nama)} – ${k.akun}">`}
+      <label>Transaction Date</label><input type="date" id="ca-d-tgl" value="${u.tanggal}" max="${cavD.hari}"${ubah ? '' : ' readonly'}>
+      <label>Pegawai <span style="color:#b91c1c">*</span></label>${ubah ? `<select id="ca-d-peg"><option value="">— pilih pegawai —</option>${['Pimpinan', 'Amil'].map(g => `<optgroup label="${g}">${cavD.pegawai.filter(x => x.kelompok === g).map(x => `<option value="${x.id}"${x.id === u.id_pegawai ? ' selected' : ''}>${nsE(x.nama)}</option>`).join('')}</optgroup>`).join('')}</select>` : `<input readonly value="${nsE(u.pegawai)}">`}
+      <label>Kategori <span style="color:#b91c1c">*</span></label>${ubah ? `<select id="ca-d-kat" onchange="cavDokBaca();cavDokGambar()">${cavD.kategori.map(x => `<option value="${x.kode}"${x.kode === u.kategori ? ' selected' : ''}>${x.kode} – ${nsE(x.nama)} (${x.batas} hari kerja)</option>`).join('')}</select>` : `<input readonly value="${nsE(u.kategori)} – ${nsE(kat.nama || '')}">`}
+      <label>Tanggal acuan</label><div><input type="date" id="ca-d-acu" value="${u.tgl_acuan}"${ubah ? ' onchange="cavDokBaca();cavDokGambar()"' : ' readonly'}><div class="pc-m">${nsE(kat.acuan || '')}</div></div>
+      <label>Jatuh tempo</label><div><input readonly id="ca-d-jt" value="${ptTglTampil(jt)}"><div class="pc-m">${ubah ? 'otomatis: + ' + (kat.batas || 0) + ' hari kerja (libur dihitung pasti saat Save)' : ''}</div></div>
+      <label>Description <span style="color:#b91c1c">*</span></label><input id="ca-d-desk" maxlength="200" value="${nsE(u.deskripsi || '')}"${ubah ? '' : ' readonly'}>
+      <label>Amount <span style="color:#b91c1c">*</span></label><input id="ca-d-nil" inputmode="numeric" value="${nil ? ptRp(nil) : ''}"${ubah ? ` oninput="const v=this.value.replace(/\\D/g,'');this.value=v?(+v).toLocaleString('id-ID'):'';cavDokBaca();document.getElementById('ca-d-bal').value='Rp '+ptRp(${k.saldo}-(+v||0));cavInfo()"` : ' readonly'}>
+      <label>Balance petty cash</label><input readonly id="ca-d-bal" class="pt-bal" value="Rp ${ptRp(bal)}">
+      ${u.no_jurnal || (u.trx || {}).no_jurnal ? `<label>No. Jurnal</label><input readonly value="${nsE((u.trx || {}).no_jurnal || '')}">` : ''}</div>
+      <div id="ca-d-info">${ubah ? cavInfoHtml(nil, k.saldo) : ''}</div></div></div>
+    <div id="ca-d-galat" class="hint" style="color:var(--red)"></div>`;
+}
+function cavInfoHtml(nil, saldo) { return (nil > cavD.batas ? `<div class="hint" style="color:#b45309">Amount > Rp${ptRp(cavD.batas)} → setelah Submit menunggu persetujuan WK III.</div>` : '') + (nil > saldo ? '<div class="hint" style="color:#b45309">Saldo petty cash belum cukup → setelah Submit berstatus Menunggu Dana.</div>' : ''); }
+function cavInfo() { const e = document.getElementById('ca-d-info'), k = cavD.kas.find(x => x.akun === cavDok.kas) || cavD.kas[0]; if (e) e.innerHTML = cavInfoHtml(+cavDok.nilai || 0, k.saldo); }
+async function cavSimpan(mode, btn) {
+  cavDokBaca(); const u = cavDok, gl = document.getElementById('ca-d-galat'); gl.textContent = '';
+  if (!u.id_pegawai) return gl.textContent = 'Pilih Pegawai.'; if (String(u.deskripsi).trim().length < 3) return gl.textContent = 'Isi Description.'; if (!(u.nilai > 0)) return gl.textContent = 'Isi Amount.';
+  if (mode === 'submit' && !confirm('Submit DP Rp' + ptRp(u.nilai) + '?')) return;
+  btn.disabled = true; const r = await cavKirim('ca_simpan', { id: u.id || undefined, mode, kas: u.kas, id_pegawai: u.id_pegawai, kategori: u.kategori, tgl_acuan: u.tgl_acuan, tanggal: u.tanggal, deskripsi: u.deskripsi, nilai: u.nilai });
+  btn.disabled = false; if (!r.ok) { const g = document.getElementById('ca-d-galat'); if (g) g.textContent = r.pesan; return; } if (mode === 'draft' && r.id) cavBuka(r.id);
+}
+async function cavHapus() { if (!confirm('Hapus draf ' + cavDok.no_um + '? Nomor tercatat Batal.')) return; cavKirim('ca_hapus', { id: cavDok.id }); }
+// ── Layar 2: Expense/Settlement ──
+function cavSetBaru() { cavDok = { mode: 'stl', status: 'baru', id_um: '', tanggal: cavD.hari, deskripsi: '', rinci: [], jenis: 'OUT', tanpaSetor: true, _gambar: cavSetGambar }; ptDok = cavDok; cavSetGambar(); }
+function cavSetBuka(id) {
+  const u = cavD.um.find(x => x.id === id); if (!u) return;
+  cavDok = { mode: 'stl', id_um: u.id, um: u, kas: u.kas, jenis: 'OUT', tanpaSetor: true, _gambar: cavSetGambar, tanggal: u.set ? u.set.tanggal : cavD.hari, deskripsi: u.set ? u.set.deskripsi : 'Realisasi ' + u.deskripsi,
+    status: u.status === 'selesai' ? 'posted' : u.set ? 'draft' : 'baru', rinci: u.set ? u.set.rinci.map(b => ({ akun: b.akun, ref: b.ref || '', uraian: b.uraian, nilai: b.nilai, kode_pos: b.kode_pos || '', ada_berkas: b.ada_berkas, salin_dari: b.baris, baris: b.baris })) : [] };
+  ptDok = cavDok; cavSetGambar();
+}
+function cavPilihUm() {
+  const L = cavD.um.filter(u => u.status === 'cair' && !u.set);
+  nsModal('Pilih No. UM', `<input id="ca-um-cari" placeholder="🔍 cari no. UM / pegawai" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:4px" oninput="const q=this.value.toLowerCase();document.querySelectorAll('#ca-um-daftar div').forEach(e=>e.style.display=e.textContent.toLowerCase().includes(q)?'':'none')">
+    <div class="pti-daftar" id="ca-um-daftar" style="max-height:340px">${L.length ? L.map(u => `<div data-id="${u.id}" onclick="closeModal('modal-nsb');cavSetBuka('${u.id}')"${u.terlambat ? ' style="color:#991b1b"' : ''}><b>${nsE(u.no_um)}</b> · ${nsE(u.pegawai)} · Rp${ptRp(u.nilai)} · jatuh tempo ${ptTglTampil(u.jatuh_tempo)}${u.terlambat ? ' (terlambat)' : ''}</div>`).join('') : '<div style="color:#6b7280">Tidak ada UM yang menunggu settlement.</div>'}</div>`, '');
+}
+function cavSetBaca() { const g = id => document.getElementById(id); if (!g('cs-d-desk') || cavDok.status === 'posted') return; cavDok.tanggal = g('cs-d-tgl').value; cavDok.deskripsi = g('cs-d-desk').value; }
+function cavSetGambar() {
+  const d = cavDok, el = document.getElementById('pc-sub-isi'), u = d.um, ubah = d.status !== 'posted', p = cavD.peran;
+  const tot = d.rinci.reduce((s, b) => s + (+b.nilai || 0), 0), dp = u ? u.nilai : 0, sel = dp - tot;
+  el.innerHTML = `<div class="pt-bar"><h4 id="cs-d-judul">${u && u.no_set ? 'Settlement ' + nsE(u.no_set) + ' – ' + nsE(u.no_um) : 'Add New Expense/Settlement' + (u ? ' – ' + nsE(u.no_um) : '')} ${d.status === 'draft' ? '<span class="pt-st dr">Draft</span>' : d.status === 'posted' ? '<span class="pt-st po">Posted</span>' : ''}</h4><div>
+      <button class="btn btn-outline btn-sm" type="button" id="cs-d-batal" onclick="cavDok=null;ptDok=null;cavGambar()">${ubah ? 'Cancel' : '← Kembali'}</button>
+      ${ubah && p.isi && u ? `<button class="btn btn-outline btn-sm" type="button" id="cs-d-save" onclick="cavSetKirim('draft',this)">💾 Save</button><button class="btn btn-primary btn-sm" type="button" id="cs-d-submit" onclick="cavSetKirim('submit',this)">✔ Submit</button>` : ''}
+      ${d.status === 'draft' && p.isi ? `<button class="btn btn-outline btn-sm" type="button" id="cs-d-hapus" onclick="cavSetHapus()">🗑 Hapus draf</button>` : ''}</div></div>
+    <div class="pt-kotak"><div class="kp">Header</div><div class="ki"><div class="pt-fg">
+      <label>No. UM <span style="color:#b91c1c">*</span></label><div style="display:flex;gap:4px"><input readonly id="cs-d-um" value="${u ? nsE(u.no_um) : ''}" placeholder="pilih No. UM">${d.status === 'baru' ? '<button class="btn btn-outline btn-sm" type="button" id="cs-d-cari" onclick="cavPilihUm()">🔍</button>' : ''}</div>
+      ${u ? `<label>Pegawai</label><input readonly value="${nsE(u.pegawai)}"><label>Nilai DP</label><input readonly id="cs-d-dp" value="Rp ${ptRp(dp)}"><label>Tgl cair / jatuh tempo</label><input readonly value="${ptTglTampil(u.tgl_cair)} / ${ptTglTampil(u.jatuh_tempo)}${u.terlambat ? ' — TERLAMBAT' : ''}"${u.terlambat ? ' style="color:#991b1b"' : ''}>` : ''}
+      <label>Transaction Date</label><input type="date" id="cs-d-tgl" value="${d.tanggal}" max="${cavD.hari}"${ubah ? ' onchange="cavSetBaca()"' : ' readonly'}>
+      <label>Description <span style="color:#b91c1c">*</span></label><input id="cs-d-desk" maxlength="200" value="${nsE(d.deskripsi || '')}"${ubah ? ' oninput="cavSetBaca()"' : ' readonly'}></div></div></div>
+    ${u ? `<div class="pt-kotak"><div class="kp">Detail realisasi${ubah ? `<span class="pt-lnk" id="cs-add" onclick="cavSetBaca();ptItem(-1)">+ Add Details</span>` : ''}</div><div class="ki pt-gulir">
+      <table class="pt-tb" id="cs-detail"><thead><tr><th>#</th><th>Transaction Code</th><th>Description</th><th>Ref#</th><th class="r">Amount</th>${ubah ? '<th>Edit / Delete</th>' : '<th>Bukti</th>'}</tr></thead><tbody>
+      ${d.rinci.length ? d.rinci.map((b, i) => `<tr><td>${i + 1}</td><td><b>${nsE(b.akun)}</b><div class="pc-m">${nsE(ptKodeNama(d.kas, 'OUT', b.akun))}</div></td><td>${nsE(b.uraian)}${b.ada_berkas || b.berkas ? ' 📎' : ''}</td><td>${nsE(b.ref || '')}</td><td class="r">${ptRp(b.nilai)}</td>
+        <td class="pt-tbl-aksi">${ubah ? `<a href="#" onclick="cavSetBaca();ptItem(${i});return false">Edit</a><a href="#" onclick="if(confirm('Hapus baris ${i + 1}?')){cavDok.rinci.splice(${i},1);cavSetGambar()}return false">Delete</a>` : b.ada_berkas && u.id_set ? `<a href="#" onclick="ptBukti('${u.id_set}',${b.baris});return false">📎 lihat</a>` : ''}</td></tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:#6b7280">Belum ada detail — klik + Add Details.</td></tr>'}</tbody>
+      <tfoot><tr><td colspan="4" class="r">Total realisasi</td><td class="r" id="cs-tot">${ptRp(tot)}</td><td></td></tr><tr><td colspan="4" class="r">Nilai DP</td><td class="r">${ptRp(dp)}</td><td></td></tr>
+        <tr><td colspan="4" class="r" id="cs-sel-l">${sel > 0 ? 'Selisih — kembali tunai ke petty cash' : sel < 0 ? 'Selisih — kurang bayar (dibayar dari petty cash)' : 'Selisih'}</td><td class="r" id="cs-sel"${sel < 0 ? ' style="color:#b45309!important"' : ''}>${ptRp(Math.abs(sel))}</td><td></td></tr></tfoot></table></div></div>` : '<div class="hint">Pilih No. UM (🔍) untuk mulai.</div>'}
+    <div id="cs-d-galat" class="hint" style="color:var(--red)"></div>`;
+}
+async function cavSetKirim(mode, btn) {
+  cavSetBaca(); const d = cavDok, gl = document.getElementById('cs-d-galat'); gl.textContent = '';
+  if (String(d.deskripsi).trim().length < 3) return gl.textContent = 'Isi Description.'; if (!d.rinci.length) return gl.textContent = 'Tambah minimal satu detail realisasi.';
+  if (mode === 'submit' && !confirm('Submit settlement? Jurnal balik DP + realisasi akan diposting dan terkunci.')) return;
+  btn.disabled = true; const id = d.id_um;
+  const r = await cavKirim('ca_set_simpan', { id_um: id, mode, tanggal: d.tanggal, deskripsi: d.deskripsi, rinci: d.rinci.map(b => ({ akun: b.akun, ref: b.ref, uraian: b.uraian, nilai: b.nilai, kode_pos: b.kode_pos, berkas: b.berkas || null, salin_dari: b.berkas ? null : b.salin_dari })) });
+  btn.disabled = false; if (!r.ok) { const g = document.getElementById('cs-d-galat'); if (g) g.textContent = r.pesan; return; } cavMode = 'stl'; if (mode === 'draft') cavSetBuka(id);
+}
+async function cavSetHapus() { if (!confirm('Hapus draf settlement? Nomor tercatat Batal.')) return; cavKirim('ca_set_hapus', { id_um: cavDok.id_um }); }
 
 // ════════════════════════════════════════════
 // v147 (B5) — JURNAL UMUM (MEMORIAL); v148: menu sendiri 📝 Jurnal Umum (Memorial) (satu pintu, tidak lagi tab di Jurnal & Buku Besar): draf → ajukan → WK3 setujui & posting (BM/tahun/nnnn) / tolak.
@@ -19432,7 +19561,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.19-1644';
+const APP_VERSI='2026.12.19-1719';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
