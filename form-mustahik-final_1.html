@@ -5304,13 +5304,13 @@ function prTampil(){
 // ════════════════════════════════════════════
 let suData={},suBoleh=false,suPetugas=[],suPimpinan=['WK2','WK3'],suStatusMuat=0,suAktif='',suBedaL=[];
 async function suMuat(){
-  suStatusMuat=1;
+  if(suStatusMuat===3)return;suStatusMuat=3;   // v200: sekali saja (dulu 1 permintaan per baris daftar → 50 sekaligus)
   try{const r=await dbApi('survei_ulang_status');if(r&&r.ok){suData=r.data||{};suBoleh=!!r.boleh_tugaskan;suPetugas=r.petugas||[];suPimpinan=r.pimpinan||suPimpinan;suStatusMuat=2;if(typeof renderTable==='function')renderTable();}else suStatusMuat=0;}
   catch(e){suStatusMuat=0;}
 }
 function suTombol(d){
   if(!d||!d.mustahikId)return '';
-  if(!suStatusMuat&&getToken())setTimeout(suMuat,0);
+  if(!suStatusMuat&&getToken()){suStatusMuat=1;setTimeout(suMuat,0);}   // v200: dijadwalkan sekali, bukan per baris
   const s=suData[d.mustahikId],b=(warna,teks,judul,fn)=>`<button class="btn btn-sm btn-icon" style="background:${warna};color:#fff;font-size:12px" title="${lsE(judul)}" onclick="event.stopPropagation();${fn}('${d.id}')">${teks}</button>`;
   if(s&&s.status==='Selesai disurvei'&&!s.diterapkan_pada)return b('#ea580c','🔁'+(s.jumlah_beda?'<sup>'+s.jumlah_beda+'</sup>':''),'Hasil survei ulang siap ditinjau'+(s.jumlah_beda?' — '+s.jumlah_beda+' isian berbeda':''),'suTinjau');
   if(s&&s.status!=='Selesai disurvei')return b('#2563eb','🔁','Survei ulang ditugaskan ke '+s.surveyor+' · jadwal '+s.jadwal+(suBoleh?' (klik untuk ubah)':''),suBoleh?'suModal':'suInfo');
@@ -17798,6 +17798,149 @@ function pgwJabBidang(){const j=document.getElementById('pgw-jabatan'),b=documen
 j.addEventListener('change',()=>{const m=((pgwData&&pgwData.pilihan)||{}).jabatan_bidang||{};if(!b.value&&m[j.value])b.value=m[j.value];});}
 if(typeof pgwGambar==='function'){const _pgG=pgwGambar;pgwGambar=function(){const r=_pgG.apply(this,arguments);try{pgwRapikan();}catch(e){}try{pgwJabBidang();}catch(e){}pgwWlPasang();return r;};}
 
+// ═════════ v200 — 🏠 DASHBOARD (halaman awal) + percepatan buka aplikasi ═════════
+// Ukur produksi v2026.12.19-1937: buka aplikasi = 62 permintaan (50× survei_ulang_status) → data siap ±22 detik.
+// v200: (1) saat buka/login hanya SATU aksi `dashboard_data` (sekaligus hak menu); permintaan baca lain dari menu
+// yang belum dibuka DITAHAN dan baru dikirim saat menunya diklik pertama kali (lazy load).
+// (2) cache memori halaman untuk aksi baca (5 menit) — klik berikutnya langsung tampil; aksi tulis membersihkan cache;
+// tombol ↻ memuat ulang menu yang sedang dibuka. (3) permintaan baca yang sama & sedang berjalan digabung.
+const DSH_TTL = 5 * 60e3;
+const DSH_BACA = /^(daftar|.*_daftar|daftar_.*|.*_baca|.*_lihat|.*_riwayat|riwayat_.*|.*_data|.*_ringkas|.*_peta|.*_status|acuan_desil|usulan_pool|keluarga_kk|bm_ringkas)$/;
+const DSH_LOLOS = /^(cek|login|hak_saya|dashboard_data|akun_saya)$/;            // tidak pernah ditahan
+const DSH_TANPA_CACHE = /(status|_cek$|^cek$|^login$|hak_saya|akun_saya|_berkas$|_file$|_unduh$)/;
+const DSH_TAB = { daftar: ['t-daftar', 't-form'], grad_peta: ['t-daftar', 't-form'], survei_ulang_status: ['t-daftar'], usulan_kontak_daftar: ['t-daftar'],
+  bantuan_ringkas: ['t-daftar', 't-pengajuan'], pengajuan_daftar: ['t-pengajuan', 't-daftar'], lb_daftar: ['t-beasiswa'], bm_ringkas: ['t-beasiswa'], ppid_daftar: ['t-ppid'] };
+let dshNavT = 0, dshNavTab = '', dshAsli = null, dshSegarJalan = new Set(), dshGerbang = true, dshTahan = [], dshCache = new Map(), dshJalan = new Map(), dshD = null, dshPer = '', dshUkur = { t0: performance.now(), n: 0, siap: 0 };
+const dshE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function dshLepas(tab) {   // kirim permintaan yang ditahan untuk menu ini (atau yang tak berpemetaan)
+  const L = dshTahan; dshTahan = [];
+  L.forEach(t => { if (!t.tab || t.tab.includes(tab) || tab === '*') t.jalan(); else dshTahan.push(t); });
+}
+(function () {
+  if (typeof dbApi !== 'function') return;
+  const asli = dbApi; dshAsli = asli;
+  window.dbApi = dbApi = function (aksi, data, tok) {
+    dshUkur.n++;
+    const baca = DSH_BACA.test(aksi) && !tok, kunci = baca ? aksi + '|' + JSON.stringify(data == null ? null : data) : '';
+    if (baca && !DSH_TANPA_CACHE.test(aksi)) {
+      // cache hanya untuk membuka menu (≤1,5 dtk setelah klik menu); muat ulang yang dipicu menu itu sendiri tetap ke server.
+      // Saat cache dipakai, data terbaru diambil di latar; bila berbeda menu dibuka ulang otomatis (≤6 dtk) atau ↻ ditandai.
+      const c = dshCache.get(kunci);
+      if (c && Date.now() - c.t < DSH_TTL && Date.now() - dshNavT < 1500) { dshSegarkan(aksi, data, tok, kunci, c); return Promise.resolve(c.r); }
+      if (dshJalan.has(kunci)) return dshJalan.get(kunci);
+    }
+    const kirim = () => asli(aksi, data, tok).then(r => {
+      if (baca && r && r.ok && !DSH_TANPA_CACHE.test(aksi)) dshCache.set(kunci, { t: Date.now(), r });
+      if (!baca && r && r.ok && !DSH_LOLOS.test(aksi)) dshCache.clear();   // aksi tulis → data menu lain mungkin berubah
+      return r;
+    }).finally(() => dshJalan.delete(kunci));
+    let p;
+    if (dshGerbang && baca && !DSH_LOLOS.test(aksi)) p = new Promise((ok, gagal) => dshTahan.push({ aksi, tab: DSH_TAB[aksi] || null, jalan: () => kirim().then(ok, gagal) }));
+    else p = kirim();
+    if (kunci) dshJalan.set(kunci, p);
+    return p;
+  };
+  if (typeof dbApiSekali === 'function') {   // aksi tulis lewat jalur langsung juga membersihkan cache
+    const s0 = dbApiSekali;
+    window.dbApiSekali = dbApiSekali = async function (aksi, data, tok) { const r = await s0(aksi, data, tok); if (r && r.ok && !DSH_BACA.test(aksi) && !DSH_LOLOS.test(aksi)) dshCache.clear(); return r; };
+  }
+  if (typeof switchTab === 'function') {   // menu dibuka pertama kali → lepaskan permintaannya
+    const s1 = switchTab;
+    window.switchTab = switchTab = function (id, btn) { dshNavT = Date.now(); dshNavTab = id; const h = s1(id, btn); if (id !== 't-dashboard') { dshLepas(id); dshGerbang = false; } dshTombolUlang(); return h; };
+  }
+  // hak menu ikut dashboard_data → startup cukup satu permintaan
+  if (typeof hkMuat === 'function') {
+    window.hkMuat = hkMuat = async function (ulang) { await dshMuat(); if (!HK && (ulang || 0) < 5) setTimeout(() => { if (!HK) hkMuat((ulang || 0) + 1); }, 2000); };
+  }
+  if (typeof hkHalamanAwal === 'function') window.hkHalamanAwal = hkHalamanAwal = function () { const b = document.getElementById('tab-dsh-btn'); if (b) b.click(); };
+})();
+function dshSegarkan(aksi, data, tok, kunci, c) {
+  if (dshSegarJalan.has(kunci)) return; dshSegarJalan.add(kunci); const tab = dshNavTab, t0 = dshNavT;
+  dshAsli(aksi, data, tok).then(r => {
+    if (!r || !r.ok) return; const beda = JSON.stringify(r) !== JSON.stringify(c.r); dshCache.set(kunci, { t: Date.now(), r }); if (!beda) return;
+    const aktif = document.querySelector('.tab-pane.active');
+    if (aktif && aktif.id === tab && dshNavT === t0 && Date.now() - t0 < 6000) { const b = document.querySelector('.tab-btn.active'); if (b) b.click(); }
+    else { const u = document.getElementById('dsh-ulang'); if (u) u.classList.add('dsh-baru'); }
+  }).catch(() => {}).finally(() => dshSegarJalan.delete(kunci));
+}
+const DSH_ULANG = { 't-daftar': () => { if (typeof dbMuatDaftar === 'function') dbMuatDaftar(true); }, 't-form': () => { if (typeof dbMuatDaftar === 'function') dbMuatDaftar(true); } };   // menu yang datanya tidak dimuat oleh klik tombolnya
+const dshRp = n => 'Rp ' + (Number(n) || 0).toLocaleString('id-ID');
+const dshAngka = n => (Number(n) || 0).toLocaleString('id-ID');
+function dshTglPanjang(s) { const d = new Date((s || new Date().toISOString().slice(0, 10)) + 'T00:00:00'); return d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); }
+function dshBulanOpsi(hari) {
+  const y = +hari.slice(0, 4), m = +hari.slice(5, 7), L = [];
+  for (let i = 0; i < 12; i++) { const d = new Date(y, m - 1 - i, 1), v = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); L.push([v, i === 0 ? 'Bulan ini (' + d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }) + ')' : d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })]); }
+  return L;
+}
+async function dshMuat(ulang) {
+  if (!getToken()) return;
+  const el = document.getElementById('dsh-isi'); if (el && !dshD) el.innerHTML = dshKerangka();
+  let r; try { r = await dbApi('dashboard_data', dshPer ? { periode: dshPer } : {}); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  if (!r || !r.ok) { if (r && r.kode === 'AUTH') return; if (el) el.innerHTML = `<div class="ns-kosong">${dshE((r && r.pesan) || 'Gagal memuat Dashboard.')} <button class="btn btn-outline btn-sm" type="button" onclick="dshMuat(1)">Coba lagi</button></div>`; return; }
+  dshD = r; if (!dshPer) dshPer = r.periode;
+  if (r.hak && typeof hkTerap === 'function') { const awal = !HK; HK = r.hak; hkTerap(); if (typeof hkSiapPada !== 'undefined') hkSiapPada = Date.now() + 1500; if (awal) hkHalamanAwal(); }
+  if (!dshUkur.siap) dshUkur.siap = Math.round(performance.now() - dshUkur.t0);
+  dshGambar();
+}
+function dshKerangka() {
+  const k = '<div class="dsh-kartu dsh-skel"><div class="dsh-sk1"></div><div class="dsh-sk2"></div><div class="dsh-sk3"></div></div>';
+  return `<div class="dsh-grid">${k}${k}${k}</div>`;
+}
+function dshGambar() {
+  const d = dshD, el = document.getElementById('dsh-isi'); if (!el || !d) return;
+  const m = d.blok && d.blok.mustahik, hdr = document.getElementById('dsh-hdr');
+  if (hdr) hdr.innerHTML = `<div><div class="dsh-salam">Assalamu'alaikum, ${dshE(d.nama)} <span>· ${dshE(d.jabatan_label)}</span></div><div class="dsh-tgl">${dshTglPanjang(d.hari)}</div></div>
+    <div class="dsh-per"><select id="dsh-per" onchange="dshPer=this.value;dshMuat(1)">${dshBulanOpsi(d.hari).map(([v, t]) => `<option value="${v}"${v === dshPer ? ' selected' : ''}>${t}</option>`).join('')}</select>
+    <button class="btn btn-outline btn-sm" type="button" title="Muat ulang" onclick="dshCache.clear();dshMuat(1)">↻</button></div>`;
+  const menu = (typeof HK_DOM !== 'undefined' && d.hak) ? (d.hak.menu || []).filter(id => HK_DOM[id] && HK_DOM[id][1]) : [];
+  const namaMenu = id => { const s = (d.hak.semua || []).find(x => x.id === id); return s ? s.nama || s.label || id : id; };
+  el.innerHTML = `<div class="dsh-grid">
+    <div class="dsh-kartu dsh-klik" onclick="dshBuka('mustahik_daftar')"><div class="dsh-jdl">👥 Data Mustahik</div>
+      ${m ? `<div class="dsh-baris"><span>Total mustahik</span><b class="dsh-angka">${dshAngka(m.total)}</b></div>
+      <div class="dsh-baris"><span>Terverifikasi</span><b class="dsh-angka dsh-hijau">${dshAngka(m.terverifikasi)}</b></div>
+      <div class="dsh-baris"><span>Belum terverifikasi</span><b class="dsh-angka ${m.belum ? 'dsh-kuning' : ''}">${dshAngka(m.belum)}</b></div>` : '<div class="hint">Data belum tersedia.</div>'}</div>
+    <div class="dsh-kartu"><div class="dsh-jdl">✅ Perlu Tindakan Saya</div><div class="hint">Antrean per jabatan (klaim, uang muka, pengisian petty cash, verifikasi, settlement online) tampil di tahap berikutnya.</div></div>
+    <div class="dsh-kartu"><div class="dsh-jdl">🧭 Menu Saya</div><div class="dsh-pintas">${menu.map(id => `<button type="button" onclick="dshBuka('${id}')">${dshE(namaMenu(id))}</button>`).join('') || '<span class="hint">—</span>'}</div></div>
+  </div><div class="hint" style="margin-top:8px">Data menu lain baru dimuat saat menu dibuka. Diperbarui ${d.dibuat ? new Date(d.dibuat).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : ''}${d.dari_cache ? ' (cache server)' : ''} · siap ${(dshUkur.siap / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} dtk.</div>`;
+}
+function dshBuka(id) { if (typeof HK_DOM === 'undefined' || !HK_DOM[id]) return; const b = [...document.querySelectorAll(HK_DOM[id][0])].find(x => x.classList.contains('tab-btn')); if (b) b.click(); }
+function dshTombolUlang() {   // ↻ muat ulang menu aktif (bersihkan cache lalu buka ulang menunya)
+  let t = document.getElementById('dsh-ulang');
+  if (!t) { t = document.createElement('button'); t.id = 'dsh-ulang'; t.type = 'button'; t.title = 'Muat ulang data menu ini'; t.textContent = '↻'; document.body.appendChild(t);
+    t.onclick = () => { t.classList.remove('dsh-baru'); dshCache.clear(); const a = document.querySelector('.tab-btn.active'); if (a && a.id === 'tab-dsh-btn') return dshMuat(1); if (a) a.click(); const p = document.querySelector('.tab-pane.active'); if (p && DSH_ULANG[p.id]) DSH_ULANG[p.id](); toast('↻ Data menu dimuat ulang.'); }; }
+  const aktif = document.querySelector('.tab-pane.active'); t.style.display = getToken() && aktif && aktif.id !== 't-dashboard' ? '' : 'none';
+}
+(function () {
+  const pasang = () => {
+    const bar = document.querySelector('.tab-bar'); if (!bar || document.getElementById('tab-dsh-btn')) return;
+    const b = document.createElement('button'); b.className = 'tab-btn'; b.id = 'tab-dsh-btn'; b.type = 'button'; b.innerHTML = '🏠 Dashboard';
+    b.onclick = function () { switchTab('t-dashboard', this); if (!dshD) dshMuat(); else dshGambar(); };
+    bar.insertBefore(b, bar.firstChild);
+    const p = document.createElement('div'); p.id = 't-dashboard'; p.className = 'tab-pane';
+    p.innerHTML = '<div class="main"><div class="dsh-hdr" id="dsh-hdr"><div class="dsh-salam">🏠 Dashboard</div></div><div id="dsh-isi"></div></div>';
+    const t0 = document.querySelector('.tab-pane'); (t0 ? t0.parentNode : document.body).insertBefore(p, t0 || null);
+    // halaman awal = Dashboard (bukan Daftar Mustahik)
+    document.querySelectorAll('.tab-pane.active').forEach(x => x.classList.remove('active')); document.querySelectorAll('.tab-btn.active').forEach(x => x.classList.remove('active'));
+    p.classList.add('active'); b.classList.add('active');
+    const st = document.createElement('style'); st.textContent = `.dsh-hdr{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.dsh-salam{font-size:18px;font-weight:800;color:var(--g800,#1f2937)}.dsh-salam span{font-weight:600;color:var(--g500,#6b7280);font-size:14px}.dsh-tgl{color:var(--g500,#6b7280);font-size:13px;margin-top:2px}
+.dsh-per{display:flex;gap:6px;align-items:center}.dsh-per select{padding:7px 10px;border:1px solid var(--g200,#e5e7eb);border-radius:8px;font:inherit}
+.dsh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.dsh-kartu{background:#fff;border:1px solid var(--g200,#e5e7eb);border-radius:14px;padding:14px 16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.dsh-klik{cursor:pointer}.dsh-klik:hover{border-color:var(--teal,#0f766e)}
+.dsh-jdl{font-weight:800;margin-bottom:10px;color:var(--g800,#1f2937)}.dsh-baris{display:flex;justify-content:space-between;align-items:baseline;padding:5px 0;border-bottom:1px dashed var(--g100,#f3f4f6)}
+.dsh-angka{font-size:20px;text-align:right;font-variant-numeric:tabular-nums}.dsh-hijau{color:#15803d}.dsh-kuning{color:#b45309}.dsh-merah{color:#b91c1c}
+.dsh-pintas{display:flex;flex-wrap:wrap;gap:6px}.dsh-pintas button{border:1px solid var(--g200,#e5e7eb);background:var(--g50,#f9fafb);border-radius:99px;padding:6px 12px;font:inherit;font-size:12.5px;cursor:pointer}
+.dsh-skel div{background:linear-gradient(90deg,#f1f5f9,#e2e8f0,#f1f5f9);background-size:200% 100%;animation:dshKilau 1.2s infinite;border-radius:6px;height:14px;margin:8px 0}
+.dsh-sk1{width:50%}.dsh-sk2{width:90%;height:22px!important}.dsh-sk3{width:70%}@keyframes dshKilau{0%{background-position:200% 0}100%{background-position:-200% 0}}
+#dsh-ulang.dsh-baru{background:#fef3c7;border-color:#f59e0b;animation:dshKilau 1.2s infinite}#dsh-ulang{position:fixed;right:16px;bottom:16px;z-index:50;width:42px;height:42px;border-radius:50%;border:1px solid var(--g200,#e5e7eb);background:#fff;font-size:20px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+@media(max-width:700px){.dsh-grid{grid-template-columns:1fr}.dsh-hdr{align-items:flex-start}}`;
+    document.head.appendChild(st);
+    if (getToken()) { const el = document.getElementById('dsh-isi'); if (el) el.innerHTML = dshKerangka(); }
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang); else pasang();
+})();
+
 document.querySelectorAll('input[name=dok-jenis]').forEach(r=>r.addEventListener('change',ndOpsiToggle));
 
 // ── Data pendidikan (beasiswa) ──
@@ -19608,7 +19751,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.19-1937';
+const APP_VERSI='2026.12.20-2326';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
