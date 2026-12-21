@@ -346,6 +346,7 @@ footer{text-align:center;font-size:12px;color:var(--g500);padding:20px 16px 32px
   <div id="kantor-hasil" class="kantor"></div>
   <p style="font-size:13.5px;margin-top:12px">Petugas akan memeriksa berkas dan memberikan <strong>Tanda Terima Berkas</strong>. Setelah itu petugas menghubungi nomor HP Anda untuk jadwal kunjungan/verifikasi. Gunakan nomor pengajuan dan tanggal lahir untuk <strong>cek status</strong>.</p>
   <div style="display:grid;gap:10px;margin-top:16px" class="no-print">
+    <button class="btn" id="btn-spb" style="background:#0f766e" onclick="spbUnduh()">⬇️ Unduh Surat Permohonan Bantuan (PDF)</button>
     <button class="btn" onclick="window.print()">🖨️ Cetak / Simpan Bukti Pengajuan (PDF)</button>
     <button class="btn ghost" onclick="tab('s');document.querySelector('input[name=jenis-cek][value=pj]').click();document.getElementById('s-no').value=document.getElementById('no-pj').textContent">Cek Status</button>
     <button class="btn" id="btn-keluarga" style="background:#1e40af" onclick="ajukanKeluarga()">👨‍👩‍👧 Ajukan untuk anggota keluarga lain (satu KK)</button>
@@ -820,6 +821,37 @@ function htmlBerkas(b,judul,rinci){
     (b.pendukung&&b.pendukung.length?'<div class="sub">Pendukung (bila ada):</div><ul style="margin:4px 0 0 20px">'+b.pendukung.map(li).join('')+'</ul>':'')+
     (CAT_BERKAS?'<p style="font-size:12.5px;margin-top:8px">ℹ️ '+esc(CAT_BERKAS)+'</p>':'');
 }
+// ── v202: Surat Permohonan Bantuan (pemohon → Ketua BAZNAS, TANPA KOP) terisi otomatis dari formulir yang baru dikirim ──
+// Dibuka di jendela baru (tidak lewat URL) → pemohon memilih "Simpan sebagai PDF" atau mencetak, lalu menandatangani.
+var SPB=null;
+function spbUnduh(){
+  if(!SPB){alert('Data pengajuan tidak ditemukan. Kirim pengajuan terlebih dahulu.');return;}
+  const d=SPB.d,r=SPB.r,e=x=>esc(x==null?'':String(x)),bl=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+  const tg=x=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(x||'');return m?(+m[3])+' '+bl[+m[2]-1]+' '+m[1]:'';};
+  const now=new Date(),hari=now.getDate()+' '+bl[now.getMonth()]+' '+now.getFullYear();
+  const alamat=[d.alamat,(d.rt||d.rw)?'RT '+(d.rt||'-')+'/RW '+(d.rw||'-'):'',d.kelurahan?'Kel. '+d.kelurahan:'',d.kecamatan?'Kec. '+d.kecamatan:'',d.kota].filter(Boolean).join(', ');
+  const lamp=((r.berkas&&r.berkas.wajib)||[]).filter(x=>!/surat\s+permohonan/i.test(x)||/transfer/i.test(x));
+  const baris=(l,v)=>'<tr><td style="width:42mm;padding:2px 0">'+l+'</td><td style="width:4mm">:</td><td>'+e(v)+'</td></tr>';
+  const html='<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>Surat Permohonan Bantuan - '+e(r.no_pengajuan)+'</title>'+
+    '<style>@page{size:A4;margin:22mm 22mm 20mm 25mm}body{font-family:"Times New Roman",serif;font-size:12pt;line-height:1.5;color:#000;margin:0}'+
+    '.hal{max-width:170mm;margin:0 auto;padding:10mm 0}p{margin:8px 0;text-align:justify}ol{margin:4px 0 8px 22px;padding:0}table{border-collapse:collapse;margin-left:8mm}'+
+    '.ttd{margin-top:14mm;margin-left:auto;width:70mm;text-align:center}.ttd .nm{margin-top:24mm;font-weight:bold;text-decoration:underline}'+
+    '.bar{font-family:sans-serif;font-size:13px;background:#ecfdf5;border:1px solid #99f6e4;padding:10px 12px;border-radius:8px;margin:0 0 10px}@media print{.bar{display:none}}<\/style><\/head><body><div class="hal">'+
+    '<div class="bar">📄 Pilih <b>Simpan sebagai PDF</b> (atau printer), lalu cetak, tanda tangani, dan bawa/unggah bersama berkas lain. No. Pengajuan: <b>'+e(r.no_pengajuan)+'</b></div>'+
+    '<div style="text-align:right">Lubuklinggau, '+hari+'</div>'+
+    '<div style="margin-top:10px">Perihal: <b>Permohonan Bantuan</b><br>Lampiran: '+(lamp.length||'-')+' berkas</div>'+
+    '<div style="margin-top:10px">Kepada Yth.<br><b>Bapak Ketua BAZNAS Kota Lubuklinggau</b><br>di -<br><span style="margin-left:22px">Lubuklinggau</span></div>'+
+    '<p>Assalamu\'alaikum warahmatullahi wabarakatuh,<br>Yang bertanda tangan di bawah ini:</p><table>'+
+    baris('Nama',d.nama)+baris('NIK',d.nik)+baris('Tempat/Tgl Lahir',[d.tempatLahir,tg(d.tanggalLahir)].filter(Boolean).join(', '))+baris('Alamat',alamat)+baris('Pekerjaan',d.pekerjaan)+baris('No. HP/WA',d.telepon)+
+    '</table><p>Dengan ini mengajukan permohonan bantuan <b>'+e(SPB.jenis)+'</b>'+(r.program?' (program '+e(r.program)+')':'')+' kepada BAZNAS Kota Lubuklinggau. Sebagai bahan pertimbangan, bersama ini saya lampirkan:</p>'+
+    '<ol>'+(lamp.length?lamp.map(x=>'<li>'+e(x)+';</li>').join(''):'<li>&nbsp;</li>')+'</ol>'+
+    '<p>Demikian permohonan ini saya sampaikan. Besar harapan saya Bapak berkenan mengabulkannya; atas perhatian dan perkenan Bapak saya ucapkan terima kasih.<br>Wassalamu\'alaikum warahmatullahi wabarakatuh.</p>'+
+    '<div class="ttd">Hormat saya,<br>Pemohon<div class="nm">'+e(d.nama)+'</div></div></div>'+
+    '<scr'+'ipt>window.onload=function(){setTimeout(function(){window.focus();window.print();},400);};<\/script><\/body><\/html>';
+  const w=window.open('','_blank');
+  if(!w){alert('Jendela baru diblokir browser. Izinkan pop-up untuk halaman ini, lalu tekan tombol lagi.');return;}
+  w.document.open();w.document.write(html);w.document.close();
+}
 // ── v185: unggah berkas per butir (No. Pengajuan + tanggal lahir dikirim lewat POST, tidak di URL) ──
 var BOL={no:'',tgl:'',el:null};
 async function bolPanel(induk,no,tgl){
@@ -1051,6 +1083,7 @@ document.getElementById('fpj').addEventListener('submit',async ev=>{
     const ha=document.getElementById('hasil-akhir');ha.innerHTML=r.kelas_akhir?'🎓 <strong>Kelas akhir jenjang.</strong> '+esc(TEKS_KELAS_AKHIR):'';ha.classList.toggle('hidden',!r.kelas_akhir);
     const hr=document.getElementById('hasil-ref'),bd=r.berkas_dari;
     hr.innerHTML=bd?'📎 '+esc([bd.kk?'KK':'',bd.ktp_wali?'KTP wali':''].filter(Boolean).join('/'))+' sudah diterima pada pengajuan <strong>'+esc(bd.pj)+'</strong> — tidak perlu diserahkan dua kali.':'';hr.classList.toggle('hidden',!bd);
+    SPB={d:Object.assign({},d),r,jenis:opt?opt.textContent:(r.kategoriBantuan||d.kategoriBantuan)};   // v202: untuk Surat Permohonan Bantuan
     simpanKeluarga(d,r.no_pengajuan);
     document.getElementById('form-wrap').classList.add('hidden');
     document.getElementById('hasil').classList.remove('hidden');
