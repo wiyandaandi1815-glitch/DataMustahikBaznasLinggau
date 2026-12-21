@@ -12941,16 +12941,16 @@ async function pcIsiAjukan(kas) {
   const r = await dbApi('pc_isi', { langkah: 'ajukan', kas }); toast(r.pesan, !r.ok); if (r.ok) { pcTab = 'isi'; pcMuat(); }
 }
 function pcIsiSpp(id) {
-  const t = pcD.isi.find(x => x.id === id), k = pcD.kas.find(x => x.akun === t.kas) || {}, L = pcD.bank.filter(b => b.dana === k.dana);
-  nsModal('SPP pengisian ' + id, `<div class="hint" style="margin-bottom:8px">${pcRp(t.nilai)} untuk ${nsE(k.nama || t.kas)} (${nsE(k.dana)}). Rekening sumber harus dana yang sama.</div>
-    ${nsF('Rekening bank sumber', `<select id="pci-bank"><option value="">— pilih —</option>${L.map(b => `<option value="${b.akun}">${nsE(b.nama)}${b.no_rek ? ' · ' + nsE(b.no_rek) : ''}</option>`).join('')}</select>${L.length ? '' : '<div class="hint" style="color:var(--red)">Tidak ada rekening bank dana ' + nsE(k.dana) + '.</div>'}`, true)}`,
+  const t = pcD.isi.find(x => x.id === id), k = pcD.kas.find(x => x.akun === t.kas) || {}, L = pcD.bank.filter(b => b.dana === k.dana && (!b.tunai || b.untuk === t.kas));   // v204: + kas tunai pasangan
+  nsModal('SPP pengisian ' + id, `<div class="hint" style="margin-bottom:8px">${pcRp(t.nilai)} untuk ${nsE(k.nama || t.kas)} (${nsE(k.dana)}). Sumber harus dana yang sama. Kas tunai (Kas Besar pasangan): wajib 🧮 Opname Kas Besar pada hari pencairan dengan fisik ≥ nilai pengisian.</div>
+    ${nsF('Sumber pengisian (rekening bank / kas tunai)', `<select id="pci-bank"><option value="">— pilih —</option>${L.map(b => `<option value="${b.akun}">${nsE(b.nama)}${b.no_rek ? ' · ' + nsE(b.no_rek) : ''}</option>`).join('')}</select>${L.length ? '' : '<div class="hint" style="color:var(--red)">Tidak ada rekening bank dana ' + nsE(k.dana) + '.</div>'}`, true)}`,
     `<button class="btn btn-primary" type="button" id="pci-simpan" onclick="pcIsiLangkah('spp','${id}')">📄 Buat SPP</button>`);
 }
 async function pcIsiLangkah(langkah, id, keputusan) {
   const data = { langkah, id, keputusan };
   if (langkah === 'spp') data.bank = document.getElementById('pci-bank').value;
   if ((langkah === 'disposisi' && keputusan !== 'setuju') || (langkah === 'ketua' && keputusan === 'kembali') || langkah === 'batal') { const c = prompt('Alasan:'); if (c === null) return; data.catatan = c; }
-  if (langkah === 'cair' && !confirm('Cairkan pengisian? Jurnal mutasi Dr Kas Kecil / Cr Bank dibuat.')) return;
+  if (langkah === 'cair' && !confirm('Cairkan pengisian? Jurnal mutasi Dr Kas Kecil / Cr sumber (bank atau kas tunai) dibuat.')) return;
   const r = await dbApi('pc_isi', data); if (langkah === 'spp' && !r.ok) return nsGalat(r.pesan); if (langkah === 'spp') closeModal('modal-nsb'); toast(r.pesan, !r.ok); if (r.ok) pcMuat();
 }
 function pcOpnameForm(kas) {
@@ -14674,7 +14674,7 @@ function ptGambar(sudah) {
   if (!ptF.kas || !d.kas.some(k => k.akun === ptF.kas)) ptF.kas = pcKas || (d.kas[0] || {}).akun;
   const lebih = d.kas.filter(k => k.lebih_plafon), L = d.trx.filter(t => t.kas === ptF.kas && (ptF.jenis === 'semua' || t.jenis === ptF.jenis)), per = 10, nh = Math.max(1, Math.ceil(L.length / per)); if (ptHal > nh) ptHal = nh;
   const Lh = L.slice((ptHal - 1) * per, ptHal * per);
-  el.innerHTML = `${lebih.map(k => `<div class="pt-ban" id="pt-ban-${k.kode}">⚠ ${nsE(k.nama)}: Saldo melebihi plafon, setorkan kelebihan ke bank (saldo Rp${ptRp(k.saldo)} · plafon Rp${ptRp(k.plafon)} · lebih Rp${ptRp(k.saldo - k.plafon)}).</div>`).join('')}
+  el.innerHTML = `${lebih.map(k => `<div class="pt-ban" id="pt-ban-${k.kode}">⚠ ${nsE(k.nama)}: Kelebihan Rp${ptRp(k.saldo - k.plafon)} wajib disetor ke Kas Besar (saldo Rp${ptRp(k.saldo)} · plafon Rp${ptRp(k.plafon)}).${p.isi ? ` <button class="btn btn-primary btn-sm kk-setor" type="button" onclick="kkSetorLebih('${k.akun}')">Buat Setoran ke Kas Besar</button>` : ''}</div>`).join('')}
     <div class="pt-bar"><h4>Cash/Bank Transaction</h4>${p.isi ? `<button class="btn btn-primary btn-sm" type="button" id="pt-baru" onclick="ptBaru()">+ New</button>` : ''}</div>
     <div class="pt-kotak"><div class="kp">Search Cash/Bank Transaction</div><div class="ki"><div class="pt-fg">
       <label for="pt-f-kas">Cash/Bank Type</label><select id="pt-f-kas">${d.kas.map(k => `<option value="${k.akun}"${k.akun === ptF.kas ? ' selected' : ''}>${nsE(k.nama)} – ${k.akun}</option>`).join('')}</select>
@@ -15041,6 +15041,7 @@ async function juMuat(pertahankan) {
   catch (e) { isi.innerHTML = '<div class="ns-kosong">Gagal terhubung ke server.</div>'; }
 }
 const juSalin = j => ({ id: j.id, no_bukti: j.no_bukti, no_jurnal: j.no_jurnal, tanggal: j.tanggal, uraian: j.uraian, dok_ref: j.dok_ref, templat: j.templat, status: j.status, j,
+  alasan: j.alasan || '', ada_lampiran: !!j.lampiran, lampiran: null,   // v204
   baris: j.baris.map(b => ({ akun: b.akun, nama: b.nama_akun, dana: b.dana, debet: b.debet || 0, kredit: b.kredit || 0, keterangan: b.keterangan || '' })) });
 function juTampil() { const isi = juIsi(); if (!juD) return juMuat(); isi.innerHTML = juE ? juEditorHtml() : juDaftarHtml(); }
 function juDaftarHtml() {
@@ -15080,7 +15081,12 @@ function juEditorHtml() {
       <div><label class="hint">Tanggal</label><input type="date" id="ju-tgl" value="${nsE(e.tanggal)}" ${ubah ? '' : 'disabled'} onchange="juE.tanggal=this.value" style="width:100%"></div>
       <div><label class="hint">Templat</label><select ${ubah ? '' : 'disabled'} onchange="juTemplat(this.value)" style="width:100%">${Object.keys(juD.templat).map(k => `<option value="${k}" ${k === e.templat ? 'selected' : ''}>${nsE(juD.templat[k])}</option>`).join('')}</select></div>
       <div><label class="hint">No. dokumen pendukung</label><input id="ju-dok" value="${nsE(e.dok_ref || '')}" maxlength="120" ${ubah ? '' : 'disabled'} oninput="juE.dok_ref=this.value" style="width:100%" placeholder="mis. BA penyusutan, SK, memo"></div>
-      <div style="grid-column:1/-1"><label class="hint">Uraian *</label><input id="ju-ur" value="${nsE(e.uraian)}" maxlength="400" ${ubah ? '' : 'disabled'} oninput="juE.uraian=this.value" style="width:100%"></div></div>
+      <div style="grid-column:1/-1"><label class="hint">Uraian *</label><input id="ju-ur" value="${nsE(e.uraian)}" maxlength="400" ${ubah ? '' : 'disabled'} oninput="juE.uraian=this.value" style="width:100%"></div>
+      ${e.templat === 'koreksi_kk' ? `<div id="ju-kk" style="grid-column:1/-1;background:#fef3c7;border-radius:8px;padding:8px 10px;display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div style="grid-column:1/-1" class="hint" style="color:#92400e">🪙 Reklas/Koreksi Kas Kecil — hanya Wakil Ketua III; alasan &amp; lampiran wajib; selalu disetujui Ketua berapa pun nilainya.</div>
+        <div><label class="hint">Alasan koreksi *</label><textarea id="ju-alasan" rows="2" maxlength="400" ${ubah ? '' : 'disabled'} oninput="juE.alasan=this.value" style="width:100%">${nsE(e.alasan || '')}</textarea></div>
+        <div><label class="hint">Lampiran * (JPG/PNG/PDF, maks 4 MB)</label>${ubah ? `<input type="file" id="ju-lamp" accept="image/jpeg,image/png,application/pdf" onchange="juLampPilih(this)" style="width:100%">` : ''}
+          <div class="hint">${e.lampiran ? '📎 ' + nsE(e.lampiran.nama) + ' (akan diunggah saat disimpan)' : e.ada_lampiran ? `📎 Lampiran tersimpan · <a href="#" onclick="juLampLihat();return false">Lihat</a>` : '<span style="color:var(--red)">Belum ada lampiran</span>'}</div></div></div>` : ''}</div>
     <div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto"><thead><tr><th style="width:130px">Kode Akun</th><th>Nama Akun</th><th style="width:110px">Dana</th><th style="width:140px;text-align:right">Debet</th><th style="width:140px;text-align:right">Kredit</th><th>Keterangan</th><th></th></tr></thead>
       <tbody>${baris}</tbody><tfoot><tr><td colspan="3"><b>Jumlah</b> <span id="ju-seimbang">${seimbang ? '<span class="jr-seimbang">✓ Seimbang</span>' : `<span class="jr-tdk">✖ selisih ${jrUang(h.td - h.tk)}</span>`}</span></td>
       <td style="text-align:right"><b id="ju-td">${jrUang(h.td)}</b></td><td style="text-align:right"><b id="ju-tk">${jrUang(h.tk)}</b></td><td colspan="2">${ubah ? '<button class="btn btn-outline btn-sm" type="button" onclick="juE.baris.push({akun:\'\',dana:\'\',debet:0,kredit:0,keterangan:\'\'});juTampil()">+ Baris</button>' : ''}</td></tr></tfoot></table></div>
@@ -15099,7 +15105,7 @@ function juTotal() { const h = juHitung(), s = h.td === h.tk && h.td > 0; docume
   document.getElementById('ju-seimbang').innerHTML = s ? '<span class="jr-seimbang">✓ Seimbang</span>' : `<span class="jr-tdk">✖ selisih ${jrUang(h.td - h.tk)}</span>`; document.getElementById('ju-ingat').innerHTML = juIngat(h); }
 async function juSimpan(ajukan) {
   const e = juE; if ((e.uraian || '').trim().length < 5) return kuGalat('Uraian jurnal wajib diisi.');
-  try { const r = await dbApi('ju_simpan', { id: e.id, tanggal: e.tanggal, uraian: e.uraian, dok_ref: e.dok_ref, templat: e.templat, baris: e.baris });
+  try { const r = await dbApi('ju_simpan', { id: e.id, tanggal: e.tanggal, uraian: e.uraian, dok_ref: e.dok_ref, templat: e.templat, baris: e.baris, alasan: e.alasan, lampiran: e.lampiran || undefined });
     if (!r.ok) return kuGalat(r.pesan); e.id = r.id;
     if (ajukan) { if (r.galat.length) { await juMuat(true); return kuGalat('Draf tersimpan, tetapi belum dapat diajukan:<br>• ' + r.galat.map(nsE).join('<br>• ')); }
       const a = await dbApi('ju_ajukan', { id: r.id }); if (!a.ok) { await juMuat(true); return kuGalat(a.pesan); } typeof toast === 'function' && toast(a.pesan); }
@@ -15145,6 +15151,14 @@ function juCetak() {
     <td>Disetujui oleh<br>Wakil Ketua III<br><br><br>( ${nsE(j.wk3_oleh || (j.ketua_oleh ? '' : j.disetujui_oleh) || '')} )</td>${j.ketua_oleh || j.status === 'menunggu_ketua' ? `<td>Disetujui oleh<br>Ketua<br><br><br>( ${nsE(j.ketua_oleh || '')} )</td>` : ''}</tr></table>`;
   document.body.appendChild(w); window.print(); setTimeout(() => w.remove(), 500);
 }
+
+// v204: lampiran templat Reklas/Koreksi Kas Kecil
+function juLampPilih(el) { const f = el.files && el.files[0]; if (!f) return; if (!/^(image\/(jpeg|png)|application\/pdf)$/.test(f.type)) { el.value = ''; return kuGalat('Lampiran harus JPG/PNG/PDF.'); }
+  if (f.size > 4 * 1024 * 1024) { el.value = ''; return kuGalat('Lampiran maksimal 4 MB.'); }
+  const rd = new FileReader(); rd.onload = () => { juE.lampiran = { mime: f.type, base64: String(rd.result).split(',')[1], nama: f.name }; juTampil(); }; rd.readAsDataURL(f); }
+async function juLampLihat() { const w = window.open('', '_blank'); try { const r = await dbApi('ju_berkas', { id: juE.id }); if (!r.ok) { if (w) w.close(); return kuGalat(r.pesan); }
+  const b = atob(r.base64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); const url = URL.createObjectURL(new Blob([u], { type: r.mime }));
+  if (w) w.location.href = url; else window.open(url, '_blank'); } catch (e) { if (w) w.close(); kuGalat('Gagal terhubung ke server.'); } }
 
 // ════════════════════════════════════════════
 // v149 (B6) — REVERSAL TRANSAKSI di menu ↩️ Reversal Transaksi (satu pintu).
@@ -17825,6 +17839,46 @@ async function pjCetakPermohonan(no) {
   toast('✓ Membuka Surat Permohonan Bantuan ' + no + ' — tanpa kop, ditandatangani pemohon.');
 }
 
+// ═════════ v204 — 🪙 Koreksi Kas Kecil Tahap 4: saldo Petty Cash melebihi plafon ═════════
+// Daily Cash (💵) menampilkan peringatan "Kelebihan Rp… wajib disetor ke Kas Besar" + tombol [Buat Setoran ke Kas Besar] (MUT Dr Kas Besar pasangan / Cr Petty Cash),
+// dan setiap lembar (layar & cetak) diberi watermark "BELUM FINAL – SALDO MELEBIHI PLAFON" sampai setoran diposting. Pasangan: 11010105→11010104, 11010106→11010101.
+(function () {
+  if (typeof document === 'undefined') return;
+  const c = document.createElement('style'); c.textContent = `.lh-kertas{position:relative}.kk-wm{position:absolute;left:0;right:0;top:38%;text-align:center;transform:rotate(-28deg);font:700 34pt Arial,sans-serif;color:rgba(220,38,38,.17);pointer-events:none;z-index:5;white-space:nowrap}
+.kk-ban{background:#fee2e2;color:#991b1b;border:1px solid #fecaca;border-radius:8px;padding:8px 12px;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}`;
+  document.head.appendChild(c);
+})();
+const KK_WM = 'BELUM FINAL – SALDO MELEBIHI PLAFON';
+const kkLebih = () => (typeof LH !== 'undefined' && LH.kas && LH.kas.pc_lebih) || [];
+if (typeof lhLembar === 'function') {
+  const kkLembarAsli = lhLembar;
+  lhLembar = function (mode, l, i, n, s, cetak) {
+    const h = kkLembarAsli(mode, l, i, n, s, cetak);
+    if (mode !== 'kas' || !kkLebih().length) return h;
+    return `<div class="kk-wm" style="${cetak ? 'position:fixed;left:0;right:0;top:40%;text-align:center;transform:rotate(-28deg);font:700 34pt Arial,sans-serif;color:rgba(220,38,38,.17);z-index:5;white-space:nowrap' : ''}">${KK_WM}</div>` + h;
+  };
+}
+if (typeof lhGambar === 'function') {
+  const kkGambarAsli = lhGambar;
+  lhGambar = function (mode) {
+    const h = kkGambarAsli.apply(this, arguments);
+    try { const L = mode === 'kas' ? kkLebih() : [], el = lhIsi(mode); if (L.length && el && !el.querySelector('.kk-ban')) {
+      const boleh = LH.kas.boleh_setor;
+      el.insertAdjacentHTML('afterbegin', L.map(p => `<div class="kk-ban">⚠ <b>${nsE(p.nama)} (${p.akun})</b>: Kelebihan Rp${Number(p.lebih).toLocaleString('id-ID')} wajib disetor ke Kas Besar ${nsE(p.tujuan)} (saldo Rp${Number(p.saldo).toLocaleString('id-ID')} · plafon Rp${Number(p.plafon).toLocaleString('id-ID')}). Daily Cash BELUM FINAL sampai setoran diposting.
+        ${boleh ? `<button class="btn btn-primary btn-sm kk-setor" type="button" onclick="kkSetorLebih('${p.akun}')">Buat Setoran ke Kas Besar</button>` : ''}</div>`).join('')); } } catch (e) { }
+    return h;
+  };
+}
+async function kkSetorLebih(kas) {
+  const p = kkLebih().find(q => q.akun === kas), pt = typeof ptD !== 'undefined' && ptD ? (ptD.kas || []).find(k => k.akun === kas) : null;
+  const nilai = p ? p.lebih : pt ? pt.saldo - pt.plafon : 0;
+  if (!confirm('Buat setoran kelebihan ' + (p ? p.nama : pt ? pt.nama : kas) + (nilai ? ' Rp' + Number(nilai).toLocaleString('id-ID') : '') + ' ke Kas Besar?\nJurnal mutasi (MUT) Dr Kas Besar / Cr Petty Cash langsung diposting.')) return;
+  try { const r = await dbApi('pc_setor_lebih', { kas }); toast(r.pesan, !r.ok); if (!r.ok) return;
+    if (typeof LH !== 'undefined' && LH.kas && document.getElementById('lh-tgl') && typeof lhMuat === 'function') lhMuat('kas');
+    if (typeof ptMuat === 'function' && document.getElementById('pc-sub-isi')) ptMuat(); }
+  catch (e) { toast('Gagal terhubung ke server.', true); }
+}
+
 // ═════════ v200 — 🏠 DASHBOARD (halaman awal) + percepatan buka aplikasi ═════════
 // Ukur produksi v2026.12.19-1937: buka aplikasi = 62 permintaan (50× survei_ulang_status) → data siap ±22 detik.
 // v200: (1) saat buka/login hanya SATU aksi `dashboard_data` (sekaligus hak menu); permintaan baca lain dari menu
@@ -19778,7 +19832,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.21-1201';
+const APP_VERSI='2026.12.21-1316';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
