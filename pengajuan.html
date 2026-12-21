@@ -842,7 +842,7 @@ function spbUnduh(){
     '<div style="margin-top:10px">Perihal: <b>Permohonan Bantuan</b><br>Lampiran: '+(lamp.length||'-')+' berkas</div>'+
     '<div style="margin-top:10px">Kepada Yth.<br><b>Bapak Ketua BAZNAS Kota Lubuklinggau</b><br>di -<br><span style="margin-left:22px">Lubuklinggau</span></div>'+
     '<p>Assalamu\'alaikum warahmatullahi wabarakatuh,<br>Yang bertanda tangan di bawah ini:</p><table>'+
-    baris('Nama',d.nama)+baris('NIK',d.nik)+baris('Tempat/Tgl Lahir',[d.tempatLahir,tg(d.tanggalLahir)].filter(Boolean).join(', '))+baris('Alamat',alamat)+baris('Pekerjaan',d.pekerjaan)+baris('No. HP/WA',d.telepon)+
+    baris('Nama',d.nama)+(d.nik?baris('NIK',d.nik):'<tr><td style="width:42mm;padding:2px 0">NIK</td><td style="width:4mm">:</td><td>................................................</td></tr>')+baris('Tempat/Tgl Lahir',[d.tempatLahir,tg(d.tanggalLahir)].filter(Boolean).join(', '))+baris('Alamat',alamat)+baris('Pekerjaan',d.pekerjaan)+baris('No. HP/WA',d.telepon)+
     '</table><p>Dengan ini mengajukan permohonan bantuan <b>'+e(SPB.jenis)+'</b>'+(r.program?' (program '+e(r.program)+')':'')+' kepada BAZNAS Kota Lubuklinggau. Sebagai bahan pertimbangan, bersama ini saya lampirkan:</p>'+
     '<ol>'+(lamp.length?lamp.map(x=>'<li>'+e(x)+';</li>').join(''):'<li>&nbsp;</li>')+'</ol>'+
     '<p>Demikian permohonan ini saya sampaikan. Besar harapan saya Bapak berkenan mengabulkannya; atas perhatian dan perkenan Bapak saya ucapkan terima kasih.<br>Wassalamu\'alaikum warahmatullahi wabarakatuh.</p>'+
@@ -1230,6 +1230,8 @@ async function cekStatus(){
         (r.berkas_status==='Belum diserahkan'&&r.batas_berkas&&r.status==='Menunggu verifikasi'?'<div>Batas serah</div><div>'+tglPanjang(r.batas_berkas)+'</div>':'')+'</div>':'')+
       (r.berkas_kurang&&r.berkas_kurang.length?'<div class="berkas" style="margin-top:10px">'+htmlBerkas({wajib:r.berkas_kurang,pendukung:[]},r.berkas_status==='Belum lengkap'?'Berkas yang masih kurang':'Berkas yang harus diserahkan')+'</div>'+
         '<div class="kantor">'+htmlKantor(r.kantor)+'</div>':'');
+    if(r.surat){const bt=document.createElement('button');bt.type='button';bt.className='btn no-print';bt.id='btn-spb-cek';bt.style.cssText='background:#0f766e;margin-top:12px;width:100%';   // v203: unduh ulang surat permohonan
+      bt.textContent='⬇️ Unduh Surat Permohonan Bantuan (PDF)';bt.onclick=()=>{SPB={d:r.surat,r:{no_pengajuan:r.no_pengajuan,berkas:r.berkas,program:r.program},jenis:r.kategoriBantuan};spbUnduh();};isi.appendChild(bt);}
     if(r.boleh_unggah)bolPanel(isi,r.no_pengajuan,tgl);   // v185
   }catch(err){box.classList.remove('hidden');isi.innerHTML='<p style="color:var(--red)">Gagal terhubung ke server. Coba lagi.</p>';}
   finally{b.disabled=false;b.textContent='Cek Status';}
