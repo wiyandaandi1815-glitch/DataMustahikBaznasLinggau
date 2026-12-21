@@ -4168,6 +4168,7 @@ function dokPermohonan(d){
   const kat=b?'':(d.kategoriBantuan||'');
   let bk=(window._dokBerkas&&kat&&window._dokBerkas[kat]&&window._dokBerkas[kat].wajib)||[];
   try{const s=!b&&d.syarat_berkas&&JSON.parse(d.syarat_berkas);if(s&&Array.isArray(s.wajib))bk=s.wajib;}catch(e){}   // v179: syarat program yang dikunci di pengajuan
+  bk=bk.filter(x=>!/surat\s+permohonan/i.test(x)||/transfer/i.test(x));   // v201: surat ini sendiri bukan lampirannya
   const lamp=bk.length?bk.map(x=>`<li>${dE(x)};</li>`).join(''):Array(5).fill('<li><span class="isi">&nbsp;</span></li>').join('');
   return `<div class="hal">
     <div style="text-align:right;margin-top:4mm">${dTempatTgl(b?null:d)}</div>
@@ -17798,6 +17799,32 @@ function pgwJabBidang(){const j=document.getElementById('pgw-jabatan'),b=documen
 j.addEventListener('change',()=>{const m=((pgwData&&pgwData.pilihan)||{}).jabatan_bidang||{};if(!b.value&&m[j.value])b.value=m[j.value];});}
 if(typeof pgwGambar==='function'){const _pgG=pgwGambar;pgwGambar=function(){const r=_pgG.apply(this,arguments);try{pgwRapikan();}catch(e){}try{pgwJabBidang();}catch(e){}pgwWlPasang();return r;};}
 
+// ═════════ v201 — 🖨️ SURAT PERMOHONAN BANTUAN dari menu Pengajuan (pemohon → Ketua BAZNAS, TANPA KOP) ═════════
+// Sebelumnya surat ini hanya ada di Cetak Dokumen untuk mustahik yang sudah terdaftar; pengajuan baru tidak bisa mencetaknya.
+// Kini tombol tersedia di detail setiap pengajuan; data pemohon, jenis bantuan & lampiran (syarat berkas yang dikunci) terisi otomatis.
+(function () {
+  if (typeof pjDetail !== 'function') return;
+  const asli = pjDetail;
+  window.pjDetail = pjDetail = function (no) {
+    const h = asli.apply(this, arguments);
+    try {
+      const f = document.getElementById('pj-modal-ftr');
+      if (f && !f.querySelector('.pj-spb')) { const b = document.createElement('button'); b.className = 'btn btn-outline pj-spb'; b.type = 'button'; b.textContent = '🖨️ Surat Permohonan';
+        b.title = 'Cetak Surat Permohonan Bantuan (tanpa kop) untuk ditandatangani pemohon'; b.onclick = () => pjCetakPermohonan(no); f.insertBefore(b, f.firstChild); }
+    } catch (e) { }
+    return h;
+  };
+})();
+async function pjCetakPermohonan(no) {
+  const p = (typeof pjList !== 'undefined' ? pjList : []).find(x => x.no_pengajuan === no); if (!p) return;
+  const w = window.open('', '_blank', 'width=900,height=750,scrollbars=yes'); if (!w) { toast('Popup diblokir browser. Izinkan popup untuk halaman ini.', true); return; }
+  if (!window._dokBerkas) try { const k = await dbApi('daftar_berkas'); if (k && k.ok) window._dokBerkas = k.berkas; } catch (e) { }
+  const d = Object.assign({}, p, { tanggalSurvey: String(p.waktu || '').slice(0, 10) });   // tanggal surat = tanggal pengajuan
+  _dokTtd = {}; w.document.open(); w.document.write(dokDokumenHtml('permohonan', [d])); w.document.close();
+  w.onload = () => setTimeout(() => { w.focus(); w.print(); }, 400);
+  toast('✓ Membuka Surat Permohonan Bantuan ' + no + ' — tanpa kop, ditandatangani pemohon.');
+}
+
 // ═════════ v200 — 🏠 DASHBOARD (halaman awal) + percepatan buka aplikasi ═════════
 // Ukur produksi v2026.12.19-1937: buka aplikasi = 62 permintaan (50× survei_ulang_status) → data siap ±22 detik.
 // v200: (1) saat buka/login hanya SATU aksi `dashboard_data` (sekaligus hak menu); permintaan baca lain dari menu
@@ -19751,7 +19778,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.20-2326';
+const APP_VERSI='2026.12.21-1102';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
