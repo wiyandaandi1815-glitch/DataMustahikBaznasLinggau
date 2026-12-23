@@ -8816,8 +8816,9 @@ function hkMatriksGambar() {
     <div class="hint" style="margin:0 0 8px">Centang menu yang boleh dibuka. Wakil Ketua III selalu bisa membuka semua menu. Hak pegawai berjabatan rangkap (diisi di 👤 Data Pegawai) = gabungan semua jabatannya.
     ${r.tersimpan ? '' : '<br><b>Belum pernah disimpan</b> — yang tampil adalah usulan bawaan.'}</div>
     ${r.menu_baru.length ? `<div class="pgw-w" style="margin-bottom:8px">🆕 Menu baru belum diatur: <b>${r.menu_baru.map(id => hkE((r.menu.find(m => m.id === id) || {}).label || id)).join(', ')}</b> — masih tertutup bagi semua jabatan sampai dicentang lalu disimpan.</div>` : ''}
-    <div class="rk-wrap"><table class="rk-tbl hk-tbl"><thead><tr><th>Jabatan</th>${r.menu.map(m => `<th class="hk-v${r.menu_baru.includes(m.id) ? ' hk-baru' : ''}" title="${hkE(m.grup)}">${hkE(m.label)}</th>`).join('')}</tr></thead><tbody>
-    ${r.jabatan.map(j => `<tr><td><b>${hkE(j.label)}</b></td>${r.menu.map(m => `<td class="hk-c"><input type="checkbox" data-j="${j.kode}" data-m="${m.id}"${(r.matriks[j.kode] || []).includes(m.id) ? ' checked' : ''} aria-label="${hkE(j.label + ' – ' + m.label)}"></td>`).join('')}</tr>`).join('')}
+    <div class="rk-wrap"><table class="rk-tbl hk-tbl"><thead><tr><th rowspan="2" class="hk-jab">Jabatan</th>${hkGrupKepala(r.menu)}</tr><tr>${r.menu.map((m, i) => `<th class="hk-v${r.menu_baru.includes(m.id) ? ' hk-baru' : ''}${hkAwalGrup(r.menu, i) ? ' hk-g1' : ''} hk-gw${hkGrupNo(r.menu, i) % 2}" title="${hkE(m.grup)}">${hkE(m.label)}</th>`).join('')}</tr></thead><tbody>
+    ${r.jabatan.map(j => `<tr><td class="hk-jab"><b>${hkE(j.label)}</b></td>${r.menu.map((m, i) => { const w = ((r.wajib || {})[j.kode] || []).includes(m.id);
+      return `<td class="hk-c${hkAwalGrup(r.menu, i) ? ' hk-g1' : ''} hk-gw${hkGrupNo(r.menu, i) % 2}"><input type="checkbox" data-j="${j.kode}" data-m="${m.id}"${(r.matriks[j.kode] || []).includes(m.id) || w ? ' checked' : ''}${w ? ' disabled title="Selalu aktif — persetujuan Jurnal Umum & Reversal oleh Ketua"' : ''} aria-label="${hkE(j.label + ' – ' + m.label)}"></td>`; }).join('')}</tr>`).join('')}
     </tbody></table></div></div>
     <div class="at-kotak"><div class="rk-h">Pengecualian per orang</div>
     <div class="hint" style="margin:0 0 8px">Tambah atau cabut menu untuk satu akun, di luar hak jabatannya. Klik menu untuk memilih (klik lagi untuk batal; boleh beberapa), lalu tekan <b>Tambah ›</b> atau <b>‹ Cabut</b>. Klik dua kali = pindah langsung.</div>
@@ -8905,6 +8906,15 @@ function hkHalamanAwal() {
     if (b) { b.click(); return; }
   }
 }
+
+// v205: kolom Hak Akses dikelompokkan per grup menu (Penghimpunan, Pendistribusian, Keuangan, Administrasi, Sistem) + kolom Jabatan tetap di kiri
+const hkAwalGrup = (M, i) => i === 0 || M[i].grup !== M[i - 1].grup;
+const hkGrupNo = (M, i) => { let n = 0; for (let k = 1; k <= i; k++) if (M[k].grup !== M[k - 1].grup) n++; return n; };
+function hkGrupKepala(M) { const G = []; M.forEach((m, i) => { if (hkAwalGrup(M, i)) G.push({ g: m.grup, n: 1, no: hkGrupNo(M, i) }); else G[G.length - 1].n++; });
+  return G.map(g => `<th colspan="${g.n}" class="hk-grup hk-g1 hk-gw${g.no % 2}">${hkE(g.g)}</th>`).join(''); }
+(function () { if (typeof document === 'undefined') return; const c = document.createElement('style');
+  c.textContent = `.hk-tbl .hk-grup{text-align:center;font-size:12px;background:#ecfdf5;color:#065f46;white-space:nowrap}.hk-tbl .hk-gw1{background:#f8fafc}.hk-tbl th.hk-grup.hk-gw1{background:#eff6ff;color:#1e3a8a}
+.hk-tbl .hk-g1{border-left:2px solid #94a3b8}.hk-tbl .hk-jab{position:sticky;left:0;background:#fff;z-index:2}.hk-tbl input:disabled{opacity:.75;cursor:not-allowed}`; document.head.appendChild(c); })();
 
 
 // ═════════ v93 — Pengaturan › 📊 Desil & Kelayakan (acuan bervarian per tanggal berlaku) ═════════
@@ -17912,7 +17922,7 @@ function dshLepas(tab) {   // kirim permintaan yang ditahan untuk menu ini (atau
     }
     const kirim = () => asli(aksi, data, tok).then(r => {
       if (baca && r && r.ok && !DSH_TANPA_CACHE.test(aksi)) dshCache.set(kunci, { t: Date.now(), r });
-      if (!baca && r && r.ok && !DSH_LOLOS.test(aksi)) dshCache.clear();   // aksi tulis → data menu lain mungkin berubah
+      if (!baca && r && r.ok && !DSH_LOLOS.test(aksi)) { dshCache.clear(); dshBasi = true; }   // aksi tulis → data menu lain mungkin berubah; v205: Dashboard dimuat ulang saat dibuka
       return r;
     }).finally(() => dshJalan.delete(kunci));
     let p;
@@ -17980,7 +17990,9 @@ function dshGambar() {
       ${m ? `<div class="dsh-baris"><span>Total mustahik</span><b class="dsh-angka">${dshAngka(m.total)}</b></div>
       <div class="dsh-baris"><span>Terverifikasi</span><b class="dsh-angka dsh-hijau">${dshAngka(m.terverifikasi)}</b></div>
       <div class="dsh-baris"><span>Belum terverifikasi</span><b class="dsh-angka ${m.belum ? 'dsh-kuning' : ''}">${dshAngka(m.belum)}</b></div>` : '<div class="hint">Data belum tersedia.</div>'}</div>
-    <div class="dsh-kartu"><div class="dsh-jdl">✅ Perlu Tindakan Saya</div><div class="hint">Antrean per jabatan (klaim, uang muka, pengisian petty cash, verifikasi, settlement online) tampil di tahap berikutnya.</div></div>
+    <div class="dsh-kartu"><div class="dsh-jdl">✅ Perlu Tindakan Saya${(d.tindakan || []).length ? ` <span class="dsh-jml">${d.tindakan.length}</span>` : ''}</div>
+      ${(d.tindakan || []).length ? `<div class="dsh-tdk">${d.tindakan.slice(0, 12).map((t, i) => `<button type="button" class="dsh-tdk-i" onclick="dshTindak(${i})"><span><b>${dshE(t.judul)}</b><small>${dshE(t.jenis)} · ${dshE(t.ket)}</small></span><b class="dsh-angka">${t.nilai ? 'Rp' + dshAngka(t.nilai) : ''}</b></button>`).join('')}</div>${d.tindakan.length > 12 ? `<div class="hint">+${d.tindakan.length - 12} lainnya</div>` : ''}`
+        : '<div class="hint">Tidak ada dokumen yang menunggu Anda. ✔</div>'}</div>
     <div class="dsh-kartu"><div class="dsh-jdl">🧭 Menu Saya</div><div class="dsh-pintas">${menu.map(id => `<button type="button" onclick="dshBuka('${id}')">${dshE(namaMenu(id))}</button>`).join('') || '<span class="hint">—</span>'}</div></div>
   </div><div class="hint" style="margin-top:8px">Data menu lain baru dimuat saat menu dibuka. Diperbarui ${d.dibuat ? new Date(d.dibuat).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : ''}${d.dari_cache ? ' (cache server)' : ''} · siap ${(dshUkur.siap / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} dtk.</div>`;
 }
@@ -17995,7 +18007,7 @@ function dshTombolUlang() {   // ↻ muat ulang menu aktif (bersihkan cache lalu
   const pasang = () => {
     const bar = document.querySelector('.tab-bar'); if (!bar || document.getElementById('tab-dsh-btn')) return;
     const b = document.createElement('button'); b.className = 'tab-btn'; b.id = 'tab-dsh-btn'; b.type = 'button'; b.innerHTML = '🏠 Dashboard';
-    b.onclick = function () { switchTab('t-dashboard', this); if (!dshD) dshMuat(); else dshGambar(); };
+    b.onclick = function () { switchTab('t-dashboard', this); if (!dshD || dshBasi) { dshBasi = false; dshMuat(dshD ? 1 : 0); } else dshGambar(); };
     bar.insertBefore(b, bar.firstChild);
     const p = document.createElement('div'); p.id = 't-dashboard'; p.className = 'tab-pane';
     p.innerHTML = '<div class="main"><div class="dsh-hdr" id="dsh-hdr"><div class="dsh-salam">🏠 Dashboard</div></div><div id="dsh-isi"></div></div>';
@@ -18021,6 +18033,23 @@ function dshTombolUlang() {   // ↻ muat ulang menu aktif (bersihkan cache lalu
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang); else pasang();
 })();
+
+var dshBasi = false;
+// v205: buka dokumen dari kartu "Perlu Tindakan Saya" (Jurnal Umum, Reversal, Pengisian Petty Cash, Uang Muka)
+async function dshTindak(i) {
+  const t = ((dshD || {}).tindakan || [])[i]; if (!t) return; const m = t.buka.menu;
+  const tunggu = async (f) => { for (let k = 0; k < 60; k++) { try { if (f()) return true; } catch (e) { } await new Promise(r => setTimeout(r, 250)); } return false; };
+  if (m === 'ju') { const b = document.getElementById('tab-ju-btn'); if (!b) return toast('Menu Jurnal Umum tidak tersedia untuk akun ini.', true); b.click();
+    if (await tunggu(() => typeof juD !== 'undefined' && juD && juD.daftar.some(j => j.id === t.id))) juBuka(t.id); else toast(t.id + ' tidak ditemukan — muat ulang menu.', true); }
+  else if (m === 'rv') { const b = document.getElementById('tab-rv-btn'); if (!b) return toast('Menu Reversal tidak tersedia untuk akun ini.', true); b.click();
+    if (await tunggu(() => typeof rvD !== 'undefined' && rvD && rvD.daftar.some(v => v.id === t.id))) rvBuka(t.id); }
+  else if (m === 'pc:isi' && typeof pcBuka === 'function') pcBuka('isi');
+  else if (m === 'pc:um' && typeof pcBuka === 'function') pcBuka('um');
+}
+(function () { if (typeof document === 'undefined') return; const c = document.createElement('style');
+  c.textContent = `.dsh-jml{background:#dc2626;color:#fff;border-radius:999px;padding:0 7px;font-size:12px;margin-left:4px}.dsh-tdk{display:flex;flex-direction:column;gap:6px;max-height:320px;overflow:auto}
+.dsh-tdk-i{display:flex;justify-content:space-between;gap:8px;align-items:center;text-align:left;border:1px solid var(--border,#e5e7eb);background:#fffbeb;border-radius:8px;padding:7px 9px;cursor:pointer;font:inherit}
+.dsh-tdk-i:hover{background:#fef3c7}.dsh-tdk-i small{display:block;color:#92400e;font-size:11.5px;margin-top:1px}`; document.head.appendChild(c); })();
 
 document.querySelectorAll('input[name=dok-jenis]').forEach(r=>r.addEventListener('change',ndOpsiToggle));
 
@@ -19832,7 +19861,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.21-1316';
+const APP_VERSI='2026.12.23-2214';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
