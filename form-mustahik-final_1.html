@@ -12804,7 +12804,7 @@ function pcGambar() {
     opname: () => p.keu ? `<button class="btn btn-primary btn-sm" type="button" id="pc-opname-baru" onclick="pcOpnameForm(pcKas)">🧮 Opname baru</button>` : '',
     um: () => p.keu ? `<button class="btn btn-primary btn-sm" type="button" onclick="pcUmForm(pcKas)">+ Uang muka</button>` : '' }[pcTab];
   el.innerHTML = `<h3 class="pc-judul" id="pc-judul">${hal.t}</h3>${nA ? `<div class="pc-antre">📋 <b>Menunggu Anda:</b> ${txtA.join(' · ')}</div>` : ''}
-    ${kartu || ['pt', 'cdp', 'stl', 'pp'].includes(pcTab) ? '' : `<div class="pc-bar-atas">${pcTab === 'atur' || pcTab === 'sum' ? '' : pilihKas}${aksi ? aksi() : ''}</div>`}
+    ${kartu || ['pt', 'cdp', 'stl', 'pp'].includes(pcTab) ? '' : `<div class="pc-bar-atas">${['atur', 'sum', 'bak'].includes(pcTab) ? '' : pilihKas}${aksi ? aksi() : ''}</div>`}
     ${!kartu ? '' : `<div class="pc-kas">${d.kas.map(k => { const pr = k.plafon ? Math.min(100, Math.max(0, Math.round(k.saldo / k.plafon * 100))) : 0, w = !k.plafon ? '#94a3b8' : pr < k.batas_persen ? '#dc2626' : pr < 50 ? '#d97706' : '#0d7c66';
       return `<div class="pc-k ${k.akun === pcKas ? 'on' : ''}" data-kas="${k.akun}" onclick="pcKas='${k.akun}';pcGambar()"><div style="display:flex;justify-content:space-between;gap:6px"><b>${nsE(k.nama)}</b><span class="pc-m">${nsE(k.dana)} · ${nsE(k.akun)}</span></div>
         <div style="display:flex;justify-content:space-between;margin-top:8px"><span>Saldo <b style="font-size:16px">${pcRp(k.saldo)}</b></span><span class="pc-m">plafon ${pcRp(k.plafon)}</span></div>
@@ -12814,13 +12814,13 @@ function pcGambar() {
           <button class="btn btn-outline btn-sm" type="button" onclick="pcIsiAjukan('${k.akun}')" ${k.isi_aktif || !k.isi_kembali ? 'disabled' : ''}>🔄 Ajukan pengisian</button><button class="btn btn-outline btn-sm" type="button" onclick="pcOpnameForm('${k.akun}')">🧮 Opname</button></div>` : ''}</div>`; }).join('')}</div>`}
     <div id="pc-sub-isi"></div>${pcTab === 'pt' ? '<div id="pc-lama"></div>' : ''}
     <div class="hint" style="margin-top:12px">Pengeluaran langsung maks. <b>${pcRp(d.batas)}</b> per transaksi; di atas itu lewat 🧾 Klaim Operasional. Pengisian kembali lewat Nota Dinas → disposisi WK III → SPP → Ketua.</div>`;
-  ({ pt: () => { ptGambar(); pcTrxLama(); }, atur: () => ptAturGambar(), det: pcBuku, sum: pcRingkas, cdp: () => cavMuat('cdp'), stl: () => cavMuat('stl'), pp: () => cavMuat('pp'), um: pcUm, isi: pcIsi, opname: pcOpname }[pcTab] || (() => ptGambar()))();   // v192: pt & atur · v195: halaman per submenu
+  ({ pt: () => { ptGambar(); pcTrxLama(); }, atur: () => ptAturGambar(), det: pcBuku, sum: pcRingkas, bak: () => pcBa(), cdp: () => cavMuat('cdp'), stl: () => cavMuat('stl'), pp: () => cavMuat('pp'), um: pcUm, isi: pcIsi, opname: pcOpname }[pcTab] || (() => ptGambar()))();   // v192: pt & atur · v195: halaman per submenu
   pcMenuSorot();
 }
 // v195: halaman Kas Kecil per submenu sidebar
 const PC_HAL = { pt: { t: '🧾 Transaksi Petty Cash' }, um: { t: '📋 Daftar Uang Muka (v169)' }, isi: { t: '🔄 Pengisian Kembali' }, opname: { t: '🧮 Opname Kas Kecil' },
   cdp: { t: '💵 Cash Advance – Creation (DP)' }, stl: { t: '💵 Cash Advance – Expense/Settlement' }, pp: { t: '💳 Piutang Pegawai & Perpanjangan Uang Muka' },
-  sum: { t: '📊 Petty Cash – Summary' }, det: { t: '📊 Petty Cash – Details' }, atur: { t: '⚙ Master Petty Cash' } };
+  sum: { t: '📊 Petty Cash – Summary' }, bak: { t: '📄 Berita Acara Koreksi Salah Akun Kas Kecil' }, det: { t: '📊 Petty Cash – Details' }, atur: { t: '⚙ Master Petty Cash' } };
 function pcTrxLama() {   // pengeluaran lama (v169) tetap terbaca di halaman Transaksi
   const el = document.getElementById('pc-lama'), L = pcD.trx.filter(t => t.kas === pcKas && t.jenis !== 'Uang Muka'); if (!el || !L.length) return;
   el.innerHTML = `<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">🗂 Riwayat pengeluaran lama (v169) — ${L.length} transaksi</summary><div id="pc-lama-isi"></div></details>`;
@@ -13035,7 +13035,7 @@ function pcCetakBa(id) {
 // Submenu memakai satu halaman t-pc (pcTab). "segera" = belum dibangun. ⚙ Master Petty Cash pindah ke grup Pengaturan (WK III saja).
 const PC_MENU = [['pt', '🧾 Transaksi Petty Cash'], ['>ca', '💵 Cash Advance', [['cdp', '➕ Creation (DP)'], ['stl', '✅ Expense/Settlement'], ['um', '📋 Daftar Uang Muka (v169)']]],
   ['pp', '💳 Piutang Pegawai'], ['isi', '🔄 Pengisian Kembali'], ['opname', '🧮 Opname'],
-  ['>lap', '📊 Laporan', [['sum', 'Petty Cash – Summary'], ['det', 'Petty Cash – Details'], ['~', 'Outstanding UM – Summary'], ['~', 'Outstanding UM – Details'], ['~', 'Kartu Uang Muka per Pegawai']]]];
+  ['>lap', '📊 Laporan', [['sum', 'Petty Cash – Summary'], ['det', 'Petty Cash – Details'], ['bak', '📄 BA Koreksi Salah Akun'], ['~', 'Outstanding UM – Summary'], ['~', 'Outstanding UM – Details'], ['~', 'Kartu Uang Muka per Pegawai']]]];
 (function () {
   if (typeof document === 'undefined') return;
   const c = document.createElement('style'); c.textContent = `.tab-bar #tab-pc-btn{display:flex;align-items:center;gap:4px}.tab-bar #tab-pc-btn .pc-pnh{margin-left:auto;font-size:11px;color:var(--g400,#94a3b8);transition:transform .15s}
@@ -13089,6 +13089,63 @@ function pcMenuSorot() {
   const b = document.querySelector(`.tab-bar .pc-mn[data-pc="${pcTab}"]`); if (!b || b.classList.contains('active')) return;
   document.querySelectorAll('.tab-bar .tab-btn.active').forEach(x => x.classList.remove('active')); b.classList.add('active');
   const g = document.getElementById('pc-menu'); if (g && pcTab !== 'atur') g.classList.add('pc-m-buka'); const w = b.closest('.pc-sisi') && b.closest('.pc-sisi').parentNode; if (w && w.classList.contains('pc-m-g')) w.classList.add('pc-m-buka');
+}
+
+// ═════════ v207 — 📄 Berita Acara Koreksi Salah Akun Kas Kecil (poin E, cetak A4) ═════════
+let pcBaD = null;
+const PCBA_KEY = 'pcba_isian';
+const pcBaIsian = () => { try { return JSON.parse(localStorage.getItem(PCBA_KEY) || '{}'); } catch (e) { return {}; } };
+async function pcBa() {
+  const el = document.getElementById('pc-sub-isi'); if (!el) return; el.innerHTML = '<div class="hint">Menyusun data Berita Acara…</div>';
+  let r; try { r = await dbApi('pc_ba_data', {}); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  if (!r.ok) { el.innerHTML = `<div class="ns-kosong">${nsE(r.pesan)}</div>`; return; } pcBaD = r;
+  const s = pcBaIsian(), ket = (r.reklas.find(o => o.ketua_oleh) || {}).ketua_oleh || '', wk3 = s.wk3 || ((pcD && pcD.peran && pcD.peran.wk3) ? r.oleh : '');
+  const nm = a => a + ' ' + (r.nama_akun[a] || '');
+  el.innerHTML = `<div class="pc-ba-isian" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin:6px 0 12px">
+      ${nsF('Nomor Berita Acara', `<input id="pcba-no" value="${nsE(s.no || '')}" placeholder="…/BA/BAZNAS-LLG/XII/2026">`)}
+      ${nsF('Tanggal', `<input type="date" id="pcba-tgl" value="${nsE(s.tgl || new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10))}">`)}
+      ${nsF('Dibuat — Wakil Ketua III', `<input id="pcba-wk3" value="${nsE(wk3)}">`)}
+      ${nsF('Diperiksa — Sekretaris', `<input id="pcba-sek" value="${nsE(s.sek || '')}" placeholder="Nama Sekretaris">`)}
+      ${nsF('Diketahui — Ketua', `<input id="pcba-ket" value="${nsE(s.ket || ket)}">`)}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn btn-primary btn-sm" type="button" id="pcba-cetak" onclick="pcBaCetak()">🖨️ Cetak Berita Acara (A4)</button>
+      <span class="pc-m">${r.koreksi.length} reversal + koreksi · ${r.reklas.length} reklasifikasi langsung · total koreksi Rp${pcRp(r.total_koreksi)}</span></div>
+    <div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>Reversal</th><th>Jurnal asal</th><th>Tanggal</th><th>Uraian</th><th class="r">Nilai</th><th>Akun semula → benar</th><th>JU koreksi</th></tr></thead><tbody>
+      ${r.koreksi.map(k => `<tr><td>${nsE(k.rv)}</td><td>${nsE(k.no_bukti_asal || k.no_jurnal)}</td><td>${nsE(k.tanggal)}</td><td>${nsE(k.uraian)}</td><td class="r">${pcRp(k.total)}</td>
+        <td>${nsE(k.akun_lama.join(', '))} → ${nsE(k.akun_baru.join(', ') || '—')}</td><td>${k.ju ? nsE(k.ju.id + ' · ' + (k.ju.no_bukti || k.ju.status)) : '—'}</td></tr>`).join('')}
+      ${r.reklas.map(o => `<tr><td>—</td><td>${nsE(o.dok_ref || '')}</td><td>${nsE(o.tanggal)}</td><td>${nsE(o.uraian)}</td><td class="r">${pcRp(o.total)}</td>
+        <td>${o.baris.filter(b => b.kredit > 0).map(b => nsE(b.akun)).join(', ')} → ${o.baris.filter(b => b.debet > 0).map(b => nsE(b.akun)).join(', ')}</td><td>${nsE(o.id + ' · ' + o.no_bukti)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="rk-wrap" style="margin-top:10px"><table class="rk-tbl"><thead><tr><th>Akun</th><th class="r">Saldo sebelum koreksi</th><th class="r">Mutasi koreksi</th><th class="r">Saldo sesudah koreksi</th></tr></thead><tbody>
+      ${r.saldo.map(a => `<tr><td>${nsE(a.akun + ' ' + a.nama)}</td><td class="r">${pcRp(a.sebelum)}</td><td class="r">${a.mutasi < 0 ? '(' + pcRp(-a.mutasi) + ')' : pcRp(a.mutasi)}</td><td class="r"><b>${pcRp(a.sesudah)}</b></td></tr>`).join('')}</tbody></table></div>`;
+  ['pcba-no', 'pcba-tgl', 'pcba-wk3', 'pcba-sek', 'pcba-ket'].forEach(id => document.getElementById(id).addEventListener('change', () => { try { localStorage.setItem(PCBA_KEY, JSON.stringify({ no: pcbaV('pcba-no'), tgl: pcbaV('pcba-tgl'), wk3: pcbaV('pcba-wk3'), sek: pcbaV('pcba-sek'), ket: pcbaV('pcba-ket') })); } catch (e) { } }));
+}
+const pcbaV = id => (document.getElementById(id) || {}).value || '';
+function pcBaCetak() {
+  const r = pcBaD; if (!r) return; const tg = pcbaV('pcba-tgl') || new Date().toISOString().slice(0, 10), D = new Date(tg + 'T00:00:00');
+  const hari = D.toLocaleDateString('id-ID', { weekday: 'long' }), tgl = D.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+  const nm = a => nsE(a + ' ' + (r.nama_akun[a] || '')), rp = v => 'Rp' + Number(v || 0).toLocaleString('id-ID');
+  const kk = r.saldo.filter(a => a.akun === '11010105' || a.akun === '11010106'), sem = r.reklas.filter(o => /sementara/i.test(o.uraian));
+  const baris = r.koreksi.map((k, i) => `<tr><td class="c">${i + 1}</td><td>${nsE(k.rv)}<br><small>${nsE(k.no_jurnal_balik || '')}</small></td><td>${nsE(k.no_bukti_asal || k.no_jurnal)}<br><small>${nsE(k.tanggal)}</small></td><td>${nsE(k.uraian)}</td>
+      <td class="r">${rp(k.total)}</td><td>${k.akun_lama.map(nm).join('<br>')}</td><td>${k.akun_baru.map(nm).join('<br>') || '—'}</td><td>${k.ju ? nsE(k.ju.id) + '<br><small>' + nsE(k.ju.no_bukti || '') + '</small>' : '—'}</td></tr>`).join('');
+  const reklas = r.reklas.map((o, i) => `<tr><td class="c">${r.koreksi.length + i + 1}</td><td>—</td><td>${nsE(o.dok_ref || '')}<br><small>${nsE(o.tanggal)}</small></td><td>${nsE(o.uraian)}</td><td class="r">${rp(o.total)}</td>
+      <td>${o.baris.filter(b => b.kredit > 0).map(b => nm(b.akun)).join('<br>')}</td><td>${o.baris.filter(b => b.debet > 0).map(b => nm(b.akun)).join('<br>')}</td><td>${nsE(o.id)}<br><small>${nsE(o.no_bukti)}</small></td></tr>`).join('');
+  const saldo = r.saldo.map(a => `<tr><td>${nm(a.akun)}</td><td class="r">${rp(a.sebelum)}</td><td class="r">${a.mutasi < 0 ? '(' + rp(-a.mutasi) + ')' : rp(a.mutasi)}</td><td class="r"><b>${rp(a.sesudah)}</b></td></tr>`).join('');
+  const ttd = (j, n) => `<div><br>${j}<div class="nm">${nsE(n || '……………………………')}</div></div>`;
+  const html = klmKop('Berita Acara Koreksi Salah Akun Kas Kecil') + `<style>.grid small{font-size:9pt}.grid{font-size:10pt}td.c{text-align:center}.ttd3{display:flex;justify-content:space-between;margin-top:22px;page-break-inside:avoid}.ttd3>div{width:31%;text-align:center}.ttd3 .nm{margin-top:64px;font-weight:700;text-decoration:underline}p{text-align:justify;margin:6px 0}ol{margin:4px 0 4px 18px;padding:0}</style>
+    <h1>BERITA ACARA KOREKSI SALAH AKUN KAS KECIL</h1><div style="text-align:center">Nomor: ${nsE(pcbaV('pcba-no') || '………………………………')}</div>
+    <p>Pada hari ini ${hari}, tanggal ${tgl}, bertempat di Kantor Badan Amil Zakat Nasional (BAZNAS) Kota Lubuklinggau, telah dilakukan koreksi atas pencatatan yang keliru menggunakan akun Kas Kecil (Petty Cash) dengan uraian sebagai berikut:</p>
+    <ol><li><p><b>Latar belakang.</b> Saldo ${kk.map(a => nm(a.akun) + ' sebelum koreksi sebesar <b>' + rp(a.sebelum) + '</b>').join(' dan ')} tidak mencerminkan uang kas kecil yang sebenarnya. Penelusuran menemukan ${r.koreksi.length} transaksi penerimaan/mutasi serta saldo awal yang dicatat pada akun Kas Kecil, padahal seharusnya dicatat pada Kas Besar atau rekening bank sesuai jenis dananya.</p></li>
+    <li><p><b>Koreksi yang dilakukan.</b> Setiap jurnal yang salah akun dibalik melalui Reversal dan dicatat ulang melalui Jurnal Umum (Bukti Memorial) pada akun yang benar dengan tanggal transaksi semula; saldo awal dipindahkan melalui reklasifikasi Jurnal Umum. Rinciannya:</p></li></ol>
+    <table class="grid"><thead><tr><th>No</th><th>Reversal / Jurnal Balik</th><th>Bukti Asal / Tanggal</th><th>Uraian</th><th>Nilai</th><th>Akun Semula</th><th>Akun yang Benar</th><th>Jurnal Koreksi</th></tr></thead><tbody>${baris}${reklas}
+      <tr><th colspan="4" style="text-align:right">Jumlah</th><th class="r">${rp(r.total_koreksi + r.reklas.reduce((s, o) => s + o.total, 0))}</th><th colspan="3"></th></tr></tbody></table>
+    <ol start="3"><li><p><b>Saldo akun sebelum dan sesudah koreksi.</b></p></li></ol>
+    <table class="grid"><thead><tr><th>Akun</th><th>Saldo Sebelum Koreksi</th><th>Mutasi Koreksi</th><th>Saldo Sesudah Koreksi</th></tr></thead><tbody>${saldo}</tbody></table>
+    <ol start="4">${sem.map(o => `<li><p><b>Penegasan ${nsE(o.id)} (${nsE(o.no_bukti)}).</b> Uraian jurnal tersebut memuat keterangan “sementara; pemecahan Amil/Infak menyusul”. Berdasarkan penelusuran komposisi saldo awal (${nsE(o.dok_ref || 'saldo awal')}), seluruh nilai ${rp(o.total)} merupakan dana Amil, sehingga pencatatan pada ${o.baris.filter(b => b.debet > 0).map(b => nm(b.akun)).join(', ')} bersifat <b>final</b> dan tidak ada pemecahan lanjutan.</p></li>`).join('')}
+    <li><p><b>Pemisahan tugas.</b> ${r.pengaju_penyetuju ? `Sebanyak ${r.pengaju_penyetuju} reversal diajukan dan disetujui oleh pejabat yang sama (Wakil Ketua III) karena jabatan Bendahara belum terisi dan fungsi kas dijalankan sementara oleh Wakil Ketua III. ` : ''}Untuk menutup kelemahan pemisahan tugas tersebut, seluruh koreksi dalam Berita Acara ini telah diperiksa oleh Sekretaris dan diketahui oleh Ketua sebagaimana tanda tangan di bawah ini.</p></li></ol>
+    <p>Demikian Berita Acara ini dibuat dengan sebenarnya untuk dipergunakan sebagaimana mestinya.</p>
+    <div style="text-align:right;margin-top:10px">Lubuklinggau, ${tgl}</div>
+    <div class="ttd3">${ttd('Dibuat oleh,<br>Wakil Ketua III', pcbaV('pcba-wk3'))}${ttd('Diperiksa oleh,<br>Sekretaris', pcbaV('pcba-sek'))}${ttd('Diketahui oleh,<br>Ketua', pcbaV('pcba-ket'))}</div>
+`;
+  klmCetakHtml(html);
 }
 
 // ═════════ v170 — 📥 PENERIMAAN ZIS & DSKL (menu "segera" yang sudah ada, kini aktif lewat KEU_AKTIF.terima) ═════════
@@ -19861,7 +19918,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.23-2214';
+const APP_VERSI='2026.12.23-2251';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
