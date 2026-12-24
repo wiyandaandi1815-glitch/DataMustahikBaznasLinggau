@@ -18333,6 +18333,7 @@ function dshRinciGambar() {
   const ikon = () => { if (window.ikonProses) ikonProses(w.querySelectorAll('.dsh-jdl')); };
   if (typeof dshKpi === 'function') dshKpi();
   const r = dshR; if (!r) { w.innerHTML = `<div class="dsh-kolom">${MUS}</div>`; return ikon(); }
+  dshAmilGambar(r);   // v217
   if (r._muat) { w.innerHTML = `<div class="dsh-kolom">${MUS}${SK}${SK}</div>`; return ikon(); }
   if (r.gagal) { w.innerHTML = `<div class="dsh-kolom">${MUS}</div><div class="hint" style="margin-top:12px">⚠️ ${dshE(r.gagal)} <button class="btn btn-outline btn-sm" type="button" onclick="dshRinciMuat(1)">Coba lagi</button></div>`; return ikon(); }
   const T = r.tampil || {}, K = [], j = r.jurnal || {};
@@ -18388,6 +18389,45 @@ function dshRinciGambar() {
   const lebar = K.filter(k => k.indexOf('dsr-lebar') >= 0), kol = [MUS].concat(K.filter(k => k.indexOf('dsr-lebar') < 0));
   w.innerHTML = `${lebar.join('')}<div class="dsh-kolom">${kol.join('')}</div>${(r.galat || []).length ? `<div class="hint" style="margin-top:6px">Sebagian data gagal dimuat: ${dshE(r.galat.join('; '))}</div>` : ''}`; ikon(); if (r.rasio && typeof rsGambar === 'function') rsGambar(r);   // v212 Analisis Rasio
 }
+// v217 — kartu "Penggunaan Dana Amil" paling atas, lebar penuh, untuk semua user (keputusan WK III 25 Des 2026).
+function dshAmilGambar(r) {
+  const el = document.getElementById('dsh-amil'); if (!el) return;
+  if (!r || r._muat) { el.innerHTML = '<section class="dsa dsh-skel" aria-busy="true"><div class="dsh-sk1"></div><div class="dsh-sk2"></div><div class="dsh-sk3"></div></section>'; return; }
+  const a = r.dana_amil; if (r.gagal || !a) { el.innerHTML = ''; return; }
+  const P = p => p == null ? '—' : (Math.round(p * 1000) / 10).toLocaleString('id-ID') + '%', W = { hijau: 'var(--c-utama)', kuning: '#d97706', merah: 'var(--c-bahaya)' };
+  const blnNm = new Date(a.periode + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+  const sd = a.sd, persen = sd.persen, lebih = persen == null || persen > 1;
+  const pesan = !a.ada ? ['abu', 'ℹ️ Belum ada jurnal Dana Amil tahun ' + a.tahun + '.']
+    : lebih ? ['merah', `⚠️ Dana amil yang terpakai ${persen == null ? 'sudah ada, padahal belum ada Hak Amil masuk' : P(persen) + ' dari yang masuk'} tahun ${a.tahun}. Kekurangan ${dshRp(-sd.sisa)} ditutup dari dana lain. Mari berhemat: tunda belanja yang tidak mendesak dan ajukan hanya yang benar-benar perlu.`]
+    : persen > 0.9 ? ['kuning', `⚠️ Waspada: dana amil terpakai ${P(persen)} dari yang masuk tahun ${a.tahun}; sisa ${dshRp(sd.sisa)}. Batasi belanja sampai akhir tahun.`]
+    : ['hijau', `✅ Aman: dana amil terpakai ${P(persen)} dari yang masuk tahun ${a.tahun}; sisa ${dshRp(sd.sisa)}. Tetap hemat.`];
+  const kol = (jdl, o) => { const kor = o.masuk < 0 || o.pakai < 0; if (kor) o = Object.assign({}, o, { persen: undefined, warna: 'kuning' });   // v217b: jurnal balik/koreksi membuat angka minus → persen tidak dihitung
+    return `<div class="dsa-kol"><div class="dsa-kj">${jdl}</div><div class="dsa-p" style="color:${W[o.warna]}">${kor ? '—' : P(o.persen)}</div>
+    <div class="dsa-bt"><i style="width:${o.persen === undefined ? 0 : o.persen == null ? 100 : Math.min(100, o.persen * 100)}%;background:${W[o.warna]}"></i>${o.persen > 1 ? '<b class="dsa-lb">melampaui</b>' : ''}</div>
+    <div class="dsh-baris"><span>Hak Amil masuk</span><b class="dsh-angka">${dshRp(o.masuk)}</b></div>
+    <div class="dsh-baris"><span>Dana amil terpakai</span><b class="dsh-angka">${dshRp(o.pakai)}</b></div>
+    <div class="dsh-baris"><span>${o.sisa < 0 ? 'Kekurangan' : 'Selisih'}</span><b class="dsh-angka ${o.sisa < 0 ? 'dsh-merah' : ''}">${dshRp(Math.abs(o.sisa))}</b></div>${kor ? '<small class="hint">Ada jurnal koreksi/balik pada periode ini sehingga angka minus; persen tidak dihitung. Lihat angka Januari s.d.</small>' : ''}</div>`; };
+  const mx = Math.max(1, ...a.tren.map(t => Math.max(t.masuk, t.pakai))), mT = Math.max(1, ...a.top.map(t => t.nilai));
+  el.innerHTML = `<section class="dsh-kartu dsa dsa-${pesan[0]}" aria-label="Penggunaan Dana Amil">
+    <div class="dsh-jdl">🧭 Penggunaan Dana Amil <span class="dsa-sub">untuk dibaca seluruh Pimpinan & Amil</span></div>
+    <div class="dsa-pesan" role="${pesan[0] === 'merah' ? 'alert' : 'status'}">${dshE(pesan[1])}</div>
+    <div class="dsa-grid">${kol('Bulan ' + dshE(blnNm), a.bulan)}${kol('Januari s.d. ' + dshE(blnNm), sd)}
+      <div class="dsa-kol"><div class="dsa-kj">5 beban terbesar ${a.tahun}</div>${a.top.map((t, i) => `<div class="dsr-rk"><div class="dsh-baris"><span>${i + 1}. ${dshE(t.nama)}</span><b>${dshJt(t.nilai)}</b></div>${dshBatang(t.nilai, mT, 'var(--c-bahaya)')}<small>${dshPersen(t.nilai, a.total_beban).toLocaleString('id-ID')}% dari seluruh beban amil</small></div>`).join('') || '<div class="hint">Belum ada beban.</div>'}</div></div>
+    <div class="dsh-jdl dsa-tj">📊 Per bulan ${a.tahun} <span class="dsr-lg"><i style="background:var(--c-utama)"></i>Hak Amil masuk <i style="background:var(--c-bahaya)"></i>Terpakai</span></div>
+    <div class="dsr-tren dsa-tren">${a.tren.map(t => `<div class="dsr-kol" title="${dshNamaBulan(t.bulan)} — masuk ${dshRp(t.masuk)} · terpakai ${dshRp(t.pakai)}"><div class="dsr-bar"><i style="height:${Math.max(0, t.masuk) / mx * 100}%;background:var(--c-utama)"></i><i style="height:${Math.max(0, t.pakai) / mx * 100}%;background:var(--c-bahaya)"></i></div><small>${dshNamaBulan(t.bulan)}</small></div>`).join('')}</div>
+    <div class="hint">Saldo Dana Amil per ${a.sampai.split('-').reverse().join('/')}: <b class="${a.saldo < 0 ? 'dsh-merah' : ''}">${dshRp(a.saldo)}</b>. Masuk = Hak Amil & penerimaan amil (akun 43); terpakai = beban Dana Amil (akun 53). Kasbon, uang muka & pinjaman tidak dihitung. Dari jurnal terposting.</div></section>`;
+  if (window.ikonProses) ikonProses(el.querySelectorAll('.dsh-jdl'));
+}
+(function () { if (typeof document === 'undefined') return; const c = document.createElement('style');
+  c.textContent = `#dsh-amil{margin-bottom:var(--jarak,12px)}.dsa{border-top:4px solid var(--c-utama)}.dsa-merah{border-top-color:var(--c-bahaya)}.dsa-kuning{border-top-color:#d97706}
+.dsa-sub{font-weight:500;font-size:12px;color:var(--g500,#6b7280);margin-left:6px}
+.dsa-pesan{padding:10px 12px;border-radius:8px;font-size:14px;line-height:1.45;margin:4px 0 12px;background:#ecfdf5;color:#065f46}
+.dsa-merah .dsa-pesan{background:#fef2f2;color:#991b1b;font-weight:600}.dsa-kuning .dsa-pesan{background:#fffbeb;color:#92400e}.dsa-abu .dsa-pesan{background:#f3f4f6;color:#374151}
+.dsa-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.dsa-kj{font-size:12px;font-weight:600;color:var(--g500,#6b7280);text-transform:uppercase;letter-spacing:.03em}
+.dsa-p{font-size:34px;font-weight:800;line-height:1.1;margin:2px 0 4px;font-variant-numeric:tabular-nums}
+.dsa-bt{position:relative;height:9px;background:#f1f5f9;border-radius:99px;overflow:hidden;margin-bottom:6px}.dsa-bt i{display:block;height:100%;border-radius:99px}
+.dsa-lb{position:absolute;right:6px;top:-1px;font-size:9px;color:#fff;text-transform:uppercase}.dsa-tj{margin-top:12px}.dsa-tren{height:120px}
+@media(max-width:800px){.dsa-grid{grid-template-columns:1fr}.dsa-p{font-size:28px}}`; document.head.appendChild(c); })();
 (function () { if (typeof document === 'undefined') return; const c = document.createElement('style');
   c.textContent = `.dsr-bt{height:7px;background:#f1f5f9;border-radius:99px;overflow:hidden;margin:2px 0 3px}.dsr-bt i{display:block;height:100%;border-radius:99px}
 .dsr-rk{margin-bottom:6px}.dsr-rk small{color:var(--g500,#6b7280);font-size:11.5px}.dsr-rk .dsh-baris{border:0;padding:2px 0}
@@ -18509,7 +18549,7 @@ function dshGambar() {
   const menu = (typeof HK_DOM !== 'undefined' && d.hak) ? (d.hak.menu || []).filter(id => HK_DOM[id] && HK_DOM[id][1]) : [];
   const namaMenu = id => { const s = (d.hak.semua || []).find(x => x.id === id); return s ? s.nama || s.label || id : id; };
   const pin = menu.slice(0, 6);   // v211 UI: maks. 6 pintasan sesuai hak akses
-  el.innerHTML = `<div id="dsh-kpi" class="dsh-kpi"></div>
+  el.innerHTML = `<div id="dsh-amil"></div><div id="dsh-kpi" class="dsh-kpi"></div>
   <nav class="dsh-pin" aria-label="Pintasan menu">${pin.map(id => `<button type="button" onclick="dshBuka('${id}')"><span class="dsh-pin-ik" aria-hidden="true">${dshIkonMenu(id)}</span><span>${dshE(dshLabelMenu(id, namaMenu(id)))}</span></button>`).join('')}
     <button type="button" class="dsh-pin-semua" onclick="dshSemuaMenu()">Lihat semua menu ›</button></nav>
   ${(d.tindakan || []).length ? `<section class="dsh-tdk-ada" aria-label="Perlu tindakan saya"><div class="dsh-jdl">✅ Perlu Tindakan Saya <span class="dsh-jml">${d.tindakan.length} dokumen</span></div>
@@ -20436,7 +20476,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.24-2245';
+const APP_VERSI='2026.12.25-0122';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
