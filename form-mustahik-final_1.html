@@ -9697,7 +9697,8 @@ const BK_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli'
 .bk-tbl td{text-align:left;padding:7px 8px;border-top:1px solid var(--g100);vertical-align:top;white-space:normal;border-left:0!important;border-right:0!important}.bk-tbl td.ur{min-width:200px;max-width:300px}.bk-tbl td.pn{max-width:150px}.bk-tbl{table-layout:auto;min-width:0!important}.bk-tbl td,.bk-tbl th{min-width:0!important}.bk-tbl td.ur{min-width:200px!important}.bk-tbl td:first-child{min-width:130px!important}.bk-tbl td,.bk-tbl th{box-shadow:none!important}.bk-tbl td.n{text-align:right;white-space:nowrap}.bk-tbl tr.batal td{opacity:.45;text-decoration:line-through}
 .bk-tbl tr.batal td:last-child{text-decoration:none;opacity:1}.bk-no{font-family:'IBM Plex Mono',monospace;font-weight:700;white-space:nowrap;font-size:12px}
 .bk-sb{display:inline-block;font-size:10.5px;font-weight:700;border-radius:8px;padding:1px 7px;background:var(--g100)}.bk-sb.Usulan{background:#e6f4f1;color:#0f6e56}.bk-sb.Lembaga{background:#eef2ff;color:#3730a3}
-.bk-sb.Gaji{background:#fef3c7;color:#92400e}.bk-sb.Kasbon{background:#fce7f3;color:#9d174d}.bk-sb.Manual{background:#f1f5f9;color:#334155}
+.bk-sb.Gaji{background:#fef3c7;color:#92400e}.bk-sb.Impor{background:#ecfeff;color:#155e75}.bk-sb.draf{background:#fff7ed;color:#c2410c}
+.bk-drf{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#fff7ed;border:1px solid #fdba74;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:13px}.bk-sb.Kasbon{background:#fce7f3;color:#9d174d}.bk-sb.Manual{background:#f1f5f9;color:#334155}
 .bk-aksi{display:flex;gap:4px;flex-wrap:wrap}.bk-aksi .btn{height:28px;padding:0 8px;font-size:12px}.bk-kurang{color:#b45309;font-weight:700;font-size:11.5px}
 @media(max-width:800px){.bk-tbl thead{display:none}.bk-tbl tr{display:block;border-top:1px solid var(--g200);padding:6px 0}.bk-tbl td{display:block;border:0;padding:2px 10px}.bk-tbl td.n{text-align:left}}`;
     document.head.appendChild(st);
@@ -9709,13 +9710,13 @@ async function bkMuat() {
     bkData = r; bkTh = r.tahun; bkGambar(); }
   catch (e) { document.getElementById('bk-isi').innerHTML = '<div class="hint">Gagal terhubung ke server.</div>'; }
 }
-const bkKurang = x => x.status !== 'batal' && (!x.cara || !x.rek_sumber || (bkData && bkData.coa_ada && (!x.akun_debit || !x.akun_kredit)));   // v135: + akun D/K
+const bkKurang = x => x.status !== 'batal' && x.status !== 'draf' && (!x.cara || !x.rek_sumber || (bkData && bkData.coa_ada && (!x.akun_debit || !x.akun_kredit)));   // v135: + akun D/K
 function bkTampil() {
   const q = bkCari.trim().toLowerCase();
   return bkData.data.filter(x => (!bkSumber || x.sumber === bkSumber) && (!q || [x.no_bkk, x.penerima, x.uraian, x.ref, x.no_spm, x.no_kwitansi].join(' ').toLowerCase().includes(q)));
 }
 function bkGambar() {
-  const r = bkData, L = bkTampil(), aktif = L.filter(x => x.status !== 'batal'), tot = aktif.reduce((s, x) => s + x.nilai, 0), kurang = r.data.filter(bkKurang).length;
+  const r = bkData, L = bkTampil(), aktif = L.filter(x => x.status !== 'batal' && x.status !== 'draf'), draf = r.data.filter(x => x.status === 'draf'), tot = aktif.reduce((s, x) => s + x.nilai, 0), kurang = r.data.filter(bkKurang).length;
   const c = document.getElementById('bk-count'); if (c) { c.textContent = kurang; c.style.display = kurang && r.boleh_kelola ? '' : 'none'; }
   const opt = (arr, v, semua) => (semua ? `<option value="">${semua}</option>` : '') + arr.map(a => `<option value="${bkE(a[0])}"${String(a[0]) === String(v) ? ' selected' : ''}>${bkE(a[1])}</option>`).join('');
   document.getElementById('bk-atas').innerHTML = `<div class="field" style="margin:0"><label>Tahun</label><select onchange="bkTh=this.value;bkMuat()">${opt(r.tahun_ada.map(t => [t, t]), r.tahun)}</select></div>
@@ -9723,23 +9724,25 @@ function bkGambar() {
     <div class="field" style="margin:0"><label>Sumber</label><select onchange="bkSumber=this.value;bkGambar()">${opt(r.sumber.map(s => [s, s]), bkSumber, 'Semua sumber')}</select></div>
     <div class="field" style="margin:0;flex:1;min-width:180px"><label>Cari</label><input id="bk-cari" value="${bkE(bkCari)}" placeholder="No. BKK, penerima, uraian, SPM…" oninput="bkCari=this.value;clearTimeout(window._bkT);window._bkT=setTimeout(()=>{bkGambar();const i=document.getElementById('bk-cari');i.focus();i.setSelectionRange(i.value.length,i.value.length)},250)"></div>
     ${r.boleh_kelola ? '<button class="btn btn-primary" type="button" onclick="bkManual()">+ BKK manual</button>' : ''}
+    ${r.boleh_impor ? '<button class="btn btn-outline" type="button" id="bk-impor" onclick="bkImporForm()">📥 Impor dari Buku Bukti Kas</button>' : ''}
     <button class="btn btn-outline" type="button" onclick="bkEkspor()">⬇ Excel (BBK)</button>
     ${r.boleh_batal ? '<button class="btn btn-outline" type="button" onclick="usNomorAwal(bkTh)" title="Nomor terakhir BKK dari Excel BBK">⚙ Nomor BKK</button>' : ''}
     <button class="btn btn-outline btn-sm" type="button" onclick="bkMuat()">↻</button>`;
   const perS = {}; aktif.forEach(x => { perS[x.sumber] = (perS[x.sumber] || 0) + x.nilai; });
-  document.getElementById('bk-isi').innerHTML = `<div class="bk-kartu"><div><small>BKK aktif</small><b>${aktif.length}</b><small>nomor terakhir ${r.terakhir ? String(r.terakhir).padStart(3, '0') + '/BKK/…/' + r.tahun : '—'}</small></div>
+  document.getElementById('bk-isi').innerHTML = (draf.length ? `<div id="bk-drf" class="bk-drf"><div><b>${draf.length} BKK draf impor</b> · ${bkRp(draf.reduce((s, x) => s + x.nilai, 0))} — belum dijurnal &amp; belum dihitung di laporan. Tinjau di tabel (tanda <span class="bk-sb draf">draf</span>), lalu posting.</div>
+      ${r.boleh_impor ? `<div class="bk-aksi"><button class="btn btn-primary" type="button" id="bk-posting" onclick="bkPosting()">✅ Posting semua draf</button><button class="btn btn-outline" type="button" id="bk-buang" onclick="bkBuangDraf()">🗑 Buang draf</button></div>` : ''}</div>` : '') + `<div class="bk-kartu"><div><small>BKK aktif</small><b>${aktif.length}</b><small>nomor terakhir ${r.terakhir ? String(r.terakhir).padStart(3, '0') + '/BKK/…/' + r.tahun : '—'}</small></div>
       <div><small>Total kas keluar</small><b>${bkRp(tot)}</b><small>${bkBl ? BK_BULAN[bkBl - 1] + ' ' : ''}${r.tahun}</small></div>
       ${Object.keys(perS).map(s => `<div><small>${bkE(s)}</small><b>${bkRp(perS[s])}</b></div>`).join('')}
       ${kurang ? `<div style="border:1px solid #f59e0b"><small>Perlu dilengkapi</small><b class="bk-kurang">${kurang} BKK</b><small>cara bayar / rekening / akun D-K kosong</small></div>` : ''}</div>
     ${L.length ? `<div style="overflow:auto"><table class="bk-tbl"><thead><tr><th>No. BKK</th><th>Tanggal</th><th>Sumber</th><th>Penerima</th><th>Uraian</th><th style="text-align:right">Nilai</th><th>Cara · Rekening</th><th>Aksi</th></tr></thead><tbody>
-      ${L.map(x => `<tr class="${x.status === 'batal' ? 'batal' : ''}"><td><span class="bk-no">${bkE(x.no_bkk)}</span></td><td>${bkTgl(x.tanggal)}</td><td><span class="bk-sb ${bkE(x.sumber)}">${bkE(x.sumber)}</span><div class="hint mono" style="font-size:10.5px">${bkE(x.ref)}</div></td>
+      ${L.map(x => `<tr class="${x.status === 'batal' ? 'batal' : ''}"><td><span class="bk-no">${bkE(x.no_bkk)}</span></td><td>${bkTgl(x.tanggal)}</td><td><span class="bk-sb ${bkE(x.sumber)}">${bkE(x.sumber)}</span>${x.status === 'draf' ? ' <span class="bk-sb draf">draf</span>' : ''}<div class="hint mono" style="font-size:10.5px">${bkE(x.ref)}</div></td>
         <td class="pn"><b>${bkE(x.penerima)}</b></td><td class="ur">${bkE(x.uraian)}${x.sumber_dana ? `<div class="hint">Dana ${bkE(x.sumber_dana)}${x.no_spm ? ' · SPM ' + bkE(x.no_spm) : ''}${x.no_kwitansi ? ' · KW ' + bkE(x.no_kwitansi) : ''}</div>` : ''}${x.status === 'batal' ? `<div class="hint" style="color:var(--red)">Batal: ${bkE(x.alasan_batal)}</div>` : ''}</td>
         <td class="n"><b>${bkRp(x.nilai)}</b></td><td>${bkKurang(x) ? '<span class="bk-kurang">⚠ belum lengkap</span>' : bkE(x.cara + ' · ' + x.rek_sumber)}${bkData.coa_ada ? `<div class="hint mono" style="font-size:10.5px">D ${bkE(x.akun_debit || '—')} · K ${bkE(x.akun_kredit || '—')}</div>` : ''}</td>
-        <td><div class="bk-aksi">${x.status !== 'batal' ? `<button class="btn btn-outline" type="button" onclick="bkCetak(['${bkE(x.no_bkk)}'])">🖨</button>` : ''}
+        <td><div class="bk-aksi">${x.status !== 'batal' && x.status !== 'draf' ? `<button class="btn btn-outline" type="button" onclick="bkCetak(['${bkE(x.no_bkk)}'])">🖨</button>` : ''}
           ${r.boleh_kelola && x.status !== 'batal' && bkKurang(x) ? `<button class="btn btn-outline" type="button" onclick="bkLengkapi('${bkE(x.no_bkk)}')">Lengkapi</button>` : ''}
-          ${r.boleh_batal && x.status !== 'batal' && x.sumber === 'Manual' ? `<button class="btn btn-outline" type="button" onclick="bkBatal('${bkE(x.no_bkk)}')">Batal</button>` : ''}</div></td></tr>`).join('')}
+          ${r.boleh_batal && x.status !== 'batal' && x.status !== 'draf' && (x.sumber === 'Manual' || x.sumber === 'Impor BBK') ? `<button class="btn btn-outline" type="button" onclick="bkBatal('${bkE(x.no_bkk)}')">Batal</button>` : ''}</div></td></tr>`).join('')}
       </tbody></table></div>
-      <div style="margin-top:8px;display:flex;gap:8px"><button class="btn btn-outline btn-sm" type="button" onclick="bkCetak(bkTampil().filter(x=>x.status!=='batal').map(x=>x.no_bkk))">🖨 Cetak semua yang tampil (${aktif.length})</button></div>`
+      <div style="margin-top:8px;display:flex;gap:8px"><button class="btn btn-outline btn-sm" type="button" onclick="bkCetak(bkTampil().filter(x=>x.status!=='batal'&&x.status!=='draf').map(x=>x.no_bkk))">🖨 Cetak semua yang tampil (${aktif.length})</button></div>`
       : '<div class="hint">Belum ada BKK pada periode ini.</div>'}`;
 }
 function bkModal(judul, isi, tombol) {
@@ -9829,6 +9832,56 @@ function bkEkspor() {
   const ws = XLSX.utils.aoa_to_sheet([head].concat(rows)); ws['!cols'] = head.map((h, i) => ({ wch: [18, 6, 11, 9, 20, 26, 50, 13][i] || 16 }));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'BKK');
   XLSX.writeFile(wb, `bkk-${bkData.tahun}${bkBl ? '-' + String(bkBl).padStart(2, '0') : ''}.xlsx`);
+}
+
+// ════════════════════════════════════════════
+// v214 — Impor BKK dari Buku Bukti Kas (sheet TRANSAKSI) → draf → posting jurnal (WK III). Mutasi kas/bank, kasbon/uang muka & bayar Hak UPZ dilewati (dicatat di menunya).
+// ════════════════════════════════════════════
+const bkImpTgl = v => { if (typeof v === 'number') return new Date(Math.round((v - 25569) * 864e5)).toISOString().slice(0, 10); if (v instanceof Date) return new Date(v.getTime() + 7 * 36e5).toISOString().slice(0, 10);
+  const s = String(v || '').trim(), m = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/); return m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : s.slice(0, 10); };
+function bkImporForm() {
+  bkModal('Impor BKK dari Buku Bukti Kas', `<div class="hint" style="margin-bottom:8px">Pilih file Buku Bukti Kas (.xlsm/.xlsx). Baris <b>BKK</b> di sheet TRANSAKSI masuk sebagai <b>draf</b> (belum dijurnal). Nomor BKK Excel dipertahankan; nomor yang sudah ada dilewati.
+    <br>Tidak diimpor (dicatat lewat menunya agar tidak dobel): <b>mutasi antar kas/bank</b> → Mutasi, <b>kasbon/uang muka</b> → Kasbon/Uang Muka, <b>pembayaran Hak Amil UPZ</b> → Hak UPZ.</div>
+    <input type="file" id="bk-imp-file" accept=".xlsm,.xlsx"><div class="hint" id="bk-imp-ket" style="margin-top:6px"></div>`, `<button class="btn btn-primary" type="button" id="bk-imp-mulai" onclick="bkImpor(this)">📤 Baca &amp; kirim</button>`);
+}
+async function bkImpor(btn) {
+  bkGalat(''); const f = (document.getElementById('bk-imp-file').files || [])[0], ket = document.getElementById('bk-imp-ket'); if (!f) return bkGalat('Pilih file Buku Bukti Kas.');
+  if (typeof XLSX === 'undefined') return bkGalat('Pustaka pembaca Excel belum termuat — muat ulang halaman.');
+  btn.disabled = true; ket.textContent = 'Membaca file…';
+  try {
+    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', sheets: ['TRANSAKSI'] }), ws = wb.Sheets.TRANSAKSI; if (!ws) return bkGalat('Sheet TRANSAKSI tidak ditemukan.');
+    const a = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' }), h = a.findIndex(r => r.indexOf('Nomor Bukti') >= 0), H = a[h] || [], c = n => H.indexOf(n);
+    if (h < 0 || c('Akun Debet') < 0 || c('Akun Kredit') < 0) return bkGalat('Kolom "Nomor Bukti", "Akun Debet" atau "Akun Kredit" tidak ditemukan di sheet TRANSAKSI.');
+    const baris = a.slice(h + 1).filter(r => r[c('Bukti')] === 'BKK' && r[c('Nomor Bukti')]).map(r => ({ no: String(r[c('Nomor Bukti')]).trim(), tanggal: bkImpTgl(r[c('Tanggal')]), nilai: r[c('Jumlah (Rp)')],
+      akun_debet: String(r[c('Akun Debet')]).trim(), akun_kredit: String(r[c('Akun Kredit')]).trim(), penerima: r[c('Dibayarkan kepada / Diterima dari')], uraian: r[c('Uraian / Keterangan')], cara: r[c('Cara Bayar')],
+      sumber_dana: r[c('Sumber Dana')], kode_rkat: r[c('Kode RKAT')], no_spp: r[c('No. SPP')] }));
+    if (!baris.length) return bkGalat('Tidak ada baris BKK di sheet TRANSAKSI.');
+    ket.textContent = 'Mengirim ' + baris.length + ' baris BKK…';
+    const r = await dbApi('bkk_impor', { baris }); if (!r.ok) return bkGalat(r.pesan);
+    closeModal('modal-bk'); toast(r.pesan); bkMuat();
+    const rk = (r.rekap_lewat || []).map(x => '• ' + x.alasan + ': ' + x.n + ' baris' + (x.nilai ? ' (' + bkRp(x.nilai) + ')' : '')).join('\n');
+    setTimeout(() => alert(r.draf + ' BKK masuk draf (' + bkRp(r.nilai) + ').' + (r.lintas_dana ? '\n' + r.lintas_dana + ' di antaranya dibayar dari kas dana lain (perlu Jurnal Umum templat Pinjaman antardana).' : '') + (rk ? '\n\nDilewati:\n' + rk : '')), 300);
+  } catch (e) { bkGalat('File gagal dibaca: ' + e.message); } finally { btn.disabled = false; }
+}
+async function bkPosting() {
+  if (!confirm('Posting semua draf impor BKK? Jurnal kas keluar dibuat (Dr akun debet / Cr kas-bank).')) return;
+  const btn = document.getElementById('bk-posting'), total = bkData.draf, gagal = []; let selesai = 0, putar = 0;
+  const tulis = t => { if (btn) btn.textContent = t; }; if (btn) btn.disabled = true;
+  try {
+    while (putar++ < 200) {
+      tulis(`⏳ Memposting ${selesai}/${total}…`);
+      let r; try { r = await dbApi('bkk_posting', {}); } catch (e) { r = { ok: false, pesan: e.message }; }
+      if (!r.ok) { if (r.kode === 'SIBUK' || /sibuk|40 detik/i.test(r.pesan || '')) { tulis('⏳ Server sibuk, mencoba lagi…'); await new Promise(z => setTimeout(z, 5000)); continue; } toast(r.pesan, true); break; }
+      selesai += r.diposting; (r.gagal || []).forEach(g => { if (gagal.indexOf(g) < 0) gagal.push(g); });
+      if (!r.sisa || !r.diposting) break;
+    }
+    toast(selesai + ' BKK diposting' + (gagal.length ? ', ' + gagal.length + ' gagal' : '') + '.', !!gagal.length);
+    if (gagal.length) alert('Gagal diposting (tetap draf):\n' + gagal.slice(0, 30).join('\n'));
+  } finally { if (btn) btn.disabled = false; bkMuat(); }
+}
+async function bkBuangDraf() {
+  if (!confirm('Buang semua draf impor BKK? Nomornya boleh diimpor ulang nanti.')) return;
+  const r = await dbApi('bkk_draf_hapus', {}); toast(r.pesan, !r.ok); bkMuat();
 }
 
 // ════════════════════════════════════════════
@@ -20340,7 +20393,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.24-2002';
+const APP_VERSI='2026.12.24-2111';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
