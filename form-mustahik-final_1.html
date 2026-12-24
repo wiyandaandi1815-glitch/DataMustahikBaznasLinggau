@@ -18198,7 +18198,7 @@ function dshBulanIni() { return new Date(Date.now() + 7 * 3600e3).toISOString().
 function dshUkurTeks() {   // v211 (4): hanya WK III; angka = permintaan Dashboard s.d. semua kartu tampil (tanpa waktu di layar login)
   const d = dshD; if (!d || d.jabatan !== 'WK3' || !dshUkur.utama) return '';
   const f = ms => (ms / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 });
-  return ` · Waktu muat: data utama ${f(dshUkur.utama)} dtk${dshUkur.lengkap ? `, semua kartu ${f(dshUkur.lengkap)} dtk` : ', kartu rinci dimuat…'}${dshUkur.latar ? ' (tab di latar belakang — angka bisa lebih besar)' : ''}.`;
+  return ` Waktu muat: data utama ${f(dshUkur.utama)} dtk${dshUkur.lengkap ? `, semua kartu ${f(Math.max(dshUkur.lengkap, dshUkur.utama))} dtk` : ', kartu rinci dimuat…'}${dshUkur.latar ? ' (tab di latar belakang — angka bisa lebih besar)' : ''}.`;
 }
 function dshUkurTampil() { const e = document.getElementById('dsh-ukur'); if (e) e.textContent = dshUkurTeks(); }
 function dshKerangka() {
@@ -20141,7 +20141,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.24-1904';
+const APP_VERSI='2026.12.24-1916';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
