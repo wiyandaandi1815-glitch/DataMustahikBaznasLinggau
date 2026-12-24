@@ -13262,7 +13262,7 @@ function bkmGambar() {
       ${kartu(d.online.length, 'Online belum dijurnal', d.online.reduce((a, g) => a + g.n, 0) + ' transaksi')}${kartu(d.draf, 'Draf impor', d.draf ? 'menunggu posting WK III' : '')}</div>
     <div class="bkm-alat"><div class="field" style="margin:0"><label>Dari</label><input type="date" id="bkm-dari" value="${d.dari}"></div><div class="field" style="margin:0"><label>Sampai</label><input type="date" id="bkm-sampai" value="${d.sampai}"></div>
       <button class="btn btn-outline btn-sm" type="button" onclick="bkmDari=document.getElementById('bkm-dari').value;bkmSampai=document.getElementById('bkm-sampai').value;bkmMuat()">Tampilkan</button>
-      ${p.input ? '<button class="btn btn-primary btn-sm" type="button" id="bkm-baru" onclick="bkmForm()">+ Penerimaan</button>' : ''}${p.wk3 ? '<button class="btn btn-outline btn-sm" type="button" onclick="bkmImporForm()">📤 Impor BKM dari Buku Bukti Kas</button>' : ''}</div>
+      ${p.input ? '<button class="btn btn-primary btn-sm" type="button" id="bkm-baru" onclick="bkmForm()">+ Penerimaan</button>' : ''}${p.wk3 ? '<button class="btn btn-outline btn-sm" type="button" onclick="bkmImporForm()">📤 Impor BKM dari Buku Bukti Kas</button><button class="btn btn-outline btn-sm" type="button" id="bkm-koreksi" onclick="bkmImporForm(true)">🔧 Koreksi nilai BKM impor</button>' : ''}</div>
     ${d.online.length ? `<div class="bkm-blok" id="bkm-onl"><h4>🌐 Donasi online sudah masuk rekening — belum dijurnal</h4><div class="qb-wrap"><table class="qb-tbl bkm-tbl"><thead><tr><th>Kode cair</th><th>Tanggal</th><th>Rekening</th><th class="r">Transaksi</th><th class="r">Bruto</th><th class="r">MDR</th><th>Bank (CoA)</th><th></th></tr></thead><tbody>
       ${d.online.map(g => { const s = bank.filter(b => new RegExp(g.rekening.split(' ')[0], 'i').test(b.nama + ' ' + (b.bank || ''))), pil = (bank.find(b => /03251/.test(b.nama + ' ' + (b.no_rek || ''))) || s.find(b => b.online) || s.find(b => /infa/i.test(b.nama)) || s[0] || {}).akun;   // v179b: Midtrans → Rek. Infaq 803-01-03251
         return `<tr data-kode="${g.kode}"><td class="mono">${nsE(g.kode)}</td><td>${nsTgl(g.tanggal)}</td><td>${nsE(g.rekening)}</td><td class="r">${g.n}</td><td class="r">${bkmRp(g.bruto)}</td><td class="r">${bkmRp(g.mdr)}</td>
@@ -13324,13 +13324,15 @@ async function bkmOnline(kode, btn) {
   const r = await dbApi('bkm_online', { kode, kas }); toast(r.pesan, !r.ok); if (r.ok) bkmMuat();
 }
 // ── impor ──
-function bkmImporForm() {
+function bkmImporForm(koreksi) {
+  if (koreksi) return nsModal('Koreksi nilai BKM impor', `<div class="hint" style="margin-bottom:8px">Pilih file Buku Bukti Kas (.xlsm/.xlsx). BKM hasil impor yang nilainya <b>berbeda</b> dengan Excel (mis. nilai desimal yang dulu terbaca ×10/×100) ditampilkan dulu. Setelah disetujui: jurnalnya <b>dibalik</b>, BKM lama <b>dibatalkan</b> (jejak tetap ada), lalu nomor yang sama masuk lagi sebagai <b>draf</b> dengan nilai benar — hak amil dihitung ulang saat posting.</div>
+    <input type="file" id="bki-file" accept=".xlsm,.xlsx"><div class="hint" id="bki-ket" style="margin-top:6px"></div>`, `<button class="btn btn-primary" type="button" id="bki-mulai" onclick="bkmImpor(true)">🔍 Periksa</button>`);
   nsModal('Impor BKM dari Buku Bukti Kas', `<div class="hint" style="margin-bottom:8px">Pilih file Buku Bukti Kas (.xlsm/.xlsx). Baris <b>BKM</b> di sheet TRANSAKSI sejak ${nsTgl(bkmD.mulai)} masuk sebagai <b>draf</b> untuk ditinjau.
     Nomor BKM yang sudah ada, mutasi kas/bank, talangan & pengembalian dilewati. Setelah ditinjau, klik <b>Posting semua draf</b>.</div>
     <input type="file" id="bki-file" accept=".xlsm,.xlsx"><div class="hint" id="bki-ket" style="margin-top:6px"></div>`, `<button class="btn btn-primary" type="button" id="bki-mulai" onclick="bkmImpor()">📤 Baca &amp; kirim</button>`);
 }
 const bkmTgl = v => { if (typeof v === 'number') { const d = new Date(Math.round((v - 25569) * 864e5)); return d.toISOString().slice(0, 10); } const s = String(v || '').trim(), m = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/); return m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : s.slice(0, 10); };
-async function bkmImpor() {
+async function bkmImpor(koreksi) {
   nsGalat(''); const f = (document.getElementById('bki-file').files || [])[0], ket = document.getElementById('bki-ket'); if (!f) return nsGalat('Pilih file Buku Bukti Kas.');
   if (typeof XLSX === 'undefined') return nsGalat('Pustaka pembaca Excel belum termuat — muat ulang halaman.');
   ket.textContent = 'Membaca file…';
@@ -13340,6 +13342,14 @@ async function bkmImpor() {
       akun_debet: String(r[c('Akun Debet')]).trim(), akun_kredit: String(r[c('Akun Kredit')]).trim(), dari: r[c('Dibayarkan kepada / Diterima dari')], uraian: r[c('Uraian / Keterangan')], cara: r[c('Cara Bayar')],
       sumber_dana: r[c('Sumber Dana')], sumber_penerimaan: r[c('Sumber Penerimaan (DAFTAR_UPZ)')], kelompok: r[c('Kelompok Sumber')], muzakiId: r[c('muzakiId')], kode_kampanye: r[c('kode_kampanye')] })).filter(b => b.tanggal >= bkmD.mulai);
     if (!baris.length) return nsGalat('Tidak ada baris BKM sejak ' + bkmD.mulai + '.');
+    if (koreksi) {
+      ket.textContent = 'Memeriksa ' + baris.length + ' baris BKM…'; const pv = await dbApi('bkm_impor_koreksi', { baris }); if (!pv.ok) return nsGalat(pv.pesan);
+      if (!pv.jumlah) { closeModal('modal-nsb'); toast('Semua BKM impor sudah sama dengan Buku Bukti Kas.'); return; }
+      const rp = v => 'Rp' + Number(v).toLocaleString('id-ID', { maximumFractionDigits: 2 });
+      if (!confirm(pv.pesan + '\n\n' + pv.rincian.slice(0, 25).map(o => '• ' + o.no + ': tercatat ' + rp(o.tercatat) + ' → Excel ' + rp(o.excel)).join('\n') + (pv.rincian.length > 25 ? '\n… dan ' + (pv.rincian.length - 25) + ' lainnya' : '') + '\n\nBalik jurnal & impor ulang dengan nilai benar?')) return;
+      ket.textContent = 'Mengoreksi…'; const r = await dbApi('bkm_impor_koreksi', { baris, terapkan: true }); if (!r.ok) return nsGalat(r.pesan);
+      closeModal('modal-nsb'); toast(r.pesan); bkmMuat(); return;
+    }
     ket.textContent = 'Mengirim ' + baris.length + ' baris BKM…';
     const r = await dbApi('bkm_impor', { baris }); if (!r.ok) return nsGalat(r.pesan);
     closeModal('modal-nsb'); toast(r.pesan); bkmMuat();
@@ -20426,7 +20436,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.24-2210';
+const APP_VERSI='2026.12.24-2245';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
