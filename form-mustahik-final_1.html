@@ -15780,21 +15780,82 @@ function krTampil(k) {
 // ════════════════════════════════════════════
 (function(){
   const SB_GRUP=[
-    {ik:'💰',nama:'Pengumpulan',isi:['#tab-mz-btn','#tab-ol-btn','#tab-pg-btn','#tab-kt-btn','#tab-hl-btn','#tab-qb-btn','#tab-dam-btn']},
-    {ik:'🤲',nama:'Pendistribusian & Pendayagunaan',isi:['#tab-pj-btn','#tab-us-btn','@survei','@monitoring','[onclick^="switchTab(\'t-daftar\'"]','[onclick^="switchTab(\'t-form\'"]','#tab-lb-btn','#tab-lmb-btn','#tab-bcn-btn','#tab-io-btn','#tab-prb-btn']},
-    {ik:'📊',nama:'Keuangan, Pelaporan & Akuntansi',isi:['!Perencanaan','#tab-rkat-btn',   // v136: peta menu lengkap; '#tab-r-*' = menu rencana (segera)
+    {ik:'💰',nama:'Pengumpulan',pendek:'Pengumpulan',isi:['#tab-mz-btn','#tab-ol-btn','#tab-pg-btn','#tab-kt-btn','#tab-hl-btn','#tab-qb-btn','#tab-dam-btn']},
+    {ik:'🤲',nama:'Pendistribusian & Pendayagunaan',pendek:'Penyaluran',isi:['#tab-pj-btn','#tab-us-btn','@survei','@monitoring','[onclick^="switchTab(\'t-daftar\'"]','[onclick^="switchTab(\'t-form\'"]','#tab-lb-btn','#tab-lmb-btn','#tab-bcn-btn','#tab-io-btn','#tab-prb-btn']},
+    {ik:'📊',nama:'Keuangan, Pelaporan & Akuntansi',pendek:'Keuangan',isi:['!Perencanaan','#tab-rkat-btn',   // v136: peta menu lengkap; '#tab-r-*' = menu rencana (segera)
       '!Transaksi','#tab-bkm-btn','#tab-r-terima-btn','#tab-kh-btn','#tab-r-kas-btn','#tab-bh-btn','#tab-r-bank-btn','#tab-pc-btn','#tab-r-kaskecil-btn','#tab-bkk-btn','#tab-mut-btn','#tab-r-mutasi-btn','#tab-ju-btn','#tab-r-jurnal-btn','#tab-rv-btn','#tab-r-reversal-btn',   // v151: menu jadi B5/B6 di tempatnya
       '!Proses','#tab-ham-btn','#tab-r-hakamil-btn','#tab-r-susut-btn','#tab-tp-btn','#tab-r-tutup-btn',
       '!Buku','#tab-bkb-btn','#tab-jurnal-btn','#tab-nr-btn','#tab-r-neraca-btn','#tab-rkn-btn','#tab-r-rekon-btn',
       '!Laporan','#tab-r-lapkeu-btn','#tab-r-laphakamil-btn','#tab-asl-btn','#tab-r-lapasnaf-btn','#tab-r-lapinfak-btn','#tab-r-lapupz-btn','#tab-r-rasio-btn',
       '!Pengaturan','#tab-coa-btn','#tab-saldoawal-btn','#tab-tarifamil-btn','#tab-nisab-btn','#tab-asp-btn','#tab-r-asnafpersen-btn','#tab-dt-btn','#tab-r-program-btn','#tab-rek-btn','#tab-r-rekening-btn','#tab-r-periode-btn','#tab-pnw-btn']},
-    {ik:'🗂',nama:'Administrasi, SDM, Umum & Komunikasi',isi:['#tab-ppid-btn','#tab-pegawai-btn','#tab-gaji-btn','#tab-kasbon-btn','#tab-klm-btn']},
-    {ik:'🛠',nama:'Sistem & Pengaturan',isi:['#tab-import-btn','#tab-atur-btn']}   // v156: terpisah dari Administrasi
+    {ik:'🗂',nama:'Administrasi, SDM, Umum & Komunikasi',pendek:'Administrasi & SDM',isi:['#tab-ppid-btn','#tab-pegawai-btn','#tab-gaji-btn','#tab-kasbon-btn','#tab-klm-btn']},
+    {ik:'🛠',nama:'Sistem & Pengaturan',pendek:'Sistem',isi:['#tab-import-btn','#tab-atur-btn']}   // v156: terpisah dari Administrasi
   ];
   const LABEL={'#tab-pg-btn':'Penggalang & UPZ'};
+  // ── v211 UI tahap 2: ikon SVG garis satu warna (18px) menggantikan emoji di sidebar & judul kartu ──
+  const IKON={
+    rumah:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h5v-6h4v6h5V9.5"/>',
+    kartu:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/>',
+    orang2:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M21 20c0-2.4-1.4-4.3-3.6-5.1"/>',
+    orang:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>',
+    gambar:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+    hati:'<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20Z"/>',
+    masjid:'<path d="M4 21V11l8-6 8 6v10Z"/><path d="M10 21v-5a2 2 0 0 1 4 0v5M2 21h20"/>',
+    paket:'<path d="m21 8-9-5-9 5v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
+    klip:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',
+    tren:'<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+    gedung:'<path d="M3 21h18M5 10h14M12 3l9 5H3Z"/><path d="M6 10v8M10 10v8M14 10v8M18 10v8"/>',
+    awas:'<path d="M12 3 2 20h20Z"/><path d="M12 10v4M12 17h.01"/>',
+    target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+    grafik:'<path d="M3 21h18M6 17v-6M11 17V5M16 17v-9M21 17v-3"/>',
+    masuk:'<path d="M3 13h5l2 3h4l2-3h5"/><path d="M5.5 5h13L21 13v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6Z"/>',
+    uang:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/>',
+    koin:'<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.6 3 2 3 .9 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6.5v11"/>',
+    struk:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+    tambah:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+    centang:'<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/>',
+    ulang:'<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+    hitung:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 18h8"/>',
+    dokumen:'<path d="M14 3H6v18h12V7Z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>',
+    tukar:'<path d="M7 4 4 7l3 3M4 7h13M17 20l3-3-3-3M20 17H7"/>',
+    tulis:'<path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/>',
+    balik:'<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+    timbang:'<path d="M12 3v18M7 21h10M4 7h16"/><path d="m6 7-3 7a3 3 0 0 0 6 0ZM18 7l-3 7a3 3 0 0 0 6 0Z"/>',
+    gembok:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    buku:'<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2Z"/><path d="M4 21a2 2 0 0 1 2-2h12v2"/>',
+    folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
+    persen:'<path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',
+    padi:'<path d="M12 21V8"/><path d="M12 8C9 8 7 6 7 3c3 0 5 2 5 5ZM12 8c3 0 5-2 5-5-3 0-5 2-5 5ZM12 14c-3 0-5-2-5-5 3 0 5 2 5 5ZM12 14c3 0 5-2 5-5-3 0-5 2-5 5Z"/>',
+    gir:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+    kalender:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    titik:'<circle cx="12" cy="12" r="2.5"/>'
+  };
+  const EMOJI_IKON=[['🏠','rumah'],['💳','kartu'],['🤝','orang2'],['👥','orang2'],['👤','orang'],['🖼','gambar'],['🐄','hati'],['🤲','hati'],['🕋','masjid'],['🕌','masjid'],['📦','paket'],['🏗','paket'],['📋','klip'],['📈','tren'],['🏛','gedung'],['🏦','gedung'],['🏢','gedung'],['🆘','awas'],['⚠','awas'],['🎯','target'],['📊','grafik'],['📥','masuk'],['💵','uang'],['🪙','koin'],['💰','koin'],['🧾','struk'],['➕','tambah'],['✅','centang'],['✔','centang'],['🔄','ulang'],['🔁','tukar'],['⇅','tukar'],['🧮','hitung'],['📄','dokumen'],['📑','dokumen'],['📝','tulis'],['↩','balik'],['⚖','timbang'],['🔒','gembok'],['📒','buku'],['🗂','folder'],['📂','folder'],['％','persen'],['🌾','padi'],['⚙','gir'],['🛠','gir'],['🗓','kalender'],['🧭','target'],['•','titik']];
+  const RE_DEPAN=/^[\s\p{Extended_Pictographic}\p{Emoji_Presentation}\uFE0F\u200D％⇅•]+/u;
+  window.ikonSvg=(nama,uk)=>'<svg class="ik" width="'+(uk||18)+'" height="'+(uk||18)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+(IKON[nama]||IKON.titik)+'</svg>';
+  window.ikonDariEmoji=e=>{const x=EMOJI_IKON.find(p=>e.indexOf(p[0])>=0);return x?x[1]:'titik';};
+  window.ikonProses=(daftar,cadangan)=>{(daftar||[]).forEach(el=>{if(!el||el.dataset.ik)return;el.dataset.ik='1';
+    if(el.querySelector(':scope > svg:not(.ik)')){const sv=el.querySelector(':scope > svg');sv.classList.add('ik');sv.setAttribute('width','18');sv.setAttribute('height','18');sv.setAttribute('stroke-width','1.8');sv.setAttribute('aria-hidden','true');return;}
+    const tn=[...el.childNodes].find(n=>n.nodeType===3&&n.textContent.trim());if(!tn){if(cadangan)el.insertAdjacentHTML('afterbegin',ikonSvg(cadangan));return;}
+    const m=tn.textContent.match(RE_DEPAN);if(!m||!m[0].trim()){if(cadangan)el.insertAdjacentHTML('afterbegin',ikonSvg(cadangan));return;}
+    tn.textContent=tn.textContent.slice(m[0].length);el.insertAdjacentHTML('afterbegin',ikonSvg(ikonDariEmoji(m[0])));});};
+
   const css=document.createElement('style');
   css.textContent=`
 .sb-grup{font-size:10.5px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:var(--g500);padding:14px 12px 5px;display:flex;gap:6px;align-items:center}
+/* v211 UI tahap 2: variabel warna — hijau utama, emas aksen, merah hanya peringatan */
+:root{--c-utama:var(--teal,#0d7c66);--c-utama-gelap:var(--teal-dark,#0a6654);--c-utama-muda:var(--teal-light,#e6f4f1);--c-aksen:var(--gold,#c8a84b);--c-aksen-teks:#7a5f17;--c-aksen-muda:var(--gold-light,#fdf7e7);--c-bahaya:var(--red,#d4342a);--g600:#4b5563;--g800:#1f2937;--r-kartu:12px;--jarak:12px}
+.tab-bar .tab-btn>svg.ik,.tab-bar .sb-gik svg{width:18px;height:18px;flex:none;stroke-width:1.8}
+.tab-bar .tab-btn.active{color:var(--c-utama)}
+.tab-bar .sb-kaki{margin-top:auto;padding:14px 12px 6px;border-top:1px solid var(--g200);font-size:11.5px;color:var(--g600)}
+.tab-bar .sb-kaki>#app-versi {font-family:ui-monospace,monospace;color:var(--g600);background:none;padding:0;opacity:1}
+#hdr-count{display:none!important}
+/* v211 UI: judul grup satu baris, huruf sama dengan halaman, jarak Dashboard → cari 12px */
+.tab-bar,.tab-bar button,.tab-bar input,.tab-bar a{font-family:inherit}
+.tab-bar button.sb-grup{font-size:13.5px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--g700,#374151);padding:9px 12px;margin-top:2px;white-space:nowrap}
+.tab-bar button.sb-grup .sb-gnm{overflow:hidden;text-overflow:ellipsis}.tab-bar button.sb-grup .sb-gik{flex:none;width:20px;text-align:center}
+.tab-bar .sb-g.buka>button.sb-grup{color:var(--g800,#1f2937)}
+.tab-bar #tab-dsh-btn{margin-bottom:12px}
 .sb-grup:first-child{padding-top:4px}
 .tab-bar .sb-segera{opacity:.55;cursor:default}
 .tab-bar .sb-segera small{margin-left:auto;font-size:10px;font-weight:600;background:var(--g100);border-radius:6px;padding:1px 6px}
@@ -15877,10 +15938,10 @@ function krTampil(k) {
       return el;};
     const frag=document.createDocumentFragment();
     const cari=document.createElement('div');cari.className='sb-cari';cari.innerHTML='<input type="search" id="sb-cari" placeholder="🔎 Cari menu…" aria-label="Cari menu" autocomplete="off">';frag.appendChild(cari);
-    const grup=(ik,nama,isiSel)=>{   // v151: grup berlipat
+    const grup=(ik,nama,isiSel,pendek)=>{   // v151: grup berlipat
       const w=document.createElement('div');w.className='sb-g';w.dataset.g=nama;
       const h=document.createElement('button');h.type='button';h.className='sb-grup';h.setAttribute('aria-expanded','false');
-      h.innerHTML='<span>'+ik+' '+nama+'</span><span class="sb-gb"></span><span class="sb-pnh">▸</span>';
+      h.title=nama;h.innerHTML='<span class="sb-gik" aria-hidden="true">'+ikonSvg(ikonDariEmoji(ik))+'</span><span class="sb-gnm">'+(pendek||nama)+'</span><span class="sb-gb"></span><span class="sb-pnh">▸</span>';   // v211 UI: judul satu baris
       const isi=document.createElement('div');isi.className='sb-isi';w.append(h,isi);let sub=null;
       isiSel.forEach(s=>{const el=typeof s==='string'?buat(s):s;if(!el)return;
         if(el.classList.contains('sb-sub')){const sw=document.createElement('div');sw.className='sb-s';sw.dataset.s=el.textContent;
@@ -15888,7 +15949,7 @@ function krTampil(k) {
           const si=document.createElement('div');si.className='sb-sisi';sw.append(hb,si);isi.appendChild(sw);sub=si;return;}
         (sub||isi).appendChild(el);});
       return w;};
-    SB_GRUP.forEach(g=>{const w=grup(g.ik,g.nama,g.isi);
+    SB_GRUP.forEach(g=>{const w=grup(g.ik,g.nama,g.isi,g.pendek);
       if(w.querySelector('.kr-btn')){const t=document.createElement('button');t.type='button';t.className='sb-tgl';t.id='sb-tgl-segera';w.querySelector('.sb-isi').appendChild(t);}
       frag.appendChild(w);});
     const sisa=[...bar.querySelectorAll(':scope > .tab-btn')].filter(e=>!ambil.has(e));
@@ -15896,6 +15957,12 @@ function krTampil(k) {
     bar.innerHTML='';bar.appendChild(frag);
     bar.addEventListener('click',e=>{if(e.target.closest('.tab-btn:not(.sb-segera)'))document.body.classList.remove('sb-buka');});
     sbLipat(bar);
+    // v211 UI: ikon SVG untuk semua tombol menu (termasuk yang ditambahkan belakangan) & nomor versi di kaki sidebar
+    const prosesIkon=()=>ikonProses(bar.querySelectorAll('.tab-btn:not([data-ik])'),'dokumen');prosesIkon();
+    if(window.MutationObserver)new MutationObserver(m=>{if(m.some(x=>x.addedNodes.length))prosesIkon();}).observe(bar,{subtree:true,childList:true});
+    const kaki=document.createElement('div');kaki.className='sb-kaki';bar.appendChild(kaki);
+    const pindahVersi=()=>{const v=document.getElementById('app-versi');if(v&&v.parentNode!==kaki)kaki.appendChild(v);};pindahVersi();
+    const hr=document.querySelector('.hdr-right');if(hr&&window.MutationObserver)new MutationObserver(pindahVersi).observe(hr,{childList:true});
     const hd=document.querySelector('.app-header'),lg=hd&&hd.querySelector('.logo');
     const ukur=()=>{if(hd)document.documentElement.style.setProperty('--sb-top',hd.offsetHeight+'px');};ukur();addEventListener('resize',ukur);if(hd&&window.ResizeObserver)new ResizeObserver(ukur).observe(hd);
     if(lg&&!document.getElementById('sb-buka')){const b=document.createElement('button');b.id='sb-buka';b.type='button';b.title='Menu';b.textContent='☰';
@@ -17950,25 +18017,29 @@ async function kkSetorLebih(kas) {
 // C Ringkasan Keuangan (KETUA, WK3, BENDAHARA): saldo kas & bank per dana, penerimaan vs penyaluran per dana, serapan RKAT, batas hak amil.
 // D Pengumpulan & Penyaluran (pimpinan & Bidang Keuangan): tren 12 bulan, per asnaf & program, top UPZ/muzaki. Pengajuan mustahik: semua.
 var dshR = null, dshRJalan = null;
-async function dshRinciMuat(ulang) {
-  if (!getToken()) return; const per = dshPer || (dshD && dshD.periode) || '';
+async function dshRinciMuat(ulang, perPaksa) {
+  if (!getToken()) return; const per = perPaksa || dshPer || (dshD && dshD.periode) || '';
   if (dshR && dshR.periode === per && !ulang) return dshRinciGambar();
   dshR = { _muat: true, periode: per }; dshRinciGambar();
   const p = dshRJalan = dbApi('dashboard_rinci_data', per ? { periode: per } : {}).catch(() => ({ ok: false, pesan: 'Gagal terhubung ke server.' }));
   const r = await p; if (p !== dshRJalan) return;
   dshR = r && r.ok ? r : { gagal: (r && r.pesan) || 'Gagal memuat ringkasan.', periode: per }; dshRinciGambar();
+  if (dshR && !dshR.gagal && !dshUkur.lengkap && dshUkur.mulai) { dshUkur.lengkap = Math.round(performance.now() - dshUkur.mulai); if (typeof dshUkurTampil === 'function') dshUkurTampil(); }
 }
 const dshJt = n => { n = Number(n) || 0; const a = Math.abs(n); return (n < 0 ? '−' : '') + (a >= 1e9 ? (a / 1e9).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + ' M' : a >= 1e6 ? (a / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt' : a.toLocaleString('id-ID')); };
 const dshPersen = (a, b) => b ? Math.round(a / b * 1000) / 10 : 0;
-function dshBatang(nilai, maks, warna) { const w = maks > 0 ? Math.max(0, Math.min(100, nilai / maks * 100)) : 0; return `<div class="dsr-bt"><i style="width:${w}%;background:${warna || '#0f766e'}"></i></div>`; }
+function dshBatang(nilai, maks, warna) { const w = maks > 0 ? Math.max(0, Math.min(100, nilai / maks * 100)) : 0; return `<div class="dsr-bt"><i style="width:${w}%;background:${warna || 'var(--c-utama)'}"></i></div>`; }
 function dshNamaBulan(b) { const d = new Date(b + '-01T00:00:00'); return d.toLocaleDateString('id-ID', { month: 'short' }) + (b.slice(5) === '01' ? ' ' + b.slice(2, 4) : ''); }
 function dshRinciGambar() {
-  const grid = document.querySelector('#dsh-isi .dsh-grid'); if (!grid) return;
+  const isi = document.getElementById('dsh-isi'); if (!isi || !dshD) return;   // v211 UI: tata letak kolom (tanpa ruang kosong)
   let w = document.getElementById('dsh-rinci');
-  if (!w) { w = document.createElement('div'); w.id = 'dsh-rinci'; grid.insertAdjacentElement('afterend', w); }
-  const r = dshR; if (!r) { w.innerHTML = ''; return; }
-  if (r._muat) { w.innerHTML = `<div style="margin-top:14px">${dshKerangka()}</div>`; return; }
-  if (r.gagal) { w.innerHTML = `<div class="hint" style="margin-top:12px">⚠️ ${dshE(r.gagal)} <button class="btn btn-outline btn-sm" type="button" onclick="dshRinciMuat(1)">Coba lagi</button></div>`; return; }
+  if (!w) { w = document.createElement('div'); w.id = 'dsh-rinci'; isi.appendChild(w); }
+  const MUS = typeof dshKartuMustahik === 'function' ? dshKartuMustahik() : '', SK = '<div class="dsh-kartu dsh-skel"><div class="dsh-sk1"></div><div class="dsh-sk2"></div><div class="dsh-sk3"></div></div>';
+  const ikon = () => { if (window.ikonProses) ikonProses(w.querySelectorAll('.dsh-jdl')); };
+  if (typeof dshKpi === 'function') dshKpi();
+  const r = dshR; if (!r) { w.innerHTML = `<div class="dsh-kolom">${MUS}</div>`; return ikon(); }
+  if (r._muat) { w.innerHTML = `<div class="dsh-kolom">${MUS}${SK}${SK}</div>`; return ikon(); }
+  if (r.gagal) { w.innerHTML = `<div class="dsh-kolom">${MUS}</div><div class="hint" style="margin-top:12px">⚠️ ${dshE(r.gagal)} <button class="btn btn-outline btn-sm" type="button" onclick="dshRinciMuat(1)">Coba lagi</button></div>`; return ikon(); }
   const T = r.tampil || {}, K = [], j = r.jurnal || {};
   const ubah = (a, b) => { if (!b) return a ? '<small class="dsr-up">baru</small>' : ''; const p = Math.round((a - b) / Math.abs(b) * 100); return `<small class="${p >= 0 ? 'dsr-up' : 'dsr-dn'}">${p >= 0 ? '▲' : '▼'} ${Math.abs(p)}%</small>`; };
   if (T.keu && j.dana) {
@@ -17985,27 +18056,27 @@ function dshRinciGambar() {
   }
   if (T.keu) {
     const k = r.rkat;
-    K.push(`<div class="dsh-kartu"><div class="dsh-jdl">📊 Serapan RKAT ${k ? k.tahun : ''}</div>${k ? [['lk1', 'Pengumpulan (capaian target)', '#0f766e'], ['lk2', 'Penyaluran', '#2563eb'], ['lk3', 'Operasional', '#b45309']].map(([l, n, c]) => {
+    K.push(`<div class="dsh-kartu"><div class="dsh-jdl">📊 Serapan RKAT ${k ? k.tahun : ''}</div>${k ? [['lk1', 'Pengumpulan (capaian target)', 'var(--c-utama)'], ['lk2', 'Penyaluran', 'var(--c-utama)'], ['lk3', 'Operasional', 'var(--c-aksen)']].map(([l, n, c]) => {
       const o = k[l] || {}, p = dshPersen(o.realisasi, o.pagu);
       return `<div class="dsr-rk"><div class="dsh-baris"><span>${n}</span><b>${p.toLocaleString('id-ID')}%</b></div>${dshBatang(o.realisasi, o.pagu, c)}<small>${dshJt(o.realisasi)} dari ${dshJt(o.pagu)}</small></div>`; }).join('')
       : '<div class="hint">RKAT tahun ini belum diimpor atau tidak dapat diakses jabatan ini.</div>'}</div>`);
     const h = r.hak_amil;
     K.push(`<div class="dsh-kartu"><div class="dsh-jdl">⚖️ Batas Hak Amil</div>${h ? `<div class="dsh-baris"><span>Hak amil / penerimaan</span><b class="dsh-angka">${dshPersen(h.total.amil, h.total.penerimaan).toLocaleString('id-ID')}%</b></div>
-      ${(h.jenis || []).map(x => `<div class="dsr-rk"><div class="dsh-baris"><span>${dshE(x.nama)}</span><b class="${x.peringatan ? 'dsh-merah' : 'dsh-hijau'}">${(x.persen || 0).toLocaleString('id-ID')}%${x.batas ? ' / ' + x.batas + '%' : ''}</b></div>${dshBatang(x.persen, x.batas || 100, x.peringatan ? '#b91c1c' : '#15803d')}${x.peringatan ? `<small class="dsh-merah">⚠️ ${dshE(x.peringatan)}</small>` : ''}</div>`).join('') || '<div class="hint">Belum ada penerimaan berhak amil tahun ini.</div>'}`
+      ${(h.jenis || []).map(x => `<div class="dsr-rk"><div class="dsh-baris"><span>${dshE(x.nama)}</span><b class="${x.peringatan ? 'dsh-merah' : 'dsh-hijau'}">${(x.persen || 0).toLocaleString('id-ID')}%${x.batas ? ' / ' + x.batas + '%' : ''}</b></div>${dshBatang(x.persen, x.batas || 100, x.peringatan ? 'var(--c-bahaya)' : 'var(--c-utama)')}${x.peringatan ? `<small class="dsh-merah">⚠️ ${dshE(x.peringatan)}</small>` : ''}</div>`).join('') || '<div class="hint">Belum ada penerimaan berhak amil tahun ini.</div>'}`
       : '<div class="hint">Data hak amil tidak tersedia.</div>'}</div>`);
   }
   if (T.kumpul && j.tren) {
     const mx = Math.max(1, ...j.tren.map(t => Math.max(t.kumpul, t.salur)));
-    K.push(`<div class="dsh-kartu dsr-lebar"><div class="dsh-jdl">📈 Tren 12 Bulan <span class="dsr-lg"><i style="background:#0f766e"></i>Pengumpulan <i style="background:#f59e0b"></i>Penyaluran</span></div>
-      <div class="dsr-tren">${j.tren.map(t => `<div class="dsr-kol" title="${dshNamaBulan(t.bulan)} — kumpul ${dshRp(t.kumpul)} · salur ${dshRp(t.salur)}"><div class="dsr-bar"><i style="height:${Math.max(0, t.kumpul) / mx * 100}%;background:#0f766e"></i><i style="height:${Math.max(0, t.salur) / mx * 100}%;background:#f59e0b"></i></div><small>${dshNamaBulan(t.bulan)}</small></div>`).join('')}</div>
+    K.push(`<div class="dsh-kartu dsr-lebar"><div class="dsh-jdl">📈 Tren 12 Bulan <span class="dsr-lg"><i style="background:var(--c-utama)"></i>Pengumpulan <i style="background:var(--c-aksen)"></i>Penyaluran</span></div>
+      <div class="dsr-tren">${j.tren.map(t => `<div class="dsr-kol" title="${dshNamaBulan(t.bulan)} — kumpul ${dshRp(t.kumpul)} · salur ${dshRp(t.salur)}"><div class="dsr-bar"><i style="height:${Math.max(0, t.kumpul) / mx * 100}%;background:var(--c-utama)"></i><i style="height:${Math.max(0, t.salur) / mx * 100}%;background:var(--c-aksen)"></i></div><small>${dshNamaBulan(t.bulan)}</small></div>`).join('')}</div>
       <div class="hint">Pengumpulan = penerimaan ZIS (tanpa hak amil); penyaluran = penyaluran zakat & infak. Dari jurnal terposting.</div></div>`);
   }
   if (T.kumpul && r.salur) {
     const s = r.salur, mA = Math.max(1, ...s.asnaf.map(a => a.nilai)), mP = Math.max(1, ...s.program.map(a => a.nilai));
     K.push(`<div class="dsh-kartu"><div class="dsh-jdl">🎯 Penyaluran per Asnaf ${s.tahun}</div><div class="hint" style="margin-bottom:6px">${dshRp(s.total)} · ${dshAngka(s.jiwa)} penerima (s.d. bulan terpilih)</div>
-      ${s.asnaf.map(a => `<div class="dsr-rk"><div class="dsh-baris"><span>${dshE(a.nama)}</span><b>${dshJt(a.nilai)}</b></div>${dshBatang(a.nilai, mA, '#2563eb')}</div>`).join('') || '<div class="hint">Belum ada penyaluran.</div>'}</div>`);
+      ${s.asnaf.map(a => `<div class="dsr-rk"><div class="dsh-baris"><span>${dshE(a.nama)}</span><b>${dshJt(a.nilai)}</b></div>${dshBatang(a.nilai, mA, 'var(--c-utama)')}</div>`).join('') || '<div class="hint">Belum ada penyaluran.</div>'}</div>`);
     K.push(`<div class="dsh-kartu"><div class="dsh-jdl">🗂️ Penyaluran per Program ${s.tahun}</div>
-      ${s.program.map(a => `<div class="dsr-rk"><div class="dsh-baris"><span>${dshE(a.nama)}</span><b>${dshJt(a.nilai)}</b></div>${dshBatang(a.nilai, mP, '#7c3aed')}</div>`).join('') || '<div class="hint">Belum ada penyaluran.</div>'}</div>`);
+      ${s.program.map(a => `<div class="dsr-rk"><div class="dsh-baris"><span>${dshE(a.nama)}</span><b>${dshJt(a.nilai)}</b></div>${dshBatang(a.nilai, mP, 'var(--c-utama)')}</div>`).join('') || '<div class="hint">Belum ada penyaluran.</div>'}</div>`);
   }
   if (T.kumpul && r.muzaki) {
     const m = r.muzaki;
@@ -18019,18 +18090,20 @@ function dshRinciGambar() {
       ${p.status.slice(0, 6).map(s => `<div class="dsh-baris"><span>${dshE(s.status)}</span><b>${dshAngka(s.jumlah)}</b></div>`).join('')}
       <div class="dsh-baris"><span><b>Total</b></span><b>${dshAngka(p.total)}</b></div></div>`);
   }
-  w.innerHTML = K.length ? `<div class="dsh-grid" style="margin-top:14px">${K.join('')}</div>${(r.galat || []).length ? `<div class="hint" style="margin-top:6px">Sebagian data gagal dimuat: ${dshE(r.galat.join('; '))}</div>` : ''}` : '';
+  const lebar = K.filter(k => k.indexOf('dsr-lebar') >= 0), kol = [MUS].concat(K.filter(k => k.indexOf('dsr-lebar') < 0));
+  w.innerHTML = `${lebar.join('')}<div class="dsh-kolom">${kol.join('')}</div>${(r.galat || []).length ? `<div class="hint" style="margin-top:6px">Sebagian data gagal dimuat: ${dshE(r.galat.join('; '))}</div>` : ''}`; ikon();
 }
 (function () { if (typeof document === 'undefined') return; const c = document.createElement('style');
   c.textContent = `.dsr-bt{height:7px;background:#f1f5f9;border-radius:99px;overflow:hidden;margin:2px 0 3px}.dsr-bt i{display:block;height:100%;border-radius:99px}
 .dsr-rk{margin-bottom:6px}.dsr-rk small{color:var(--g500,#6b7280);font-size:11.5px}.dsr-rk .dsh-baris{border:0;padding:2px 0}
 .dsr-tb{display:grid;grid-template-columns:auto 1fr 1fr;gap:0 10px;font-size:13px}.dsr-tb span{padding:6px 0;border-top:1px dashed var(--g100,#f3f4f6);font-variant-numeric:tabular-nums}.dsr-tb span:nth-child(-n+3){border:0;color:var(--g500,#6b7280);font-weight:600;font-size:12px;padding:2px 0}
-.dsr-up{color:#15803d;font-size:11px}.dsr-dn{color:#b91c1c;font-size:11px}.dsr-lebar{grid-column:1/-1}
+.dsr-up{color:var(--c-utama);font-size:11px}.dsr-dn{color:var(--c-bahaya);font-size:11px}.dsr-lebar{grid-column:1/-1}
 .dsr-lg{float:right;font-weight:500;font-size:12px;color:var(--g500,#6b7280)}.dsr-lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 3px 0 10px;vertical-align:-1px}
 .dsr-tren{display:flex;gap:6px;align-items:flex-end;height:150px;margin:6px 0 8px}.dsr-kol{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;min-width:0}
 .dsr-bar{flex:1;width:100%;display:flex;gap:2px;align-items:flex-end;justify-content:center}.dsr-bar i{width:42%;max-width:16px;border-radius:3px 3px 0 0;min-height:1px}
 .dsr-kol small{font-size:10.5px;color:var(--g500,#6b7280);margin-top:3px;white-space:nowrap}
-@media(max-width:700px){.dsr-tren{gap:2px}.dsr-kol small{font-size:9px}}`; document.head.appendChild(c); })();
+#dsh-isi .dsh-jdl{flex-wrap:wrap}#dsh-isi .dsr-lg{float:none;margin-left:auto}
+@media(max-width:700px){#dsh-isi .dsr-lg{flex-basis:100%;margin-left:0}.dsr-lg i:first-child{margin-left:0}.dsr-tren{gap:2px}.dsr-kol small{font-size:9px}}`; document.head.appendChild(c); })();
 
 // ═════════ v200 — 🏠 DASHBOARD (halaman awal) + percepatan buka aplikasi ═════════
 // Ukur produksi v2026.12.19-1937: buka aplikasi = 62 permintaan (50× survei_ulang_status) → data siap ±22 detik.
@@ -18045,6 +18118,7 @@ const DSH_TANPA_CACHE = /(status|_cek$|^cek$|^login$|hak_saya|akun_saya|_berkas$
 const DSH_TAB = { daftar: ['t-daftar', 't-form'], grad_peta: ['t-daftar', 't-form'], survei_ulang_status: ['t-daftar'], usulan_kontak_daftar: ['t-daftar'],
   bantuan_ringkas: ['t-daftar', 't-pengajuan'], pengajuan_daftar: ['t-pengajuan', 't-daftar'], lb_daftar: ['t-beasiswa'], bm_ringkas: ['t-beasiswa'], ppid_daftar: ['t-ppid'] };
 let dshNavT = 0, dshNavTab = '', dshAsli = null, dshSegarJalan = new Set(), dshGerbang = true, dshTahan = [], dshCache = new Map(), dshJalan = new Map(), dshD = null, dshPer = '', dshUkur = { t0: performance.now(), n: 0, siap: 0 };
+document.addEventListener('visibilitychange', () => { if (document.hidden && dshUkur.mulai && !dshUkur.lengkap) dshUkur.latar = true; });
 const dshE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function dshLepas(tab) {   // kirim permintaan yang ditahan untuk menu ini (atau yang tak berpemetaan)
   const L = dshTahan; dshTahan = [];
@@ -18109,13 +18183,24 @@ function dshBulanOpsi(hari) {
 async function dshMuat(ulang) {
   if (!getToken()) return;
   const el = document.getElementById('dsh-isi'); if (el && !dshD) el.innerHTML = dshKerangka();
+  // v211 kinerja (1): data rinci diminta BERSAMAAN dengan data utama (dulu berurutan). (4): ukur dari permintaan s.d. semua kartu tampil.
+  if (!dshUkur.mulai) { dshUkur.mulai = performance.now(); dshUkur.latar = document.hidden; }
+  if (typeof dshRinciMuat === 'function') dshRinciMuat(ulang, dshPer || dshBulanIni());
   let r; try { r = await dbApi('dashboard_data', dshPer ? { periode: dshPer } : {}); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
   if (!r || !r.ok) { if (r && r.kode === 'AUTH') return; if (el) el.innerHTML = `<div class="ns-kosong">${dshE((r && r.pesan) || 'Gagal memuat Dashboard.')} <button class="btn btn-outline btn-sm" type="button" onclick="dshMuat(1)">Coba lagi</button></div>`; return; }
   dshD = r; if (!dshPer) dshPer = r.periode;
   if (r.hak && typeof hkTerap === 'function') { const awal = !HK; HK = r.hak; hkTerap(); if (typeof hkSiapPada !== 'undefined') hkSiapPada = Date.now() + 1500; if (awal) hkHalamanAwal(); }
   if (!dshUkur.siap) dshUkur.siap = Math.round(performance.now() - dshUkur.t0);
-  dshGambar(); dshRinciMuat(ulang);
+  if (!dshUkur.utama && dshUkur.mulai) dshUkur.utama = Math.round(performance.now() - dshUkur.mulai);
+  dshGambar(); dshRinciMuat(0);
 }
+function dshBulanIni() { return new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 7); }   // WIB
+function dshUkurTeks() {   // v211 (4): hanya WK III; angka = permintaan Dashboard s.d. semua kartu tampil (tanpa waktu di layar login)
+  const d = dshD; if (!d || d.jabatan !== 'WK3' || !dshUkur.utama) return '';
+  const f = ms => (ms / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 });
+  return ` · Waktu muat: data utama ${f(dshUkur.utama)} dtk${dshUkur.lengkap ? `, semua kartu ${f(dshUkur.lengkap)} dtk` : ', kartu rinci dimuat…'}${dshUkur.latar ? ' (tab di latar belakang — angka bisa lebih besar)' : ''}.`;
+}
+function dshUkurTampil() { const e = document.getElementById('dsh-ukur'); if (e) e.textContent = dshUkurTeks(); }
 function dshKerangka() {
   const k = '<div class="dsh-kartu dsh-skel"><div class="dsh-sk1"></div><div class="dsh-sk2"></div><div class="dsh-sk3"></div></div>';
   return `<div class="dsh-grid">${k}${k}${k}</div>`;
@@ -18128,17 +18213,43 @@ function dshGambar() {
     <button class="btn btn-outline btn-sm" type="button" title="Muat ulang" onclick="dshCache.clear();dshMuat(1)">↻</button></div>`;
   const menu = (typeof HK_DOM !== 'undefined' && d.hak) ? (d.hak.menu || []).filter(id => HK_DOM[id] && HK_DOM[id][1]) : [];
   const namaMenu = id => { const s = (d.hak.semua || []).find(x => x.id === id); return s ? s.nama || s.label || id : id; };
-  el.innerHTML = `<div class="dsh-grid">
-    <div class="dsh-kartu dsh-klik" onclick="dshBuka('mustahik_daftar')"><div class="dsh-jdl">👥 Data Mustahik</div>
+  const pin = menu.slice(0, 6);   // v211 UI: maks. 6 pintasan sesuai hak akses
+  el.innerHTML = `<div id="dsh-kpi" class="dsh-kpi"></div>
+  <nav class="dsh-pin" aria-label="Pintasan menu">${pin.map(id => `<button type="button" onclick="dshBuka('${id}')"><span class="dsh-pin-ik" aria-hidden="true">${dshIkonMenu(id)}</span><span>${dshE(dshLabelMenu(id, namaMenu(id)))}</span></button>`).join('')}
+    <button type="button" class="dsh-pin-semua" onclick="dshSemuaMenu()">Lihat semua menu ›</button></nav>
+  ${(d.tindakan || []).length ? `<section class="dsh-tdk-ada" aria-label="Perlu tindakan saya"><div class="dsh-jdl">✅ Perlu Tindakan Saya <span class="dsh-jml">${d.tindakan.length} dokumen</span></div>
+      <div class="dsh-tdk">${d.tindakan.slice(0, 12).map((t, i) => `<button type="button" class="dsh-tdk-i" onclick="dshTindak(${i})"><span><b>${dshE(t.judul)}</b><small>${dshE(t.jenis)} · ${dshE(t.ket)}</small></span><b class="dsh-angka">${t.nilai ? 'Rp' + dshAngka(t.nilai) : ''}</b></button>`).join('')}</div>${d.tindakan.length > 12 ? `<div class="hint">+${d.tindakan.length - 12} lainnya</div>` : ''}</section>`
+    : '<div class="dsh-tdk-kosong" role="status">✅ Tidak ada dokumen yang menunggu tindakan Anda.</div>'}
+  <div id="dsh-rinci"></div><div class="hint dsh-kaki">Data menu lain baru dimuat saat menu dibuka. Diperbarui ${d.dibuat ? new Date(d.dibuat).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : ''}${d.dari_cache ? ' (cache server)' : ''}.<span id="dsh-ukur">${dshUkurTeks()}</span></div>`;
+  dshKpi(); dshRinciGambar(); if (window.ikonProses) ikonProses(el.querySelectorAll('.dsh-jdl,.dsh-tdk-kosong'));
+}
+function dshKartuMustahik() {   // v211 UI: kartu Data Mustahik ikut tata letak kolom bersama kartu rinci
+  const d = dshD, m = d && d.blok && d.blok.mustahik; if (!d) return '';
+  return `<div class="dsh-kartu dsh-klik" role="button" tabindex="0" onclick="dshBuka('mustahik_daftar')" onkeydown="if(event.key==='Enter')this.click()"><div class="dsh-jdl">👥 Data Mustahik</div>
       ${m ? `<div class="dsh-baris"><span>Total mustahik</span><b class="dsh-angka">${dshAngka(m.total)}</b></div>
       <div class="dsh-baris"><span>Terverifikasi</span><b class="dsh-angka dsh-hijau">${dshAngka(m.terverifikasi)}</b></div>
-      <div class="dsh-baris"><span>Belum terverifikasi</span><b class="dsh-angka ${m.belum ? 'dsh-kuning' : ''}">${dshAngka(m.belum)}</b></div>` : '<div class="hint">Data belum tersedia.</div>'}</div>
-    <div class="dsh-kartu"><div class="dsh-jdl">✅ Perlu Tindakan Saya${(d.tindakan || []).length ? ` <span class="dsh-jml">${d.tindakan.length}</span>` : ''}</div>
-      ${(d.tindakan || []).length ? `<div class="dsh-tdk">${d.tindakan.slice(0, 12).map((t, i) => `<button type="button" class="dsh-tdk-i" onclick="dshTindak(${i})"><span><b>${dshE(t.judul)}</b><small>${dshE(t.jenis)} · ${dshE(t.ket)}</small></span><b class="dsh-angka">${t.nilai ? 'Rp' + dshAngka(t.nilai) : ''}</b></button>`).join('')}</div>${d.tindakan.length > 12 ? `<div class="hint">+${d.tindakan.length - 12} lainnya</div>` : ''}`
-        : '<div class="hint">Tidak ada dokumen yang menunggu Anda. ✔</div>'}</div>
-    <div class="dsh-kartu"><div class="dsh-jdl">🧭 Menu Saya</div><div class="dsh-pintas">${menu.map(id => `<button type="button" onclick="dshBuka('${id}')">${dshE(namaMenu(id))}</button>`).join('') || '<span class="hint">—</span>'}</div></div>
-  </div><div class="hint" style="margin-top:8px">Data menu lain baru dimuat saat menu dibuka. Diperbarui ${d.dibuat ? new Date(d.dibuat).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : ''}${d.dari_cache ? ' (cache server)' : ''} · siap ${(dshUkur.siap / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} dtk.</div>`;
-  dshRinciGambar();
+      <div class="dsh-baris"><span>Belum terverifikasi</span><b class="dsh-angka ${m.belum ? 'dsh-kuning' : ''}">${dshAngka(m.belum)}</b></div>` : '<div class="hint">Data belum tersedia.</div>'}</div>`;
+}
+function dshTombolMenu(id) { if (typeof HK_DOM === 'undefined' || !HK_DOM[id]) return null; return [...document.querySelectorAll(HK_DOM[id][0])].find(x => x.classList.contains('tab-btn')) || null; }
+function dshIkonMenu(id) { const b = dshTombolMenu(id), sv = b && b.querySelector('svg'); if (sv) { const c = sv.cloneNode(true); c.setAttribute('width', '18'); c.setAttribute('height', '18'); c.setAttribute('aria-hidden', 'true'); return c.outerHTML; } const t = b ? b.textContent.trim() : ''; const m = t.match(/^(\p{Extended_Pictographic}\uFE0F?|\p{Emoji_Presentation})/u); return m ? m[0] : '•'; }
+function dshLabelMenu(id, nama) { const b = dshTombolMenu(id); let t = b ? [...b.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' ') : ''; t = t.replace(/^[\s\p{Extended_Pictographic}\uFE0F\p{Emoji_Presentation}]+/u, '').replace(/\s+/g, ' ').trim(); return t || nama; }
+function dshSemuaMenu() { document.body.classList.add('sb-buka'); const i = document.getElementById('sb-cari'); if (i) { i.scrollIntoView({ block: 'nearest' }); i.focus(); } }
+// v211 UI — baris kartu ringkasan: Saldo Total (keuangan), Penerimaan & Penyaluran bulan terpilih (pimpinan), Menunggu Verifikasi (semua), Pengajuan Masuk (bila tanpa saldo)
+function dshKpi() {
+  const el = document.getElementById('dsh-kpi'), d = dshD; if (!el || !d) return;
+  const m = d.blok && d.blok.mustahik, r = dshR && !dshR._muat && !dshR.gagal ? dshR : null, muat = !r && !(dshR && dshR.gagal);
+  const T = r ? r.tampil || {} : null, j = r && r.jurnal || {}, per = d.periode === dshPer ? dshPer : dshPer || d.periode;
+  const tb = j.tren ? j.tren.find(t => t.bulan === per) : null, K = [];
+  const kartu = (lbl, nilai, ket, kls, klik) => `<div class="dsh-kpi-k${klik ? ' dsh-klik' : ''}"${klik ? ` role="button" tabindex="0" onclick="${klik}" onkeydown="if(event.key==='Enter')this.click()"` : ''}><div class="dsh-kpi-l">${lbl}</div><div class="dsh-kpi-v ${kls || ''}">${nilai}</div>${ket ? `<div class="dsh-kpi-s">${ket}</div>` : ''}</div>`;
+  const sk = lbl => `<div class="dsh-kpi-k"><div class="dsh-kpi-l">${lbl}</div><div class="dsh-sk2"></div></div>`;
+  if (muat) { K.push(sk('Saldo Total'), sk('Penerimaan'), sk('Penyaluran')); }
+  else if (T) {
+    if (T.keu && j.dana) { const tot = j.dana.reduce((a, x) => a + x.kas, 0); K.push(kartu('Saldo Total', dshRp(tot), 'Kas & bank semua dana', tot < 0 ? 'dsh-merah' : '')); }
+    if (T.kumpul && tb) { K.push(kartu('Penerimaan', dshRp(tb.kumpul), 'Bulan terpilih · ZIS'), kartu('Penyaluran', dshRp(tb.salur), 'Bulan terpilih · zakat & infak')); }
+  }
+  K.push(kartu('Menunggu Verifikasi', m ? dshAngka(m.belum) : '–', 'Mustahik belum terverifikasi', m && m.belum ? 'dsh-kuning' : '', "dshBuka('mustahik_daftar')"));
+  if (T && !T.keu && !T.kumpul && r.pengajuan) K.push(kartu('Pengajuan Masuk', dshAngka(r.pengajuan.bulan_ini), 'Bulan terpilih', '', "dshBuka('pengajuan')"));
+  el.innerHTML = K.join('');
 }
 function dshBuka(id) { if (typeof HK_DOM === 'undefined' || !HK_DOM[id]) return; const b = [...document.querySelectorAll(HK_DOM[id][0])].find(x => x.classList.contains('tab-btn')); if (b) b.click(); }
 function dshTombolUlang() {   // ↻ muat ulang menu aktif (bersihkan cache lalu buka ulang menunya)
@@ -18163,15 +18274,40 @@ function dshTombolUlang() {   // ↻ muat ulang menu aktif (bersihkan cache lalu
 .dsh-salam{font-size:18px;font-weight:800;color:var(--g800,#1f2937)}.dsh-salam span{font-weight:600;color:var(--g500,#6b7280);font-size:14px}.dsh-tgl{color:var(--g500,#6b7280);font-size:13px;margin-top:2px}
 .dsh-per{display:flex;gap:6px;align-items:center}.dsh-per select{padding:7px 10px;border:1px solid var(--g200,#e5e7eb);border-radius:8px;font:inherit}
 .dsh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.dsh-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:12px}.dsh-kpi:empty{display:none}
+.dsh-kpi-k{background:#fff;border:1px solid var(--g200,#e5e7eb);border-radius:12px;padding:12px 14px;min-width:0}
+.dsh-kpi-l{font-size:12.5px;font-weight:600;color:var(--g600,#4b5563)}.dsh-kpi-v{font-size:21px;font-weight:800;color:var(--g800,#1f2937);margin-top:4px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsh-kpi-s{font-size:11.5px;color:var(--g600,#4b5563);margin-top:2px}.dsh-kpi-k .dsh-sk2{margin-top:10px}
+.dsh-pin{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:14px}
+.dsh-pin button{display:flex;align-items:center;gap:8px;min-width:0;border:1px solid var(--g200,#e5e7eb);background:#fff;border-radius:10px;padding:9px 12px;font:inherit;font-size:13px;font-weight:600;color:var(--g700,#374151);cursor:pointer;text-align:left}
+.dsh-pin button span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dsh-pin button:hover,.dsh-pin button:focus-visible{border-color:var(--primary,#0f766e);color:var(--primary,#0f766e)}
+.dsh-pin-ik{flex:none;width:20px;text-align:center}.dsh-pin .dsh-pin-semua{background:transparent;border-style:dashed;color:var(--primary,#0f766e);justify-content:center}
 .dsh-kartu{background:#fff;border:1px solid var(--g200,#e5e7eb);border-radius:14px;padding:14px 16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
 .dsh-klik{cursor:pointer}.dsh-klik:hover{border-color:var(--teal,#0f766e)}
 .dsh-jdl{font-weight:800;margin-bottom:10px;color:var(--g800,#1f2937)}.dsh-baris{display:flex;justify-content:space-between;align-items:baseline;padding:5px 0;border-bottom:1px dashed var(--g100,#f3f4f6)}
-.dsh-angka{font-size:20px;text-align:right;font-variant-numeric:tabular-nums}.dsh-hijau{color:#15803d}.dsh-kuning{color:#b45309}.dsh-merah{color:#b91c1c}
+.dsh-angka{font-size:20px;text-align:right;font-variant-numeric:tabular-nums}.dsh-hijau{color:var(--c-utama,#0d7c66)}.dsh-kuning{color:var(--c-aksen-teks,#7a5f17)}.dsh-merah{color:var(--c-bahaya,#d4342a)}
 .dsh-pintas{display:flex;flex-wrap:wrap;gap:6px}.dsh-pintas button{border:1px solid var(--g200,#e5e7eb);background:var(--g50,#f9fafb);border-radius:99px;padding:6px 12px;font:inherit;font-size:12.5px;cursor:pointer}
 .dsh-skel div{background:linear-gradient(90deg,#f1f5f9,#e2e8f0,#f1f5f9);background-size:200% 100%;animation:dshKilau 1.2s infinite;border-radius:6px;height:14px;margin:8px 0}
 .dsh-sk1{width:50%}.dsh-sk2{width:90%;height:22px!important}.dsh-sk3{width:70%}@keyframes dshKilau{0%{background-position:200% 0}100%{background-position:-200% 0}}
 #dsh-ulang.dsh-baru{background:#fef3c7;border-color:#f59e0b;animation:dshKilau 1.2s infinite}#dsh-ulang{position:fixed;right:16px;bottom:16px;z-index:50;width:42px;height:42px;border-radius:50%;border:1px solid var(--g200,#e5e7eb);background:#fff;font-size:20px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.12)}
-@media(max-width:700px){.dsh-grid{grid-template-columns:1fr}.dsh-hdr{align-items:flex-start}}`;
+/* v211 UI tahap 2: kartu seragam (radius, jarak, teks), tata letak kolom tanpa ruang kosong, Perlu Tindakan tipis/menonjol */
+#dsh-isi .dsh-kartu,#dsh-isi .dsh-kpi-k{border-radius:var(--r-kartu,12px);box-shadow:none}
+#dsh-isi .dsh-kartu{padding:14px 16px}
+#dsh-isi .dsh-jdl{display:flex;align-items:center;gap:8px;font-size:14.5px;font-weight:700;margin-bottom:10px;color:var(--g800,#1f2937)}
+#dsh-isi .dsh-jdl svg.ik{color:var(--c-utama,#0d7c66);flex:none}
+#dsh-isi .hint{color:var(--g600,#4b5563)}
+.dsh-kolom{columns:3 300px;column-gap:var(--jarak,12px)}
+.dsh-kolom>.dsh-kartu{break-inside:avoid;display:block;width:100%;margin:0 0 var(--jarak,12px)}
+#dsh-rinci .dsr-lebar{margin-bottom:var(--jarak,12px)}
+.dsh-tdk-kosong{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--g600,#4b5563);padding:8px 12px;border:1px solid var(--g200,#e5e7eb);border-radius:var(--r-kartu,12px);background:#fff;margin-bottom:var(--jarak,12px)}
+.dsh-tdk-kosong svg.ik{color:var(--c-utama,#0d7c66);width:16px;height:16px}
+.dsh-tdk-ada{border:1px solid var(--c-aksen,#c8a84b);border-left:5px solid var(--c-aksen,#c8a84b);background:var(--c-aksen-muda,#fdf7e7);border-radius:var(--r-kartu,12px);padding:12px 16px;margin-bottom:var(--jarak,12px)}
+.dsh-tdk-ada .dsh-jml{background:var(--c-aksen-teks,#7a5f17);color:#fff;border-radius:99px;padding:2px 10px;font-size:12px}
+.dsh-kpi,.dsh-pin{gap:var(--jarak,12px)}.dsh-pin{margin-bottom:var(--jarak,12px)}
+.dsh-pin button:hover,.dsh-pin button:focus-visible{border-color:var(--c-utama,#0d7c66);color:var(--c-utama,#0d7c66)}.dsh-pin .dsh-pin-semua{color:var(--c-utama,#0d7c66)}
+.dsh-pin-ik svg{width:18px;height:18px;stroke-width:1.8;color:var(--c-utama,#0d7c66)}
+.dsh-kuning{color:var(--c-aksen-teks,#7a5f17)!important}.dsh-kaki{margin-top:4px}
+@media(max-width:700px){.dsh-grid{grid-template-columns:1fr}.dsh-hdr{align-items:flex-start}.dsh-kpi{grid-template-columns:1fr 1fr}.dsh-kpi-v{font-size:17px}.dsh-pin{grid-template-columns:1fr 1fr}}`;
     document.head.appendChild(st);
     if (getToken()) { const el = document.getElementById('dsh-isi'); if (el) el.innerHTML = dshKerangka(); }
   };
@@ -20005,7 +20141,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.24-1423';
+const APP_VERSI='2026.12.24-1904';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
