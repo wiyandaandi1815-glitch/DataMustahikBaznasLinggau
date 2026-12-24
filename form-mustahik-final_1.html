@@ -17946,6 +17946,92 @@ async function kkSetorLebih(kas) {
   catch (e) { toast('Gagal terhubung ke server.', true); }
 }
 
+// ═════════ v209 — Dashboard tahap C–E: blok rinci (dimuat terpisah setelah kartu utama tampil) ═════════
+// C Ringkasan Keuangan (KETUA, WK3, BENDAHARA): saldo kas & bank per dana, penerimaan vs penyaluran per dana, serapan RKAT, batas hak amil.
+// D Pengumpulan & Penyaluran (pimpinan & Bidang Keuangan): tren 12 bulan, per asnaf & program, top UPZ/muzaki. Pengajuan mustahik: semua.
+var dshR = null, dshRJalan = null;
+async function dshRinciMuat(ulang) {
+  if (!getToken()) return; const per = dshPer || (dshD && dshD.periode) || '';
+  if (dshR && dshR.periode === per && !ulang) return dshRinciGambar();
+  dshR = { _muat: true, periode: per }; dshRinciGambar();
+  const p = dshRJalan = dbApi('dashboard_rinci_data', per ? { periode: per } : {}).catch(() => ({ ok: false, pesan: 'Gagal terhubung ke server.' }));
+  const r = await p; if (p !== dshRJalan) return;
+  dshR = r && r.ok ? r : { gagal: (r && r.pesan) || 'Gagal memuat ringkasan.', periode: per }; dshRinciGambar();
+}
+const dshJt = n => { n = Number(n) || 0; const a = Math.abs(n); return (n < 0 ? '−' : '') + (a >= 1e9 ? (a / 1e9).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + ' M' : a >= 1e6 ? (a / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt' : a.toLocaleString('id-ID')); };
+const dshPersen = (a, b) => b ? Math.round(a / b * 1000) / 10 : 0;
+function dshBatang(nilai, maks, warna) { const w = maks > 0 ? Math.max(0, Math.min(100, nilai / maks * 100)) : 0; return `<div class="dsr-bt"><i style="width:${w}%;background:${warna || '#0f766e'}"></i></div>`; }
+function dshNamaBulan(b) { const d = new Date(b + '-01T00:00:00'); return d.toLocaleDateString('id-ID', { month: 'short' }) + (b.slice(5) === '01' ? ' ' + b.slice(2, 4) : ''); }
+function dshRinciGambar() {
+  const grid = document.querySelector('#dsh-isi .dsh-grid'); if (!grid) return;
+  let w = document.getElementById('dsh-rinci');
+  if (!w) { w = document.createElement('div'); w.id = 'dsh-rinci'; grid.insertAdjacentElement('afterend', w); }
+  const r = dshR; if (!r) { w.innerHTML = ''; return; }
+  if (r._muat) { w.innerHTML = `<div style="margin-top:14px">${dshKerangka()}</div>`; return; }
+  if (r.gagal) { w.innerHTML = `<div class="hint" style="margin-top:12px">⚠️ ${dshE(r.gagal)} <button class="btn btn-outline btn-sm" type="button" onclick="dshRinciMuat(1)">Coba lagi</button></div>`; return; }
+  const T = r.tampil || {}, K = [], j = r.jurnal || {};
+  const ubah = (a, b) => { if (!b) return a ? '<small class="dsr-up">baru</small>' : ''; const p = Math.round((a - b) / Math.abs(b) * 100); return `<small class="${p >= 0 ? 'dsr-up' : 'dsr-dn'}">${p >= 0 ? '▲' : '▼'} ${Math.abs(p)}%</small>`; };
+  if (T.keu && j.dana) {
+    const tot = j.dana.reduce((s, d) => s + d.kas, 0);
+    K.push(`<div class="dsh-kartu"><div class="dsh-jdl">💰 Saldo Kas & Bank per Dana</div>
+      ${j.dana.map(d => `<div class="dsh-baris"><span>${dshE(d.dana)}</span><b class="dsh-angka ${d.kas < 0 ? 'dsh-merah' : ''}">${dshRp(d.kas)}</b></div>`).join('')}
+      <div class="dsh-baris"><span><b>Total</b></span><b class="dsh-angka">${dshRp(tot)}</b></div>
+      ${j.dana.some(d => d.kas < 0) ? '<div class="hint dsh-merah" style="margin-top:6px">Ada saldo minus — periksa jurnal yang belum lengkap.</div>' : ''}
+      <div class="hint" style="margin-top:6px">Per akhir periode, dari jurnal terposting.</div></div>`);
+    K.push(`<div class="dsh-kartu"><div class="dsh-jdl">⇅ Penerimaan vs Penyaluran</div>
+      <div class="dsr-tb"><span>Dana</span><span>Penerimaan</span><span>Penyaluran/Beban</span>
+      ${j.dana.map(d => `<span>${dshE(d.dana)}</span><span>${dshJt(d.terima)} ${ubah(d.terima, d.terima_lalu)}</span><span>${dshJt(d.salur)} ${ubah(d.salur, d.salur_lalu)}</span>`).join('')}</div>
+      <div class="hint" style="margin-top:6px">Bulan terpilih; ▲▼ dibanding bulan sebelumnya.</div></div>`);
+  }
+  if (T.keu) {
+    const k = r.rkat;
+    K.push(`<div class="dsh-kartu"><div class="dsh-jdl">📊 Serapan RKAT ${k ? k.tahun : ''}</div>${k ? [['lk1', 'Pengumpulan (capaian target)', '#0f766e'], ['lk2', 'Penyaluran', '#2563eb'], ['lk3', 'Operasional', '#b45309']].map(([l, n, c]) => {
+      const o = k[l] || {}, p = dshPersen(o.realisasi, o.pagu);
+      return `<div class="dsr-rk"><div class="dsh-baris"><span>${n}</span><b>${p.toLocaleString('id-ID')}%</b></div>${dshBatang(o.realisasi, o.pagu, c)}<small>${dshJt(o.realisasi)} dari ${dshJt(o.pagu)}</small></div>`; }).join('')
+      : '<div class="hint">RKAT tahun ini belum diimpor atau tidak dapat diakses jabatan ini.</div>'}</div>`);
+    const h = r.hak_amil;
+    K.push(`<div class="dsh-kartu"><div class="dsh-jdl">⚖️ Batas Hak Amil</div>${h ? `<div class="dsh-baris"><span>Hak amil / penerimaan</span><b class="dsh-angka">${dshPersen(h.total.amil, h.total.penerimaan).toLocaleString('id-ID')}%</b></div>
+      ${(h.jenis || []).map(x => `<div class="dsr-rk"><div class="dsh-baris"><span>${dshE(x.nama)}</span><b class="${x.peringatan ? 'dsh-merah' : 'dsh-hijau'}">${(x.persen || 0).toLocaleString('id-ID')}%${x.batas ? ' / ' + x.batas + '%' : ''}</b></div>${dshBatang(x.persen, x.batas || 100, x.peringatan ? '#b91c1c' : '#15803d')}${x.peringatan ? `<small class="dsh-merah">⚠️ ${dshE(x.peringatan)}</small>` : ''}</div>`).join('') || '<div class="hint">Belum ada penerimaan berhak amil tahun ini.</div>'}`
+      : '<div class="hint">Data hak amil tidak tersedia.</div>'}</div>`);
+  }
+  if (T.kumpul && j.tren) {
+    const mx = Math.max(1, ...j.tren.map(t => Math.max(t.kumpul, t.salur)));
+    K.push(`<div class="dsh-kartu dsr-lebar"><div class="dsh-jdl">📈 Tren 12 Bulan <span class="dsr-lg"><i style="background:#0f766e"></i>Pengumpulan <i style="background:#f59e0b"></i>Penyaluran</span></div>
+      <div class="dsr-tren">${j.tren.map(t => `<div class="dsr-kol" title="${dshNamaBulan(t.bulan)} — kumpul ${dshRp(t.kumpul)} · salur ${dshRp(t.salur)}"><div class="dsr-bar"><i style="height:${Math.max(0, t.kumpul) / mx * 100}%;background:#0f766e"></i><i style="height:${Math.max(0, t.salur) / mx * 100}%;background:#f59e0b"></i></div><small>${dshNamaBulan(t.bulan)}</small></div>`).join('')}</div>
+      <div class="hint">Pengumpulan = penerimaan ZIS (tanpa hak amil); penyaluran = penyaluran zakat & infak. Dari jurnal terposting.</div></div>`);
+  }
+  if (T.kumpul && r.salur) {
+    const s = r.salur, mA = Math.max(1, ...s.asnaf.map(a => a.nilai)), mP = Math.max(1, ...s.program.map(a => a.nilai));
+    K.push(`<div class="dsh-kartu"><div class="dsh-jdl">🎯 Penyaluran per Asnaf ${s.tahun}</div><div class="hint" style="margin-bottom:6px">${dshRp(s.total)} · ${dshAngka(s.jiwa)} penerima (s.d. bulan terpilih)</div>
+      ${s.asnaf.map(a => `<div class="dsr-rk"><div class="dsh-baris"><span>${dshE(a.nama)}</span><b>${dshJt(a.nilai)}</b></div>${dshBatang(a.nilai, mA, '#2563eb')}</div>`).join('') || '<div class="hint">Belum ada penyaluran.</div>'}</div>`);
+    K.push(`<div class="dsh-kartu"><div class="dsh-jdl">🗂️ Penyaluran per Program ${s.tahun}</div>
+      ${s.program.map(a => `<div class="dsr-rk"><div class="dsh-baris"><span>${dshE(a.nama)}</span><b>${dshJt(a.nilai)}</b></div>${dshBatang(a.nilai, mP, '#7c3aed')}</div>`).join('') || '<div class="hint">Belum ada penyaluran.</div>'}</div>`);
+  }
+  if (T.kumpul && r.muzaki) {
+    const m = r.muzaki;
+    K.push(`<div class="dsh-kartu"><div class="dsh-jdl">🤝 Top UPZ / Muzaki</div><div class="hint" style="margin-bottom:6px">Bulan terpilih: ${dshRp(m.total)} dari ${dshAngka(m.transaksi)} setoran</div>
+      ${m.top.map((t, i) => `<div class="dsh-baris"><span>${i + 1}. ${dshE(t.nama)} <small class="hint">(${t.transaksi}×)</small></span><b>${dshJt(t.nilai)}</b></div>`).join('') || '<div class="hint">Belum ada setoran bulan ini.</div>'}</div>`);
+  }
+  if (T.pengajuan && r.pengajuan) {
+    const p = r.pengajuan;
+    K.push(`<div class="dsh-kartu dsh-klik" onclick="dshBuka('pengajuan')"><div class="dsh-jdl">📝 Pengajuan Mustahik</div>
+      <div class="dsh-baris"><span>Masuk bulan terpilih</span><b class="dsh-angka">${dshAngka(p.bulan_ini)}</b></div>
+      ${p.status.slice(0, 6).map(s => `<div class="dsh-baris"><span>${dshE(s.status)}</span><b>${dshAngka(s.jumlah)}</b></div>`).join('')}
+      <div class="dsh-baris"><span><b>Total</b></span><b>${dshAngka(p.total)}</b></div></div>`);
+  }
+  w.innerHTML = K.length ? `<div class="dsh-grid" style="margin-top:14px">${K.join('')}</div>${(r.galat || []).length ? `<div class="hint" style="margin-top:6px">Sebagian data gagal dimuat: ${dshE(r.galat.join('; '))}</div>` : ''}` : '';
+}
+(function () { if (typeof document === 'undefined') return; const c = document.createElement('style');
+  c.textContent = `.dsr-bt{height:7px;background:#f1f5f9;border-radius:99px;overflow:hidden;margin:2px 0 3px}.dsr-bt i{display:block;height:100%;border-radius:99px}
+.dsr-rk{margin-bottom:6px}.dsr-rk small{color:var(--g500,#6b7280);font-size:11.5px}.dsr-rk .dsh-baris{border:0;padding:2px 0}
+.dsr-tb{display:grid;grid-template-columns:auto 1fr 1fr;gap:0 10px;font-size:13px}.dsr-tb span{padding:6px 0;border-top:1px dashed var(--g100,#f3f4f6);font-variant-numeric:tabular-nums}.dsr-tb span:nth-child(-n+3){border:0;color:var(--g500,#6b7280);font-weight:600;font-size:12px;padding:2px 0}
+.dsr-up{color:#15803d;font-size:11px}.dsr-dn{color:#b91c1c;font-size:11px}.dsr-lebar{grid-column:1/-1}
+.dsr-lg{float:right;font-weight:500;font-size:12px;color:var(--g500,#6b7280)}.dsr-lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 3px 0 10px;vertical-align:-1px}
+.dsr-tren{display:flex;gap:6px;align-items:flex-end;height:150px;margin:6px 0 8px}.dsr-kol{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;min-width:0}
+.dsr-bar{flex:1;width:100%;display:flex;gap:2px;align-items:flex-end;justify-content:center}.dsr-bar i{width:42%;max-width:16px;border-radius:3px 3px 0 0;min-height:1px}
+.dsr-kol small{font-size:10.5px;color:var(--g500,#6b7280);margin-top:3px;white-space:nowrap}
+@media(max-width:700px){.dsr-tren{gap:2px}.dsr-kol small{font-size:9px}}`; document.head.appendChild(c); })();
+
 // ═════════ v200 — 🏠 DASHBOARD (halaman awal) + percepatan buka aplikasi ═════════
 // Ukur produksi v2026.12.19-1937: buka aplikasi = 62 permintaan (50× survei_ulang_status) → data siap ±22 detik.
 // v200: (1) saat buka/login hanya SATU aksi `dashboard_data` (sekaligus hak menu); permintaan baca lain dari menu
@@ -17954,7 +18040,7 @@ async function kkSetorLebih(kas) {
 // tombol ↻ memuat ulang menu yang sedang dibuka. (3) permintaan baca yang sama & sedang berjalan digabung.
 const DSH_TTL = 5 * 60e3;
 const DSH_BACA = /^(daftar|.*_daftar|daftar_.*|.*_baca|.*_lihat|.*_riwayat|riwayat_.*|.*_data|.*_ringkas|.*_peta|.*_status|acuan_desil|usulan_pool|keluarga_kk|bm_ringkas)$/;
-const DSH_LOLOS = /^(cek|login|hak_saya|dashboard_data|akun_saya)$/;            // tidak pernah ditahan
+const DSH_LOLOS = /^(cek|login|hak_saya|dashboard_data|dashboard_rinci_data|akun_saya)$/;            // tidak pernah ditahan
 const DSH_TANPA_CACHE = /(status|_cek$|^cek$|^login$|hak_saya|akun_saya|_berkas$|_file$|_unduh$)/;
 const DSH_TAB = { daftar: ['t-daftar', 't-form'], grad_peta: ['t-daftar', 't-form'], survei_ulang_status: ['t-daftar'], usulan_kontak_daftar: ['t-daftar'],
   bantuan_ringkas: ['t-daftar', 't-pengajuan'], pengajuan_daftar: ['t-pengajuan', 't-daftar'], lb_daftar: ['t-beasiswa'], bm_ringkas: ['t-beasiswa'], ppid_daftar: ['t-ppid'] };
@@ -18028,7 +18114,7 @@ async function dshMuat(ulang) {
   dshD = r; if (!dshPer) dshPer = r.periode;
   if (r.hak && typeof hkTerap === 'function') { const awal = !HK; HK = r.hak; hkTerap(); if (typeof hkSiapPada !== 'undefined') hkSiapPada = Date.now() + 1500; if (awal) hkHalamanAwal(); }
   if (!dshUkur.siap) dshUkur.siap = Math.round(performance.now() - dshUkur.t0);
-  dshGambar();
+  dshGambar(); dshRinciMuat(ulang);
 }
 function dshKerangka() {
   const k = '<div class="dsh-kartu dsh-skel"><div class="dsh-sk1"></div><div class="dsh-sk2"></div><div class="dsh-sk3"></div></div>';
@@ -18052,6 +18138,7 @@ function dshGambar() {
         : '<div class="hint">Tidak ada dokumen yang menunggu Anda. ✔</div>'}</div>
     <div class="dsh-kartu"><div class="dsh-jdl">🧭 Menu Saya</div><div class="dsh-pintas">${menu.map(id => `<button type="button" onclick="dshBuka('${id}')">${dshE(namaMenu(id))}</button>`).join('') || '<span class="hint">—</span>'}</div></div>
   </div><div class="hint" style="margin-top:8px">Data menu lain baru dimuat saat menu dibuka. Diperbarui ${d.dibuat ? new Date(d.dibuat).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : ''}${d.dari_cache ? ' (cache server)' : ''} · siap ${(dshUkur.siap / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} dtk.</div>`;
+  dshRinciGambar();
 }
 function dshBuka(id) { if (typeof HK_DOM === 'undefined' || !HK_DOM[id]) return; const b = [...document.querySelectorAll(HK_DOM[id][0])].find(x => x.classList.contains('tab-btn')); if (b) b.click(); }
 function dshTombolUlang() {   // ↻ muat ulang menu aktif (bersihkan cache lalu buka ulang menunya)
@@ -19918,7 +20005,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.23-2251';
+const APP_VERSI='2026.12.24-1423';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
