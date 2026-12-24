@@ -18013,6 +18013,205 @@ async function kkSetorLebih(kas) {
   catch (e) { toast('Gagal terhubung ke server.', true); }
 }
 
+// ═════════ v212 — 📊 ANALISIS RASIO KINERJA KEUANGAN (Dashboard; Ketua, WK I–III, Sekretaris, Bendahara) ═════════
+// Data: dashboard_rinci_data → rasio (dihitung server dari jurnal, rumus sheet RASIO_KINERJA). Grafik ApexCharts dimuat LAZY
+// (hanya saat blok terlihat). Gauge & bullet bar memakai SVG sendiri; bila ApexCharts gagal dimuat, semua grafik tetap tampil (SVG).
+const RS_APEX = 'https://cdnjs.cloudflare.com/ajax/libs/apexcharts/3.47.0/apexcharts.min.js';
+const RS_KEL = ['Aktivitas', 'Dana Amil', 'Efisiensi', 'Likuiditas', 'Pertumbuhan'];
+const RS_W = { hijau: '#0d7c66', kuning: '#c8a84b', merah: '#d4342a', abu: '#9ca3af' };
+let rsApexJanji = null, rsGrafik = [], rsData = null, rsIO = null;
+function rsApex() {   // muat ApexCharts sekali; null bila gagal
+  if (window.ApexCharts) return Promise.resolve(window.ApexCharts);
+  if (!rsApexJanji) rsApexJanji = new Promise(ok => { const s = document.createElement('script'); s.src = RS_APEX; s.async = true; s.crossOrigin = 'anonymous';
+    s.onload = () => ok(window.ApexCharts || null); s.onerror = () => ok(null); document.head.appendChild(s); setTimeout(() => ok(window.ApexCharts || null), 12000); });
+  return rsApexJanji;
+}
+const rsSlug = s => String(s).toLowerCase().replace(/[^a-z]+/g, '-');
+const rsAngka = (v, dp) => (v == null || isNaN(v)) ? '–' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: dp || 0, maximumFractionDigits: dp || 0 });
+function rsNilai(o) {
+  if (o.nilai == null) return '–';
+  if (o.satuan === 'x') return rsAngka(o.nilai, 2) + '×';
+  if (o.satuan === 'bulan') return rsAngka(o.nilai, 1) + ' bln';
+  return rsAngka(o.nilai * 100, o.no === 5 || o.no === 6 ? 2 : 1) + '%';
+}
+function rsTarget(o) { if (o.target == null) return '–'; if (o.satuan === 'x') return rsAngka(o.target, 0) + '×'; if (o.satuan === 'bulan') return '1–' + rsAngka(o.target, 0) + ' bln'; return (o.arah === 'maks' ? '≤ ' : '≥ ') + rsAngka(o.target * 100, o.target < 0.2 ? 1 : 0) + '%'; }
+// ── SVG sendiri ──
+function rsArc(cx, cy, r, a0, a1) { const p = a => [cx + r * Math.cos(Math.PI * (1 - a)), cy - r * Math.sin(Math.PI * (1 - a))]; const [x0, y0] = p(a0), [x1, y1] = p(a1); return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`; }
+function rsGauge(o, maks) {   // setengah lingkaran: zona standar ACR + jarum nilai + tanda target RKAT
+  const Z = [[0, .2, RS_W.merah], [.2, .5, '#e8865f'], [.5, .7, RS_W.kuning], [.7, .9, '#5fae9a'], [.9, maks, RS_W.hijau]], f = v => Math.max(0, Math.min(1, v / maks));
+  const v = o.nilai || 0, a = f(v), ang = Math.PI * (1 - a), t = o.target != null ? f(o.target) : null, abu = o.lengkap === false;
+  return `<svg class="rs-svg" viewBox="0 0 220 150" role="img" aria-label="${dshE(o.nama)} ${rsNilai(o)}">
+    ${Z.map(z => `<path d="${rsArc(110, 110, 86, f(z[0]), f(z[1]))}" stroke="${abu ? '#e5e7eb' : z[2]}" stroke-width="18" fill="none"/>`).join('')}
+    ${t != null ? `<line x1="${110 + 72 * Math.cos(Math.PI * (1 - t))}" y1="${110 - 72 * Math.sin(Math.PI * (1 - t))}" x2="${110 + 100 * Math.cos(Math.PI * (1 - t))}" y2="${110 - 100 * Math.sin(Math.PI * (1 - t))}" stroke="#1f2937" stroke-width="3" stroke-dasharray="4 2"/><text x="${110 + 60 * Math.cos(Math.PI * (1 - t))}" y="${110 - 60 * Math.sin(Math.PI * (1 - t)) + 3}" font-size="9" text-anchor="middle" fill="#374151">T</text>` : ''}
+    ${abu ? '' : `<line class="rs-jarum" x1="110" y1="110" x2="${(110 + 70 * Math.cos(ang)).toFixed(1)}" y2="${(110 - 70 * Math.sin(ang)).toFixed(1)}" stroke="#1f2937" stroke-width="4" stroke-linecap="round"/><circle cx="110" cy="110" r="7" fill="#1f2937"/>`}
+    <text x="110" y="${abu ? 100 : 142}" font-size="22" font-weight="800" text-anchor="middle" fill="${abu ? '#6b7280' : '#1f2937'}">${abu ? '—' : rsNilai(o)}</text></svg>`;
+}
+function rsBullet(o, batas) {   // bar horizontal dengan garis batas
+  const maks = Math.max(batas * 2, (o.nilai || 0) * 1.15), f = v => Math.max(0, Math.min(100, v / maks * 100)), w = RS_W[o.warna] || RS_W.hijau;
+  return `<div class="rs-bl-v">${rsNilai(o)}</div><div class="rs-bullet" role="img" aria-label="${dshE(o.nama)} ${rsNilai(o)} dari batas ${rsAngka(batas * 100, 1)}%"><div class="rs-bl-trek"><i style="width:${f(o.nilai || 0)}%;background:${w}"></i><b style="left:${f(batas)}%"></b></div>
+    <div class="rs-bl-ket"><span>0</span><span style="left:${f(batas)}%">batas ${rsAngka(batas * 100, 1)}%</span></div></div>`;
+}
+function rsLewat(o) {   // penggunaan Dana Amil: bisa >100%, bagian lewat merah
+  const v = o.nilai || 0, maks = Math.max(1.2, v * 1.05), f = x => Math.max(0, Math.min(100, x / maks * 100)), abu = o.lengkap === false;
+  return `<div class="rs-bl-v ${abu ? 'rs-redup' : ''}">${abu ? '—' : rsNilai(o)}</div><div class="rs-bullet"><div class="rs-bl-trek"><i style="width:${f(Math.min(v, 1))}%;background:${abu ? RS_W.abu : v <= .9 ? RS_W.hijau : RS_W.kuning}"></i>${v > 1 && !abu ? `<i style="left:${f(1)}%;width:${f(v) - f(1)}%;background:${RS_W.merah}"></i>` : ''}<b style="left:${f(1)}%"></b></div>
+    <div class="rs-bl-ket"><span>0</span><span style="left:${f(1)}%">100%</span></div></div>`;
+}
+function rsCincin(persen, warna, teks, sub) {   // cadangan bila ApexCharts tidak tersedia
+  const p = Math.max(0, Math.min(1, persen)), r = 42, k = 2 * Math.PI * r;
+  return `<svg class="rs-svg rs-cincin" viewBox="0 0 110 110"><circle cx="55" cy="55" r="${r}" stroke="#eef2f1" stroke-width="11" fill="none"/><circle cx="55" cy="55" r="${r}" stroke="${warna}" stroke-width="11" fill="none" stroke-linecap="round" stroke-dasharray="${(k * p).toFixed(1)} ${k.toFixed(1)}" transform="rotate(-90 55 55)"/>
+    <text x="55" y="${sub ? 54 : 61}" font-size="17" font-weight="800" text-anchor="middle" fill="#1f2937">${teks}</text>${sub ? `<text x="55" y="70" font-size="9" text-anchor="middle" fill="#4b5563">${sub}</text>` : ''}</svg>`;
+}
+const RS_IK = { putar: '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
+  kal: '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  naik: '<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
+  turun: '<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>',
+  datar: '<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg>' };
+function rsVisual(o, R) {
+  const abu = o.lengkap === false;
+  switch (o.no) {
+    case 1: case 2: case 3: return rsGauge(o, Math.max(1, Math.ceil((o.nilai || 0) * 5) / 5)) + `<div class="rs-kecil">┆ T = target RKAT ${o.target != null ? rsAngka(o.target * 100, 1) + '%' : '–'}</div>`;
+    case 4: return `<div class="rs-besar ${abu ? 'rs-redup' : ''}"><span class="rs-ik">${RS_IK.putar}</span><b>${abu ? '—' : rsNilai(o)}</b><small>dalam setahun</small></div>`;
+    case 5: return rsBullet(o, .125); case 6: return rsBullet(o, .2);
+    case 7: return rsLewat(o) + `<div class="rs-dua"><div><small>Defisit periode</small><b class="${o.defisit > 0 ? 'rs-merah' : ''}">${dshRp(o.defisit)}</b></div><div><small>Saldo Dana Amil</small><b class="${o.saldo_amil < 0 ? 'rs-merah' : ''}">${dshRp(o.saldo_amil)}</b></div></div>`;
+    case 8: return `<div class="rs-radial" data-rs-radial="${o.no}" data-p="${Math.min(1, (o.nilai || 0) / 0.1)}" data-teks="${rsNilai(o)}" data-sub="dari batas 10%">${rsCincin(Math.min(1, (o.nilai || 0) / 0.1), RS_W[o.warna], rsNilai(o), 'dari batas 10%')}</div>`;
+    case 9: return `<div class="rs-radial" data-rs-radial="${o.no}" data-p="${Math.min(1, o.nilai || 0)}" data-teks="${abu ? '—' : rsNilai(o)}" data-sub="Kas vs Dana ZIS">${rsCincin(abu ? 0 : Math.min(1, o.nilai || 0), RS_W[o.warna], abu ? '—' : rsNilai(o), 'Kas vs Dana ZIS')}</div>`;
+    case 10: { const v = o.nilai || 0, mx = Math.max(4, Math.ceil(v)), f = x => Math.min(100, x / mx * 100);
+      return `<div class="rs-besar ${abu ? 'rs-redup' : ''}"><span class="rs-ik">${RS_IK.kal}</span><b>${abu ? '—' : 'Cukup ' + rsAngka(v, 1) + ' bln'}</b><small>penyaluran</small></div>
+        <div class="rs-pita"><i style="left:${f(1)}%;width:${f(2) - f(1)}%"></i>${abu ? '' : `<b style="left:${f(v)}%"></b>`}<span style="left:${(f(1) + f(2)) / 2}%">ideal 1–2 bln</span></div>`; }
+    case 11: { const k = R.target ? R.target.kumpul * R.periode.bulan / 12 : 0;
+      return `<div class="rs-radial" data-rs-radial="${o.no}" data-p="${Math.min(1, o.nilai || 0)}" data-teks="${rsNilai(o)}" data-sub="capaian">${rsCincin(Math.min(1, o.nilai || 0), RS_W[o.warna], rsNilai(o), 'capaian')}</div>
+        <div class="rs-kecil">${dshRp(o.pembilang)} dari target periode ${dshRp(k)}</div>`; }
+    case 12: { const ik = o.nilai == null ? 'datar' : o.nilai >= 0 ? 'naik' : 'turun';
+      return `<div class="rs-besar" style="color:${o.nilai == null ? RS_W.abu : RS_W[o.warna]}"><span class="rs-ik">${RS_IK[ik]}</span><b>${o.nilai == null ? 'Belum ada data' : (o.nilai >= 0 ? '+' : '') + rsNilai(o)}</b><small>dibanding tahun lalu</small></div>`; }
+  }
+  return '';
+}
+function rsKartu(o, R) {
+  const st = o.lengkap === false ? 'Data belum lengkap' : o.tercapai == null ? '–' : o.tercapai ? 'Tercapai' : 'Belum tercapai';
+  return `<div class="rs-k rsw-${o.warna}" data-no="${o.no}" tabindex="0" role="button" aria-pressed="false" aria-label="${dshE(o.nama)}: ${rsNilai(o)}. Tekan untuk melihat rumus.">
+    <div class="rs-dalam"><div class="rs-depan">
+      <div class="rs-kj"><span>${dshE(o.nama)}</span><button type="button" class="rs-png" title="Unduh PNG" aria-label="Unduh PNG ${dshE(o.nama)}" onclick="event.stopPropagation();rsUnduh(${o.no})">⬇</button></div>
+      <div class="rs-vis" id="rs-vis-${o.no}">${rsVisual(o, R)}</div>
+      <div class="rs-kaki"><span class="rs-lencana">${dshE(o.penilaian)}</span><span class="rs-tgt">Target ${rsTarget(o)} · <b>${st}</b></span></div>
+      ${o.lengkap === false ? `<div class="rs-alasan">${dshE(o.alasan)}</div>` : ''}
+    </div><div class="rs-belakang">
+      <div class="rs-kj"><span>${dshE(o.nama)}</span><small>ketuk untuk kembali</small></div>
+      <dl><dt>Rumus</dt><dd>${dshE(o.rumus)}</dd><dt>Pembilang</dt><dd>${dshRp(o.pembilang)}</dd><dt>Penyebut</dt><dd>${dshRp(o.penyebut)}</dd>
+      <dt>Standar</dt><dd>${dshE(o.standar)}</dd>${o.catatan || o.alasan ? `<dt>Catatan</dt><dd>${dshE([o.alasan, o.catatan].filter(Boolean).join(' '))}</dd>` : ''}
+      <dt>Arti sederhana</dt><dd>${dshE(o.arti)}</dd></dl></div></div></div>`;
+}
+let rsSec = null;
+function rsGambar(r) {
+  const w = document.getElementById('dsh-rinci'); if (!w || !r || !r.rasio) return;
+  if (rsSec && rsData === r.rasio) { w.appendChild(rsSec); return; }   // data sama (Dashboard digambar ulang): pakai blok & grafik yang sudah ada
+  rsGrafik.forEach(c => { try { c.destroy(); } catch (e) { } }); rsGrafik = [];
+  const R = rsData = r.rasio;
+  const sk = R.skor || { capai: 0, dinilai: 0 }, per = R.periode, tg = s => s.split('-').reverse().join('/');
+  const sec = document.createElement('section'); sec.id = 'dsh-rasio'; sec.className = 'rs'; sec.setAttribute('aria-label', 'Analisis Rasio Kinerja Keuangan');
+  sec.innerHTML = `<div class="rs-hdr"><div><h3>${typeof ikonSvg === 'function' ? ikonSvg('grafik') : ''} Analisis Rasio Kinerja Keuangan</h3><div class="hint">Periode ${tg(per.dari)} s.d. ${tg(per.sampai)} (${per.bulan} bulan) · target RKAT ${per.tahun}${R.belum_lengkap ? ' · <b class="rs-merah">sebagian jurnal belum lengkap</b>' : ''}</div></div>
+    <div class="rs-alat"><button type="button" class="btn btn-outline btn-sm" onclick="rsSalin()">📋 Salin ringkasan publikasi</button><button type="button" class="btn btn-outline btn-sm" onclick="rsCetak()">🖨 Cetak</button></div></div>
+    <div class="rs-skor"><div class="rs-donut" id="rs-donut">${rsCincin(sk.dinilai ? sk.capai / sk.dinilai : 0, RS_W.hijau, sk.capai + '/' + sk.dinilai, 'tercapai')}</div>
+      <div><div class="rs-skor-t"><b>${sk.capai} dari ${sk.dinilai}</b> rasio tercapai${R.belum_lengkap ? ` <span class="hint">(${R.belum_lengkap} rasio belum dapat dinilai)</span>` : ''}</div>
+      <div class="rs-chip">${RS_KEL.map(n => { const k = (R.kelompok || []).find(x => x.nama === n) || { warna: 'abu', capai: 0, n: 0 };
+        return `<button type="button" class="rs-c rsw-${k.warna}" onclick="document.getElementById('rs-g-${rsSlug(n)}').scrollIntoView({behavior:'smooth',block:'start'})"><i></i>${n} <small>${k.capai}/${k.n}</small></button>`; }).join('')}</div></div></div>
+    <div class="rs-tren-w"><div class="rs-kj" style="padding:0 2px"><span>Tren bulanan ${per.tahun}: penghimpunan vs penyaluran & ACR kumulatif</span><button type="button" class="rs-png" title="Unduh PNG" aria-label="Unduh PNG tren" onclick="rsUnduh('tren')">⬇</button></div>
+      <div class="rs-tren-gulir"><div id="rs-tren" class="rs-tren">${rsTrenSvg(R)}</div></div></div>
+    ${RS_KEL.map(n => `<div class="rs-g" id="rs-g-${rsSlug(n)}"><h4>${n}</h4><div class="rs-grid">${R.rasio.filter(o => o.kelompok === n).map(o => rsKartu(o, R)).join('')}</div></div>`).join('')}`;
+  w.appendChild(sec); rsSec = sec;
+  sec.addEventListener('click', e => { const k = e.target.closest('.rs-k'); if (k && !e.target.closest('button')) { k.classList.toggle('balik'); k.setAttribute('aria-pressed', k.classList.contains('balik')); } });
+  sec.addEventListener('keydown', e => { const k = e.target.closest('.rs-k'); if (k && (e.key === 'Enter' || e.key === ' ') && e.target === k) { e.preventDefault(); k.click(); } });
+  if (rsIO) rsIO.disconnect();
+  const mulai = () => rsApex().then(A => { if (A && rsData === R && document.body.contains(sec)) rsApexGambar(A, R); });
+  if ('IntersectionObserver' in window) { rsIO = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { rsIO.disconnect(); mulai(); } }, { rootMargin: '200px' }); rsIO.observe(sec); } else mulai();
+}
+function rsTrenSvg(R) {   // cadangan SVG: batang penghimpunan & penyaluran + garis ACR kumulatif
+  const T = R.tren || [], mx = Math.max(1, ...T.map(t => Math.max(t.kumpul, t.salur))), W = 640, H = 200, bw = W / 12;
+  const y = v => H - 20 - v / mx * (H - 40), ya = a => H - 20 - Math.min(1.5, a) / 1.5 * (H - 40);
+  const nm = b => new Date(b + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'short' });
+  return `<svg class="rs-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Tren bulanan">${T.map((t, i) => `<rect x="${i * bw + 8}" y="${y(t.kumpul)}" width="${bw / 2 - 8}" height="${H - 20 - y(t.kumpul)}" fill="${RS_W.hijau}" rx="3"/><rect x="${i * bw + bw / 2}" y="${y(t.salur)}" width="${bw / 2 - 8}" height="${H - 20 - y(t.salur)}" fill="${RS_W.kuning}" rx="3"/><text x="${i * bw + bw / 2}" y="${H - 5}" font-size="10" text-anchor="middle" fill="#4b5563">${nm(t.bulan)}</text>`).join('')}
+    <polyline fill="none" stroke="#1f2937" stroke-width="2" points="${T.map((t, i) => `${i * bw + bw / 2},${ya(t.acr_kum)}`).join(' ')}"/><line x1="0" x2="${W}" y1="${ya(R.target.acr)}" y2="${ya(R.target.acr)}" stroke="#1f2937" stroke-dasharray="5 4" stroke-width="1"/></svg>`;
+}
+function rsApexGambar(A, R) {
+  const dasar = { chart: { fontFamily: 'inherit', toolbar: { show: false }, animations: { enabled: true, speed: 600 } }, colors: [RS_W.hijau] };
+  const radial = (el, p, teks, sub, warna, besar) => { el.innerHTML = ''; const c = new A(el, Object.assign({}, dasar, { chart: Object.assign({}, dasar.chart, { type: 'radialBar', height: besar ? 190 : 150, sparkline: { enabled: true } }),
+    series: [Math.round(Math.max(0, Math.min(1, p)) * 100)], colors: [warna], plotOptions: { radialBar: { hollow: { size: besar ? '62%' : '58%' }, track: { background: '#eef2f1' }, dataLabels: { name: { show: !!sub, offsetY: 18, fontSize: '11px', color: '#4b5563' }, value: { offsetY: sub ? -12 : 6, fontSize: besar ? '24px' : '18px', fontWeight: 800, color: '#1f2937', formatter: () => teks } } } }, labels: [sub || ''], stroke: { lineCap: 'round' } }));
+    c.render(); c.__rs = el.dataset.rsRadial || el.id; rsGrafik.push(c); };
+  const sk = R.skor || {}; const dn = document.getElementById('rs-donut'); if (dn) radial(dn, sk.dinilai ? sk.capai / sk.dinilai : 0, (sk.capai || 0) + '/' + (sk.dinilai || 0), 'tercapai', RS_W.hijau, true);
+  document.querySelectorAll('#dsh-rasio [data-rs-radial]').forEach(el => { const o = R.rasio.find(x => String(x.no) === el.dataset.rsRadial); radial(el, +el.dataset.p, el.dataset.teks, el.dataset.sub, RS_W[o.warna] || RS_W.hijau); });
+  const tr = document.getElementById('rs-tren'); if (tr && (R.tren || []).length) { tr.innerHTML = '';
+    const bl = R.tren.map(t => new Date(t.bulan + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'short' }));
+    const mxK = Math.max(1, ...R.tren.map(t => Math.max(t.kumpul, t.salur))) * 1.1, mxA = Math.max(100, Math.ceil(Math.max(R.target.acr, ...R.tren.map(t => t.acr_kum)) * 100 / 20) * 20);
+    const c = new A(tr, { chart: { type: 'line', height: 280, fontFamily: 'inherit', toolbar: { show: false }, animations: { enabled: true } }, colors: [RS_W.hijau, RS_W.kuning, '#1f2937', '#6b7280'],
+      series: [{ name: 'Penghimpunan ZIS', type: 'column', data: R.tren.map(t => t.kumpul) }, { name: 'Penyaluran ZIS', type: 'column', data: R.tren.map(t => t.salur) },
+        { name: 'ACR kumulatif', type: 'line', data: R.tren.map(t => Math.round(t.acr_kum * 1000) / 10) }, { name: 'Target ACR RKAT', type: 'line', data: R.tren.map(() => Math.round(R.target.acr * 1000) / 10) }],
+      stroke: { width: [0, 0, 3, 2], dashArray: [0, 0, 0, 6], curve: 'smooth' }, plotOptions: { bar: { columnWidth: '55%', borderRadius: 3 } }, labels: bl, legend: { position: 'top', fontSize: '12px' }, dataLabels: { enabled: false },
+      yaxis: [{ min: 0, max: mxK, tickAmount: 4, labels: { formatter: v => dshJt(v) } }, { min: 0, max: mxK, show: false }, { min: 0, max: mxA, tickAmount: 4, opposite: true, labels: { formatter: v => Math.round(v) + '%' } }, { min: 0, max: mxA, show: false }],   // skala sama tanpa seriesName (hindari galat ApexCharts 3.47)
+      tooltip: { shared: true, y: { formatter: (v, o) => o.seriesIndex >= 2 ? rsAngka(v, 1) + '%' : dshRp(v) } } });
+    c.render(); c.__rs = 'tren'; rsGrafik.push(c); }
+}
+async function rsUnduh(no) {
+  const nama = 'rasio-' + (no === 'tren' ? 'tren' : no) + '-' + ((rsData && rsData.periode.sampai) || '') + '.png';
+  const c = rsGrafik.find(g => String(g.__rs) === String(no));
+  let url = null;
+  if (c && c.dataURI) { try { url = (await c.dataURI({ scale: 2 })).imgURI; } catch (e) { } }
+  if (!url) { const el = no === 'tren' ? document.getElementById('rs-tren') : document.getElementById('rs-vis-' + no), sv = el && el.querySelector('svg');
+    if (sv) { const s = new XMLSerializer().serializeToString(sv), img = new Image(), b = sv.viewBox.baseVal, k = 2;
+      url = await new Promise(ok => { img.onload = () => { const cv = document.createElement('canvas'); cv.width = (b.width || 300) * k; cv.height = (b.height || 150) * k; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height); ok(cv.toDataURL('image/png')); };
+        img.onerror = () => ok(null); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s.indexOf('xmlns') < 0 ? s.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"') : s); }); } }
+  if (!url) return typeof toast === 'function' ? toast('Grafik ini belum dapat diunduh.', true) : null;
+  const a = document.createElement('a'); a.href = url; a.download = nama; document.body.appendChild(a); a.click(); a.remove();
+}
+function rsRingkasanTeks() { return (rsData && rsData.ringkasan || []).join('\n'); }
+async function rsSalin() {
+  const t = rsRingkasanTeks(); if (!t) return;
+  try { await navigator.clipboard.writeText(t); } catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (x) { } ta.remove(); }
+  if (typeof toast === 'function') toast('Ringkasan publikasi disalin.');
+}
+function rsCetak() {
+  const R = rsData; if (!R || typeof klmKop !== 'function') return;
+  const p = R.pejabat || {}, wk3 = p.wk3 || (typeof KLM_PEJABAT !== 'undefined' ? KLM_PEJABAT.wk3 : ''), ketua = p.ketua || (typeof KLM_PEJABAT !== 'undefined' ? KLM_PEJABAT.ketua : '');
+  const tg = s => new Date(s + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+  klmCetakHtml(klmKop('Analisis Rasio Kinerja Keuangan') + `<style>@page{size:A4}.grid td,.grid th{font-size:9.5pt}.abu{color:#555}</style>
+    <h1>ANALISIS RASIO KINERJA KEUANGAN</h1><p style="text-align:center;margin:0 0 8px">Periode ${tg(R.periode.dari)} s.d. ${tg(R.periode.sampai)} · ${R.skor.capai} dari ${R.skor.dinilai} rasio tercapai</p>
+    <table class="grid"><thead><tr><th>No</th><th>Kelompok</th><th>Rasio</th><th>Nilai</th><th>Standar / batas</th><th>Penilaian</th><th>Target</th><th>Status</th><th>Arti sederhana</th></tr></thead><tbody>
+    ${R.rasio.map(o => `<tr${o.lengkap === false ? ' class="abu"' : ''}><td style="text-align:center">${o.no}</td><td>${dshE(o.kelompok)}</td><td>${dshE(o.nama)}</td><td class="r">${rsNilai(o)}</td><td>${dshE(o.standar)}</td><td>${dshE(o.penilaian)}</td><td>${rsTarget(o)}</td>
+      <td>${o.lengkap === false ? 'Data belum lengkap' : o.tercapai == null ? '–' : o.tercapai ? 'Tercapai' : 'Belum tercapai'}</td><td>${dshE(o.arti)}${o.lengkap === false ? '<br><i>' + dshE(o.alasan) + '</i>' : ''}</td></tr>`).join('')}</tbody></table>
+    <p style="margin-top:8px"><b>Ringkasan untuk publikasi:</b></p><ol style="margin-top:2px">${(R.ringkasan || []).map(t => `<li>${dshE(t)}</li>`).join('')}</ol>
+    <div class="ttd"><div>Wakil Ketua III<br>Bidang Perencanaan, Keuangan, dan Pelaporan<div class="nm">${dshE(wk3)}</div></div><div>Lubuklinggau, ${tg(R.periode.sampai)}<br>Ketua BAZNAS Kota Lubuklinggau<div class="nm">${dshE(ketua)}</div></div></div>`);
+}
+(function () { if (typeof document === 'undefined') return; const c = document.createElement('style');
+  c.textContent = `.rs{margin-top:var(--jarak,12px);background:#fff;border:1px solid var(--g200,#e5e7eb);border-radius:var(--r-kartu,12px);padding:16px}
+.rs-hdr{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:12px}.rs-hdr h3{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:800;color:var(--g800,#1f2937);margin:0 0 2px}.rs-hdr h3 svg{color:var(--c-utama,#0d7c66)}
+.rs-alat{display:flex;gap:6px;flex-wrap:wrap}.rs-merah{color:var(--c-bahaya,#d4342a)}
+.rs-skor{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:10px 4px 14px;border-bottom:1px solid var(--g100,#f3f4f6);margin-bottom:12px}.rs-donut{width:170px;min-height:150px;display:flex;align-items:center;justify-content:center}.rs-donut .rs-cincin{width:150px}
+.rs-skor-t{font-size:15px;color:var(--g800,#1f2937);margin-bottom:8px}.rs-chip{display:flex;flex-wrap:wrap;gap:8px}
+.rs-c{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--g200,#e5e7eb);background:#fff;border-radius:99px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;color:var(--g700,#374151);cursor:pointer}.rs-c i{width:10px;height:10px;border-radius:50%;background:var(--rs-w)}.rs-c small{color:var(--g600,#4b5563);font-weight:500}
+.rs-c:focus-visible,.rs-k:focus-visible{outline:3px solid var(--c-utama,#0d7c66);outline-offset:2px}
+.rsw-hijau{--rs-w:#0d7c66}.rsw-kuning{--rs-w:#c8a84b}.rsw-merah{--rs-w:#d4342a}.rsw-abu{--rs-w:#9ca3af}
+.rs-tren-w{margin-bottom:14px}.rs-tren-gulir{overflow-x:auto;-webkit-overflow-scrolling:touch}.rs-tren{min-width:560px;min-height:220px}
+.rs-g{scroll-margin-top:calc(var(--sb-top,62px) + 10px);margin-bottom:10px}.rs-g h4{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:var(--g600,#4b5563);margin:6px 2px 8px}
+.rs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:var(--jarak,12px)}
+.rs-k{perspective:1000px;min-height:285px;cursor:pointer;border-radius:var(--r-kartu,12px);animation:rsMasuk .45s ease both}
+.rs-dalam{position:relative;width:100%;height:100%;min-height:285px;transition:transform .5s;transform-style:preserve-3d}.rs-k.balik .rs-dalam{transform:rotateY(180deg)}
+.rs-depan,.rs-belakang{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:1px solid var(--g200,#e5e7eb);border-top:4px solid var(--rs-w);border-radius:var(--r-kartu,12px);background:#fff;padding:12px 14px;display:flex;flex-direction:column}
+.rs-belakang{transform:rotateY(180deg);overflow:auto;font-size:12.5px}.rs-belakang dl{margin:4px 0 0}.rs-belakang dt{font-weight:700;color:var(--g800,#1f2937);margin-top:6px}.rs-belakang dd{margin:1px 0 0;color:var(--g700,#374151)}
+.rs-kj{display:flex;justify-content:space-between;align-items:center;gap:6px;font-weight:700;font-size:13.5px;color:var(--g800,#1f2937)}.rs-kj small{font-weight:500;color:var(--g600,#4b5563)}
+.rs-png{border:0;background:transparent;color:var(--g600,#4b5563);cursor:pointer;font-size:14px;padding:2px 6px;border-radius:6px}.rs-png:hover,.rs-png:focus-visible{background:var(--g100,#f3f4f6);color:var(--c-utama,#0d7c66)}
+.rs-vis{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:stretch;min-height:0;margin:6px 0}.rs-svg{width:100%;max-width:230px;margin:0 auto;display:block}.rs-cincin{max-width:130px}
+.rs-kaki{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--g600,#4b5563)}
+.rs-lencana{background:var(--rs-w);color:#fff;border-radius:99px;padding:2px 10px;font-weight:700;font-size:11.5px}.rsw-kuning .rs-lencana{color:#3d2f06}.rsw-abu .rs-lencana{background:#e5e7eb;color:#374151}
+.rs-alasan{margin-top:6px;font-size:11.5px;color:var(--g700,#374151);background:var(--g50,#f9fafb);border-radius:8px;padding:5px 8px}
+.rs-besar{display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--c-utama,#0d7c66)}.rs-besar b{font-size:30px;font-weight:800;color:inherit;font-variant-numeric:tabular-nums}.rs-besar small{font-size:12px;color:var(--g600,#4b5563)}.rs-redup{color:var(--g400,#9ca3af)}
+.rs-bl-v{font-size:26px;font-weight:800;text-align:center;color:var(--g800,#1f2937);font-variant-numeric:tabular-nums}.rs-bullet{padding:14px 4px 8px}.rs-bl-trek{position:relative;height:16px;background:#eef2f1;border-radius:99px;overflow:visible}.rs-bl-trek i{position:absolute;top:0;bottom:0;left:0;border-radius:99px}.rs-bl-trek b{position:absolute;top:-6px;bottom:-6px;width:3px;background:#1f2937;border-radius:2px}
+.rs-bl-ket{position:relative;height:16px;font-size:11px;color:var(--g600,#4b5563);margin-top:4px}.rs-bl-ket span{position:absolute;transform:translateX(-50%);white-space:nowrap}.rs-bl-ket span:first-child{transform:none;left:0}
+.rs-dua{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}.rs-dua small{display:block;font-size:11px;color:var(--g600,#4b5563)}.rs-dua b{font-size:14px;color:var(--g800,#1f2937)}.rs-dua b.rs-merah{color:var(--c-bahaya,#d4342a)}
+.rs-pita{position:relative;height:30px;margin:10px 6px 0;background:linear-gradient(#eef2f1,#eef2f1) 0 6px/100% 10px no-repeat}.rs-pita i{position:absolute;top:6px;height:10px;background:var(--c-utama,#0d7c66);opacity:.35;border-radius:3px}.rs-pita b{position:absolute;top:1px;width:4px;height:20px;background:#1f2937;border-radius:2px}
+.rs-pita span{position:absolute;top:18px;font-size:10.5px;color:var(--g600,#4b5563);transform:translateX(-50%);white-space:nowrap}.rs-kecil{font-size:11.5px;color:var(--g600,#4b5563);text-align:center;margin-top:4px}
+.rs-jarum{transform-origin:110px 110px;animation:rsJarum .8s ease both}
+@keyframes rsMasuk{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@keyframes rsJarum{from{transform:rotate(-90deg)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.rs-k,.rs-jarum{animation:none}.rs-dalam{transition:none}}
+@media(max-width:700px){.rs{padding:12px}.rs-grid{grid-template-columns:1fr}.rs-skor{gap:8px}.rs-donut{width:130px}}`; document.head.appendChild(c); })();
+
 // ═════════ v209 — Dashboard tahap C–E: blok rinci (dimuat terpisah setelah kartu utama tampil) ═════════
 // C Ringkasan Keuangan (KETUA, WK3, BENDAHARA): saldo kas & bank per dana, penerimaan vs penyaluran per dana, serapan RKAT, batas hak amil.
 // D Pengumpulan & Penyaluran (pimpinan & Bidang Keuangan): tren 12 bulan, per asnaf & program, top UPZ/muzaki. Pengajuan mustahik: semua.
@@ -18091,7 +18290,7 @@ function dshRinciGambar() {
       <div class="dsh-baris"><span><b>Total</b></span><b>${dshAngka(p.total)}</b></div></div>`);
   }
   const lebar = K.filter(k => k.indexOf('dsr-lebar') >= 0), kol = [MUS].concat(K.filter(k => k.indexOf('dsr-lebar') < 0));
-  w.innerHTML = `${lebar.join('')}<div class="dsh-kolom">${kol.join('')}</div>${(r.galat || []).length ? `<div class="hint" style="margin-top:6px">Sebagian data gagal dimuat: ${dshE(r.galat.join('; '))}</div>` : ''}`; ikon();
+  w.innerHTML = `${lebar.join('')}<div class="dsh-kolom">${kol.join('')}</div>${(r.galat || []).length ? `<div class="hint" style="margin-top:6px">Sebagian data gagal dimuat: ${dshE(r.galat.join('; '))}</div>` : ''}`; ikon(); if (r.rasio && typeof rsGambar === 'function') rsGambar(r);   // v212 Analisis Rasio
 }
 (function () { if (typeof document === 'undefined') return; const c = document.createElement('style');
   c.textContent = `.dsr-bt{height:7px;background:#f1f5f9;border-radius:99px;overflow:hidden;margin:2px 0 3px}.dsr-bt i{display:block;height:100%;border-radius:99px}
@@ -20141,7 +20340,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.24-1916';
+const APP_VERSI='2026.12.24-2002';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
