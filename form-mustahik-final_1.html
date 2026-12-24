@@ -11872,29 +11872,110 @@ async function aduProses(kode, langkah) {
   const r = await dbApi('dam_aduan_proses', { kode, langkah, catatan: v('adu-cat'), jawaban: v('adu-jaw'), ri_rujukan: v('adu-ref'), ri_tgl: v('adu-rtg') });
   if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); toast(r.pesan); await dmhMuat(); dmhTab('aduan');
 }
+// v218 — DAM Haji Tahap 1: periode & tarif per musim, petunjuk per bank, jawaban singkat + lengkap, peninjau (pengganti centang DPS).
+const DMH_BANK_KET = { BSI: 'Kanal resmi yang sudah diumumkan BAZNAS RI.', BSN: 'Isi hanya setelah petunjuk resmi diterima.', MUAMALAT: 'Isi hanya setelah petunjuk resmi diterima.', DANAMON: 'Isi hanya setelah petunjuk resmi diterima.' };
+// Usulan DRAF versi singkat — BUKAN keputusan fikih; tidak tampil ke publik sebelum ditinjau peninjau yang ditunjuk Ketua.
+const DMH_DRAF_SINGKAT = [
+  "DAM adalah menyembelih hewan (atau penggantinya) karena sebab tertentu dalam ibadah haji. Pada haji tamattu' dan qiran, DAM ditunaikan karena mengerjakan umrah dan haji dalam satu musim. DAM juga dapat timbul karena melanggar larangan ihram atau meninggalkan wajib haji.",
+  "Jemaah haji tamattu' dan qiran, serta jemaah yang melanggar larangan ihram atau meninggalkan wajib haji. Jemaah haji ifrad tidak terkena DAM tamattu' atau qiran. Petugas membantu memastikan jenis haji Anda.",
+  "Karena jemaah mendapat kemudahan mengerjakan umrah dan haji dalam satu perjalanan (QS. Al-Baqarah ayat 196). DAM ini bukan hukuman atas dosa. Bagi yang tidak mampu, penggantinya puasa 10 hari: 3 hari saat haji dan 7 hari setelah pulang.",
+  "Bila memilih melalui BAZNAS RI, jemaah membayar sendiri lewat bank resmi sebelum batas waktu yang tertera di halaman ini, lalu penyembelihan dilaksanakan pada waktunya. BAZNAS Kota, petugas, dan KBIHU tidak menerima uang DAM.",
+  "Hewan harus sehat, tidak cacat, dan cukup umur sesuai ketentuan fikih. Tentang tempat penyembelihan, ulama berbeda pendapat: Fatwa MUI 41/2011 mensyaratkan di Tanah Haram, sedangkan Mudzakarah Perhajian Indonesia 2024 membolehkan di tanah air. Fatwa MUI 52/2014 membolehkan penyaluran dagingnya ke luar Tanah Haram.",
+  "Simpan bukti bayar dari bank. Laporan dan sertifikat pelaksanaan diberikan oleh BAZNAS RI, dan statusnya dapat dicek melalui tautan resmi di halaman ini. Petugas Meja Konsultasi siap membantu mengecek."];
+function atrChip(t) {
+  const m = { ok: ['🟢', 'Ditinjau'], gugur: ['🟠', 'Gugur — isi diubah, tinjau ulang'], belum: ['⚪', 'Belum ditinjau (DRAF)'], kosong: ['·', 'Kosong'] }[t && t.status] || ['·', '—'];
+  return `<span class="atr-chip atr-${t && t.status}" title="${t && t.nama ? nsE(t.nama + ' — ' + t.jabatan + ', ' + t.tanggal) : ''}">${m[0]} ${m[1]}${t && t.status === 'ok' ? ': ' + nsE(t.nama) + ', ' + nsTgl(t.tanggal) : ''}</span>`;
+}
 function atrGambar() {
   const el = document.getElementById('atr-isi'); if (!el) return;
   if (!dmhT) { el.innerHTML = '<div class="ns-kosong">Pengaturan tidak dapat dimuat.</div>'; return; }
-  const a = dmhT.atur, ro = dmhT.boleh_ubah ? '' : 'disabled', i = (id, v, x) => `<input id="atr-${id}" value="${nsE(v || '')}" ${ro} ${x || ''}>`;
+  const a = dmhT.atur, ro = dmhT.boleh_ubah ? '' : 'disabled', i = (id, v, x) => `<input id="atr-${id}" value="${nsE(v || '')}" ${ro} ${x || ''}>`, per = a.periode || {}, tf = a.tarif || {};
+  const blm = a.faq.reduce((n, f) => n + (f.tinjau_s.status !== 'ok' ? 1 : 0), 0);
   el.innerHTML = `<div class="hint" style="margin-bottom:10px">Halaman publik: <a href="dam-haji.html" target="_blank" rel="noopener noreferrer">dam-haji.html</a> — status <b>${a.aktif ? '🟢 aktif' : '⚪ nonaktif'}</b>${a.diubah_oleh ? ` · diubah ${nsE(a.diubah_oleh)}, ${nsTgl(String(a.diubah_pada).slice(0, 10))}` : ''}.
     ${dmhT.boleh_ubah ? '' : '<br>Hanya Penanggung Jawab (WK I), WK III, atau Ketua yang dapat mengubah.'}</div>
+    ${blm ? `<div class="atr-peringatan">⚠️ ${blm} dari 6 jawaban belum tampil di publik karena belum tercatat peninjaunya. Centang "Ditinjau DPS" lama tidak dianggap persetujuan.</div>` : ''}
     <div class="qb-form" id="atr-form"><div class="lebar"><label style="font-weight:600;display:flex;gap:8px;align-items:center"><input type="checkbox" id="atr-aktif" style="width:auto!important" ${a.aktif ? 'checked' : ''} ${ro}> Tampilkan halaman publik DAM Haji</label></div>
     ${nsF('Nomor layanan Meja Konsultasi', i('nomor_layanan', a.nomor_layanan, 'inputmode="tel" placeholder="08…"'), true)}${nsF('Petugas layanan', i('petugas', a.petugas))}
     ${nsF('Lokasi Meja Konsultasi', i('alamat_meja', a.alamat_meja))}${nsF('Jam layanan', i('jam_layanan', a.jam_layanan, 'placeholder="Senin–Jumat 08.00–15.00"'))}
-    <div class="lebar">${nsF('Petunjuk kanal bank resmi BAZNAS RI', `<textarea id="atr-kanal_bank" rows="3" ${ro} placeholder="Salin dari ketetapan BAZNAS RI: bank, cara bayar, nama rekening/kanal. BAZNAS daerah tidak membuat kanal sendiri.">${nsE(a.kanal_bank)}</textarea>`, true)}</div>
-    <div class="lebar"><b>6 pertanyaan dasar jemaah</b> <span class="hint">— jawaban tampil di publik hanya bila dicentang "Ditinjau DPS"; selain itu tampil "Silakan konsultasi di Meja Konsultasi".</span></div>
-    ${a.faq.map((f, n) => `<div class="lebar">${nsF((n + 1) + '. ' + nsE(f.t), `<textarea id="atr-faq-${n}" rows="2" ${ro}>${nsE(f.j)}</textarea><label style="font-weight:400;display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" id="atr-dps-${n}" style="width:auto!important" ${f.ditinjau ? 'checked' : ''} ${ro}> Ditinjau DPS — tampilkan</label>`)}</div>`).join('')}
-    </div>${dmhT.boleh_ubah ? `<div style="margin-top:12px"><button class="btn btn-primary" type="button" onclick="atrSimpan()">💾 Simpan pengaturan</button> <span id="atr-galat" style="color:var(--red)"></span></div>` : ''}`;
+    <div class="lebar atr-sek">📅 Musim haji ${a.musim}: periode bayar &amp; tarif <span class="hint">— tampil sebagai hitung mundur di halaman publik.</span></div>
+    ${nsF('Pembayaran dibuka', i('buka', per.buka, 'type="date"'))}${nsF('Batas akhir bayar', i('tutup', per.tutup, 'type="date"'), true)}
+    ${nsF('Tarif DAM di Indonesia (Rp)', i('tarif-in', tf.Indonesia ? Number(tf.Indonesia).toLocaleString('id-ID') : '', 'inputmode="numeric" data-rp'), true)}${nsF('Tarif DAM di Arab Saudi (Rp)', i('tarif-as', tf['Arab Saudi'] ? Number(tf['Arab Saudi']).toLocaleString('id-ID') : '', 'inputmode="numeric" data-rp'), true)}
+    <div class="lebar">${nsF('Tautan resmi cek status DAM (https://…)', i('cek', per.tautan_cek, 'placeholder="Tautan resmi dari BAZNAS RI / Kemenag"'))}</div>
+    <div class="lebar atr-sek">🏦 Cara bayar per bank <span class="hint">— bank yang petunjuknya kosong tidak tampil di publik.</span></div>
+    ${a.bank.map(b => `<div class="lebar">${nsF(nsE(b.nama) + ` <span class="hint">${DMH_BANK_KET[b.kode] || ''}</span>`, `<textarea id="atr-bank-${b.kode}" rows="2" ${ro} placeholder="Salin petunjuk resmi BAZNAS RI untuk ${nsE(b.nama)}.">${nsE(b.petunjuk)}</textarea>`)}</div>`).join('')}
+    <div class="lebar atr-sek">❓ 6 pertanyaan dasar <span class="hint">— versi singkat 2–3 kalimat (maks. 700 huruf) dan versi lengkap. Masing-masing tampil di publik hanya setelah peninjaunya dicatat; bila isinya diubah, tinjauan gugur.</span></div>
+    ${a.faq.map((f, n) => `<div class="lebar atr-faq"><div class="atr-fq-j"><b>${n + 1}. ${nsE(f.t)}</b></div>
+      <div class="atr-fq-b"><span>Versi singkat</span>${atrChip(f.tinjau_s)}${dmhT.boleh_ubah ? ` <button type="button" class="btn btn-outline btn-sm" onclick="atrDraf(${n})">Isi usulan DRAF</button>` : ''}</div>
+      <textarea id="atr-faqs-${n}" rows="3" maxlength="700" ${ro} oninput="this.nextElementSibling.textContent=this.value.length+'/700'">${nsE(f.s)}</textarea><small class="hint">${(f.s || '').length}/700</small>
+      <details${f.j ? '' : ' open'}><summary><span>Versi lengkap</span> ${atrChip(f.tinjau_j)} <small class="hint">${(f.j || '').replace(/<[^>]+>/g, '').length.toLocaleString('id-ID')} huruf</small></summary><textarea id="atr-faq-${n}" rows="2" ${ro}>${nsE(f.j)}</textarea></details></div>`).join('')}
+    </div>${dmhT.boleh_ubah ? `<div style="margin-top:12px"><button class="btn btn-primary" type="button" onclick="atrSimpan()">💾 Simpan pengaturan</button> <span id="atr-galat" style="color:var(--red)"></span></div>
+    <div class="atr-tinjau"><div class="atr-sek" style="margin-top:0">✍️ Catat tinjauan jawaban</div>
+      <div class="hint" style="margin-bottom:8px">Peninjau: ulama atau lembaga yang ditunjuk Ketua (DPS bila sudah dibentuk). Simpan pengaturan dulu, cetak lembar tinjauan, minta tanda tangan, lalu unggah fotonya sebagai bukti.</div>
+      <div class="qb-form">${nsF('Nama peninjau', '<input id="tj-nama" maxlength="100">', true)}${nsF('Jabatan / lembaga', '<input id="tj-jab" maxlength="200" placeholder="mis. Komisi Fatwa MUI Kota Lubuklinggau (ND Ketua No. …)">', true)}
+      ${nsF('Tanggal persetujuan', `<input id="tj-tgl" type="date" max="${dmhT.hari || ''}">`, true)}${nsF('Bukti persetujuan (foto/PDF, maks. 5 MB)', '<input id="tj-bukti" type="file" accept="application/pdf,image/jpeg,image/png">', true)}
+      <div class="lebar"><div class="atr-tj-pil">${a.faq.map((f, n) => ['_s', ''].map(k => { const t = k ? f.tinjau_s : f.tinjau_j, ada = t.status !== 'kosong';
+        return `<label class="${ada ? '' : 'mati'}"><input type="checkbox" data-tj="faq${n + 1}${k}" ${ada ? '' : 'disabled'}> ${n + 1} ${k ? 'singkat' : 'lengkap'}</label>`; }).join('')).join('')}</div></div></div>
+      <button class="btn btn-outline" type="button" onclick="atrCetakTinjau()">🖨 Cetak lembar tinjauan</button> <button class="btn btn-primary" type="button" onclick="atrTinjauSimpan()">✅ Catat tinjauan</button> <span id="tj-galat" style="color:var(--red)"></span></div>` : ''}`;
+  el.querySelectorAll('[data-rp]').forEach(x => x.oninput = () => { const d = x.value.replace(/\D/g, ''); x.value = d ? Number(d).toLocaleString('id-ID') : ''; });
   atrEditor(!dmhT.boleh_ubah);
 }
-async function atrSimpan() {
-  atrSinkron();
-  const v = id => ((document.getElementById('atr-' + id) || {}).value || '').trim();
-  const d = { aktif: document.getElementById('atr-aktif').checked, nomor_layanan: v('nomor_layanan'), petugas: v('petugas'), alamat_meja: v('alamat_meja'), jam_layanan: v('jam_layanan'), kanal_bank: v('kanal_bank'),
-    faq: [0, 1, 2, 3, 4, 5].map(n => ({ j: v('faq-' + n), ditinjau: document.getElementById('atr-dps-' + n).checked })) };
-  const r = await dbApi('dam_atur_simpan', d); if (!r.ok) { document.getElementById('atr-galat').textContent = r.pesan; return; }
-  toast(r.pesan); await dmhMuat(); dmhTab('atur');
+function atrDraf(n) {
+  const t = document.getElementById('atr-faqs-' + n); if (!t) return;
+  if (t.value.trim() && !confirm('Ganti isi versi singkat no. ' + (n + 1) + ' dengan usulan DRAF?')) return;
+  t.value = DMH_DRAF_SINGKAT[n]; t.dispatchEvent(new Event('input')); toast('Usulan DRAF dimasukkan. Belum tampil di publik sebelum disimpan dan ditinjau.');
 }
+function atrKumpul() {
+  atrSinkron();
+  const v = id => ((document.getElementById('atr-' + id) || {}).value || '').trim(), rp = id => Number(v(id).replace(/\D/g, '')) || 0, bank = {};
+  dmhT.atur.bank.forEach(b => { bank[b.kode] = v('bank-' + b.kode); });
+  return { aktif: document.getElementById('atr-aktif').checked, nomor_layanan: v('nomor_layanan'), petugas: v('petugas'), alamat_meja: v('alamat_meja'), jam_layanan: v('jam_layanan'), bank,
+    periode: { buka: v('buka'), tutup: v('tutup'), tautan_cek: v('cek') }, tarif: (rp('tarif-in') || rp('tarif-as')) ? { Indonesia: rp('tarif-in'), 'Arab Saudi': rp('tarif-as') } : null,
+    faq: [0, 1, 2, 3, 4, 5].map(n => ({ s: v('faqs-' + n), j: v('faq-' + n) })) };
+}
+async function atrSimpan() {
+  const d = atrKumpul(); if (!d.tarif) delete d.tarif;
+  const r = await dbApi('dam_atur_simpan', d); if (!r.ok) { document.getElementById('atr-galat').textContent = r.pesan; return; }
+  toast(r.pesan, (r.gugur || []).length > 0); await dmhMuat(); dmhTab('atur');
+}
+function atrBerubah() {   // isi di layar berbeda dari yang tersimpan?
+  const d = atrKumpul(), a = dmhT.atur, bersih = h => String(h || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  return d.faq.some((f, n) => f.s !== (a.faq[n].s || '') || bersih(f.j) !== bersih(a.faq[n].j));
+}
+async function atrTinjauSimpan() {
+  const g = document.getElementById('tj-galat'), val = id => (document.getElementById(id).value || '').trim(), f = (document.getElementById('tj-bukti').files || [])[0];
+  const bagian = [...document.querySelectorAll('[data-tj]:checked')].map(x => x.dataset.tj), e = [];
+  if (atrBerubah()) e.push('Ada isi jawaban yang belum disimpan — simpan pengaturan dulu agar yang ditinjau sama dengan yang tampil');
+  if (val('tj-nama').length < 3) e.push('isi nama peninjau'); if (val('tj-jab').length < 3) e.push('isi jabatan/lembaga'); if (!val('tj-tgl')) e.push('isi tanggal persetujuan');
+  if (!f) e.push('unggah bukti persetujuan'); else if (f.size > 5 * 1024 * 1024) e.push('bukti melebihi 5 MB'); if (!bagian.length) e.push('centang jawaban yang ditinjau');
+  if (e.length) { g.textContent = e.join('; ') + '.'; return; }
+  g.textContent = 'Mengunggah…';
+  const b64 = await new Promise(ok => { const rd = new FileReader(); rd.onload = () => ok(String(rd.result).split(',')[1]); rd.readAsDataURL(f); });
+  const r = await dbApi('dam_tinjau_simpan', { nama: val('tj-nama'), jabatan: val('tj-jab'), tanggal: val('tj-tgl'), bukti: { mime: f.type, base64: b64 }, bagian });
+  if (!r.ok) { g.textContent = r.pesan; return; } toast(r.pesan); await dmhMuat(); dmhTab('atur');
+}
+function atrCetakTinjau() {
+  if (atrBerubah()) { toast('Simpan pengaturan dulu agar lembar tinjauan sama dengan isi yang tersimpan.', true); return; }
+  const a = dmhT.atur, lengkap = confirm('Sertakan versi lengkap? (OK = sertakan, Batal = versi singkat saja)');
+  const w = window.open('', '_blank'); if (!w) { toast('Izinkan jendela pop-up untuk mencetak.', true); return; }
+  const E = nsE, tgl = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+  w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Lembar Tinjauan Jawaban DAM Haji ${a.musim}</title><style>
+    body{font:11pt/1.45 "Times New Roman",serif;margin:16mm}h1{font-size:13pt;text-align:center;margin:0}h2{font-size:11pt;text-align:center;font-weight:normal;margin:2px 0 12px}
+    table{width:100%;border-collapse:collapse}td,th{border:1px solid #000;padding:5px 6px;vertical-align:top}th{background:#eee}.lk{font-size:9.5pt;color:#222;margin-top:4px;border-top:1px dashed #888;padding-top:4px}
+    .ttd{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:20px}.ttd div{min-height:90px}@page{size:A4;margin:14mm}</style></head><body>
+    <h1>LEMBAR TINJAUAN JAWABAN 6 PERTANYAAN DASAR DAM HAJI</h1><h2>BAZNAS Kota Lubuk Linggau · Musim Haji ${a.musim} M · dicetak ${tgl}</h2>
+    <table><thead><tr><th style="width:4%">No</th><th>Pertanyaan &amp; jawaban yang ditinjau</th><th style="width:15%">Setuju / Perlu perbaikan</th><th style="width:22%">Catatan peninjau</th></tr></thead><tbody>
+    ${a.faq.map((f, n) => `<tr><td>${n + 1}</td><td><b>${E(f.t)}</b><div>${f.s ? E(f.s) : '<i>(versi singkat belum diisi)</i>'}</div>${lengkap && f.j ? `<div class="lk">${f.j}</div>` : ''}</td><td>☐ Setuju<br>☐ Perbaikan</td><td></td></tr>`).join('')}
+    </tbody></table><p style="font-size:10pt">Isi yang disetujui adalah teks pada lembar ini. Perubahan isi setelah ditinjau memerlukan tinjauan ulang.</p>
+    <div class="ttd"><div></div><div>Peninjau,<br>Tanggal: ....................<br><br><br><br>(..........................................)<br>Jabatan/lembaga: ..............................</div></div>
+    <script>onload=()=>print()<\/script></body></html>`);
+  w.document.close();
+}
+(function () { if (typeof document === 'undefined') return; const c = document.createElement('style');
+  c.textContent = `.atr-sek{font-weight:700;margin-top:14px;padding-top:10px;border-top:1px solid var(--g200,#e5e7eb)}.atr-peringatan{background:#fff7ed;border:1px solid #fdba74;color:#9a3412;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:13.5px}
+.atr-faq{border:1px solid var(--g200,#e5e7eb);border-radius:10px;padding:10px 12px}.atr-fq-b{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 4px;font-size:13px;font-weight:600}
+.atr-faq details{margin-top:8px}.atr-faq summary{cursor:pointer;font-size:13px;font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.atr-chip{font-size:12px;font-weight:600;border-radius:99px;padding:2px 8px;background:#f3f4f6;color:#374151}.atr-ok{background:#ecfdf5;color:#065f46}.atr-gugur{background:#fff7ed;color:#9a3412}.atr-belum{background:#eff6ff;color:#1e40af}
+.atr-tinjau{margin-top:16px;border:2px solid var(--c-utama,#0d7c66);border-radius:12px;padding:12px}.atr-tj-pil{display:flex;flex-wrap:wrap;gap:6px}.atr-tj-pil label{display:flex;gap:5px;align-items:center;border:1px solid #d1d5db;border-radius:8px;padding:5px 9px;font-size:13px}.atr-tj-pil label.mati{opacity:.45}.atr-tj-pil input{width:auto!important}`; document.head.appendChild(c); })();
 
 // ════════ v160b — editor teks berformat (Quill 2, BSD-3, dihosting sendiri di /vendor) untuk kanal bank & jawaban FAQ ════════
 // Isi disaring ulang di server (damHtml_, daftar putih) dan di halaman publik (DOMPurify). Bila Quill gagal dimuat, textarea biasa tetap dipakai.
@@ -11911,10 +11992,10 @@ function atrMuatQuill() {
 async function atrEditor(baca) {
   atrQ = {};
   if (!(await atrMuatQuill())) return;   // tetap textarea
-  const ids = ['atr-kanal_bank', 'atr-faq-0', 'atr-faq-1', 'atr-faq-2', 'atr-faq-3', 'atr-faq-4', 'atr-faq-5'];
+  const ids = ['atr-bank-BSI', 'atr-bank-BSN', 'atr-bank-MUAMALAT', 'atr-bank-DANAMON', 'atr-faq-0', 'atr-faq-1', 'atr-faq-2', 'atr-faq-3', 'atr-faq-4', 'atr-faq-5'];   // v218
   ids.forEach(id => {
     const ta = document.getElementById(id); if (!ta || ta.dataset.q) return;
-    const box = document.createElement('div'); box.className = 'atr-q'; box.style.cssText = 'background:#fff;min-height:' + (id === 'atr-kanal_bank' ? 110 : 80) + 'px';
+    const box = document.createElement('div'); box.className = 'atr-q'; box.style.cssText = 'background:#fff;min-height:' + (/bank/.test(id) ? 90 : 80) + 'px';
     ta.after(box); ta.style.display = 'none'; ta.dataset.q = '1';
     const q = new Quill(box, { theme: 'snow', readOnly: !!baca, placeholder: ta.placeholder || 'Tulis jawaban…',
       modules: { toolbar: baca ? false : [[{ header: [3, 4, false] }], ['bold', 'italic', 'underline'], [{ list: 'ordered' }, { list: 'bullet' }], ['link'], ['clean']] } });
@@ -20476,7 +20557,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.25-0122';
+const APP_VERSI='2026.12.25-0210';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){

@@ -93,6 +93,21 @@ details.faq div{padding:0 14px 12px;font-size:14px}
 details.faq .belum{color:var(--g500);font-style:italic}
 .kontak{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}.kontak div:nth-child(odd){color:var(--g500)}
 .tutup{text-align:center;padding:30px 16px;color:var(--g500)}
+
+/* v218 Tahap 1: hitung mundur, tarif, 4 tab */
+.top{background:linear-gradient(135deg,#0d7c66,#06382e);color:#fff;border-radius:var(--radius);padding:16px;margin-bottom:12px;display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}
+.cd{background:rgba(0,0,0,.25);border-radius:12px;padding:10px 14px;text-align:center;min-width:96px}.cd b{display:block;font-size:40px;line-height:1;color:#f6c945}.cd span{font-size:12.5px}
+.top h2{font-size:17px;line-height:1.3}.top p{font-size:13.5px;opacity:.95;margin-top:3px}
+.tarif{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.tarif div{background:rgba(255,255,255,.12);border-radius:8px;padding:7px 10px}.tarif small{display:block;font-size:12px;opacity:.9}.tarif b{font-size:16px}
+.top .btn{margin-top:10px;background:#f6c945;color:#2b2100}
+.top.tutup-bayar{background:linear-gradient(135deg,#6b7780,#36424a)}
+@media(max-width:420px){.top{grid-template-columns:1fr}.cd{display:flex;gap:10px;align-items:baseline;justify-content:center}.cd b{font-size:32px}}
+.tegas{background:#fff8e1;border:1px solid #f0d78c;border-radius:8px;padding:10px 14px;font-size:13.5px;margin-bottom:12px}
+.fakta{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:14px}.fakta div:nth-child(odd){color:var(--g500)}.fakta div:nth-child(even){font-weight:700}
+.faq .sk{font-size:14.5px}.faq .lkp{margin-top:8px;border-top:1px dashed var(--g300);padding-top:8px}.faq .tj{font-size:12px;color:var(--g500);margin-top:8px}
+.faq .lb{background:none;border:0;color:var(--teal);font-weight:700;padding:6px 0;cursor:pointer;font-size:13.5px}
+.bk{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.bk button{flex:1 0 auto;border:1.5px solid var(--g300);background:#fff;border-radius:8px;padding:10px 12px;font-weight:700;cursor:pointer}.bk button.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+.sub{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}.sub button{border:1.5px solid var(--g300);background:#fff;border-radius:99px;padding:7px 12px;font-weight:700;font-size:13px;cursor:pointer;color:var(--g700)}.sub button.on{border-color:var(--teal);color:var(--teal);background:var(--teal-light)}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
@@ -173,21 +188,31 @@ details.faq .belum{color:var(--g500);font-style:italic}
   <h1>DAM Haji</h1>
   <p>BAZNAS Kota Lubuk Linggau</p>
 </header>
-<nav class="tabs"><button type="button" class="on" data-tab="info">Informasi</button><button type="button" data-tab="kons">Minta Konsultasi</button><button type="button" data-tab="adu">Pengaduan</button></nav>
 <main>
 <div id="muat" class="tutup">Memuat…</div>
 <div id="tutup" class="tutup hidden"><b>Layanan DAM Haji BAZNAS Kota Lubuk Linggau segera dibuka.</b><br>Silakan kunjungi kantor BAZNAS Kota Lubuk Linggau untuk informasi.</div>
+<div id="atas" class="hidden"></div>
+</main>
+<nav class="tabs hidden" id="tabs"><button type="button" class="on" data-tab="info">Info</button><button type="button" data-tab="faq">6 Pertanyaan</button><button type="button" data-tab="bayar">Cara Bayar</button><button type="button" data-tab="kons">Konsultasi</button></nav>
+<main>
 <section id="sec-info" class="hidden">
   <div class="hero"><h2>BAZNAS Kota Lubuk Linggau Menerima DAM Haji</h2>
-    <p>Jemaah yang memilih pelaksanaan DAM di Tanah Air dapat memilih BAZNAS melalui kanal bank yang ditetapkan. Pilihan sepenuhnya ada pada jemaah — sadar, sukarela, tanpa paksaan.</p>
+    <p>Jemaah yang memilih pelaksanaan DAM melalui BAZNAS dapat membayar lewat bank resmi yang ditetapkan BAZNAS RI. Pilihan sepenuhnya ada pada jemaah — sadar, sukarela, tanpa paksaan.</p>
     <div class="ajak">“Pilih BAZNAS sebagai lembaga pelaksana DAM haji Anda melalui bank yang telah ditetapkan.”</div></div>
-  <div class="card"><h2>KANAL PEMBAYARAN RESMI</h2><div class="body"><div class="kanal" id="kanal"></div>
-    <div class="peringatan">⚠ BAZNAS Kota Lubuk Linggau <b>tidak membuat kanal pembayaran sendiri</b> dan petugas tidak menerima uang DAM secara tunai/pribadi. KBIHU bukan perantara pembayaran. Peran kami: menginformasikan, mengarahkan, dan mendampingi Anda.</div></div></div>
+  <div class="card"><h2>YANG PERLU ANDA KETAHUI</h2><div class="body"><div class="fakta" id="fakta"></div>
+    <div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="btn ghost" onclick="tab('faq')">6 Pertanyaan</button><button type="button" class="btn" onclick="tab('bayar')">Cara Bayar</button></div></div></div>
+</section>
+<section id="sec-faq" class="hidden">
   <div class="card"><h2>6 PERTANYAAN DASAR</h2><div class="body" id="faq"></div></div>
-  <div class="card"><h2>MEJA KONSULTASI DAM HAJI</h2><div class="body"><div class="kontak" id="kontak"></div>
-    <div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="btn" onclick="tab('kons')">Minta konsultasi</button><button type="button" class="btn ghost" onclick="tab('adu')">Pengaduan</button></div></div></div>
+</section>
+<section id="sec-bayar" class="hidden">
+  <div class="card"><h2>CARA BAYAR</h2><div class="body"><div class="bk" id="bk"></div><div class="kanal" id="kanal"></div>
+    <div class="peringatan">⚠ Bayar hanya lewat bank resmi. BAZNAS Kota Lubuk Linggau <b>tidak membuat kanal pembayaran sendiri</b>; petugas dan KBIHU <b>tidak menerima uang DAM</b>. Simpan bukti bayar Anda, lalu tunjukkan ke Meja Konsultasi agar dicatat.</div></div></div>
 </section>
 <section id="sec-kons" class="hidden">
+  <div class="card"><h2>MEJA KONSULTASI DAM HAJI</h2><div class="body"><div class="kontak" id="kontak"></div></div></div>
+  <div class="sub"><button type="button" data-sub="minta" class="on">Minta konsultasi</button><button type="button" data-sub="adu">Pengaduan</button><button type="button" data-sub="cek">Cek status pengaduan</button></div>
+  <div id="sub-minta">
   <div class="card"><h2>MINTA KONSULTASI (BUKAN PEMBAYARAN)</h2><div class="body">
     <div class="err" id="k-err"></div>
     <div id="k-form" class="grid">
@@ -201,8 +226,8 @@ details.faq .belum{color:var(--g500);font-style:italic}
       <div class="full"><button type="button" class="btn" id="k-kirim" onclick="kirimKons()">Kirim permintaan konsultasi</button></div>
     </div>
     <div id="k-hasil" class="hasil hidden"></div></div></div>
-</section>
-<section id="sec-adu" class="hidden">
+  </div>
+  <div id="sub-adu" class="hidden">
   <div class="card"><h2>SAMPAIKAN PENGADUAN</h2><div class="body">
     <div class="err" id="a-err"></div>
     <div id="a-form" class="grid">
@@ -216,9 +241,12 @@ details.faq .belum{color:var(--g500);font-style:italic}
       <div class="full"><button type="button" class="btn" id="a-kirim" onclick="kirimAdu()">Kirim pengaduan</button></div>
     </div>
     <div id="a-hasil" class="hasil hidden"></div></div></div>
+  </div>
+  <div id="sub-cek" class="hidden">
   <div class="card"><h2>CEK STATUS PENGADUAN</h2><div class="body">
     <div class="grid"><div><label>Nomor tiket</label><input id="c-kode" maxlength="12" placeholder="ADU27-0001"></div><div><label>4 digit akhir No. WA</label><input id="c-wa4" inputmode="numeric" maxlength="4"></div>
     <div class="full"><button type="button" class="btn ghost" onclick="cekAdu()">Cek status</button></div></div><div id="c-hasil" style="margin-top:12px"></div></div></div>
+  </div>
 </section>
 </main>
 <footer class="st-kaki">
@@ -457,28 +485,63 @@ const AMAN={ALLOWED_TAGS:['p','br','strong','em','u','s','ol','ul','li','h3','h4
 function isiAman(el,h){h=String(h||'');if(!/<[a-z]/i.test(h)){el.style.whiteSpace='pre-wrap';el.textContent=h;return;}
   if(window.DOMPurify){el.innerHTML=DOMPurify.sanitize(h,AMAN);el.querySelectorAll('a').forEach(a=>{a.target='_blank';a.rel='noopener noreferrer';});}
   else{el.textContent=h.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();}}
-function tab(t){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));['info','kons','adu'].forEach(x=>$('sec-'+x).classList.toggle('hidden',x!==t||!INFO));
-  if(t==='kons'&&!WL&&window.Wil)WL=Wil.pasang({prov:'k-provinsi',kota:'k-kota',kec:'k-kecamatan',kel:'k-kelurahan',jalan:'k-alamat',kode:'k-kodeWilayah',rt:'k-rt',rw:'k-rw'});
-  if(location.hash!=='#'+t)history.replaceState(null,'','#'+t);}
+// v218: 4 tab (Info, 6 Pertanyaan, Cara Bayar, Konsultasi); pengaduan & cek status ada di tab Konsultasi (#adu / #cek tetap berlaku).
+const TABS=['info','faq','bayar','kons'];
+function sub(x){document.querySelectorAll('.sub button').forEach(b=>b.classList.toggle('on',b.dataset.sub===x));['minta','adu','cek'].forEach(k=>$('sub-'+k).classList.toggle('hidden',k!==x));
+  if(x==='minta'&&!WL&&window.Wil)WL=Wil.pasang({prov:'k-provinsi',kota:'k-kota',kec:'k-kecamatan',kel:'k-kelurahan',jalan:'k-alamat',kode:'k-kodeWilayah',rt:'k-rt',rw:'k-rw'});}
+function tab(t,s2){if(['adu','cek'].includes(t)){s2=t;t='kons';}if(!TABS.includes(t))t='info';
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));TABS.forEach(x=>$('sec-'+x).classList.toggle('hidden',x!==t||!INFO));
+  if(t==='kons')sub(s2||'minta');const h=s2&&s2!=='minta'?s2:t;if(location.hash!=='#'+h)history.replaceState(null,'','#'+h);}
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+document.querySelectorAll('.sub button').forEach(b=>b.onclick=()=>tab('kons',b.dataset.sub));
+addEventListener('hashchange',()=>{if(INFO)tab((location.hash||'').slice(1));});
+// hitung mundur: tanggal WIB dari jam server (bukan jam HP), diperbarui tiap menit
+let GESER=0;
+const wibHari=ms=>new Date(ms+7*3600e3).toISOString().slice(0,10);
+const selisihHari=(a,b)=>Math.round((Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/864e5);
+function hitung(hari,per){if(!per||!per.tutup)return{k:'tanpa'};if(per.buka&&hari<per.buka)return{k:'belum',n:selisihHari(hari,per.buka)};
+  const n=selisihHari(hari,per.tutup);return n<0?{k:'tutup'}:n===0?{k:'akhir',n:0}:{k:'buka',n};}
+const rp=x=>'Rp'+Number(x||0).toLocaleString('id-ID');
+function gambarAtas(){const r=INFO,hari=wibHari(Date.now()+GESER),h=hitung(hari,r.periode),wa=r.nomor_layanan,waL=wa?`<a href="https://wa.me/62${wa.slice(1)}" target="_blank" rel="noopener noreferrer" style="color:#fff;font-weight:800">${esc(wa)}</a>`:'Meja Konsultasi';
+  const tf=`<div class="tarif"><div><small>DAM di Indonesia</small><b>${rp(r.tarif.Indonesia)}</b></div><div><small>DAM di Arab Saudi</small><b>${rp(r.tarif['Arab Saudi'])}</b></div></div>`;
+  const cd=h.k==='buka'?`<div class="cd"><b>${h.n}</b><span>hari lagi</span></div>`:h.k==='akhir'?`<div class="cd"><b>0</b><span>hari terakhir</span></div>`:h.k==='belum'?`<div class="cd"><b>${h.n}</b><span>hari lagi dibuka</span></div>`:h.k==='tutup'?`<div class="cd"><b>✕</b><span>ditutup</span></div>`:'';
+  const teks=h.k==='tutup'?`<h2>Pembayaran sudah ditutup</h2><p>Batas bayar musim ${r.musim} berakhir ${tglId(r.periode.tutup)}. Untuk pertanyaan, hubungi ${waL}.</p>`
+    :h.k==='belum'?`<h2>Pembayaran dibuka ${tglId(r.periode.buka)}</h2><p>Batas bayar ${tglId(r.periode.tutup)}.</p>`
+    :h.k==='akhir'?`<h2>Hari terakhir pembayaran</h2><p>Batas bayar hari ini, ${tglId(r.periode.tutup)}, lewat bank resmi BAZNAS RI.</p>`
+    :h.k==='buka'?`<h2>Bayar sebelum ${tglId(r.periode.tutup)}</h2><p>Lewat bank resmi BAZNAS RI. Siapkan nomor porsi haji Anda.</p>`:`<h2>DAM Haji musim ${r.musim}</h2><p>Lewat bank resmi BAZNAS RI.</p>`;
+  $('atas').innerHTML=`<div class="top${h.k==='tutup'?' tutup-bayar':''}">${cd}<div>${teks}${tf}${h.k==='tutup'?'':`<button type="button" class="btn" onclick="tab('bayar')">Cara Bayar</button>`}</div></div>
+    <div class="tegas">⚠ BAZNAS Kota Lubuk Linggau, petugas, dan KBIHU <b>tidak menerima uang DAM</b>. Pembayaran hanya lewat bank resmi.</div>`;
+  $('atas').dataset.status=h.k;}
+function gambarBank(k){const B=INFO.bank;if(!B.length){$('bk').innerHTML='';$('kanal').innerHTML='<span class="belum">Petunjuk bank resmi belum tersedia. Silakan hubungi Meja Konsultasi.</span>';return;}
+  k=B.some(b=>b.kode===k)?k:B[0].kode;$('bk').innerHTML=B.length>1?B.map(b=>`<button type="button" data-bk="${esc(b.kode)}" class="${b.kode===k?'on':''}">${esc(b.nama)}</button>`).join(''):`<b>${esc(B[0].nama)}</b>`;
+  $('bk').querySelectorAll('button').forEach(b=>b.onclick=()=>gambarBank(b.dataset.bk));isiAman($('kanal'),B.find(b=>b.kode===k).petunjuk);}
+function gambarFaq(){const r=INFO,wa=r.nomor_layanan,tjT=t=>t?`<div class="tj">Ditinjau oleh ${esc(t.nama)}, ${esc(t.jabatan)} · ${tglId(t.tanggal)}</div>`:'';
+  $('faq').innerHTML=r.faq.map((f,i)=>`<details class="faq"${i===0?' open':''}><summary>${i+1}. ${esc(f.t)}</summary><div>${f.s||f.j
+    ?`${f.s?`<div class="sk" data-s="${i}"></div>${tjT(f.tinjau_s)}`:''}${f.j?`<button type="button" class="lb" data-lb="${i}">${f.s?'Baca penjelasan lengkap ▾':'Lihat penjelasan ▾'}</button><div class="lkp hidden" data-j="${i}"></div>`:''}`
+    :`<span class="belum">Jawaban sedang ditinjau. Silakan tanyakan ke Meja Konsultasi${wa?` (WhatsApp <a href="https://wa.me/62${wa.slice(1)}" target="_blank" rel="noopener noreferrer">${esc(wa)}</a>)`:''} — petugas kami akan menjelaskan.</span>`}</div></details>`).join('');
+  r.faq.forEach((f,i)=>{if(f.s){const e=document.querySelector('[data-s="'+i+'"]');e.style.whiteSpace='pre-wrap';e.textContent=f.s;}if(f.j){const e=document.querySelector('[data-j="'+i+'"]');isiAman(e,f.j);e.insertAdjacentHTML('beforeend',tjT(f.tinjau_j));}});
+  $('faq').querySelectorAll('[data-lb]').forEach(b=>b.onclick=()=>{const e=document.querySelector('[data-j="'+b.dataset.lb+'"]');e.classList.toggle('hidden');b.textContent=e.classList.contains('hidden')?'Baca penjelasan lengkap ▾':'Tutup penjelasan lengkap ▴';});}
 function err(p,m){const e=$(p+'-err');e.textContent=m||'';e.style.display=m?'block':'none';if(m)e.scrollIntoView({behavior:'smooth',block:'center'});}
 const waOk=w=>/^08\d{7,12}$/.test(String(w).replace(/\D/g,'').replace(/^62/,'0'));
 async function muat(){
   let r; try{r=await api('dam_publik',{});}catch(e){r=null;}
   $('muat').classList.add('hidden');
   if(!r||!r.ok){$('tutup').classList.remove('hidden');$('tutup').innerHTML='Gagal memuat. <button class="btn ghost" style="width:auto;padding:6px 14px" onclick="location.reload()">Coba lagi</button>';return;}
-  if(!r.aktif){$('tutup').classList.remove('hidden');document.querySelector('.tabs').classList.add('hidden');return;}
-  INFO=r;
-  isiAman($('kanal'),r.kanal_bank);
-  $('faq').innerHTML=r.faq.map((f,i)=>`<details class="faq"${i===0?' open':''}><summary>${i+1}. ${esc(f.t)}</summary><div data-faq="${i}">${f.j?'':'<span class="belum">Silakan konsultasi di Meja Konsultasi DAM Haji — petugas kami akan menjelaskan.</span>'}</div></details>`).join('')
-    +'';r.faq.forEach((f,i)=>{if(f.j)isiAman(document.querySelector('[data-faq="'+i+'"]'),f.j);});
-  $('faq').insertAdjacentHTML('beforeend','<p class="hint" style="font-size:12px;color:var(--g500)">Penjelasan berdasarkan fikih yang kompeten, ketentuan pemerintah, dan prosedur resmi.</p>');
+  if(!r.aktif){$('tutup').classList.remove('hidden');return;}
+  INFO=r;r.bank=r.bank||(r.kanal_bank?[{kode:'BSI',nama:'Kanal resmi',petunjuk:r.kanal_bank}]:[]);r.tarif=r.tarif||{};r.periode=r.periode||{};
+  GESER=window.__DAM_SEKARANG?Date.parse(window.__DAM_SEKARANG)-Date.now():(r.sekarang?Date.parse(r.sekarang)-Date.now():0);
+  $('atas').classList.remove('hidden');$('tabs').classList.remove('hidden');gambarAtas();setInterval(gambarAtas,60000);
+  gambarBank();gambarFaq();
   const wa=r.nomor_layanan, waI=wa?'62'+wa.slice(1):'';
+  $('fakta').innerHTML=`<div>Batas bayar</div><div>${r.periode.tutup?tglId(r.periode.tutup):'—'}</div><div>Tarif</div><div>${rp(r.tarif.Indonesia)} (di Indonesia) · ${rp(r.tarif['Arab Saudi'])} (di Arab Saudi)</div>`
+    +`<div>Yang disiapkan</div><div>Nomor porsi haji</div><div>Cara bayar</div><div>Sendiri, lewat bank resmi BAZNAS RI</div>`
+    +(r.periode.tautan_cek?`<div>Cek status</div><div><a href="${esc(r.periode.tautan_cek)}" target="_blank" rel="noopener noreferrer">${esc(r.periode.tautan_cek.replace(/^https:\/\//,''))}</a></div>`:'')
+    +`<div>6 pertanyaan dasar</div><div>${r.faq.filter(f=>f.s||f.j).length} dari 6 sudah ditinjau</div>`;
   $('kontak').innerHTML=`<div>Petugas</div><div>${esc(r.petugas||'—')}</div><div>Nomor layanan</div><div>${wa?`<a href="https://wa.me/${waI}" target="_blank" rel="noopener noreferrer">${esc(wa)}</a>`:'—'}</div>`
     +`<div>Lokasi</div><div>${esc(r.alamat_meja||'Kantor BAZNAS Kota Lubuk Linggau')}</div><div>Jam layanan</div><div>${esc(r.jam_layanan||'—')}</div>`;
   $('k-kbihu').innerHTML='<option value="">— tidak / belum ada —</option>'+r.kbihu.map(k=>`<option>${esc(k)}</option>`).join('');
   $('a-kat').innerHTML='<option value="">— pilih —</option>'+r.kategori.map(k=>`<option>${esc(k)}</option>`).join('');
-  const h=(location.hash||'').slice(1); tab(['kons','adu'].includes(h)?h:'info');
+  const h=(location.hash||'').slice(1); tab(['faq','bayar','kons','adu','cek'].includes(h)?h:'info');
 }
 async function kirimKons(){
   err('k','');const s=[];if(v('k-nama').length<3)s.push('Isi nama.');if(!waOk(v('k-wa')))s.push('Nomor WhatsApp tidak sah (contoh 0812xxxxxxx).');
