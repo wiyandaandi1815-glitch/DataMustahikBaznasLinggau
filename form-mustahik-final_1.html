@@ -8026,18 +8026,56 @@ var pgwE = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '
     bar.appendChild(b);
     const p = document.createElement('div'); p.id = 't-pegawai'; p.className = 'tab-pane';
     p.innerHTML = `<div class="main"><div class="pg-title">Data Pegawai</div>
-      <div class="pg-sub">Data induk pegawai & amil — dasar menu Gaji dan login. Hanya Wakil Ketua III dan Kepala Bidang Administrasi, SDM & Umum yang dapat melihat data lengkap dan mengubah.</div>
+      <div class="pg-sub">Data induk pegawai & amil — dasar menu Gaji dan login. Rekening, gaji, dan tunjangan berubah setelah disetujui; data sensitif disamarkan.</div>
       <div id="pgw-isi"><div class="hint">Memuat…</div></div></div>`;
     const imp = document.getElementById('t-import'); (imp ? imp.parentNode : document.body).insertBefore(p, imp || null);
     const st = document.createElement('style'); st.textContent = `.pgw-sec{font-weight:700;font-size:13px;margin:14px 0 6px;padding-top:10px;border-top:1px solid var(--g100)}
-.pgw-sec:first-child{border-top:0;margin-top:0;padding-top:0}.pgw-w{background:#fff8e1;border:1px solid #f0d48a;border-radius:8px;padding:8px 10px;font-size:12.5px;margin-bottom:8px}`;
+.pgw-sec:first-child{border-top:0;margin-top:0;padding-top:0}.pgw-w{background:#fff8e1;border:1px solid #f0d48a;border-radius:8px;padding:8px 10px;font-size:12.5px;margin-bottom:8px}
+.pgw-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.pgw-tile{background:#0b7a5f;color:#fff;border:2px solid transparent;border-radius:12px;padding:9px 11px;text-align:left;font-size:12.5px;line-height:1.25;cursor:pointer;min-height:64px}
+.pgw-tile b{display:block;font-size:24px;line-height:1.1}.pgw-tile.al b{color:#ffd166}.pgw-tile[aria-pressed=true]{border-color:#f6c945;box-shadow:0 0 0 2px #f6c94566}
+.pgw-tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--g100,#e5e7eb);margin-bottom:10px;scrollbar-width:none}
+.pgw-tabs button{flex:1 0 auto;background:none;border:0;border-bottom:3px solid transparent;padding:10px 12px;font-weight:600;font-size:13.5px;color:var(--g500,#64748b);cursor:pointer;white-space:nowrap}
+.pgw-tabs button[aria-selected=true]{color:#0b7a5f;border-color:#0b7a5f}.pgw-tabs b{background:#f6c945;color:#2b2100;border-radius:9px;padding:1px 7px;margin-left:5px;font-size:12px}
+.pgw-cari{display:flex;gap:8px;align-items:center;margin-bottom:8px}.pgw-cari input{flex:1;min-width:0;min-height:40px}
+.pgw-lain{position:relative}.pgw-lain summary{list-style:none;cursor:pointer}.pgw-lain summary::-webkit-details-marker{display:none}
+.pgw-lain>div{position:absolute;right:0;top:calc(100% + 4px);z-index:20;background:#fff;border:1px solid var(--g100,#e5e7eb);border-radius:10px;box-shadow:0 10px 24px -8px rgba(0,0,0,.2);padding:6px;display:flex;flex-direction:column;gap:6px;min-width:200px}
+.pgw-filter{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:10px}.pgw-filter label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600}
+.pgw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;margin-bottom:8px}
+.pgw-kp{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:#fff;border:1px solid var(--g100,#e5e7eb);border-radius:14px;padding:11px 12px;font:inherit;color:inherit;cursor:pointer;min-width:0}
+div.pgw-kp{cursor:default}button.pgw-kp:hover,button.pgw-kp:focus-visible{border-color:#0b7a5f;background:#f0faf6}
+.pgw-av{width:52px;height:52px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(var(--c,#cbd5e1) var(--v,0%),#e5e7eb 0)}
+.pgw-av>span{width:44px;height:44px;border-radius:50%;background:#e6f3ee;color:#0a6b53;display:grid;place-items:center;font-weight:700;font-size:18px;border:2px solid #fff}
+.pgw-kt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.pgw-kt b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pgw-kt small{font-size:12px;color:var(--g500,#64748b);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pgw-m{font-style:normal;font-size:12.5px;font-weight:600;margin-top:2px}.pgw-m.x{color:#c0392b}.pgw-m.w{color:#a16207}.pgw-m.ok{color:#0a6b53}
+.pgw-pc{font-weight:700;font-size:13px;color:var(--g500,#64748b);flex:none}
+.pgw-riw>div{display:flex;flex-direction:column;padding:8px 0;border-bottom:1px solid var(--g100,#e5e7eb);font-size:13px}.pgw-riw small{color:var(--g500,#64748b)}.pgw-riw span{font-size:12px;color:var(--g500,#64748b)}
+.pgw-prof-h{display:flex;align-items:center;gap:12px;margin-bottom:8px}.pgw-prof-n{display:flex;flex-direction:column;min-width:0}.pgw-prof-n b{font-size:17px}.pgw-prof-n small{font-size:12.5px;color:var(--g500,#64748b)}
+.pgw-draf{font-size:12.5px;color:#0a6b53;background:#e6f3ee;border-radius:8px;padding:6px 10px;margin-bottom:8px}.pgw-draf:empty{display:none}
+.pgw-ptabs{position:sticky;top:0;background:#fff;z-index:5}.pgw-tglk{font-weight:500;font-size:11.5px;color:#0a6b53;min-height:14px}
+.pgw-tk{display:inline-block;margin-top:3px;font-size:11.5px;font-weight:600;color:#7a5200;background:#fdf0d0;border-radius:6px;padding:1px 7px;width:max-content}.pgw-tk.abu{color:#475569;background:#f1f5f9}
+.pgw-samar{letter-spacing:1px;background:#f8fafc!important}.pgw-tampil{margin-top:4px;width:max-content}
+.pgw-us{border:1px solid var(--g100,#e5e7eb);border-radius:12px;padding:11px 12px;margin-bottom:10px;background:#fff}.pgw-us.giliran{border-color:#f0b429;box-shadow:0 0 0 2px #f6c94533}
+.pgw-us-h{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.pgw-us-h span{font-size:12px;color:var(--g500,#64748b)}.pgw-us small{display:block;font-size:12px;color:var(--g500,#64748b);margin:2px 0 6px}
+.pgw-ust{width:100%!important;min-width:0!important;font-size:13px;border-collapse:collapse;table-layout:fixed}.pgw-ust td{white-space:normal!important;overflow-wrap:anywhere}.pgw-ust td{padding:4px 0;border-top:1px solid var(--g100,#e5e7eb);vertical-align:top}.pgw-ust td:first-child{color:var(--g500,#64748b);width:40%;padding-right:8px}.pgw-ust del{color:#94a3b8}
+.pgw-us-a{margin-top:8px;display:flex;flex-direction:column;gap:6px}.pgw-us-a textarea{width:100%;box-sizing:border-box}.pgw-us-a div{display:flex;gap:6px;justify-content:flex-end}
+.pgw-av>img{width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid #fff}
+.pgw-dok{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--g100,#e5e7eb)}.pgw-dok>div{flex:1;min-width:0}.pgw-dok small{display:block;font-size:12px;color:var(--g500,#64748b)}.pgw-dok small.x{color:#c0392b}
+.pgw-wj{font-size:11px;background:#e6f3ee;color:#0a6b53;border-radius:6px;padding:1px 6px}.pgw-unggah{position:relative;overflow:hidden;cursor:pointer}.pgw-unggah input{position:absolute;inset:0;opacity:0;cursor:pointer}.pgw-sibuk{opacity:.5;pointer-events:none}
+.pgw-lihat{position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.6);display:grid;place-items:center;padding:12px}.pgw-lihat-k{background:#fff;border-radius:12px;max-width:min(900px,100%);width:100%;max-height:92vh;display:flex;flex-direction:column;overflow:hidden}
+.pgw-lihat-h{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid #e5e7eb}.pgw-lihat-k img{max-width:100%;max-height:80vh;object-fit:contain;margin:auto}.pgw-lihat-k iframe{width:100%;height:80vh;border:0}
+.pgw-ring-box{display:flex;align-items:baseline;gap:10px;margin:6px 0 10px}.pgw-big{font-size:30px;font-weight:800;color:#0a6b53}
+.pgw-kurang{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.pgw-dl{margin:0;font-size:13.5px}.pgw-dl div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--g100,#e5e7eb)}
+.pgw-dl dt{color:var(--g500,#64748b)}.pgw-dl dd{margin:0;text-align:right;font-weight:600;overflow-wrap:anywhere}
+@media (max-width:420px){.pgw-tile{font-size:11.5px;padding:8px}.pgw-tile b{font-size:21px}.pgw-cari{flex-wrap:wrap}.pgw-cari input{flex-basis:100%}}`;
     document.head.appendChild(st);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang); else pasang();
 })();
 
-async function pgwMuat() {
+async function pgwMuat(senyap) {   // v221: senyap = segarkan daftar di belakang (tidak menutup profil yang sedang dibuka)
   const isi = document.getElementById('pgw-isi'); if (!isi) return;
+  if (senyap) { let r; try { r = await dbApi('pegawai_daftar', {}); } catch (e) { return; } if (!r || !r.ok) return; pgwData = r; if (!pgwEdit) pgwGambar(); return; }
   isi.innerHTML = '<div class="hint">Memuat…</div>';
   let r; try { r = await dbApi('pegawai_daftar', {}); } catch (e) { isi.innerHTML = '<div class="hint" style="color:var(--red)">Gagal terhubung ke server.</div>'; return; }
   if (!r || !r.ok) { isi.innerHTML = '<div class="hint" style="color:var(--red)">' + pgwE((r && r.pesan) || 'Gagal memuat.') + '</div>'; return; }
@@ -8047,92 +8085,357 @@ const pgwJab = j => ((pgwData && pgwData.pilihan.jabatan_label) || {})[j] || j |
 function pgwGambar() {
   const isi = document.getElementById('pgw-isi'); if (!isi || !pgwData) return;
   isi.innerHTML = pgwEdit ? pgwForm() : pgwDaftar();
+  if (pgwEdit) pgwTerapkanMeta(); else if (pgwTab === 'setuju' || pgwTab === 'riwayat') pgwUsulanMuat();
   if (pgwEdit && !pgwData.boleh_ubah) {   // v124: mode lihat (Wakil Ketua IV) — semua isian terkunci, tanpa Simpan
     isi.querySelectorAll('input,select,textarea').forEach(el => { el.disabled = true; });
     isi.querySelectorAll('button').forEach(b => { if (/pgwSimpan|pgwNia|Hapus/.test(b.getAttribute('onclick') || '') || /^Simpan/.test(b.textContent.trim())) b.remove(); });
     isi.insertAdjacentHTML('afterbegin', '<div class="pgw-w" id="pgw-mode-lihat">👁 Mode lihat — data hanya dapat diubah Wakil Ketua III atau Kepala Bidang Administrasi, SDM & Umum.</div>');
   }
 }
+// ── v221 Tahap 1: daftar kartu — 3 angka (bisa disaring), cari + Filter, cincin kelengkapan, masalah terpenting di depan, 4 tab, menu "Lainnya".
+var pgwTab = 'pegawai', pgwSaring = '', pgwFilterBuka = false;
+const pgwTgl = t => { if (!/^\d{4}-\d{2}-\d{2}$/.test(String(t || ''))) return ''; const [a, b, c] = t.split('-').map(Number); return new Date(a, b - 1, c).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }); };
+const pgwHabis = x => x.sisa_kontrak != null && x.sisa_kontrak <= ((pgwData && pgwData.habis_hari) || 60);
+function pgwMasalah(x) {   // satu masalah terpenting: kontrak lewat > kontrak segera habis > data kurang
+  if (x.sisa_kontrak != null && x.sisa_kontrak < 0) return ['x', 'Kontrak lewat ' + (-x.sisa_kontrak) + ' hari (' + pgwTgl(x.tgl_berakhir) + ')'];
+  if (pgwHabis(x)) return ['x', 'Kontrak habis ' + (x.sisa_kontrak ? x.sisa_kontrak + ' hari lagi' : 'hari ini') + ' (' + pgwTgl(x.tgl_berakhir) + ')'];
+  const k = x.kurang || []; if (k.length) return ['w', (k[0][2] === 'no_identitas' ? 'NIK belum 16 digit / kosong' : /^dok_/.test(k[0][2]) ? k[0][1] + ' belum diunggah' : k[0][1] + ' kosong') + (k.length > 1 ? ' · +' + (k.length - 1) + ' lainnya' : '')];
+  return x.kurang ? ['ok', 'Data lengkap'] : ['', ''];
+}
+const pgwSkor = x => (x.aktif === 'FALSE' ? -1e6 : 0) + (x.sisa_kontrak != null && x.sisa_kontrak < 0 ? 1e5 : pgwHabis(x) ? 5e4 - x.sisa_kontrak : 0) + ((x.kurang || []).length * 100);
+function pgwKartu(x, r) {
+  const m = pgwMasalah(x), c = x.lengkap == null ? null : x.lengkap, ini = String(x.nama || '?').replace(/^UJI\s+/i, '').trim().charAt(0).toUpperCase() || '?';
+  const muka = x.foto ? `<img src="${pgwE(x.foto)}" alt="">` : `<span>${pgwE(ini)}</span>`;
+  const isi = `${c == null ? `<span class="pgw-av">${muka}</span>` : `<span class="pgw-av" style="--v:${c}%;--c:${c === 100 ? '#0b7a5f' : '#f0b429'}" title="${c}% lengkap">${muka}</span>`}
+    <span class="pgw-kt"><b>${pgwE(x.nama)}</b><small>${pgwE(pgwJab(x.jabatan))} · ${pgwE(x.status_kepegawaian || '—')}${x.aktif === 'FALSE' ? ' · <span class="at-tag">nonaktif</span>' : ''}</small>
+    <small class="mono">${(r.nia_ganda || []).includes(x.nia) ? '<span style="color:#c0392b;font-weight:700" title="NIA sama dengan pegawai lain">⚠️ NIA ' + pgwE(x.nia) + '</span>' : x.nia ? 'NIA ' + pgwE(x.nia) : 'NIA belum ada'}</small>
+    ${m[1] ? `<em class="pgw-m ${m[0]}">${pgwE(m[1])}</em>` : ''}</span>${c == null ? '' : `<span class="pgw-pc">${c}%</span>`}`;
+  return r.ringkas ? `<div class="pgw-kp">${isi}</div>` : `<button type="button" class="pgw-kp" data-pgw-id="${pgwE(x.id_pegawai)}" onclick="pgwBuka('${pgwE(x.id_pegawai)}')">${isi}</button>`;
+}
 function pgwDaftar() {
-  const r = pgwData, P = r.pilihan, q = pgwCari.toLowerCase();
-  const d = r.data.filter(x => (!q || String(x.nama).toLowerCase().includes(q) || String(x.nia || '').includes(q))
+  const r = pgwData, P = r.pilihan, q = pgwCari.toLowerCase(), aktif = r.data.filter(x => x.aktif !== 'FALSE');
+  const nK = aktif.filter(x => (x.kurang || []).length).length, nH = aktif.filter(pgwHabis).length;
+  const d = r.data.filter(x => (!q || String(x.nama).toLowerCase().includes(q) || String(x.nia || '').includes(q) || String(pgwJab(x.jabatan)).toLowerCase().includes(q))
     && (!pgwF.jabatan || x.jabatan === pgwF.jabatan) && (!pgwF.bidang || x.bidang === pgwF.bidang) && (!pgwF.status || x.status_kepegawaian === pgwF.status)
-    && (!pgwF.aktif || (pgwF.aktif === 'aktif') === (x.aktif !== 'FALSE')));
-  const sel = (k, opsi, lbl, fmt) => `<select onchange="pgwF.${k}=this.value;pgwGambar()"><option value="">${lbl}</option>${opsi.map(o => `<option value="${pgwE(o)}"${pgwF[k] === o ? ' selected' : ''}>${pgwE(fmt ? fmt(o) : o)}</option>`).join('')}</select>`;
-  return `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
-      <input type="search" placeholder="Cari nama atau NIA" value="${pgwE(pgwCari)}" oninput="pgwCari=this.value;clearTimeout(window._pgwT);window._pgwT=setTimeout(()=>{pgwGambar();const i=document.querySelector('#pgw-isi input[type=search]');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)" style="min-width:200px">
-      ${sel('jabatan', P.jabatan, 'Semua jabatan', pgwJab)}${sel('bidang', P.bidang, 'Semua bidang')}${sel('status', P.status, 'Semua status')}
-      <select onchange="pgwF.aktif=this.value;pgwGambar()"><option value="">Aktif & nonaktif</option><option value="aktif"${pgwF.aktif === 'aktif' ? ' selected' : ''}>Aktif</option><option value="nonaktif"${pgwF.aktif === 'nonaktif' ? ' selected' : ''}>Nonaktif</option></select>
-      <span style="margin-left:auto;display:flex;gap:8px">${r.boleh_ekspor ? '<button class="btn btn-outline btn-sm" type="button" id="pgw-ekspor" onclick="pgwEkspor(this)" title="Unduh semua kolom sesuai filter di layar">⬇ Ekspor Excel</button>' : ''}
-      ${r.boleh_ubah ? '<button class="btn btn-primary btn-sm" type="button" onclick="pgwBuka(\'\')">+ Tambah Pegawai Baru</button>' : ''}</span></div>
-    ${(r.nia_ganda || []).length ? '<div class="pgw-w" style="color:#c0392b">⚠️ Ada ' + r.nia_ganda.length + ' NIA yang sama dipakai lebih dari satu pegawai (ditandai merah). Buka Ubah, kosongkan NIA, lalu Simpan agar dibuat ulang otomatis.</div>' : ''}
-    ${r.boleh_ubah && r.tanpa_nia ? '<div class="pgw-w">' + r.tanpa_nia + ' pegawai belum punya NIA. <button class="btn btn-primary btn-sm" type="button" onclick="pgwNiaIsi(this)">Bentuk NIA otomatis</button></div>' : ''}
+    && (!pgwF.aktif || (pgwF.aktif === 'aktif') === (x.aktif !== 'FALSE'))
+    && (pgwSaring !== 'kurang' || (x.aktif !== 'FALSE' && (x.kurang || []).length)) && (pgwSaring !== 'habis' || (x.aktif !== 'FALSE' && pgwHabis(x))))
+    .sort((a, b) => pgwSkor(b) - pgwSkor(a) || String(a.nama).localeCompare(String(b.nama)));
+  const tile = (k, n, l, al) => `<button type="button" class="pgw-tile${al && n ? ' al' : ''}" data-pgw-saring="${k}" aria-pressed="${pgwSaring === k}" onclick="pgwSaring=pgwSaring==='${k}'&&'${k}'?'':'${k}';pgwTab='pegawai';pgwGambar()"><b>${n}</b>${l}</button>`;
+  const nF = ['jabatan', 'bidang', 'status'].filter(k => pgwF[k]).length + (pgwF.aktif !== 'aktif' ? 1 : 0);
+  const sel = (k, opsi, lbl, fmt) => `<label>${lbl}<select onchange="pgwF.${k}=this.value;pgwGambar()"><option value="">Semua</option>${opsi.map(o => `<option value="${pgwE(o)}"${pgwF[k] === o ? ' selected' : ''}>${pgwE(fmt ? fmt(o) : o)}</option>`).join('')}</select></label>`;
+  const lain = (r.boleh_ekspor ? '<button class="btn btn-outline btn-sm" type="button" id="pgw-ekspor" onclick="pgwEkspor(this)" title="Unduh semua kolom sesuai filter di layar">⬇ Ekspor Excel</button>' : '')
+    + (r.boleh_ubah && r.tanpa_nia ? '<button class="btn btn-outline btn-sm" type="button" onclick="pgwNiaIsi(this)">Bentuk NIA otomatis</button>' : '');
+  const tabs = r.ringkas && r.jabatan_saya !== 'WK1' ? '' : `<div class="pgw-tabs" role="tablist">${(r.ringkas ? [['pegawai', 'Pegawai'], ['setuju', 'Persetujuan', r.giliran || 0]] : [['pegawai', 'Pegawai'], ['setuju', 'Persetujuan', r.giliran || 0], ['riwayat', 'Riwayat'], ['atur', 'Pengaturan']]).map(([k, l, b]) =>
+    `<button type="button" role="tab" aria-selected="${pgwTab === k}" data-pgw-tab="${k}" onclick="pgwTab='${k}';pgwGambar()">${l}${b ? '<b>' + b + '</b>' : ''}</button>`).join('')}</div>`;
+  let isi = '';
+  if (pgwTab === 'setuju') isi = '<div id="pgw-usulan"><div class="hint">Memuat usulan…</div></div>';
+  else if (pgwTab === 'riwayat' && !r.ringkas) {
+    const L = r.data.filter(x => x.diubah_pada).sort((a, b) => String(b.diubah_pada).localeCompare(String(a.diubah_pada))).slice(0, 30);
+    isi = '<div class="pgw-sec" style="border:0;margin-top:0">Persetujuan perubahan</div><div id="pgw-usulan"><div class="hint">Memuat…</div></div><div class="pgw-sec">Perubahan data</div>' + (L.length ? `<div class="pgw-riw">${L.map(x => `<div><span>${pgwWaktu(x.diubah_pada)}</span><b>${pgwE(x.nama)}</b><small>diubah oleh ${pgwE(x.diubah_oleh || '—')}</small></div>`).join('')}</div>`
+      : '<div class="hint">Belum ada perubahan tercatat.</div>');
+  } else if (pgwTab === 'atur' && !r.ringkas) isi = `<div class="pgw-riw">
+      <div><b>Kelengkapan data</b><small>22 isian wajib: Pribadi 8, Kepegawaian 6 (tanggal berakhir khusus Kontrak/PKWT), Pajak & BPJS 4, Gaji & Rekening 4. Dokumen menyusul.</small></div>
+      <div><b>Kontrak segera habis</b><small>${r.habis_hari || 60} hari sebelum tanggal berakhir. Kontrak yang lewat diberi tanda, pegawai tidak dinonaktifkan otomatis.</small></div>
+      <div><b>Yang dapat mengubah</b><small>Data biasa: Wakil Ketua III dan Kepala Bidang Administrasi, SDM & Umum menyimpan langsung. Wakil Ketua IV dan Ketua melihat. Audit Internal, DPS & WK I: tampilan ringkas.</small></div>
+      <div><b>Persetujuan rekening</b><small>Kabid SDM mengusulkan → Wakil Ketua IV menyetujui (data WK IV: Ketua).</small></div>
+      <div><b>Persetujuan gaji pokok & tunjangan</b><small>Kabid SDM mengusulkan → Wakil Ketua IV memeriksa → Ketua menyetujui (data WK IV: WK I → Ketua; data Ketua: WK IV → WK I). Bila gaji bulan berjalan sudah diajukan, perubahan berlaku bulan berikutnya.</small></div>
+      <div><b>Usulan pegawai</b><small>HP dan alamat domisili miliknya sendiri lewat Akun Saya → Kabid SDM menyetujui.</small></div>
+      <div><b>Data sensitif</b><small>NIK, NPWP, BPJS, rekening, gaji, dan nama ibu kandung disamarkan; "Tampilkan" tercatat di Log tanpa nilainya.</small></div></div>`;
+  else isi = `<div class="pgw-cari"><input type="search" placeholder="Cari nama, jabatan, atau NIA" aria-label="Cari pegawai" value="${pgwE(pgwCari)}" oninput="pgwCari=this.value;clearTimeout(window._pgwT);window._pgwT=setTimeout(()=>{pgwGambar();const i=document.querySelector('#pgw-isi .pgw-cari input');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)">
+      <button type="button" class="btn btn-outline btn-sm" id="pgw-filter-btn" aria-expanded="${pgwFilterBuka}" onclick="pgwFilterBuka=!pgwFilterBuka;pgwGambar()">Filter${nF ? ' (' + nF + ')' : ''}</button>
+      ${lain ? `<details class="pgw-lain"><summary class="btn btn-outline btn-sm">Lainnya</summary><div>${lain}</div></details>` : ''}
+      ${r.boleh_ubah ? '<button class="btn btn-primary btn-sm" type="button" onclick="pgwBuka(\'\')">+ Tambah</button>' : ''}</div>
+    ${pgwFilterBuka ? `<div class="pgw-filter">${sel('bidang', P.bidang, 'Bidang')}${sel('jabatan', P.jabatan, 'Jabatan', pgwJab)}${sel('status', P.status, 'Status')}
+      <label>Aktif<select onchange="pgwF.aktif=this.value;pgwGambar()"><option value="">Aktif & nonaktif</option><option value="aktif"${pgwF.aktif === 'aktif' ? ' selected' : ''}>Aktif</option><option value="nonaktif"${pgwF.aktif === 'nonaktif' ? ' selected' : ''}>Nonaktif</option></select></label></div>` : ''}
+    ${pgwSaring ? `<div class="hint">Disaring: <b>${pgwSaring === 'kurang' ? 'belum lengkap' : 'kontrak segera habis/lewat'}</b> · <a href="#" onclick="pgwSaring='';pgwGambar();return false">tampilkan semua</a></div>` : ''}
+    <div class="pgw-grid">${d.map(x => pgwKartu(x, r)).join('') || '<div class="hint">Tidak ada pegawai yang cocok. Ubah kata cari atau filternya.</div>'}</div>
+    <div class="hint">${d.length} dari ${r.data.length} pegawai.</div>`;
+  return `${r.ringkas ? '' : `<div class="pgw-tiles">${tile('', aktif.length, 'Pegawai aktif')}${tile('kurang', nK, 'Belum lengkap', 1)}${tile('habis', nH, 'Kontrak segera habis', 1)}</div>`}
+    ${(r.nia_ganda || []).length ? '<div class="pgw-w" style="color:#c0392b">⚠️ Ada ' + r.nia_ganda.length + ' NIA yang sama dipakai lebih dari satu pegawai (ditandai merah). Buka kartunya, kosongkan NIA, lalu Simpan agar dibuat ulang otomatis.</div>' : ''}
+    ${r.boleh_ubah && r.tanpa_nia ? '<div class="pgw-w">' + r.tanpa_nia + ' pegawai belum punya NIA. Gunakan <b>Lainnya › Bentuk NIA otomatis</b>.</div>' : ''}
     ${r.ringkas ? '<div class="hint">Tampilan ringkas: data pribadi, pajak, rekening, dan gaji tidak ditampilkan untuk jabatan Anda.</div>' : ''}
-    <div class="rk-wrap"><table class="rk-tbl"><thead><tr><th>ID</th><th>Nama</th><th>NIA</th><th>Jabatan</th><th>Bidang/Unit</th><th>Status</th><th>Email</th>${r.boleh_ubah || !r.ringkas ? '<th></th>' : ''}</tr></thead><tbody>
-    ${d.map(x => `<tr class="${x.aktif === 'FALSE' ? 'at-off' : ''}"><td class="mono">${pgwE(x.id_pegawai)}</td><td><b>${pgwE(x.nama)}</b>${x.aktif === 'FALSE' ? ' <span class="at-tag">nonaktif</span>' : ''}</td>
-      <td class="mono">${(r.nia_ganda || []).includes(x.nia) ? '<span style="color:#c0392b;font-weight:700" title="NIA sama dengan pegawai lain — buka Ubah, kosongkan NIA, lalu Simpan">⚠️ ' + pgwE(x.nia) + '</span>' : pgwE(x.nia || '—')}</td><td>${pgwE(pgwJab(x.jabatan))}${x.jabatan_rangkap ? '<div class="rk-k">+ ' + String(x.jabatan_rangkap).split(',').map(j => pgwE(pgwJab(j))).join(', ') + '</div>' : ''}</td><td>${pgwE(x.bidang || '—')}</td>
-      <td>${pgwE(x.status_kepegawaian || '—')}${x.tgl_berakhir ? '<div class="rk-k">s.d. ' + pgwE(x.tgl_berakhir.split('-').reverse().join('/')) + '</div>' : ''}</td><td>${pgwE(x.email)}</td>
-      ${r.boleh_ubah || !r.ringkas ? `<td><button class="btn btn-outline btn-sm" type="button" onclick="pgwBuka('${pgwE(x.id_pegawai)}')">${r.boleh_ubah ? 'Ubah' : '👁 Lihat'}</button></td>` : ''}</tr>`).join('') || '<tr><td colspan="8">Belum ada data pegawai.</td></tr>'}
-    </tbody></table></div><div class="hint">${d.length} dari ${r.data.length} pegawai.</div>`;
+    ${tabs}${isi}`;
 }
-function pgwBuka(id) {
-  const x = pgwData.data.find(p => p.id_pegawai === id);
-  pgwEdit = x ? JSON.parse(JSON.stringify(x)) : { aktif: 'TRUE', status_kepegawaian: 'Tetap', domisili_sama: 'TRUE', jenis_identitas: 'KTP', jenis_penerima: 'Pegawai tetap', bpjs_tk_program: 'JHT\nJKK\nJKM' };
-  pgwGambar(); window.scrollTo(0, 0);
+async function pgwBuka(id) {
+  let kurang = [];
+  pgwMeta = { samar: [], terkunci: {}, usulan: [], boleh_usul: !!(pgwData && pgwData.jabatan_saya === 'KABID_ADMINISTRASI'), dokumen: [] };
+  if (!id) { pgwEdit = { aktif: 'TRUE', status_kepegawaian: 'Tetap', domisili_sama: 'TRUE', jenis_identitas: 'KTP', jenis_penerima: 'Pegawai tetap', bpjs_tk_program: 'JHT\nJKK\nJKM' }; pgwProfTab = 'pribadi'; }
+  else {
+    let r; try { r = await dbApi('pegawai_detail', { id_pegawai: id }); } catch (e) { toast('Gagal terhubung ke server.', true); return; }   // v221: data lengkap diambil per pegawai
+    if (!r || !r.ok) { toast((r && r.pesan) || 'Gagal memuat data pegawai.', true); return; }
+    pgwEdit = r.pegawai; kurang = r.kurang || []; pgwMeta = { samar: r.samar || [], terkunci: r.terkunci || {}, usulan: r.usulan || [], boleh_usul: !!r.boleh_usul, dokumen: r.dokumen || [] };
+    pgwProfTab = kurang.length ? (PGW_TAB_SRV[kurang[0][0]] || 'ringkas') : 'ringkas';   // langsung ke tab yang datanya kurang
+  }
+  pgwAsli = JSON.parse(JSON.stringify(pgwEdit)); pgwDrafInfo = '';
+  const d = pgwData && pgwData.boleh_ubah ? await pgwDrafMuat(id) : null;   // v221: pulihkan draf (mis. halaman tertutup sebelum disimpan)
+  if (d && Object.keys(d.v).length) { Object.assign(pgwEdit, d.v); pgwDrafInfo = '↺ Draf dari pukul ' + pgwJam(d.t) + ' dipulihkan (' + Object.keys(d.v).length + ' isian). Simpan untuk mengirim, atau Buang perubahan.'; }
+  pgwGambar();
+  const k = kurang[0];
+  if (k && !d) pgwKeTab(pgwProfTab, k[2]); else window.scrollTo(0, 0);
 }
+// ── v221 Tahap 2: profil 6 tab. Semua isian lama tetap (id pgw-<kolom> sama) — panel yang tidak aktif disembunyikan, bukan dihapus,
+// sehingga pgwSimpanSementara/pgwSimpan membaca seluruh isian seperti sebelumnya.
+const PGW_TAB = [['ringkas', 'Ringkas'], ['pribadi', 'Pribadi'], ['kepeg', 'Kepegawaian'], ['pajak', 'Pajak & BPJS'], ['gaji', 'Gaji & Rekening'], ['dok', 'Dokumen']];
+const PGW_TAB_SRV = { 'Pribadi': 'pribadi', 'Kepegawaian': 'kepeg', 'Pajak & BPJS': 'pajak', 'Gaji & Rekening': 'gaji', 'Dokumen': 'dok' };
+const PGW_WAJIB = [['nama', 'Nama lengkap', 'pribadi'], ['email', 'Email', 'pribadi'], ['tgl_lahir', 'Tanggal lahir', 'pribadi'], ['jk', 'Jenis kelamin', 'pribadi'], ['status_kawin', 'Status kawin', 'pribadi'],
+  ['no_identitas', 'NIK', 'pribadi'], ['alamat_ktp', 'Alamat KTP', 'pribadi'], ['hp', 'Nomor HP', 'pribadi'], ['jabatan', 'Jabatan', 'kepeg'], ['bidang', 'Bidang', 'kepeg'], ['status_kepegawaian', 'Status', 'kepeg'],
+  ['tgl_mulai', 'TMT', 'kepeg'], ['no_sk', 'Nomor SK', 'kepeg'], ['tgl_berakhir', 'Tanggal berakhir kontrak', 'kepeg'], ['ptkp', 'Status PTKP', 'pajak'], ['jenis_penerima', 'Jenis penerima', 'pajak'],
+  ['bpjs_kes_no', 'No. BPJS Kesehatan', 'pajak'], ['bpjs_tk_no', 'No. BPJS Ketenagakerjaan', 'pajak'], ['gaji_pokok', 'Gaji pokok', 'gaji'], ['bank', 'Bank', 'gaji'], ['no_rekening', 'Nomor rekening', 'gaji'], ['nama_rekening', 'Nama pemilik rekening', 'gaji']];
+const pgwKontrak = e => ['Kontrak', 'PKWT'].includes(e.status_kepegawaian) || e.pkwt === 'TRUE';
+function pgwKurangKlien(e) {   // cermin pegKurang_ (server) untuk angka di tab saat mengisi
+  return PGW_WAJIB.filter(([k]) => { const v = String(e[k] ?? '').trim(); if (v.includes('•')) return false;   // tersamar = terisi (sudah diperiksa server)
+    if (k === 'tgl_berakhir') return pgwKontrak(e) && !/^\d{4}-\d{2}-\d{2}$/.test(v);
+    if (k === 'no_identitas') return !v || ((e.jenis_identitas || 'KTP') === 'KTP' && !/^\d{16}$/.test(v));
+    if (k === 'gaji_pokok') return !(Number(String(v).replace(/\D/g, '')) > 0); return !v; });
+}
+const PGW_DOK_WAJIB = ['sk', 'ktp', 'kk', 'rekening'], PGW_DOK_LABEL = { sk: 'SK pengangkatan', kontrak: 'Kontrak kerja', ktp: 'KTP', kk: 'Kartu Keluarga', npwp: 'Kartu NPWP', rekening: 'Buku rekening', foto: 'Foto' };
+function pgwDokKurang(e) { const ada = j => (pgwMeta.dokumen || []).some(x => x.jenis === j && x.ada); return PGW_DOK_WAJIB.concat(pgwKontrak(e) ? ['kontrak'] : []).filter(j => !ada(j)).map(j => ['dok_' + j, PGW_DOK_LABEL[j], 'dok']); }
+const pgwKurangSemua = e => pgwKurangKlien(e).concat(pgwDokKurang(e));
+const pgwPersen = e => Math.floor((1 - pgwKurangSemua(e).length / (PGW_WAJIB.length - (pgwKontrak(e) ? 0 : 1) + PGW_DOK_WAJIB.length + (pgwKontrak(e) ? 1 : 0))) * 100);
+/** "12 Januari 2027, 19 hari lagi" — agar tanggal & bulan tidak tertukar. */
+function pgwTglTeks(v) {
+  const t = pgwTgl(v); if (!t) return '';
+  const [a, b, c] = v.split('-').map(Number), h = new Date(), n = Math.round((new Date(a, b - 1, c) - new Date(h.getFullYear(), h.getMonth(), h.getDate())) / 864e5);
+  const th = Math.floor(Math.abs(n) / 365.25);
+  return t + ', ' + (n === 0 ? 'hari ini' : th >= 1 ? th + ' tahun ' + (n > 0 ? 'lagi' : 'lalu') : n > 0 ? n + ' hari lagi' : (-n) + ' hari lalu');
+}
+var pgwProfTab = 'ringkas', pgwAsli = null, pgwMeta = { samar: [], terkunci: {}, usulan: [], boleh_usul: false };
 function pgwForm() {
   const e = pgwEdit, P = pgwData.pilihan;
   const v = k => pgwE(e[k] ?? '');
   const inp = (k, lbl, a) => `<label>${lbl}<input id="pgw-${k}" value="${v(k)}" ${a || ''}></label>`;
-  const tgl = (k, lbl) => `<label>${lbl}<input id="pgw-${k}" type="date" value="${v(k)}"></label>`;
+  const tgl = (k, lbl) => `<label>${lbl}<input id="pgw-${k}" type="date" value="${v(k)}" data-pgw-tgl><small class="pgw-tglk" id="pgw-tk-${k}">${pgwE(pgwTglTeks(e[k]))}</small></label>`;
   const sel = (k, lbl, opsi, fmt, extra) => `<label>${lbl}<select id="pgw-${k}" ${extra || ''}><option value="">— pilih —</option>${opsi.map(o => `<option value="${pgwE(o)}"${String(e[k] ?? '') === o ? ' selected' : ''}>${pgwE(fmt ? fmt(o) : o)}</option>`).join('')}</select></label>`;
   const cek = (k, lbl, extra) => `<label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="pgw-${k}"${e[k] === 'TRUE' ? ' checked' : ''} ${extra || ''}> ${lbl}</label>`;
   const prog = String(e.bpjs_tk_program || '').split('\n');
-  const kontrak = ['Kontrak', 'PKWT'].includes(e.status_kepegawaian) || e.pkwt === 'TRUE';
-  const sama = e.domisili_sama === 'TRUE';
+  const kontrak = pgwKontrak(e), sama = e.domisili_sama === 'TRUE';
   const wk = e.jk === 'Perempuan' && e.status_kawin === 'Kawin', ef = pgwPtkpEf(e);
-  return `<div class="at-kotak"><div class="rk-h">${e.id_pegawai ? 'Ubah ' + pgwE(e.id_pegawai) + ' — ' + pgwE(e.nama) : 'Pegawai baru'}</div>
-  <div id="pgw-pesan"></div>
-  <div class="pgw-sec">1. Identitas kepegawaian</div><div class="at-f">
+  const K = pgwKurangSemua(e), nTab = t => K.filter(w => w[2] === t).length, c = pgwPersen(e), ini = String(e.nama || '?').replace(/^UJI\s+/i, '').trim().charAt(0).toUpperCase() || '?';
+  const pane = (t, isi) => `<div class="pgw-pane" data-pane="${t}"${pgwProfTab === t ? '' : ' hidden'}>${isi}</div>`;
+  const sk = e.sisa_kontrak != null ? e.sisa_kontrak : null;
+  const ringkas = `<div class="pgw-ring-box"><div class="pgw-big">${c}%</div><div>data wajib lengkap${K.length ? ` · <b>${K.length} perlu dilengkapi</b>` : ''}</div></div>
+    ${K.length ? `<div class="pgw-kurang">${K.map(([k, l, t]) => `<button type="button" class="btn btn-outline btn-sm" data-pgw-ke="${k}" data-pgw-ketab="${t}">${pgwE(l)}</button>`).join('')}</div>` : ''}
+    ${(pgwMeta.usulan || []).map(u => `<div class="pgw-w">⏳ <b>${pgwE(u.golongan_label)}</b> (${pgwE(u.perubahan.map(c => c.label).join(', '))}) — ${u.status === 'terjadwal' ? 'disetujui, berlaku ' + pgwE(u.berlaku_periode) : 'menunggu ' + pgwE(u.alur[u.langkah]) + (u.alur.length > 1 ? ', tahap ' + (u.langkah + 1) + ' dari ' + u.alur.length : '')}. Nilai lama tetap berlaku.</div>`).join('')}
+    <dl class="pgw-dl">${[['NIA', e.nia || '—'], ['Jabatan', pgwJab(e.jabatan)], ['Bidang', e.bidang || '—'], ['Status', (e.status_kepegawaian || '—') + (e.aktif === 'FALSE' ? ' · nonaktif' : '')],
+      ['Mulai bertugas', pgwTglTeks(e.tgl_mulai) || '—'], ...(kontrak ? [['Kontrak berakhir', pgwTglTeks(e.tgl_berakhir) || '—']] : []), ['HP', e.hp || '—'], ['Email', e.email || '—']]
+      .map(([a, b]) => `<div><dt>${a}</dt><dd>${pgwE(b)}</dd></div>`).join('')}</dl>`;
+  const pribadi = `<div class="pgw-sec">Data diri</div><div class="at-f">
+    ${inp('nama', 'Nama lengkap *', 'maxlength="100"')}${inp('tempat_lahir', 'Tempat lahir', 'maxlength="60"')}${tgl('tgl_lahir', 'Tanggal lahir *')}${sel('jk', 'Jenis kelamin *', ['Laki-laki', 'Perempuan'], null, PGW_ULANG)}
+    ${sel('status_kawin', 'Status perkawinan *', P.kawin, null, PGW_ULANG)}${sel('gol_darah', 'Golongan darah', P.darah)}${inp('ibu_kandung', 'Nama ibu kandung', 'maxlength="100"')}</div>
+  <div class="pgw-sec">Identitas</div><div class="at-f">
+    ${sel('jenis_identitas', 'Jenis identitas', P.identitas)}${inp('no_identitas', 'Nomor identitas (NIK 16 digit) *', 'maxlength="30" inputmode="numeric"')}${tgl('identitas_berlaku', 'Identitas berlaku sampai')}</div>
+  <div class="pgw-sec">Alamat KTP</div><div class="at-f">
+    ${inp('alamat_ktp', 'Alamat *', 'maxlength="200"')}${inp('kel_ktp', 'Kelurahan/desa')}${inp('kec_ktp', 'Kecamatan')}${inp('kota_ktp', 'Kota/kabupaten')}${inp('pos_ktp', 'Kode pos', 'maxlength="10" inputmode="numeric"')}</div>
+  <div class="pgw-sec">Alamat domisili</div>
+  <div style="margin-bottom:6px">${cek('domisili_sama', 'Sama dengan alamat KTP', 'onchange="pgwSimpanSementara();pgwEdit.domisili_sama=this.checked?\'TRUE\':\'FALSE\';pgwGambar()"')}</div>
+  ${sama ? '' : `<div class="at-f">${inp('alamat_dom', 'Alamat', 'maxlength="200"')}${inp('kel_dom', 'Kelurahan/desa')}${inp('kec_dom', 'Kecamatan')}${inp('kota_dom', 'Kota/kabupaten')}${inp('pos_dom', 'Kode pos', 'maxlength="10" inputmode="numeric"')}</div>`}
+  <div class="pgw-sec">Kontak</div><div class="at-f">${inp('hp', 'Nomor HP/telepon *', 'maxlength="30" inputmode="tel"')}${inp('email', 'Email * (untuk login)', 'type="email" maxlength="120"')}</div>
+  <div class="pgw-sec">Catatan</div><textarea id="pgw-catatan" rows="3" maxlength="500" style="width:100%">${v('catatan')}</textarea>`;
+  const kepeg = `<div class="pgw-sec">Kepegawaian</div><div class="at-f">
     ${inp('nia', 'NIA – Nomor Induk Amil (12 digit — kosongkan agar dibuat otomatis)', 'inputmode="numeric" maxlength="12" oninput="this.value=this.value.replace(/\\D/g,\'\').slice(0,12)"')}
-    ${inp('nama', 'Nama lengkap *', 'maxlength="100"')}${inp('email', 'Email * (untuk login)', 'type="email" maxlength="120"')}
     ${sel('jabatan', 'Jabatan *', P.jabatan, pgwJab)}${sel('bidang', 'Bidang/unit kerja *', P.bidang)}
     <details style="grid-column:1/-1"${String(e.jabatan_rangkap || '') ? ' open' : ''}><summary>Jabatan rangkap (opsional — hanya menambah hak buka menu; gaji & persetujuan tetap ikut jabatan utama)</summary>
       <div class="at-cek">${P.jabatan.map(o => `<label><input type="checkbox" name="pgw-rangkap" value="${pgwE(o)}"${String(e.jabatan_rangkap || '').split(',').includes(o) ? ' checked' : ''}>${pgwE(pgwJab(o))}</label>`).join('')}</div></details>
-    ${inp('no_sk', 'Nomor SK pengangkatan', 'maxlength="80"')}${tgl('tgl_sk', 'Tanggal berlaku SK')}
+    ${inp('no_sk', 'Nomor SK pengangkatan *', 'maxlength="80"')}${tgl('tgl_sk', 'Tanggal berlaku SK')}
     <label>Status kepegawaian *<select id="pgw-status_kepegawaian" onchange="pgwSimpanSementara();pgwEdit.status_kepegawaian=this.value;pgwGambar()"><option value="">— pilih —</option>${P.status.map(o => `<option${e.status_kepegawaian === o ? ' selected' : ''}>${o}</option>`).join('')}</select></label>
-    ${tgl('tgl_mulai', 'Tanggal mulai bertugas (TMT)')}${kontrak ? tgl('tgl_berakhir', 'Tanggal berakhir kontrak *') : ''}
-    <div style="display:flex;gap:16px;align-items:center">${cek('pkwt', 'Status PKWT', 'onchange="pgwSimpanSementara();pgwEdit.pkwt=this.checked?\'TRUE\':\'FALSE\';pgwGambar()"')}${cek('aktif', 'Aktif')}</div></div>
-  <div class="pgw-sec">2. Data pribadi</div><div class="at-f">
-    ${inp('tempat_lahir', 'Tempat lahir', 'maxlength="60"')}${tgl('tgl_lahir', 'Tanggal lahir')}${sel('jk', 'Jenis kelamin', ['Laki-laki', 'Perempuan'], null, PGW_ULANG)}
-    ${sel('status_kawin', 'Status perkawinan', P.kawin, null, PGW_ULANG)}${sel('gol_darah', 'Golongan darah', P.darah)}${inp('ibu_kandung', 'Nama ibu kandung', 'maxlength="100"')}</div>
-  <div class="pgw-sec">3. Identitas & pajak</div><div class="at-f">
-    ${sel('jenis_identitas', 'Jenis identitas', P.identitas)}${inp('no_identitas', 'Nomor identitas', 'maxlength="30"')}${tgl('identitas_berlaku', 'Identitas berlaku sampai')}
+    ${tgl('tgl_mulai', 'Tanggal mulai bertugas (TMT) *')}${kontrak ? tgl('tgl_berakhir', 'Tanggal berakhir kontrak *') : ''}
+    <div style="display:flex;gap:16px;align-items:center">${cek('pkwt', 'Status PKWT', 'onchange="pgwSimpanSementara();pgwEdit.pkwt=this.checked?\'TRUE\':\'FALSE\';pgwGambar()"')}${cek('aktif', 'Aktif')}</div></div>`;
+  const pajak = `<div class="pgw-sec">Pajak</div><div class="at-f">
     ${inp('npwp', 'NPWP', 'maxlength="30"')}
-    <label>Status pajak (PTKP)<select id="pgw-ptkp" onchange="pgwSimpanSementara();pgwGambar()"><option value="">— pilih —</option>${P.ptkp.map(o => `<option${e.ptkp === o ? ' selected' : ''}>${o}</option>`).join('')}</select></label>
+    <label>Status pajak (PTKP) *<select id="pgw-ptkp" onchange="pgwSimpanSementara();pgwGambar()"><option value="">— pilih —</option>${P.ptkp.map(o => `<option${e.ptkp === o ? ' selected' : ''}>${o}</option>`).join('')}</select></label>
     ${wk ? cek('suami_tidak_berpenghasilan', 'Suami tidak berpenghasilan – melampirkan surat keterangan', 'onchange="pgwSimpanSementara();pgwGambar()"') : ''}
     <label>PTKP pemotongan &amp; TER PPh 21 (otomatis)<input id="pgw-ter" value="${ef ? ef + ' — TER ' + pgwTer(ef) : ''}" disabled></label>
     ${wk && e.ptkp && ef !== e.ptkp ? '<div class="at-ket" style="grid-column:1/-1;color:#b45309">Pegawai perempuan kawin tanpa surat keterangan: PTKP pemotongan dikunci TK/0 (TER A).</div>' : ''}
-    ${sel('jenis_penerima', 'Jenis penerima penghasilan', P.penerima)}</div>
-  <div class="pgw-sec">4. Alamat KTP</div><div class="at-f">
-    ${inp('alamat_ktp', 'Alamat', 'maxlength="200"')}${inp('kel_ktp', 'Kelurahan/desa')}${inp('kec_ktp', 'Kecamatan')}${inp('kota_ktp', 'Kota/kabupaten')}${inp('pos_ktp', 'Kode pos', 'maxlength="10" inputmode="numeric"')}</div>
-  <div class="pgw-sec">5. Alamat domisili</div>
-  <div style="margin-bottom:6px">${cek('domisili_sama', 'Sama dengan alamat KTP', 'onchange="pgwSimpanSementara();pgwEdit.domisili_sama=this.checked?\'TRUE\':\'FALSE\';pgwGambar()"')}</div>
-  ${sama ? '' : `<div class="at-f">${inp('alamat_dom', 'Alamat', 'maxlength="200"')}${inp('kel_dom', 'Kelurahan/desa')}${inp('kec_dom', 'Kecamatan')}${inp('kota_dom', 'Kota/kabupaten')}${inp('pos_dom', 'Kode pos', 'maxlength="10" inputmode="numeric"')}</div>`}
-  <div class="pgw-sec">6. Kontak</div><div class="at-f">${inp('hp', 'Nomor HP/telepon', 'maxlength="30" inputmode="tel"')}</div>
-  <div class="pgw-sec">7. BPJS</div><div class="at-f">
-    ${inp('bpjs_kes_no', 'No. BPJS Kesehatan', 'maxlength="20" inputmode="numeric"')}${sel('bpjs_kes_kelas', 'Kelas', ['1', '2', '3'])}
+    ${sel('jenis_penerima', 'Jenis penerima penghasilan *', P.penerima)}</div>
+  <div class="pgw-sec">BPJS</div><div class="at-f">
+    ${inp('bpjs_kes_no', 'No. BPJS Kesehatan *', 'maxlength="20" inputmode="numeric"')}${sel('bpjs_kes_kelas', 'Kelas', ['1', '2', '3'])}
     ${inp('bpjs_kes_tanggungan', 'Anggota keluarga ditanggung', 'type="number" min="0" max="10"')}
-    ${inp('bpjs_tk_no', 'No. BPJS Ketenagakerjaan', 'maxlength="20"')}${sel('bpjs_tk_risiko', 'Kelas risiko JKK', P.risiko)}
-    <label>Program BPJS Ketenagakerjaan<div class="at-cek">${P.bpjs_tk.map(o => `<label><input type="checkbox" name="pgw-prog" value="${o}"${prog.includes(o) ? ' checked' : ''}>${o}</label>`).join('')}</div></label></div>
-  <div class="pgw-sec">8. Gaji tetap & rekening</div><div class="at-f">
-    ${inp('gaji_pokok', 'Gaji pokok (Rp)', 'inputmode="numeric"')}${inp('tunj_jabatan', 'Tunjangan jabatan (Rp)', 'inputmode="numeric"')}${inp('tunj_lain', 'Tunjangan tetap lain (Rp)', 'inputmode="numeric"')}
-    ${inp('potong_sosial_persen', 'Potongan zakat/infak (% bruto, kosong = tidak)', 'inputmode="decimal" maxlength="5"')}${sel('potong_sosial_jenis', 'Jenis potongan', P.sosial || ['Otomatis', 'Zakat', 'Infak/Sedekah'])}${inp('infak_tetap', 'Infak tetap per bulan (Rp)', 'inputmode="numeric"')}
-    ${inp('bank', 'Bank', 'maxlength="60"')}${inp('no_rekening', 'Nomor rekening', 'inputmode="numeric" maxlength="30"')}${inp('nama_rekening', 'Nama pemilik rekening', 'maxlength="100"')}</div>
-  <div class="pgw-sec">9. Catatan</div><textarea id="pgw-catatan" rows="3" maxlength="500" style="width:100%">${v('catatan')}</textarea>
-  <div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-primary btn-sm" type="button" onclick="pgwSimpan()">Simpan</button>
-    <button class="btn btn-outline btn-sm" type="button" onclick="pgwEdit=null;pgwGambar()">Batal</button></div></div>`;
+    ${inp('bpjs_tk_no', 'No. BPJS Ketenagakerjaan *', 'maxlength="20"')}${sel('bpjs_tk_risiko', 'Kelas risiko JKK', P.risiko)}
+    <label>Program BPJS Ketenagakerjaan<div class="at-cek">${P.bpjs_tk.map(o => `<label><input type="checkbox" name="pgw-prog" value="${o}"${prog.includes(o) ? ' checked' : ''}>${o}</label>`).join('')}</div></label></div>`;
+  const gaji = `${pgwData.boleh_ubah ? `<div class="pgw-w">${pgwMeta.boleh_usul ? 'Perubahan rekening disetujui <b>Wakil Ketua IV</b>. Gaji pokok & tunjangan diperiksa <b>Wakil Ketua IV</b>, lalu disetujui <b>Ketua</b>. Nilai lama tetap berlaku sampai disetujui penuh.' : 'Rekening, gaji pokok, dan tunjangan hanya dapat <b>diusulkan Kepala Bidang Administrasi, SDM & Umum</b>.'}</div>` : ''}<div class="pgw-sec">Gaji tetap & potongan</div><div class="at-f">
+    ${inp('gaji_pokok', 'Gaji pokok (Rp) *', 'inputmode="numeric"')}${inp('tunj_jabatan', 'Tunjangan jabatan (Rp)', 'inputmode="numeric"')}${inp('tunj_lain', 'Tunjangan tetap lain (Rp)', 'inputmode="numeric"')}
+    ${inp('potong_sosial_persen', 'Potongan zakat/infak (% bruto, kosong = tidak)', 'inputmode="decimal" maxlength="5"')}${sel('potong_sosial_jenis', 'Jenis potongan', P.sosial || ['Otomatis', 'Zakat', 'Infak/Sedekah'])}${inp('infak_tetap', 'Infak tetap per bulan (Rp)', 'inputmode="numeric"')}</div>
+  <div class="pgw-sec">Rekening</div><div class="at-f">
+    ${inp('bank', 'Bank *', 'maxlength="60"')}${inp('no_rekening', 'Nomor rekening *', 'inputmode="numeric" maxlength="30"')}${inp('nama_rekening', 'Nama pemilik rekening *', 'maxlength="100"')}</div>`;
+  const dok = !e.id_pegawai ? '<div class="hint">Simpan data pegawai baru terlebih dahulu, lalu unggah dokumennya.</div>'
+    : `<div class="hint">Berkas disimpan di folder Drive privat BAZNAS dan hanya dibuka lewat aplikasi (tercatat di Log). JPG, PNG, atau PDF, maks. 3 MB.</div>
+    ${(pgwMeta.dokumen || []).map(x => `<div class="pgw-dok" data-pgw-dok="${x.jenis}"><div><b>${pgwE(x.label)}</b>${x.wajib ? ' <span class="pgw-wj">wajib</span>' : ''}
+      <small class="${x.wajib && !x.ada ? 'x' : ''}">${x.ada ? 'Terunggah ' + pgwWaktu(x.diunggah_pada) + ' · ' + (x.mime === 'application/pdf' ? 'PDF' : 'gambar') + ', ' + Math.max(1, Math.round(x.ukuran / 1024)) + ' KB' : x.wajib ? 'Belum ada — wajib' : 'Belum ada'}</small></div>
+      ${x.ada ? `<button type="button" class="btn btn-outline btn-sm" onclick="pgwDokLihat('${pgwE(x.id)}','${pgwE(x.label)}')">Lihat</button>` : ''}
+      ${pgwData.boleh_ubah ? `<label class="btn btn-outline btn-sm pgw-unggah">${x.ada ? 'Ganti' : 'Unggah'}<input type="file" accept="${x.jenis === 'foto' ? 'image/jpeg,image/png' : 'image/jpeg,image/png,application/pdf'}" onchange="pgwDokUnggah('${x.jenis}',this)"></label>` : ''}</div>`).join('')}`;
+  return `<div class="at-kotak"><div class="pgw-prof-h"><button type="button" class="btn btn-outline btn-sm" onclick="pgwTutup()">‹ Daftar</button>
+    <span class="pgw-av" style="--v:${c}%;--c:${c === 100 ? '#0b7a5f' : '#f0b429'}">${pgwFotoMini() ? `<img src="${pgwE(pgwFotoMini())}" alt="Foto">` : `<span>${pgwE(ini)}</span>`}</span>
+    <div class="pgw-prof-n"><b>${e.id_pegawai ? pgwE(e.nama) : 'Pegawai baru'}</b><small>${pgwE(pgwJab(e.jabatan))}${e.id_pegawai ? ' · ' + pgwE(e.id_pegawai) : ''} · <span id="pgw-persen">${c}%</span> lengkap</small></div></div>
+  <div id="pgw-draf" class="pgw-draf">${pgwData.boleh_ubah ? (pgwDrafInfo || 'Perubahan tersimpan otomatis sebagai draf di perangkat ini.') : ''}</div>
+  <div class="pgw-tabs pgw-ptabs" role="tablist">${PGW_TAB.map(([t, l]) => `<button type="button" role="tab" data-pgw-ptab="${t}" aria-selected="${pgwProfTab === t}" onclick="pgwKeTab('${t}')">${l}${nTab(t) ? '<b>' + nTab(t) + '</b>' : ''}</button>`).join('')}</div>
+  <div id="pgw-pesan"></div>
+  ${pane('ringkas', ringkas)}${pane('pribadi', pribadi)}${pane('kepeg', kepeg)}${pane('pajak', pajak)}${pane('gaji', gaji)}${pane('dok', dok)}
+  <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" type="button" onclick="pgwSimpan()">Simpan</button>
+    <button class="btn btn-outline btn-sm" type="button" onclick="pgwTutup()">‹ Daftar</button>${pgwData.boleh_ubah ? '<button class="btn btn-outline btn-sm" type="button" id="pgw-buang" onclick="pgwBuang()">Buang perubahan</button>' : ''}</div></div>`;
 }
+// v221 Tahap 3: isian tersamar (Tampilkan), terkunci (Menunggu …), rekening/gaji hanya lewat usulan Kabid SDM
+const PGW_REKGAJI = ['bank', 'no_rekening', 'nama_rekening', 'gaji_pokok', 'tunj_jabatan', 'tunj_lain'];
+function pgwFotoMini() { const f = (pgwMeta.dokumen || []).find(x => x.jenis === 'foto' && x.ada); return f ? f.mini : ''; }
+const PGW_DOK_MAKS = 3 * 1024 * 1024;
+const pgwBacaBerkas = f => new Promise((ok, gagal) => { const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, '')); r.onerror = gagal; r.readAsDataURL(f); });
+function pgwFotoKecil(f) {   // foto kecil 160×160 untuk kartu (disimpan bersama dokumen; foto asli tetap di Drive)
+  return new Promise(ok => { const u = URL.createObjectURL(f), i = new Image(); i.onload = () => { const z = Math.min(i.width, i.height), c = document.createElement('canvas'); c.width = c.height = 160;
+    c.getContext('2d').drawImage(i, (i.width - z) / 2, (i.height - z) / 2, z, z, 0, 0, 160, 160); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', 0.7)); }; i.onerror = () => ok(''); i.src = u; });
+}
+async function pgwDokUnggah(jenis, inp) {
+  const f = inp.files && inp.files[0]; if (!f) return;
+  const ok = jenis === 'foto' ? ['image/jpeg', 'image/png'] : ['image/jpeg', 'image/png', 'application/pdf'];
+  if (!ok.includes(f.type)) { toast(jenis === 'foto' ? 'Foto harus JPG atau PNG.' : 'Berkas harus JPG, PNG, atau PDF.', true); inp.value = ''; return; }
+  if (f.size > PGW_DOK_MAKS) { toast('Ukuran berkas melebihi 3 MB.', true); inp.value = ''; return; }
+  const lbl = inp.closest('label'); if (lbl) lbl.classList.add('pgw-sibuk');
+  let r; try { r = await dbApi('pegawai_dok_unggah', { id_pegawai: pgwEdit.id_pegawai, jenis, file: { base64: await pgwBacaBerkas(f), mime: f.type }, mini: jenis === 'foto' ? await pgwFotoKecil(f) : '' }); }
+  catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  toast(r.pesan, !r.ok); if (!r.ok) { if (lbl) lbl.classList.remove('pgw-sibuk'); inp.value = ''; return; }
+  let d; try { d = await dbApi('pegawai_detail', { id_pegawai: pgwEdit.id_pegawai }); } catch (e) { d = null; }
+  if (d && d.ok) { pgwMeta.dokumen = d.dokumen || []; pgwSimpanSementara(); pgwGambar(); }
+}
+async function pgwDokLihat(id, label) {
+  let r; try { r = await dbApi('pegawai_dok_buka', { id }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  if (!r.ok) { toast(r.pesan, true); return; }
+  const by = Uint8Array.from(atob(r.base64), c => c.charCodeAt(0)), url = URL.createObjectURL(new Blob([by], { type: r.mime }));
+  const o = document.createElement('div'); o.className = 'pgw-lihat'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', label);
+  o.innerHTML = `<div class="pgw-lihat-k"><div class="pgw-lihat-h"><b>${pgwE(label)}</b><button type="button" class="btn btn-outline btn-sm">Tutup</button></div>${r.mime === 'application/pdf' ? `<iframe src="${url}" title="${pgwE(label)}"></iframe>` : `<img src="${url}" alt="${pgwE(label)}">`}</div>`;
+  const tutup = () => { URL.revokeObjectURL(url); o.remove(); }; o.addEventListener('click', ev => { if (ev.target === o || ev.target.closest('button')) tutup(); });
+  document.body.appendChild(o);
+}
+function pgwTerapkanMeta() {
+  const m = pgwMeta || {}, tag = (el, t, cls) => { const l = el.closest('label'); if (l && !l.querySelector('.pgw-tk')) l.insertAdjacentHTML('beforeend', `<span class="pgw-tk ${cls || ''}">${t}</span>`); };
+  Object.keys(m.terkunci || {}).forEach(k => { const el = document.getElementById('pgw-' + k); if (el) { el.disabled = true; tag(el, '⏳ Menunggu ' + pgwE(m.terkunci[k].menunggu)); } });
+  if (pgwData.boleh_ubah && !m.boleh_usul) PGW_REKGAJI.forEach(k => { const el = document.getElementById('pgw-' + k); if (el && !el.disabled) { el.disabled = true; tag(el, 'Diusulkan Kabid SDM', 'abu'); } });
+  (m.samar || []).forEach(k => { const el = document.getElementById('pgw-' + k); if (!el || !String(el.value).includes('•')) return; el.readOnly = true; el.classList.add('pgw-samar');
+    if (!el.parentElement.querySelector('[data-pgw-tampil]')) el.insertAdjacentHTML('afterend', `<button type="button" class="btn btn-outline btn-sm pgw-tampil" data-pgw-tampil="${k}" onclick="pgwTampil('${k}',this)">Tampilkan</button>`); });
+}
+async function pgwTampil(k, btn) {
+  if (btn) { btn.disabled = true; btn.textContent = '…'; }
+  let r; try { r = await dbApi('pegawai_tampil', { id_pegawai: pgwEdit.id_pegawai, kolom: k }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  if (!r.ok) { toast(r.pesan, true); if (btn) { btn.disabled = false; btn.textContent = 'Tampilkan'; } return; }
+  pgwEdit[k] = r.nilai; if (pgwAsli) pgwAsli[k] = r.nilai;   // nilai asli bukan "perubahan"
+  const el = document.getElementById('pgw-' + k); if (el) { el.value = r.nilai; el.readOnly = false; el.classList.remove('pgw-samar'); }
+  if (btn) btn.remove();
+}
+var pgwUsulan = null;
+const pgwWaktu = iso => { const d = new Date(iso); if (isNaN(d)) return pgwE(String(iso || '').slice(0, 16)); return pgwE(d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) + ' ' + String(d.getHours()).padStart(2, '0') + '.' + String(d.getMinutes()).padStart(2, '0')); };
+async function pgwUsulanMuat() {
+  const box = document.getElementById('pgw-usulan'); if (!box) return;
+  let r; try { r = await dbApi('pegawai_usulan_daftar', {}); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  if (!r.ok) { box.innerHTML = '<div class="hint">' + pgwE(r.pesan) + '</div>'; return; }
+  pgwUsulan = r; if (pgwData) pgwData.giliran = r.giliran;
+  const bd = document.querySelector('[data-pgw-tab="setuju"]'); if (bd) { const b = bd.querySelector('b'); if (r.giliran && !b) bd.insertAdjacentHTML('beforeend', '<b>' + r.giliran + '</b>'); else if (b) { if (r.giliran) b.textContent = r.giliran; else b.remove(); } }
+  box.innerHTML = pgwTab === 'riwayat' ? pgwRiwayatUsulan(r.data) : pgwUsulanHtml(r.data);
+}
+const pgwNilaiUs = (k, v) => k === 'foto' ? (v ? `<button type="button" class="btn btn-outline btn-sm" onclick="pgwDokLihat('${pgwE(v)}','Foto')">Lihat foto</button>` : '<i>belum ada</i>') : v === '' || v == null ? '<i>kosong</i>' : /^(gaji_pokok|tunj_)/.test(k) ? 'Rp' + Number(v).toLocaleString('id-ID') : k === 'domisili_sama' ? (v === 'TRUE' ? 'Ya' : 'Tidak') : pgwE(v);
+const PGW_US_ST = { menunggu: 'Menunggu', terjadwal: 'Disetujui, berlaku', berlaku: 'Berlaku', ditolak: 'Ditolak', dibatalkan: 'Dibatalkan' };
+function pgwUsulanHtml(L) {
+  const aktif = L.filter(u => u.status === 'menunggu' || u.status === 'terjadwal');
+  if (!aktif.length) return '<div class="hint">Tidak ada usulan perubahan yang menunggu.</div>';
+  return aktif.map(u => `<div class="pgw-us${u.giliran ? ' giliran' : ''}" data-pgw-us="${pgwE(u.id)}"><div class="pgw-us-h"><b>${pgwE(u.nama_pegawai)}</b><span>${pgwE(u.golongan_label)} · ${pgwE(u.id)}</span></div>
+    <small>Diusulkan ${pgwE(u.diusulkan_oleh)} · ${pgwWaktu(u.diusulkan_pada)} · ${u.status === 'terjadwal' ? 'disetujui, berlaku ' + pgwE(u.berlaku_periode) : u.giliran ? '<b>menunggu keputusan Anda</b>' : 'menunggu ' + pgwE(u.alur[u.langkah])}${u.alur.length > 1 ? ' (tahap ' + Math.min(u.langkah + 1, u.alur.length) + ' dari ' + u.alur.length + ': ' + u.alur.map(pgwE).join(' → ') + ')' : ''}</small>
+    <table class="pgw-ust">${u.perubahan.map(c => `<tr><td>${pgwE(c.label)}</td><td><del>${pgwNilaiUs(c.kolom, c.lama)}</del> → <b>${pgwNilaiUs(c.kolom, c.baru)}</b></td></tr>`).join('')}</table>
+    ${u.giliran ? `<div class="pgw-us-a"><textarea placeholder="Alasan (wajib bila menolak)" maxlength="300" rows="2"></textarea><div><button type="button" class="btn btn-outline btn-sm" onclick="pgwPutus('${pgwE(u.id)}',false,this)">Tolak</button>
+      <button type="button" class="btn btn-primary btn-sm" onclick="pgwPutus('${pgwE(u.id)}',true,this)">${u.langkah + 1 < u.alur.length ? 'Setujui & teruskan' : 'Setujui'}</button></div></div>` : ''}
+    ${u.boleh_batal ? `<button type="button" class="btn btn-outline btn-sm" onclick="pgwBatalUsul('${pgwE(u.id)}',this)">Batalkan usulan</button>` : ''}</div>`).join('');
+}
+function pgwRiwayatUsulan(L) {
+  const R = []; L.forEach(u => (u.riwayat || []).forEach(h => R.push({ u, h })));
+  R.sort((a, b) => String(b.h.pada).localeCompare(String(a.h.pada)));
+  const kata = { usul: 'mengusulkan', periksa: 'memeriksa & meneruskan', setuju: 'menyetujui', tolak: 'menolak', batal: 'membatalkan' };
+  return R.length ? `<div class="pgw-riw">${R.slice(0, 40).map(({ u, h }) => `<div><span>${pgwWaktu(h.pada)}</span><b>${pgwE(h.oleh)} ${kata[h.aksi] || h.aksi} ${pgwE(u.golongan_label.toLowerCase())} — ${pgwE(u.nama_pegawai)}</b>${h.alasan ? '<small>Alasan: ' + pgwE(h.alasan) + '</small>' : ''}</div>`).join('')}</div>` : '<div class="hint">Belum ada riwayat usulan.</div>';
+}
+async function pgwPutus(id, setuju, btn) {
+  const kot = btn.closest('.pgw-us'), al = kot.querySelector('textarea').value.trim();
+  if (!setuju && al.length < 5) { toast('Tulis alasan penolakan (minimal 5 huruf).', true); kot.querySelector('textarea').focus(); return; }
+  kot.querySelectorAll('button').forEach(b => b.disabled = true);
+  let r; try { r = await dbApi('pegawai_usulan_putus', { id, setuju, alasan: al }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  toast(r.pesan, !r.ok); if (r.ok) { await pgwMuat(); pgwTab = 'setuju'; pgwGambar(); } else kot.querySelectorAll('button').forEach(b => b.disabled = false);
+}
+async function pgwBatalUsul(id, btn) {
+  if (!confirm('Batalkan usulan ' + id + '?')) return; btn.disabled = true;
+  let r; try { r = await dbApi('pegawai_usulan_batal', { id }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  toast(r.pesan, !r.ok); if (r.ok) { await pgwMuat(); pgwTab = 'setuju'; pgwGambar(); } else btn.disabled = false;
+}
+function pgwKeTab(t, fokus) {
+  pgwProfTab = t;
+  document.querySelectorAll('#pgw-isi .pgw-pane').forEach(p => { p.hidden = p.dataset.pane !== t; });
+  document.querySelectorAll('#pgw-isi [data-pgw-ptab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.pgwPtab === t)));
+  const el = fokus && document.getElementById('pgw-' + fokus);
+  if (el) { el.scrollIntoView({ block: 'center' }); try { el.focus({ preventScroll: true }); } catch (e) { } }
+}
+/** Perbarui angka di tab, persen, dan tulisan tanggal saat mengisi (tanpa menggambar ulang formulir). */
+function pgwSegarkan() {
+  if (!pgwEdit || !document.querySelector('#pgw-isi .pgw-pane')) return;
+  pgwSimpanSementara(); const K = pgwKurangSemua(pgwEdit);
+  document.querySelectorAll('#pgw-isi [data-pgw-ptab]').forEach(b => { const n = K.filter(w => w[2] === b.dataset.pgwPtab).length, x = b.querySelector('b'); if (n && !x) b.insertAdjacentHTML('beforeend', '<b>' + n + '</b>'); else if (x) { if (n) x.textContent = n; else x.remove(); } });
+  const pc = document.getElementById('pgw-persen'); if (pc) pc.textContent = pgwPersen(pgwEdit) + '%';
+  document.querySelectorAll('#pgw-isi [data-pgw-tgl]').forEach(i => { const t = document.getElementById('pgw-tk-' + i.id.slice(4)); if (t) t.textContent = pgwTglTeks(i.value); });
+}
+// ── Draf otomatis (usulan B): per pengguna & per pegawai, terenkripsi AES-GCM dengan kunci dari server, kedaluwarsa 24 jam, dihapus setelah server menyimpan / saat Keluar.
+var PGW_DK = null, pgwDrafInfo = '';
+const pgwB64 = u => btoa(String.fromCharCode(...new Uint8Array(u))), pgwUnB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function pgwDrafKunci() {
+  if (PGW_DK) return PGW_DK;
+  if (!(window.crypto && crypto.subtle)) return null;
+  let r; try { r = await dbApi('pegawai_draf_kunci', {}); } catch (e) { return null; }
+  if (!r || !r.ok) return null;
+  PGW_DK = { k: await crypto.subtle.importKey('raw', pgwUnB64(r.kunci), 'AES-GCM', false, ['encrypt', 'decrypt']), p: r.pemilik, jam: r.jam || 24 };
+  return PGW_DK;
+}
+const pgwDrafNama = id => 'pgwDraf|' + (PGW_DK ? PGW_DK.p : '') + '|' + (id || 'baru');
+const pgwJam = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + '.' + String(d.getMinutes()).padStart(2, '0'); };
+function pgwBeda() {   // hanya isian yang berbeda dari data server
+  const o = {}; if (!pgwEdit) return o; const a = pgwAsli || {};
+  Object.keys(pgwEdit).forEach(k => { if (k === 'sisa_kontrak') return; if (String(pgwEdit[k] ?? '') !== String(a[k] ?? '')) o[k] = pgwEdit[k]; });
+  return o;
+}
+async function pgwDrafSimpan() {
+  if (!pgwEdit || !pgwData || !pgwData.boleh_ubah || !document.querySelector('#pgw-isi .pgw-pane')) return;
+  pgwSimpanSementara(); const dk = await pgwDrafKunci(); if (!dk) return;
+  const ub = pgwBeda(), nm = pgwDrafNama(pgwEdit.id_pegawai), info = document.getElementById('pgw-draf');
+  if (!Object.keys(ub).length) { try { localStorage.removeItem(nm); } catch (e) { } pgwDrafInfo = ''; if (info) info.textContent = 'Tidak ada perubahan.'; return; }
+  const iv = crypto.getRandomValues(new Uint8Array(12)), ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, dk.k, new TextEncoder().encode(JSON.stringify(ub)));
+  try { localStorage.setItem(nm, JSON.stringify({ t: Date.now(), iv: pgwB64(iv), ct: pgwB64(ct) })); } catch (e) { return; }
+  pgwDrafInfo = 'Draf tersimpan pukul ' + pgwJam(Date.now()) + ' (' + Object.keys(ub).length + ' isian berubah).'; if (info) info.textContent = pgwDrafInfo;
+}
+async function pgwDrafMuat(id) {
+  const dk = await pgwDrafKunci(); if (!dk) return null; const nm = pgwDrafNama(id);
+  let o; try { o = JSON.parse(localStorage.getItem(nm) || 'null'); } catch (e) { o = null; } if (!o) return null;
+  if (Date.now() - o.t > dk.jam * 3600e3) { try { localStorage.removeItem(nm); } catch (e) { } return null; }
+  try { const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: pgwUnB64(o.iv) }, dk.k, pgwUnB64(o.ct)); return { t: o.t, v: JSON.parse(new TextDecoder().decode(pt)) }; }
+  catch (e) { try { localStorage.removeItem(nm); } catch (e2) { } return null; }   // kunci sudah diputar (pernah Keluar) → draf tak terbaca, dibuang
+}
+function pgwDrafHapus(id) { try { localStorage.removeItem(pgwDrafNama(id)); } catch (e) { } pgwDrafInfo = ''; }
+function pgwDrafHapusSemua() { try { Object.keys(localStorage).filter(k => k.startsWith('pgwDraf|')).forEach(k => localStorage.removeItem(k)); } catch (e) { } PGW_DK = null; pgwDrafInfo = ''; }
+function pgwTutup() { pgwEdit = null; pgwAsli = null; pgwDrafInfo = ''; pgwGambar(); window.scrollTo(0, 0); pgwMuat(true); }   // v221: segarkan (dokumen/foto bisa berubah)
+function pgwBuang() {
+  if (!confirm('Buang semua perubahan yang belum disimpan untuk pegawai ini?')) return;
+  pgwDrafHapus(pgwEdit && pgwEdit.id_pegawai); pgwEdit = JSON.parse(JSON.stringify(pgwAsli || {})); if (!pgwEdit.id_pegawai) Object.assign(pgwEdit, { aktif: 'TRUE', status_kepegawaian: 'Tetap', domisili_sama: 'TRUE', jenis_identitas: 'KTP', jenis_penerima: 'Pegawai tetap', bpjs_tk_program: 'JHT\nJKK\nJKM' });
+  pgwGambar(); toast('Perubahan dibuang.');
+}
+(function () {
+  if (typeof document === 'undefined') return;
+  let tm = null;
+  const ubah = e => { if (!e.target.closest || !e.target.closest('#pgw-isi .at-kotak')) return; if (e.target.matches('[data-pgw-tgl]')) { const t = document.getElementById('pgw-tk-' + e.target.id.slice(4)); if (t) t.textContent = pgwTglTeks(e.target.value); }
+    clearTimeout(tm); tm = setTimeout(() => { pgwSegarkan(); pgwDrafSimpan(); }, 500); };
+  document.addEventListener('input', ubah); document.addEventListener('change', ubah);
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-pgw-ke]'); if (b) pgwKeTab(b.dataset.pgwKetab, b.dataset.pgwKe); });
+  // Keluar: hapus semua draf di perangkat & putar kunci di server (HP dipakai bergantian)
+  const pasangKeluar = () => {
+    if (typeof dbLogout !== 'function' || dbLogout.__pgw) return;
+    const asli = dbLogout, kait = () => { try { dbApi('pegawai_draf_putar', {}).catch(() => { }); } catch (e) { } pgwDrafHapusSemua(); };
+    const baru = function (paksa) {
+      if (paksa === true) { kait(); return asli.apply(this, arguments); }
+      if (typeof showKonfirm !== 'function') { kait(); return asli.apply(this, arguments); }
+      const sk = showKonfirm; showKonfirm = function (a, b, c, go, ...l) { showKonfirm = sk; return sk(a, b, c, function () { kait(); return go.apply(this, arguments); }, ...l); };
+      try { return asli.apply(this, arguments); } finally { showKonfirm = sk; }
+    };
+    baru.__pgw = true; dbLogout = baru;
+  };
+  if (document.readyState === 'complete') pasangKeluar(); else window.addEventListener('load', pasangKeluar);
+})();
 function pgwTer(p) { return ['TK/0', 'TK/1', 'K/0'].includes(p) ? 'A' : ['TK/2', 'TK/3', 'K/1', 'K/2'].includes(p) ? 'B' : p === 'K/3' ? 'C' : ''; }
 // v79: PTKP pemotongan — perempuan kawin = TK/0 kecuali ada surat keterangan suami tidak berpenghasilan.
 function pgwPtkpEf(e) { return !e.ptkp ? '' : (e.jk === 'Perempuan' && e.status_kawin === 'Kawin' && e.suami_tidak_berpenghasilan !== 'TRUE') ? 'TK/0' : e.ptkp; }
@@ -8149,12 +8452,19 @@ function pgwSimpanSementara() {
 }
 async function pgwSimpan() {
   pgwSimpanSementara();
+  // v221: periksa sebelum kirim (server juga memeriksa)
+  const salah = (t, k, m) => { pgwKeTab(t, k); const box = document.getElementById('pgw-pesan'); if (box) box.innerHTML = '<div class="pgw-w" style="background:#fdecec;border-color:#f3b4b4">' + pgwE(m) + '</div>'; return true; };
+  if ((pgwEdit.jenis_identitas || 'KTP') === 'KTP' && pgwEdit.no_identitas && !String(pgwEdit.no_identitas).includes('•') && !/^\d{16}$/.test(String(pgwEdit.no_identitas).trim()) && salah('pribadi', 'no_identitas', 'NIK harus 16 digit angka.')) return;
+  if (pgwKontrak(pgwEdit) && pgwEdit.tgl_berakhir && pgwEdit.tgl_mulai && pgwEdit.tgl_berakhir <= pgwEdit.tgl_mulai && salah('kepeg', 'tgl_berakhir', 'Tanggal berakhir kontrak harus setelah tanggal mulai bertugas (' + pgwTglTeks(pgwEdit.tgl_mulai) + ').')) return;
+  if (pgwAsli && pgwAsli.email && String(pgwEdit.email || '').trim().toLowerCase() !== String(pgwAsli.email).toLowerCase()
+    && !confirm('Email dipakai untuk login. Akun login pegawai ini tetap memakai email lama sampai diubah di menu Akun Pengguna — login tidak terputus.\n\nLanjut simpan email baru?')) return;
   const e = pgwEdit, kirim = { ...e, pkwt: e.pkwt === 'TRUE', aktif: e.aktif !== 'FALSE', domisili_sama: e.domisili_sama === 'TRUE', suami_tidak_berpenghasilan: e.suami_tidak_berpenghasilan === 'TRUE', bpjs_tk_program: String(e.bpjs_tk_program || '').split('\n').filter(Boolean) };
   if (!['Kontrak', 'PKWT'].includes(e.status_kepegawaian) && e.pkwt !== 'TRUE') kirim.tgl_berakhir = '';
   let r; try { r = await dbApi('pegawai_simpan', { pegawai: kirim }); } catch (er) { toast('Gagal terhubung ke server.', true); return; }
   const box = document.getElementById('pgw-pesan');
   const w = (r && r.peringatan || []).length ? '<div class="pgw-w">⚠️ ' + r.peringatan.map(pgwE).join('<br>⚠️ ') + '</div>' : '';
   if (!r || !r.ok) { if (box) box.innerHTML = '<div class="pgw-w" style="background:#fdecec;border-color:#f3b4b4">' + pgwE((r && r.pesan) || 'Gagal menyimpan.') + '</div>' + w; window.scrollTo(0, 0); return; }
+  pgwDrafHapus(e.id_pegawai);   // v221: draf dihapus setelah server memastikan data tersimpan
   toast(r.pesan + (r.peringatan && r.peringatan.length ? ' (ada peringatan)' : ''));
   if (r.peringatan && r.peringatan.length) alert('Tersimpan dengan peringatan:\n- ' + r.peringatan.join('\n- '));
   await pgwMuat();
@@ -8595,10 +8905,36 @@ async function akSaya() {
     <table style="font-size:13px;margin:10px 0">${baris('Nama', d.nama)}${baris('NIA', d.nia)}${baris('Email', a.email)}${baris('Jabatan', d.jabatan)}${baris('Bidang', d.bidang)}${baris('Status', d.status_kepegawaian)}
     ${baris('Mulai bekerja', d.tgl_mulai && d.tgl_mulai.split('-').reverse().join('/'))}${baris('PTKP pemotongan', d.ptkp_potong)}${baris('Rekening', d.bank ? d.bank + ' ' + d.no_rekening : '')}
     ${baris('Password berlaku s.d.', a.pw_kedaluwarsa && a.pw_kedaluwarsa.split('-').reverse().join('/') + ' (' + a.pw_sisa_hari + ' hari lagi)')}</table>
-    <div class="hint">Perubahan data diri diajukan ke Kepala Bidang Administrasi, SDM & Umum.</div>
+    ${d.id_pegawai ? `<details class="ak-usul" style="margin:8px 0"><summary style="cursor:pointer;font-weight:600">✏️ Usulkan perubahan HP, alamat domisili & foto</summary>
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;font-size:13px">
+      <label>Nomor HP<input id="ak-u-hp" inputmode="tel" maxlength="30" value="${akE(d.hp || '')}" style="width:100%"></label>
+      <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ak-u-sama"${d.domisili_sama === 'TRUE' ? ' checked' : ''} onchange="document.getElementById('ak-u-dom').hidden=this.checked"> Domisili sama dengan alamat KTP</label>
+      <div id="ak-u-dom"${d.domisili_sama === 'TRUE' ? ' hidden' : ''} style="display:flex;flex-direction:column;gap:6px">
+        <label>Alamat domisili<input id="ak-u-alamat" maxlength="200" value="${akE(d.alamat_dom || '')}" style="width:100%"></label>
+        <label>Kelurahan/desa<input id="ak-u-kel" maxlength="60" value="${akE(d.kel_dom || '')}" style="width:100%"></label>
+        <label>Kecamatan<input id="ak-u-kec" maxlength="60" value="${akE(d.kec_dom || '')}" style="width:100%"></label>
+        <label>Kota/kabupaten<input id="ak-u-kota" maxlength="60" value="${akE(d.kota_dom || '')}" style="width:100%"></label></div>
+      <label>Foto (JPG/PNG, maks. 3 MB — opsional)<input type="file" id="ak-u-foto" accept="image/jpeg,image/png" style="width:100%"></label>
+      <button class="btn btn-primary btn-sm" type="button" id="ak-u-kirim" onclick="akUsul(this)">Kirim usulan</button></div></details>
+      ${(d.usulan || []).length ? '<div class="hint">' + d.usulan.map(u => akE(u.id) + ' · ' + akE(u.kolom.join(', ')) + ': ' + ({ menunggu: '⏳ menunggu Kabid SDM', berlaku: '✓ disetujui', ditolak: '✕ ditolak' + (u.alasan ? ' — ' + akE(u.alasan) : ''), dibatalkan: 'dibatalkan', terjadwal: 'disetujui' }[u.status] || akE(u.status))).join('<br>') + '</div>' : ''}` : ''}
+    <div class="hint">Perubahan data diri diajukan ke Kepala Bidang Administrasi, SDM & Umum. Data lama tetap berlaku sampai disetujui.</div>
     <button class="btn btn-primary btn-sm" type="button" onclick="akGanti(false)">🔑 Ganti password</button>
     <div class="rk-h" style="margin-top:14px">Slip gaji saya</div>
     ${r.slip.length ? '<div style="display:flex;gap:6px;flex-wrap:wrap">' + r.slip.slice(0, 24).map((x, i) => `<button class="btn btn-outline btn-sm" type="button" onclick="akCetakSlip(${i})">${akE(x.periode)} · Rp${akRp(x.bersih)}</button>`).join('') + '</div>' : '<div class="hint">Belum ada slip gaji yang disetujui.</div>'}`);
+}
+async function akUsul(btn) {   // v221: usulan HP & domisili milik sendiri → Kabid SDM
+  const g = id => document.getElementById(id), sama = g('ak-u-sama').checked;
+  const data = { hp: g('ak-u-hp').value.trim(), domisili_sama: sama, alamat_dom: sama ? '' : g('ak-u-alamat').value.trim(), kel_dom: sama ? '' : g('ak-u-kel').value.trim(), kec_dom: sama ? '' : g('ak-u-kec').value.trim(), kota_dom: sama ? '' : g('ak-u-kota').value.trim() };
+  const lama = (window.akData && akData.diri) || {}, f = g('ak-u-foto').files && g('ak-u-foto').files[0];
+  const ubah = data.hp !== (lama.hp || '') || sama !== (lama.domisili_sama === 'TRUE') || (!sama && ['alamat_dom', 'kel_dom', 'kec_dom', 'kota_dom'].some(k => data[k] !== (lama[k] || '')));
+  if (!ubah && !f) { toast('Tidak ada perubahan.', true); return; }
+  if (f && (!['image/jpeg', 'image/png'].includes(f.type) || f.size > 3 * 1024 * 1024)) { toast('Foto harus JPG/PNG, maks. 3 MB.', true); return; }
+  btn.disabled = true; let r = { ok: true, pesan: '' }, pesan = [];
+  try {
+    if (ubah) { r = await dbApi('pegawai_usul_saya', { data }); pesan.push(r.pesan); }
+    if (f && r.ok && typeof pgwBacaBerkas === 'function') { r = await dbApi('pegawai_usul_foto', { file: { base64: await pgwBacaBerkas(f), mime: f.type }, mini: await pgwFotoKecil(f) }); pesan.push(r.pesan); }
+  } catch (e) { r = { ok: false }; pesan.push('Gagal terhubung ke server.'); }
+  btn.disabled = false; toast(pesan.join(' '), !r.ok); if (r.ok) akSaya();
 }
 function akCetakSlip(i) {
   const x = akData.slip[i]; if (!x) return;
@@ -18304,9 +18640,10 @@ function pgwRapikan(){
    '#pgw-isi .pgw-badan>div:not(.at-f){margin-bottom:10px}'+
    '@media(max-width:900px){#pgw-isi .pgw-badan .at-f>*{grid-column:span 6!important}}@media(max-width:560px){#pgw-isi .pgw-badan .at-f>*{grid-column:1/-1!important}}';document.head.appendChild(st);}
   // bungkus tiap judul bagian + isinya menjadi kartu
-  [...k.querySelectorAll(':scope>.pgw-sec')].forEach(h=>{const c=document.createElement('div');c.className='pgw-kartu';const b=document.createElement('div');b.className='pgw-badan';
+  [...k.querySelectorAll(':scope>.pgw-sec,:scope>.pgw-pane>.pgw-sec')].forEach(h=>{const c=document.createElement('div');c.className='pgw-kartu';const b=document.createElement('div');b.className='pgw-badan';
     h.before(c);c.appendChild(h);c.appendChild(b);let n=c.nextSibling;while(n&&!(n.classList&&(n.classList.contains('pgw-sec')))&&!(n.querySelector&&n.querySelector('button[onclick^="pgwSimpan"]'))){const x=n.nextSibling;b.appendChild(n);n=x;}
     if(n&&n.querySelector&&n.querySelector('button[onclick^="pgwSimpan"]'))n.classList.add('pgw-aksi');});
+  {const ak=[...k.children].find(x=>x.querySelector&&x.querySelector('button[onclick^="pgwSimpan"]'));if(ak)ak.classList.add('pgw-aksi');}   // v221
   k.querySelectorAll('.at-f>*').forEach(el=>{const i=el.querySelector&&el.querySelector('input,select,textarea'),id=i&&i.id?i.id.replace(/^pgw-/,''):'';
     let w=4;if(el.tagName==='DETAILS'||el.classList.contains('at-ket')||el.querySelector('.at-cek'))w=12;else if(id)for(const n of [12,6,3])if(PGW_LEBAR[n].test(id)){w=n;break;}
     if(!el.querySelector('input,select,textarea')&&el.tagName!=='DETAILS')w=12;
@@ -18693,7 +19030,7 @@ function dshAmilGambar(r) {
   if (window.ikonProses) ikonProses(el.querySelectorAll('.dsh-jdl'));
 }
 (function () { if (typeof document === 'undefined') return; const c = document.createElement('style');
-  c.textContent = `#dsh-amil{margin-bottom:var(--jarak,12px)}.dsa{border-top:4px solid var(--c-utama)}.dsa-merah{border-top-color:var(--c-bahaya)}.dsa-kuning{border-top-color:#d97706}
+  c.textContent = `.dsh-kontrak{margin-bottom:var(--jarak,12px);border-top:4px solid #d97706}.dsh-kontrak-i{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:none;border:0;border-top:1px solid #eef2f7;padding:8px 2px;cursor:pointer;font:inherit;color:inherit}.dsh-kontrak-i small{display:block;font-size:12px;color:#64748b}.dsh-kontrak-t{text-align:right;font-weight:600;white-space:nowrap}.dsh-kontrak-i.lewat .dsh-kontrak-t{color:#c0392b}.dsh-kontrak-i.t30 .dsh-kontrak-t{color:#b45309}#dsh-amil{margin-bottom:var(--jarak,12px)}.dsa{border-top:4px solid var(--c-utama)}.dsa-merah{border-top-color:var(--c-bahaya)}.dsa-kuning{border-top-color:#d97706}
 .dsa-sub{font-weight:500;font-size:12px;color:var(--g500,#6b7280);margin-left:6px}
 .dsa-pesan{padding:10px 12px;border-radius:8px;font-size:14px;line-height:1.45;margin:4px 0 12px;background:#ecfdf5;color:#065f46}
 .dsa-merah .dsa-pesan{background:#fef2f2;color:#991b1b;font-weight:600}.dsa-kuning .dsa-pesan{background:#fffbeb;color:#92400e}.dsa-abu .dsa-pesan{background:#f3f4f6;color:#374151}
@@ -18823,7 +19160,7 @@ function dshGambar() {
   const menu = (typeof HK_DOM !== 'undefined' && d.hak) ? (d.hak.menu || []).filter(id => HK_DOM[id] && HK_DOM[id][1]) : [];
   const namaMenu = id => { const s = (d.hak.semua || []).find(x => x.id === id); return s ? s.nama || s.label || id : id; };
   const pin = menu.slice(0, 6);   // v211 UI: maks. 6 pintasan sesuai hak akses
-  el.innerHTML = `<div id="dsh-amil"></div><div id="dsh-kpi" class="dsh-kpi"></div>
+  el.innerHTML = `${dshKontrak(d.kontrak)}<div id="dsh-amil"></div><div id="dsh-kpi" class="dsh-kpi"></div>
   <nav class="dsh-pin" aria-label="Pintasan menu">${pin.map(id => `<button type="button" onclick="dshBuka('${id}')"><span class="dsh-pin-ik" aria-hidden="true">${dshIkonMenu(id)}</span><span>${dshE(dshLabelMenu(id, namaMenu(id)))}</span></button>`).join('')}
     <button type="button" class="dsh-pin-semua" onclick="dshSemuaMenu()">Lihat semua menu ›</button></nav>
   ${(d.tindakan || []).length ? `<section class="dsh-tdk-ada" aria-label="Perlu tindakan saya"><div class="dsh-jdl">✅ Perlu Tindakan Saya <span class="dsh-jml">${d.tindakan.length} dokumen</span></div>
@@ -18831,6 +19168,16 @@ function dshGambar() {
     : '<div class="dsh-tdk-kosong" role="status">✅ Tidak ada dokumen yang menunggu tindakan Anda.</div>'}
   <div id="dsh-rinci"></div><div class="hint dsh-kaki">Data menu lain baru dimuat saat menu dibuka. Diperbarui ${d.dibuat ? new Date(d.dibuat).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : ''}${d.dari_cache ? ' (cache server)' : ''}.<span id="dsh-ukur">${dshUkurTeks()}</span></div>`;
   dshKpi(); dshRinciGambar(); if (window.ikonProses) ikonProses(el.querySelectorAll('.dsh-jdl,.dsh-tdk-kosong'));
+}
+// v221: pengingat kontrak pegawai (60 & 30 hari sebelum habis) — Kabid SDM, WK IV, WK III. Kontrak lewat diberi tanda, pegawai tidak dinonaktifkan.
+function dshKontrak(k) {
+  if (!k || !(k.data || []).length) return '';
+  const tg = t => { const [a, b, c] = String(t).split('-').map(Number); return new Date(a, b - 1, c).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }); };
+  const ket = x => x.sisa < 0 ? 'sudah lewat ' + (-x.sisa) + ' hari' : x.sisa === 0 ? 'berakhir hari ini' : x.sisa + ' hari lagi';
+  const nL = k.data.filter(x => x.tingkat === 'lewat').length, n30 = k.data.filter(x => x.tingkat === '30').length;
+  return `<section class="dsh-kartu dsh-kontrak" aria-label="Kontrak pegawai"><div class="dsh-jdl">⏰ Kontrak Pegawai <span class="dsh-jml">${k.data.length} orang</span></div>
+    <div class="hint" style="margin:0 0 6px">${nL ? '<b style="color:var(--c-bahaya,#c0392b)">' + nL + ' sudah lewat</b> · ' : ''}${n30 ? '<b>' + n30 + ' ≤ ' + k.batas[1] + ' hari</b> · ' : ''}pengingat ${k.batas[0]} &amp; ${k.batas[1]} hari sebelum berakhir. Pegawai tidak dinonaktifkan otomatis.</div>
+    ${k.data.slice(0, 8).map(x => `<button type="button" class="dsh-kontrak-i ${x.tingkat === 'lewat' ? 'lewat' : x.tingkat === '30' ? 't30' : 't60'}" onclick="dshBuka('pegawai')"><span><b>${dshE(x.nama)}</b><small>${dshE(x.jabatan)}</small></span><span class="dsh-kontrak-t">${dshE(tg(x.tgl_berakhir))}<small>${dshE(ket(x))}</small></span></button>`).join('')}</section>`;
 }
 function dshKartuMustahik() {   // v211 UI: kartu Data Mustahik ikut tata letak kolom bersama kartu rinci
   const d = dshD, m = d && d.blok && d.blok.mustahik; if (!d) return '';
@@ -20750,7 +21097,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.25-1208';
+const APP_VERSI='2026.12.25-1441';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
