@@ -269,6 +269,7 @@ body.kb-beranda.kb-mode-detail #kabar-app{max-width:none;margin:0}
 /* v144 Program Qurban */
 .lp-qb-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
 .lp-qb-kartu{background:#fff;border:1px solid var(--lp-line);border-radius:18px;padding:22px;box-shadow:var(--lp-shadow);display:flex;flex-direction:column;gap:4px}
+.lp-qb-katj{margin:18px 0 10px;font-size:17px}.lp-qb-katp{margin:0 0 4px;color:var(--lp-muted);font-size:14px}#qurban-katalog .lp-qb-kartu{padding:16px}#qurban-katalog .lp-qb-harga{font-size:22px}
 .lp-qb-kartu small{color:var(--lp-muted);font-size:13px}.lp-qb-jenis{font:700 18px/1.3 var(--lp-h);color:var(--lp-ink)}
 .lp-qb-harga{font:800 26px/1.2 var(--lp-h);color:var(--lp-em);margin-top:10px}.lp-qb-kartu .lp-btn{margin-top:14px;justify-content:center}
 .lp-qb-unit{margin-top:28px}.lp-qb-unit h3{font-size:17px;margin:0 0 10px}
