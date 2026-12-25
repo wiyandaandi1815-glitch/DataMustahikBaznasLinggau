@@ -307,3 +307,27 @@ body.kb-beranda.kb-mode-detail #kabar-app{max-width:none;margin:0}
 .kb-upz-isi ul{list-style:none;margin:0;padding:0}.kb-upz-isi li{display:flex;flex-wrap:wrap;gap:2px 10px;padding:8px 0;border-bottom:1px solid #eef3ef}
 .kb-upz-isi li span{color:#5b6b62;font-size:.85rem}.kb-upz-isi li i{font-style:normal;font-size:.75rem;background:#fef3c7;color:#92400e;border-radius:8px;padding:1px 7px}
 .kb-upz-cat{margin:0;padding:10px 20px 16px;font-size:.85rem;color:#4b5b52;border-top:1px solid #eef3ef}.kb-upz-kosong{color:#6b7280}
+/* v220: menu Layanan + tombol Tunaikan (selalu tampak di HP) · kalkulator kartu Zakat Mal, fidyah, harga acuan */
+.lp-menu{margin-left:auto}
+.kb-tun{flex:none}
+.lp-nav .kb-tun-btn{min-height:46px;padding:0 18px;font:700 15px/1 var(--lp-h);border:0;gap:6px}
+.kb-tun .kb-dd-isi{left:auto;right:0;min-width:260px}
+.kb-tun .kb-dd-isi a{display:block;padding:10px 12px;border-radius:8px;font:600 14.5px var(--lp-h);color:var(--lp-ink)!important;text-decoration:none}
+.kb-tun .kb-dd-isi a:hover,.kb-tun .kb-dd-isi a:focus-visible{background:var(--lp-mint)}
+.kb-tun.buka .kb-tun-btn svg{transform:rotate(180deg)}
+@media (max-width:1080px){.lp-nav-isi{gap:10px}.lp-nav .kb-tun-btn{min-height:44px;padding:0 14px;font-size:14px}.kb-tun{margin-left:auto}}
+@media (max-width:400px){.lp-merek small{display:none}.lp-nav .kb-tun-btn{padding:0 11px}}
+.kb-zgrup{margin:8px 0 4px}.kb-zgrup>b{display:block;font:700 12.5px var(--lp-h);letter-spacing:.04em;text-transform:uppercase;color:var(--lp-muted);margin:6px 0}
+.kb-zkartu{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.kb-zkartu button{text-align:left;border:1.5px solid var(--lp-line);background:#fff;border-radius:12px;padding:10px 12px;min-height:56px;cursor:pointer;font:700 14px/1.25 var(--lp-h);color:var(--lp-ink)}
+.kb-zkartu button:hover,.kb-zkartu button:focus-visible{border-color:var(--lp-em);background:var(--lp-mint)}
+.kb-zkartu small{display:block;font:400 12px/1.35 var(--lp-b,inherit);color:var(--lp-muted);margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.kb-zjenis{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--lp-mint);border-radius:12px;padding:8px 10px 8px 14px;font-size:14px}
+.kb-zjenis .kb-btn{min-height:38px;padding:0 14px}
+.kb-zharga{margin:-2px 0 6px;font-size:12.5px;color:var(--lp-muted)}.kb-zharga.kosong{color:#92400e;background:#fef3c7;border-radius:8px;padding:6px 9px}
+.kb-ztunggu{background:#fef3c7;border:1px solid #fcd34d;border-radius:14px;padding:14px 16px;color:#78350f}.kb-ztunggu p{margin:6px 0 0;font-size:14px}
+.lp-calc-out .kb-zwa{display:inline-flex;margin-top:10px;min-height:40px;align-items:center}
+.lp-calc-out .kb-hasilz.nisab_kosong b{font-size:28px!important}
+@media (max-width:999px){.kb-tun .kb-dd-isi{position:absolute;top:calc(100% + 8px);right:0;left:auto;min-width:250px;max-width:calc(100vw - 24px);background:#fff;border:1px solid var(--lp-line);border-radius:12px;box-shadow:0 14px 30px -8px rgba(15,23,42,.25);margin:0;padding:6px}}
+.kb-tun.buka .kb-tun-btn,.lp-nav .kb-tun-btn:hover{background:linear-gradient(180deg,#F7B733,var(--lp-amber));color:#2A1A00}
+@media (max-width:440px){.lp-ztabs{display:grid;grid-template-columns:1fr 1fr}.lp-ztab{font-size:13px}}

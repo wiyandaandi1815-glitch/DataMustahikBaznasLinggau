@@ -250,16 +250,27 @@
       if (f.tipe === 'pilih') return `<label for="${id(f)}">${esc(f.label)}<select class="kb-zsel" id="${id(f)}" data-zf="${f.id}">${f.ops.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
       const rpT = f.tipe === 'rp', n = ZK.ang(v);
       return `<label for="${id(f)}">${esc(f.label)}${opsi}<span class="kb-rpin">${rpT ? '<span>Rp</span>' : ''}<input id="${id(f)}" data-zf="${f.id}" inputmode="${rpT || f.tipe === 'ekor' ? 'numeric' : 'decimal'}" autocomplete="off" placeholder="0" value="${n ? (rpT || f.tipe === 'ekor' ? Math.round(n).toLocaleString('id-ID') : String(v)) : ''}">${rpT ? '' : `<span>${{ gram: 'gram', kg: 'kg', ekor: 'ekor' }[f.tipe] || ''}</span>`}</span></label>`;
-    }).join('');
+    }).map((h, i) => h + zkHargaCatatan(P, F[i])).join('');
   }
+  // v220: harga acuan emas/perak/gabah/beras — tanggal & sumber; tetap bisa diubah pengunjung; harga kosong = pesan jelas
+  function zkHargaCatatan(P, f) {
+    if (!f.dari) return '';
+    const tani = f.dari === 'tani', g = (tani ? P.tani : P[f.dari]) || {}, beras = tani && /beras|biji/i.test(ZS.v.komoditas || '');
+    if (tani && /kebun/i.test(ZS.v.komoditas || '')) return '';
+    const h = Number(tani ? (beras ? g.harga_beras : g.harga_gabah) : g.harga) || 0, nm = tani ? (beras ? 'beras' : 'gabah') : f.dari, sat = tani ? 'kg' : 'gram';
+    if (!(h > 0)) return `<p class="kb-zharga kosong">Harga acuan ${nm} belum ditetapkan BAZNAS Kota Lubuklinggau. Isi harga per ${sat} saat ini agar nilai rupiahnya terhitung.</p>`;
+    const tua = g.tanggal && Date.now() - new Date(g.tanggal + 'T00:00:00') > 30 * 864e5;
+    return `<p class="kb-zharga">Harga acuan ${rp(h)}/${sat}${g.tanggal ? ' · per ' + esc(tgl(g.tanggal)) : ''}${g.sumber ? ' · sumber: ' + esc(g.sumber) : ''}${tua ? ' · <b>sudah lebih dari 30 hari</b>' : ''}. Anda dapat mengubahnya sesuai harga hari ini.</p>`;
+  }
+  const zkWa = kode => { const j = zP().jenis.find(x => x.kode === kode); return 'https://wa.me/' + (C.wa || '6281271448282') + '?text=' + encodeURIComponent(`Assalamu'alaikum BAZNAS Kota Lubuklinggau. Saya ingin konsultasi perhitungan ${j ? j.nama : 'zakat'}.`); };
   function zkHasilHtml(P) {
     if (!zkSiap()) return '<small>Memuat…</small><b>Rp 0</b>';
-    const h = ZK.hitung(P, ZS.kode, ZS.v);
-    const kepala = { wajib: 'Zakat yang ditunaikan', belum: 'Belum mencapai nisab', tidak: 'Tidak terkena zakat ternak', alih: 'Dihitung sebagai zakat perdagangan', kosong: 'Isi data untuk menghitung' }[h.status] || '';
-    const angka = h.status === 'wajib' ? (h.zakat ? rp(h.zakat) : h.natura.map(x => x.jumlah + ' ekor ' + x.hewan).join(' + ')) : h.status === 'belum' ? (P.ada && P.pesan_belum ? 'Infak semampunya' : 'Infak semampunya') : h.status === 'kosong' ? 'Rp 0' : '—';
+    if (ZT === 'mal' && !ZS.kode) { ZS.hasil = null; return '<small>Zakat Mal</small><b>—</b><span>Pilih jenis harta terlebih dahulu.</span>'; }
+    const h = ZK.hitung(P, ZS.kode, ZS.v); ZS.hasil = h;   // v220: nilai hasil dibawa ke formulir pembayaran
+    const kepala = ZK.JUDUL[h.status] || '', angka = ZK.angka(h);
     const pesan = h.status === 'belum' && P.pesan_belum ? P.pesan_belum : h.pesan || '';
     const rinci = h.status !== 'kosong' && h.rincian.length ? `<details class="kb-zrinci"><summary>Rincian perhitungan</summary><dl>${h.rincian.map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl></details>` : '';
-    return `<small>${kepala}${h.status === 'wajib' && (ZS.kode === 'penghasilan' || ZS.kode === 'profesi') ? ' per ' + (ZS.v.periode === 'Tahunan' ? 'tahun' : 'bulan') : ''}</small><b>${esc(angka)}</b><span>${esc(pesan)}</span>${h.alih ? '<button type="button" class="kb-btn garis" data-zk-alih="perdagangan" style="margin-top:6px">Hitung sebagai zakat perdagangan →</button>' : ''}${rinci}`;
+    return `<small>${kepala}${h.status === 'wajib' && (ZS.kode === 'penghasilan' || ZS.kode === 'profesi') ? ' per ' + (ZS.v.periode === 'Tahunan' ? 'tahun' : 'bulan') : ''}</small><b>${esc(angka)}</b><span>${esc(pesan)}</span>${ZK.KONSULTASI && ZK.KONSULTASI.includes(ZS.kode) ? `<a class="kb-btn garis kb-zwa" href="${esc(zkWa(ZS.kode))}" target="_blank" rel="noopener noreferrer" data-lacak="konsultasi_wa">💬 Konsultasi via WA</a>` : ''}${h.alih ? '<button type="button" class="kb-btn garis" data-zk-alih="perdagangan" style="margin-top:6px">Hitung sebagai zakat perdagangan →</button>' : ''}${rinci}`;
   }
   function zkNisabTeks(P) {
     const n = P.nisab || {};
@@ -269,7 +280,7 @@
   function zkPerbarui(semua) {
     const P = zP(), f = document.getElementById('kb-zf'), o = document.getElementById('kb-hasilz'); if (!o) return;
     if (semua && f) f.innerHTML = zkIsianHtml(P);
-    const h = zkSiap() ? ZK.hitung(P, ZS.kode, ZS.v) : { status: 'kosong' };
+    const h = zkSiap() && ZS.kode ? ZK.hitung(P, ZS.kode, ZS.v) : { status: 'kosong' };
     o.className = 'kb-hasilz ' + h.status + (h.status === 'wajib' && h.zakat ? ' wajib' : '');
     o.innerHTML = zkHasilHtml(P);
     clearTimeout(zkPerbarui.t); if (h.status !== 'kosong') zkPerbarui.t = setTimeout(() => lacak('hitung_zakat', { jenis: ZS.kode, capai_nisab: h.status === 'wajib' }), 1500);
@@ -435,49 +446,79 @@
           (data.kabar.length ? filterKabar() + '<div class="kb-judul-bag">Kabar penyaluran terbaru · <span id="kb-jml"></span></div><div class="kb-grid lp-ngrid" id="kb-kabar-grid"></div>' : '<div class="kb-kosong">Belum ada kabar penyaluran.</div>')}</div>
     </div></section>`;
   }
-  // kalkulator: tab Penghasilan / Zakat Mal / Fitrah; "Jenis zakat" memuat seluruh jenis dari menu Nisab (14 jenis termasuk ternak)
+  // v220: kalkulator 4 tab — Penghasilan (termasuk Profesi) · Zakat Mal (kartu berkelompok) · Zakat Fitrah · Fidyah. Daftar jenis tetap dari server.
   const ZK_PENGHASILAN = ['penghasilan', 'profesi'];
   function zTabDari(kode) { return ZK_PENGHASILAN.includes(kode) ? 'penghasilan' : 'mal'; }
+  const FD = { orang: 1, hari: 1, atas: '' };
+  const fitrahTunggu = () => (data && data.online_khusus && data.online_khusus.fitrah_tunggu) || 'Menunggu SK penetapan zakat fitrah dari BAZNAS Kota Lubuklinggau.';
   function fitrahHtml() {
-    const t = tarifK('fitrah'), n = Math.max(1, +ZF.jiwa || 1), per = t ? t.kelas[0].nominal : (+ZF.per || 0);
+    const t = tarifK('fitrah'), n = Math.max(1, +ZF.jiwa || 1);
+    if (!t) return `<div class="kb-ztunggu"><b>⏳ Menunggu SK penetapan</b><p>${esc(fitrahTunggu())} Nilai zakat fitrah per jiwa ditetapkan setiap Ramadan berdasarkan harga beras setempat. Pembayaran online dibuka setelah SK terbit.</p></div>`;
     return `<label for="kb-zf-jiwa">Jumlah jiwa yang ditanggung<span class="kb-rpin"><input id="kb-zf-jiwa" data-fitrah="jiwa" inputmode="numeric" value="${n}"><span>jiwa</span></span></label>
-      ${t ? `<p class="kb-zket">Nilai zakat fitrah ${esc(t.tahun_hijriah)} H ditetapkan BAZNAS Kota Lubuklinggau: <b>${rp(per)}</b> per jiwa${t.kelas.length > 1 ? ' (kelas ' + esc(t.kelas[0].nama || 'utama') + ')' : ''}.</p>`
-        : `<label for="kb-zf-per">Nilai zakat fitrah per jiwa<span class="kb-rpin"><span>Rp</span><input id="kb-zf-per" data-fitrah="per" inputmode="numeric" placeholder="sesuai penetapan" value="${per ? per.toLocaleString('id-ID') : ''}"></span></label>
-        <p class="kb-zket">Nilai per jiwa ditetapkan BAZNAS Kota Lubuklinggau setiap Ramadan berdasarkan harga beras setempat.</p>`}`;
+      <p class="kb-zket">Nilai zakat fitrah ${esc(t.tahun_hijriah)} H ditetapkan BAZNAS Kota Lubuklinggau: <b>${rp(t.kelas[0].nominal)}</b> per jiwa${t.kelas.length > 1 ? ' (kelas ' + esc(t.kelas[0].kelas || 'utama') + ')' : ''} · ${esc(t.sk)}.</p>`;
   }
   function fitrahHasil() {
-    const t = tarifK('fitrah'), n = Math.max(1, +ZF.jiwa || 1), per = t ? t.kelas[0].nominal : (+ZF.per || 0), z = n * per;
-    return { z, html: `<small>Total zakat fitrah keluarga</small><b>${per ? rp(z) : 'Rp 0'}</b><span>${per ? n + ' jiwa × ' + rp(per) : 'Isi nilai zakat fitrah per jiwa'}</span>` };
+    const t = tarifK('fitrah'), n = Math.max(1, +ZF.jiwa || 1), per = t ? t.kelas[0].nominal : 0, z = n * per;
+    if (!t) return { z: 0, html: '<small>Zakat fitrah</small><b>—</b><span>Menunggu SK penetapan nilai zakat fitrah.</span>' };
+    return { z, html: `<small>Total zakat fitrah keluarga</small><b>${rp(z)}</b><span>${n} jiwa × ${rp(per)}</span>` };
+  }
+  // v220: fidyah — jumlah orang × hari per orang × tarif SK (server menghitung ulang)
+  const fdBatas = () => ({ o: Math.floor(+FD.orang || 0), h: Math.floor(+FD.hari || 0) });
+  function fidyahHtml() {
+    const t = tarifK('fidyah');
+    if (!t) return `<div class="kb-ztunggu"><b>Fidyah online sedang tidak dibuka</b><p>Silakan menunaikan fidyah melalui transfer ke rekening resmi atau datang ke kantor layanan BAZNAS Kota Lubuklinggau.</p></div>`;
+    return `<p class="kb-zket">Fidyah untuk puasa Ramadan yang ditinggalkan karena uzur syar'i (sakit menahun, lanjut usia, hamil/menyusui sesuai ketentuan). Tarif <b>${rp(t.kelas[0].nominal)}</b> per hari per orang · ${esc(t.sk)}.</p>
+      <label for="kb-fd-orang">Jumlah orang<span class="kb-rpin"><input id="kb-fd-orang" data-fidyah="orang" inputmode="numeric" value="${esc(FD.orang)}"><span>orang</span></span></label>
+      <label for="kb-fd-hari">Hari per orang (1–60)<span class="kb-rpin"><input id="kb-fd-hari" data-fidyah="hari" inputmode="numeric" value="${esc(FD.hari)}"><span>hari</span></span></label>
+      <label for="kb-fd-atas">Atas nama <small>(opsional)</small><span class="kb-rpin"><input id="kb-fd-atas" data-fidyah="atas" maxlength="60" placeholder="Kosongkan bila diri sendiri" value="${esc(FD.atas)}"></span></label>`;
+  }
+  function fidyahHasil() {
+    const t = tarifK('fidyah'), { o, h } = fdBatas(), per = t ? t.kelas[0].nominal : 0;
+    if (!t) return { z: 0, html: '<small>Fidyah</small><b>—</b><span>Fidyah online sedang tidak dibuka.</span>' };
+    const salah = !(o >= 1 && o <= 10) ? 'Jumlah orang 1–10.' : !(h >= 1 && h <= 60) ? 'Hari per orang 1–60.' : '';
+    if (salah) return { z: 0, salah, html: `<small>Total fidyah</small><b>—</b><span>${salah}</span>` };
+    return { z: o * h * per, html: `<small>Total fidyah</small><b>${rp(o * h * per)}</b><span>${o} orang × ${h} hari × ${rp(per)}${FD.atas ? ' · a.n. ' + esc(FD.atas) : ''}</span>` };
+  }
+  function zkKartuHtml(mal) {
+    return `<p class="kb-zket">Pilih jenis harta yang akan dihitung:</p>` + ZK.kelompok(mal).map(g => `<div class="kb-zgrup"><b>${esc(g[0])}</b><div class="kb-zkartu">${g[1].map(j =>
+      `<button type="button" data-zk-pilih="${esc(j.kode)}"><span>${esc(String(j.nama).replace(/^Zakat\s+/i, ''))}</span>${j.ket ? `<small>${esc(j.ket)}</small>` : ''}</button>`).join('')}</div></div>`).join('');
   }
   function lpKalk() {
-    const P = zP(); if (!P.jenis.some(j => j.kode === ZS.kode)) { ZS.kode = P.jenis[0].kode; ZS.v = {}; }
-    const mal = P.jenis.filter(j => !ZK_PENGHASILAN.includes(j.kode)), pil = P.jenis;   // tab = jalan pintas; daftar "Jenis zakat" memuat semua jenis
-    if (ZT !== 'fitrah') ZT = zTabDari(ZS.kode);
+    const P = zP(), peng = P.jenis.filter(j => ZK_PENGHASILAN.includes(j.kode)), mal = P.jenis.filter(j => !ZK_PENGHASILAN.includes(j.kode));
+    if (ZT === 'mal' && !mal.length) ZT = 'penghasilan';
+    if (ZT === 'penghasilan' && !peng.some(j => j.kode === ZS.kode)) { ZS.kode = (peng[0] || P.jenis[0]).kode; ZS.v = {}; }
+    if (ZT === 'mal' && ZS.kode && !mal.some(j => j.kode === ZS.kode)) { ZS.kode = ''; ZS.v = {}; }
     const tab = (k, l) => `<button type="button" class="lp-ztab" role="tab" aria-selected="${ZT === k}" data-ztab="${k}">${l}</button>`;
+    const J = P.jenis.find(j => j.kode === ZS.kode);
+    const isi = ZT === 'fitrah' ? `<div class="kb-zf" id="kb-zf-fitrah">${fitrahHtml()}</div>`
+      : ZT === 'fidyah' ? `<div class="kb-zf" id="kb-zf-fidyah">${fidyahHtml()}</div>`
+      : ZT === 'mal' && !ZS.kode ? `<div class="kb-zf" id="kb-zpilih">${zkKartuHtml(mal)}</div>`
+      : `${ZT === 'penghasilan' && peng.length > 1 ? `<div class="kb-zseg" role="radiogroup" aria-label="Jenis penghasilan" style="margin-bottom:6px">${peng.map(j => `<button type="button" role="radio" aria-checked="${j.kode === ZS.kode}" data-zk-pilih="${esc(j.kode)}">${esc(String(j.nama).replace(/^Zakat\s+/i, ''))}</button>`).join('')}</div>` : ''}
+        ${ZT === 'mal' ? `<div class="kb-zjenis"><span>Jenis: <b>${esc(J ? J.nama : '')}</b></span><button type="button" class="kb-btn garis" data-zk-ganti>Ganti jenis</button></div>` : ''}
+        <div class="kb-zf" id="kb-zf">${zkIsianHtml(P)}</div>`;
     return `<section class="lp-sec lp-lunak" id="zakat" aria-label="Kalkulator zakat"><div class="lp-wrap kb-kalk lp-kalk">
       <div class="lp-head lp-rv"><span class="lp-alis">Kalkulator Zakat</span><h2>Hitung kewajiban zakat Anda dalam satu menit</h2>
         <p class="kb-kecil lp-nisab">${zkNisabTeks(P)}</p></div>
       <div class="lp-calc lp-rv">
         <div class="lp-calc-in">
-          <div class="lp-ztabs" role="tablist" aria-label="Jenis zakat">${tab('penghasilan', 'Penghasilan')}${mal.length ? tab('mal', 'Zakat Mal') : ''}${tab('fitrah', 'Zakat Fitrah')}</div>
-          ${ZT === 'fitrah' ? `<div class="kb-zf" id="kb-zf-fitrah">${fitrahHtml()}</div>` : `
-          ${pil.length > 1 ? `<label for="kb-zj">Jenis zakat<select class="kb-zsel" id="kb-zj">${pil.map(j => `<option value="${esc(j.kode)}" ${j.kode === ZS.kode ? 'selected' : ''}>${esc(j.nama)}</option>`).join('')}</select></label>` : ''}
-          <div class="kb-zf" id="kb-zf">${zkIsianHtml(P)}</div>`}
+          <div class="lp-ztabs" role="tablist" aria-label="Jenis zakat">${tab('penghasilan', 'Penghasilan')}${mal.length ? tab('mal', 'Zakat Mal') : ''}${tab('fitrah', 'Zakat Fitrah')}${tab('fidyah', 'Fidyah')}</div>
+          ${isi}
         </div>
         <div class="lp-calc-out">${lpCalcOut(P)}</div>
       </div>
     </div></section>`;
   }
   function lpCalcOut(P) {
-    const ol = data && data.online_umum, fit = ZT === 'fitrah', F = fit ? fitrahHasil() : null;
+    const ol = data && data.online_umum, fit = ZT === 'fitrah', fid = ZT === 'fidyah', F = fit ? fitrahHasil() : fid ? fidyahHasil() : null;
     const tombol = fit ? (tarifK('fitrah') ? `<button class="lp-btn lp-emas" type="button" data-ol-umum="fitrah">🌙 Bayar Zakat Fitrah Online</button>` : '')
+      : fid ? (tarifK('fidyah') ? `<button class="lp-btn lp-emas" type="button" data-ol-umum="fidyah">Bayar Fidyah Online</button>` : '')
       : ol ? `<button class="lp-btn lp-emas" type="button" data-ol-umum="zakat">💳 Bayar Zakat Online</button><button class="lp-btn lp-ghost" type="button" data-ol-umum="infak">Infak/Sedekah online</button>` : '';
-    return `<span class="lp-lbl">${fit ? 'Zakat fitrah' : 'Hasil perhitungan'}</span>
-      <div class="kb-hasilz" id="${fit ? 'kb-hasilz-fitrah' : 'kb-hasilz'}" aria-live="polite">${fit ? F.html : zkHasilHtml(P)}</div>
+    const idH = fit ? 'kb-hasilz-fitrah' : fid ? 'kb-hasilz-fidyah' : 'kb-hasilz';
+    return `<span class="lp-lbl">${fit ? 'Zakat fitrah' : fid ? 'Fidyah' : 'Hasil perhitungan'}</span>
+      <div class="kb-hasilz${F && F.z ? ' wajib' : ''}" id="${idH}" aria-live="polite">${F ? F.html : zkHasilHtml(P)}</div>
       ${tombol}${tombol ? '<p class="lp-note" style="text-align:center">QRIS · Virtual Account · e-wallet · e-BSZ langsung terbit</p>' : ''}
       <a class="lp-btn ${tombol ? 'lp-ghost' : 'lp-emas'}" href="#rekening" data-ke-rek>Transfer ke rekening resmi ${ikonSvg('<path d="M5 12h14M13 6l6 6-6 6"/>', 18)}</a>
-      ${data && data.online_khusus && data.online_khusus.fidyah && !fit ? `<button class="lp-btn lp-ghost" type="button" data-ol-umum="fidyah">Fidyah — ${rp(data.online_khusus.fidyah.kelas[0].nominal)}/hari</button>` : ''}
-      <p class="lp-note">Hasil kalkulator bersifat panduan. Untuk kasus khusus (warisan, usaha besar, pertanian), silakan konsultasi dengan amil di kantor layanan.</p>
+      <p class="lp-note">Hasil kalkulator bersifat panduan. Untuk kasus khusus (warisan, usaha besar, pertanian, ternak, tambang, harta temuan), silakan konsultasi dengan amil di kantor layanan.</p>
       ${P.ada && P.dasar_hukum ? `<details class="kb-zrinci lp-dasar"><summary>Dasar hukum</summary><p>${esc(P.dasar_hukum)}</p></details>` : ''}`;
   }
   function lpRekening() {
@@ -622,7 +663,14 @@
   }
   document.addEventListener('submit', e => { if (e.target.id === 'qb-form') { e.preventDefault(); qbKirim(e.target); } else if (e.target.id === 'qb-cek') { e.preventDefault(); qbCekKirim(e.target); } });
   document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-qb-ubah]')) { const f = document.getElementById('qb-form'); if (e.target.name === 'unit') QB.d.unit = e.target.value; if (f && f.kode_unit) QB.d.kodeUnit = f.kode_unit.value; qbUnitGambar(); } });
-  const SEKSI = ['beranda', 'program', 'kampanye', 'kabar', 'zakat', 'qurban', 'rekening', 'alur', 'transparansi', 'kontak', 'beasiswa'];
+  const SEKSI = ['beranda', 'program', 'kampanye', 'kabar', 'zakat', 'qurban', 'rekening', 'alur', 'transparansi', 'kontak', 'beasiswa', 'fitrah', 'fidyah', 'infak'];
+  // v220: menu "Tunaikan" — #fitrah/#fidyah membuka tab kalkulator; #infak membuka formulir infak online (bila dibuka) atau rekening
+  function hashTuju(h) {
+    if (h === 'fitrah' || h === 'fidyah') { ZT = h; return 'zakat'; }
+    if (h === 'zakat' && (ZT === 'fitrah' || ZT === 'fidyah')) ZT = 'penghasilan';
+    if (h === 'infak') { if (data && data.online_umum) { setTimeout(() => { OL.x = { id: '', umum: 'infak', judul: UMUM.infak.judul }; OL.d = OL.d.x === 'umum' ? OL.d : { x: 'umum' }; olForm(); }, 80); return 'zakat'; } return 'rekening'; }
+    return h === 'beasiswa' ? 'kabar' : h;
+  }
   function render() {
     if (!data) return;
     const h = decodeURIComponent(location.hash.slice(1));
@@ -721,7 +769,7 @@
   async function muat() {   // v147: tampilkan salinan terakhir (≤24 jam) seketika, lalu segarkan dari server di belakang
     const KC = 'kb_dpu_v1'; let lama = null;
     try { const c = JSON.parse(localStorage.getItem(KC) || 'null'); if (c && c.d && c.d.ok && Date.now() - c.t < 864e5) lama = c.d; } catch (e0) { }
-    const gulirHash = () => { const h0 = location.hash.slice(1); if (SEKSI.includes(h0)) setTimeout(() => lpGulir(h0), 60); };
+    const gulirHash = () => { const h0 = location.hash.slice(1); if (SEKSI.includes(h0)) { const zt0 = ZT, t0 = hashTuju(h0); if (ZT !== zt0) lpKalkUlang(); setTimeout(() => lpGulir(t0), 60); } };
     if (lama) { data = lama; render(); gulirHash(); }
     else app.innerHTML = '<div class="lp-wrap" style="padding-top:28px"><div class="kb-skel" style="height:220px"></div><div class="kb-skel"></div><div class="kb-skel"></div></div>';
     try { const baru = await api('daftar_publik'); if (!baru.ok) throw new Error(baru.pesan);
@@ -752,12 +800,14 @@
     }
     const fk = e.target.closest('[data-fkmp]'); if (fk) { fKmp = fk.dataset.fkmp || ''; isiKmp(); return; }   // v141
     if (e.target.closest('[data-upz]')) { upzBuka(); return; }   // v154: daftar UPZ bersinergi
-    const zt = e.target.closest('[data-ztab]'); if (zt) { ZT = zt.dataset.ztab; const P = zP();
-      if (ZT === 'penghasilan' && !ZK_PENGHASILAN.includes(ZS.kode)) { const j = P.jenis.find(x => ZK_PENGHASILAN.includes(x.kode)); if (j) { ZS.kode = j.kode; ZS.v = {}; } }
-      if (ZT === 'mal' && ZK_PENGHASILAN.includes(ZS.kode)) { const j = P.jenis.find(x => x.kode === 'tabungan') || P.jenis.find(x => !ZK_PENGHASILAN.includes(x.kode)); if (j) { ZS.kode = j.kode; ZS.v = {}; } }
+    const zt = e.target.closest('[data-ztab]'); if (zt) { ZT = zt.dataset.ztab;
+      if (ZT === 'mal' && ZK_PENGHASILAN.includes(ZS.kode)) { ZS.kode = ''; ZS.v = {}; }   // v220: Zakat Mal dibuka dengan kartu pilihan jenis
       lpKalkUlang(); lacak('kalkulator_tab', { tab: ZT }); return; }
+    const zp = e.target.closest('[data-zk-pilih],[data-zk-ganti]');   // v220: kartu jenis / ganti jenis
+    if (zp) { if (zp.dataset.zkPilih) { if (ZS.kode !== zp.dataset.zkPilih) { ZS.kode = zp.dataset.zkPilih; ZS.v = {}; } lacak('kalkulator_jenis', { jenis: ZS.kode }); } else { ZS.kode = ''; ZS.v = {}; }
+      lpKalkUlang(); const f = document.querySelector(ZS.kode ? '#kb-zf input,#kb-zf button' : '#kb-zpilih button'); if (f && zp.dataset.zkPilih && ZT === 'mal') f.focus({ preventScroll: true }); return; }
     const zv = e.target.closest('[data-zv],[data-zk-alih]');   // v137
-    if (zv) { if (zv.dataset.zkAlih) { const P = zP(); if (P.jenis.some(j => j.kode === zv.dataset.zkAlih)) { ZS.kode = zv.dataset.zkAlih; ZS.v = {}; const sel = document.getElementById('kb-zj'); if (sel) sel.value = ZS.kode; zkPerbarui(true); ZT = zTabDari(ZS.kode); document.querySelectorAll('[data-ztab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.ztab === ZT))); } return; }
+    if (zv) { if (zv.dataset.zkAlih) { const P = zP(); if (P.jenis.some(j => j.kode === zv.dataset.zkAlih)) { ZS.kode = zv.dataset.zkAlih; ZS.v = {}; const sel = document.getElementById('kb-zj'); if (sel) sel.value = ZS.kode; ZT = zTabDari(ZS.kode); if (document.querySelector('section#zakat')) { lpKalkUlang(); return; } zkPerbarui(true); document.querySelectorAll('[data-ztab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.ztab === ZT))); } return; }
       ZS.v[zv.dataset.zf] = zv.dataset.zv; zkPerbarui(true); return; }
     const ol = e.target.closest('[data-online],[data-ol-nom],[data-ol-lanjut],[data-ol-kembali],[data-ol-bayar],[data-ol-umum],[data-ol-jenis],[data-ebsz],[data-ol-kelas],[data-ol-tambah-jiwa],[data-ol-hapus-jiwa],[data-ol-lanjutkan],[data-ol-ulang]');
     if (ol) { olKlik(ol); return; }
@@ -776,6 +826,11 @@
   });
   document.addEventListener('input', e => {
     if (e.target.id === 'kb-cari') { F.cari = e.target.value; isiKabar(); }
+    else if (e.target.dataset && e.target.dataset.fidyah) {   // v220 fidyah: orang × hari
+      const el = e.target, k = el.dataset.fidyah;
+      if (k === 'atas') FD.atas = el.value.slice(0, 60); else { el.value = el.value.replace(/\D/g, '').slice(0, 3); FD[k] = el.value; }
+      const o = document.getElementById('kb-hasilz-fidyah'); if (o) { const F2 = fidyahHasil(); o.className = 'kb-hasilz' + (F2.z ? ' wajib' : ''); o.innerHTML = F2.html; }
+    }
     else if (e.target.dataset && e.target.dataset.fitrah) {   // v141 zakat fitrah
       const el = e.target, v = el.value.replace(/\D/g, '').slice(0, el.dataset.fitrah === 'jiwa' ? 3 : 9);
       el.value = el.dataset.fitrah === 'per' && v ? (+v).toLocaleString('id-ID') : v; ZF[el.dataset.fitrah] = +v || 0;
@@ -829,24 +884,30 @@
     const h = location.hash.slice(1);
     if (!h) { render(); window.scrollTo({ top: 0 }); return; }
     if (/^(KMP|PUB)-/.test(decodeURIComponent(h))) { render(); return; }
-    if (SEKSI.includes(h)) {
-      const perluRender = document.body.classList.contains('kb-mode-detail') || !document.querySelector('section#' + (h === 'beasiswa' ? 'kabar' : h) + ',footer#' + h) || (h === 'beasiswa' && tabAktif !== 'beasiswa') || (h === 'kabar' && tabAktif === 'beasiswa');
-      if (perluRender) render();
-      setTimeout(() => lpGulir(h === 'beasiswa' ? 'kabar' : h), perluRender ? 60 : 0);
-    }
+    if (SEKSI.includes(h)) kbKeSeksi(h);
+  });
+  function kbKeSeksi(h) {   // v220: dipakai hashchange & klik ulang tautan yang sama
+    const zt0 = ZT, tuju = hashTuju(h);
+    const perluRender = document.body.classList.contains('kb-mode-detail') || !document.querySelector('section#' + tuju + ',footer#' + tuju) || (h === 'beasiswa' && tabAktif !== 'beasiswa') || (h === 'kabar' && tabAktif === 'beasiswa');
+    if (perluRender) render(); else if (ZT !== zt0) lpKalkUlang();
+    setTimeout(() => lpGulir(tuju), perluRender ? 60 : 0);
+  }
+  document.addEventListener('click', e => {   // tautan #fitrah/#fidyah/#zakat/#infak yang sama dengan hash sekarang tidak memicu hashchange
+    const a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a) return; const h = a.getAttribute('href').slice(1);
+    if (['fitrah', 'fidyah', 'zakat', 'infak'].includes(h) && location.hash === '#' + h) { e.preventDefault(); kbKeSeksi(h); }
   });
   function lpKalkUlang(gulir) { const s = document.querySelector('section#zakat'); if (!s) return; s.outerHTML = lpKalk(); const n = document.querySelector('section#zakat'); lpReveal(n); n.querySelectorAll('.lp-rv').forEach(e => e.classList.add('lp-in')); if (gulir) lpGulir('zakat'); }
   // v141: bayangan menu saat digulir & tahun di kaki halaman
   addEventListener('scroll', () => { const n = document.getElementById('lp-nav'); if (n) n.classList.toggle('lp-gulir', scrollY > 8); }, { passive: true });
   (function () { const th = document.getElementById('lp-th'); if (th) th.textContent = new Date().getFullYear(); })();
-  // v39: menu HP (☰) & dropdown Transparansi
+  // v39: menu HP (☰) & dropdown · v220: semua .kb-dd (Layanan, Tunaikan) memakai pola yang sama
   (function () {
-    const bg = document.getElementById('kb-burger'), mn = document.getElementById('kb-menu'), dd = document.getElementById('kb-dd');
+    const bg = document.getElementById('kb-burger'), mn = document.getElementById('kb-menu'), DD = [...document.querySelectorAll('.kb-dd')];
     const tutupMenu = () => { if (mn) mn.classList.remove('buka'); if (bg) bg.setAttribute('aria-expanded', 'false'); };
-    const tutupDd = () => { if (dd) { dd.classList.remove('buka'); dd.firstElementChild.setAttribute('aria-expanded', 'false'); } };
-    if (bg) bg.addEventListener('click', e => { e.stopPropagation(); const b = mn.classList.toggle('buka'); bg.setAttribute('aria-expanded', String(b)); });
-    if (dd) dd.firstElementChild.addEventListener('click', e => { e.stopPropagation(); const b = dd.classList.toggle('buka'); dd.firstElementChild.setAttribute('aria-expanded', String(b)); });
-    document.addEventListener('click', e => { if (!e.target.closest('#kb-dd')) tutupDd(); if (!e.target.closest('#kb-menu,#kb-burger') || e.target.closest('#kb-menu a')) tutupMenu(); });
+    const tutupDd = kecuali => DD.forEach(d => { if (d !== kecuali) { d.classList.remove('buka'); d.querySelector('.kb-dd-btn').setAttribute('aria-expanded', 'false'); } });
+    if (bg) bg.addEventListener('click', e => { e.stopPropagation(); tutupDd(); const b = mn.classList.toggle('buka'); bg.setAttribute('aria-expanded', String(b)); });
+    DD.forEach(d => d.querySelector('.kb-dd-btn').addEventListener('click', e => { e.stopPropagation(); tutupDd(d); if (d.id === 'kb-tun') tutupMenu(); const b = d.classList.toggle('buka'); e.currentTarget.setAttribute('aria-expanded', String(b)); }));
+    document.addEventListener('click', e => { if (!e.target.closest('.kb-dd') || e.target.closest('.kb-dd-isi a')) tutupDd(); if (!e.target.closest('#kb-menu,#kb-burger') || e.target.closest('#kb-menu a')) tutupMenu(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') { tutupDd(); tutupMenu(); } });
   })();
   // ═══ v46: Donasi online (Midtrans) — tahap 1 infak/sedekah terikat per kampanye. Kunci rahasia hanya di server. ═══
@@ -857,19 +918,21 @@
   // v48: zakat fitrah (per jiwa) & fidyah (per hari) — tarif dari SK penetapan, total dihitung ulang di server
   const tarifK = j => (data && data.online_khusus && data.online_khusus[j]) || null;
   const olTotal = () => { const t = tarifK(OL.x.umum), d = OL.d; if (!t) return 0; const k = t.kelas[d.kelas || 0] || t.kelas[0];
-    return k.nominal * (OL.x.umum === 'fitrah' ? (d.jiwa || []).filter(n => n.trim().length >= 2).length : (+d.hari || 0)); };
+    return k.nominal * (OL.x.umum === 'fitrah' ? (d.jiwa || []).filter(n => n.trim().length >= 2).length : (+d.hari || 0) * (+d.orang || 1)); };   // v220: fidyah × orang
   function olFormKhusus() {
     const x = OL.x, d = OL.d, isi = lembar(), fit = x.umum === 'fitrah', t = tarifK(x.umum);
     if (!t) { isi.innerHTML = '<p>Layanan ini sedang tidak dibuka.</p><button class="kb-btn utama" type="button" style="width:100%" data-tutup>Tutup</button>'; return; }
     if (fit && !(d.jiwa && d.jiwa.length)) d.jiwa = [d.nama || ''];
     if (!fit && !d.hari) d.hari = 1;
+    if (!fit && !d.orang) d.orang = 1;
     isi.innerHTML = `<div class="kb-ol-langkah"><b>1 · ${fit ? 'Jiwa' : 'Hari'} &amp; data</b><span>2 · Periksa</span><span>3 · Bayar</span></div>
       <h3 style="margin:6px 0 2px">${fit ? 'Zakat fitrah' : 'Fidyah'} ${esc(t.tahun_hijriah)} H</h3><p style="margin:0 0 10px;color:var(--kb-redup);font-size:13px">Tarif sesuai ${esc(t.sk)} · dibuka s.d. ${esc(tgl(t.sampai))}</p>
       ${t.kelas.length > 1 ? `<div class="kb-ol-nom" style="grid-template-columns:repeat(${t.kelas.length},1fr)">${t.kelas.map((k, i) => `<button type="button" data-ol-kelas="${i}" class="${(d.kelas || 0) === i ? 'on' : ''}">${esc(k.kelas)}<br><b>${rp(k.nominal)}</b></button>`).join('')}</div>` : `<p class="kb-ol-ket" style="text-align:left">${esc(t.kelas[0].kelas)}: <b>${rp(t.kelas[0].nominal)}</b> per ${fit ? 'jiwa' : 'hari'}</p>`}
       ${fit ? `<div class="kb-ol-f"><b>Nama jiwa yang dizakati *</b> <small>(diri sendiri & tanggungan, maks. 20)</small>
           ${d.jiwa.map((n, i) => `<div style="display:flex;gap:6px;margin-top:6px"><input data-ol-jiwa="${i}" maxlength="60" placeholder="Nama jiwa ${i + 1}" value="${esc(n)}" style="flex:1">${d.jiwa.length > 1 ? `<button type="button" class="kb-btn garis" data-ol-hapus-jiwa="${i}" aria-label="Hapus jiwa ${i + 1}" style="padding:0 12px">✕</button>` : ''}</div>`).join('')}
           ${d.jiwa.length < 20 ? '<button type="button" class="kb-btn garis" data-ol-tambah-jiwa style="width:100%;margin-top:8px">+ Tambah jiwa</button>' : ''}</div>`
-        : `<label class="kb-ol-f">Jumlah hari puasa yang ditinggalkan *<input id="ol-hari" type="number" min="1" max="60" inputmode="numeric" value="${esc(d.hari)}"></label>
+        : `<label class="kb-ol-f">Jumlah orang *<input id="ol-orang" type="number" min="1" max="10" inputmode="numeric" value="${esc(d.orang)}"></label>
+          <label class="kb-ol-f">Hari puasa yang ditinggalkan per orang *<input id="ol-hari" type="number" min="1" max="60" inputmode="numeric" value="${esc(d.hari)}"></label>
           <label class="kb-ol-f">Fidyah atas nama (orang yang tidak berpuasa)<input id="ol-atas" maxlength="60" placeholder="Kosongkan bila diri sendiri" value="${esc(d.atas_nama || '')}"></label>`}
       <div class="kb-ol-ring" style="margin:10px 0"><div class="tot"><span>Total</span><b id="ol-total">${rp(olTotal())}</b></div></div>
       <label class="kb-ol-f">Nama pembayar *<input id="ol-nama" maxlength="80" autocomplete="name" value="${esc(d.nama || '')}"></label>
@@ -883,12 +946,12 @@
       <button class="kb-btn garis" type="button" style="width:100%;margin-top:8px" data-tutup>Batal</button>
       <p class="kb-ol-ket">${fit ? 'Bukti Setor Zakat elektronik (e-BSZ) terbit otomatis setelah lunas.' : 'Fidyah disalurkan utuh kepada fakir miskin (tanpa potongan hak amil).'}</p>`;
   }
-  document.addEventListener('input', e => { if (e.target.matches('[data-ol-jiwa],#ol-hari') && OL.x && /^(fitrah|fidyah)$/.test(OL.x.umum)) { olBacaKhusus(); const o = document.getElementById('ol-total'); if (o) o.textContent = rp(olTotal()); } });
+  document.addEventListener('input', e => { if (e.target.matches('[data-ol-jiwa],#ol-hari,#ol-orang') && OL.x && /^(fitrah|fidyah)$/.test(OL.x.umum)) { olBacaKhusus(); const o = document.getElementById('ol-total'); if (o) o.textContent = rp(olTotal()); } });
   function olBacaKhusus() {
     const g = id => document.getElementById(id);
     if (!g('ol-nama')) return;
     if (OL.x.umum === 'fitrah') OL.d.jiwa = [...document.querySelectorAll('[data-ol-jiwa]')].map(e => e.value);
-    else { OL.d.hari = Math.max(0, parseInt(g('ol-hari').value, 10) || 0); OL.d.atas_nama = g('ol-atas').value.trim(); }
+    else { OL.d.hari = Math.max(0, parseInt(g('ol-hari').value, 10) || 0); OL.d.orang = Math.max(0, parseInt(g('ol-orang').value, 10) || 0); OL.d.atas_nama = g('ol-atas').value.trim(); }
     Object.assign(OL.d, { nama: g('ol-nama').value.trim(), wa: g('ol-wa').value.trim(), email: g('ol-email').value.trim(), anonim: g('ol-anonim').checked, setuju: g('ol-setuju').checked, doa: '' });
   }
   function olForm() {
@@ -922,7 +985,7 @@
     const g = id => document.getElementById(id);
     if (OL.x.umum === 'fitrah' || OL.x.umum === 'fidyah') {
       olBacaKhusus(); const d = OL.d; d.nilai = olTotal();
-      const gal = OL.x.umum === 'fitrah' && !(d.jiwa || []).some(n => n.trim().length >= 2) ? 'Isi minimal satu nama jiwa.' : OL.x.umum === 'fidyah' && !(d.hari >= 1 && d.hari <= 60) ? 'Jumlah hari 1–60.'
+      const gal = OL.x.umum === 'fitrah' && !(d.jiwa || []).some(n => n.trim().length >= 2) ? 'Isi minimal satu nama jiwa.' : OL.x.umum === 'fidyah' && !(d.orang >= 1 && d.orang <= 10) ? 'Jumlah orang 1–10.' : OL.x.umum === 'fidyah' && !(d.hari >= 1 && d.hari <= 60) ? 'Hari per orang 1–60.'
         : d.nilai < 10000 ? 'Total minimal Rp10.000.' : d.nama.length < 3 ? 'Isi nama pembayar.' : !/^(\+?62|0)8\d{7,12}$/.test(d.wa.replace(/[\s-]/g, '')) ? 'Nomor WhatsApp tidak valid (contoh 081234567890).'
         : d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email) ? 'Alamat email tidak valid.' : !d.setuju ? 'Centang pernyataan niat.' : '';
       g('ol-galat').textContent = gal; return !gal;
@@ -942,7 +1005,7 @@
       <h3 style="margin:6px 0 10px">Periksa ${x.umum === 'zakat' || x.umum === 'fitrah' ? 'zakat' : x.umum === 'fidyah' ? 'fidyah' : 'donasi'} Anda</h3>
       <div class="kb-ol-ring"><div><span>Untuk</span><b>${esc(x.umum ? 'BAZNAS Kota Lubuklinggau' : x.judul)}</b></div><div><span>Jenis dana</span><b>${x.umum ? UMUM[x.umum].jenis : 'Infak/Sedekah terikat'}</b></div>
         ${x.umum === 'fitrah' ? `<div><span>Jiwa (${d.jiwa.filter(n => n.trim().length >= 2).length})</span><b>${esc(d.jiwa.filter(n => n.trim().length >= 2).join(', '))}</b></div>` : ''}
-        ${x.umum === 'fidyah' ? `<div><span>Fidyah</span><b>${esc(d.hari)} hari${d.atas_nama ? ' a.n. ' + esc(d.atas_nama) : ''}</b></div>` : ''}
+        ${x.umum === 'fidyah' ? `<div><span>Fidyah</span><b>${+d.orang > 1 ? esc(d.orang) + ' orang × ' : ''}${esc(d.hari)} hari${d.atas_nama ? ' a.n. ' + esc(d.atas_nama) : ''}</b></div>` : ''}
         ${x.umum === 'zakat' ? `<div><span>Bukti Setor Zakat</span><b>${d.npwp ? 'NPWP ' + esc(d.npwp) : d.nik ? 'NIK ' + esc(d.nik.slice(0, 4) + '••••••••' + d.nik.slice(-4)) : 'Atas nama (tanpa NPWP/NIK)'}</b></div>` : ''}
         <div><span>Atas nama</span><b>${esc(d.anonim ? 'Hamba Allah (nama disembunyikan)' : d.nama)}</b></div><div><span>WhatsApp</span><b>${esc(wa.slice(0, 4) + '••••' + wa.slice(-3))}</b></div>
         <div class="tot"><span>Total dibayar</span><b>${rp(d.nilai)}</b></div></div>
@@ -1077,7 +1140,8 @@
     else if (t.dataset.olUmum) {   // v47: zakat mal / infak tidak terikat tanpa kampanye
       const j = t.dataset.olUmum, grup = /^(fitrah|fidyah)$/.test(j) ? 'khusus-' + j : 'umum';
       OL.x = { id: '', umum: j, judul: UMUM[j].judul }; OL.d = OL.d.x === grup ? OL.d : { x: grup };
-      const h = document.getElementById('kb-hasilz'); if (j === 'zakat' && h && h.classList.contains('wajib') && !OL.d.nilai) { const v = +(h.querySelector('b').textContent.replace(/\D/g, '')); if (v >= 10000) OL.d.nilai = v; }
+      const hz = ZS.hasil; if (j === 'zakat' && hz && hz.status === 'wajib' && hz.zakat >= 10000) OL.d.nilai = hz.zakat;   // v220: nilai hasil hitung dibawa ke formulir
+      if (j === 'fidyah') { const b = fdBatas(); if (b.o >= 1 && b.o <= 10 && b.h >= 1 && b.h <= 60) Object.assign(OL.d, { orang: b.o, hari: b.h, atas_nama: FD.atas }); }
       lacak('donasi_online_buka', { konten_id: j }); olForm();
     }
     else if (t.dataset.olJenis) { if (document.getElementById('ol-nama')) olBaca(); OL.d.setuju = false; OL.x = { id: '', umum: t.dataset.olJenis, judul: UMUM[t.dataset.olJenis].judul }; olForm(); }
