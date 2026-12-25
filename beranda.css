@@ -352,3 +352,20 @@ body.kb-beranda.kb-mode-detail #kabar-app{max-width:none;margin:0}
 .kb-bsz-doa{text-align:center;font-size:11.5px}.kb-bsz-ttd{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center;font-size:11.5px}.kb-bsz-ttd small{display:block;font-size:9.5px;color:#555}.kb-bsz-qr svg{width:70px;height:70px}.kb-bsz-ruang{height:60px}
 .kb-bsz-batal{position:absolute;top:40%;left:8%;right:8%;text-align:center;color:#c00;border:3px solid #c00;font-size:22px;font-weight:800;transform:rotate(-12deg);opacity:.75}
 @media print{body.kb-cetak-bsz *{visibility:hidden!important}body.kb-cetak-bsz #kb-bsz-cetak,body.kb-cetak-bsz #kb-bsz-cetak *{visibility:visible!important}body.kb-cetak-bsz #kb-bsz-cetak{position:absolute;left:0;top:0;width:100%}.kb-bsz{page-break-after:always;border-radius:0}}
+/* v234: Qurban — langkah, cara berqurban, tab hewan, ringkasan pilihan */
+.lp-qb-langkah{list-style:none;display:flex;flex-wrap:wrap;gap:8px;padding:0;margin:18px 0 6px}
+.lp-qb-langkah li{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--lp-line);border-radius:999px;padding:6px 14px 6px 6px;font-size:14px;font-weight:600;color:var(--lp-ink)}
+.lp-qb-langkah b{width:26px;height:26px;border-radius:50%;background:var(--lp-em);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:13px}
+.lp-qb-h3{font-size:19px;margin:26px 0 12px;color:var(--lp-ink)}
+.lp-qb-cara .lp-qb-kartu .lp-btn{margin-top:auto}.lp-qb-harga small{font-size:13px;font-weight:600;color:var(--lp-muted)}
+.lp-qb-tunggu{margin-top:10px;font-weight:700;color:#7a5200;background:#FBF3DC;border-radius:10px;padding:6px 10px;align-self:flex-start;font-size:14px}
+.lp-qb-tab{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.lp-qb-tab button,.lp-qb-mode button{border:1px solid var(--lp-mint-2);background:#fff;border-radius:999px;padding:8px 16px;font:700 15px var(--lp-h);color:var(--lp-em-d);cursor:pointer;min-height:44px}
+.lp-qb-tab button.on,.lp-qb-mode button.on{background:var(--lp-em);border-color:var(--lp-em);color:#fff}
+.lp-qb-mode{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;font-size:14px;color:var(--lp-muted)}.lp-qb-mode button{font-size:14px;padding:6px 14px}
+.lp-qb-hewan .lp-qb-ciri{margin-top:8px;line-height:1.45}.lp-qb-hewan .lp-btn{margin-top:auto}
+.kb-qb-pilihan{display:flex;align-items:center;gap:12px;background:var(--lp-mint,#E9F5EE);border:1px solid var(--lp-mint-2,#D3EBDD);border-radius:14px;padding:10px 14px;margin:0 0 12px}
+.kb-qb-pilihan:empty{display:none}.kb-qb-ik{font-size:30px;line-height:1}.kb-qb-pilihan>div{flex:1;min-width:0}.kb-qb-pilihan small{display:block;color:var(--lp-muted,#5B6878);font-size:12px}
+.kb-qb-pilihan b{display:block;font:700 16px/1.3 var(--lp-h);color:var(--lp-em-d,#044E2B)}.kb-qb-pilihan span{font-size:13px;color:var(--lp-ink)}
+.kb-qb-ph{flex:none!important;text-align:right;font:800 18px/1.2 var(--lp-h);color:var(--lp-em-d,#044E2B)}
+@media(max-width:480px){.lp-qb-langkah li{font-size:13px}.kb-qb-ph{font-size:16px}}
+.lp-qb-kartu .lp-ghost{color:var(--lp-em-d,#044E2B)!important;border-color:var(--lp-em,#0B7A5F);background:#fff}.lp-qb-kartu .lp-ghost:hover{background:var(--lp-mint,#E9F5EE)}
