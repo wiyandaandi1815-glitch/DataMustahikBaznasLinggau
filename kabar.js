@@ -1191,5 +1191,35 @@
     else if (t.dataset.olHapusJiwa) { olBacaKhusus(); OL.d.jiwa.splice(+t.dataset.olHapusJiwa, 1); olFormKhusus(); }
   }
   { const m = /^#bayar-(ONL-\d{6}-[A-Z0-9]{8})$/.exec(location.hash); if (m) { history.replaceState(null, '', location.pathname); setTimeout(() => olStatus(m[1]), 300); } }
+  // v226: bukti setor dari tautan berkode acak (#bukti-KODE) — lembar 1 (Wajib Zakat) & 2 (Pajak); kode dihapus dari alamat setelah dibaca
+  { const m = /^#bukti-([A-Z0-9]{20})$/.exec(location.hash); if (m) { history.replaceState(null, '', location.pathname); setTimeout(() => kbBukti(m[1]), 300); } }
+  async function kbBukti(kode) {
+    const isi = lembar(); isi.innerHTML = '<p>Membuka bukti setor…</p>';
+    let r; try { r = await api('bukti_buka', { kode }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung.' }; }
+    if (!r || !r.ok) { isi.innerHTML = `<h3 style="margin:0 0 6px">Bukti Setor</h3><p class="kb-galat">${esc((r && r.pesan) || 'Gagal.')}</p>`; return; }
+    const b = r.bsz, rp = n => Math.round(n || 0).toLocaleString('id-ID');
+    const tb = n => { n = Math.floor(Math.abs(+n || 0)); const s = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
+      const t = x => x < 12 ? s[x] : x < 20 ? t(x - 10) + ' belas' : x < 100 ? t(Math.floor(x / 10)) + ' puluh ' + t(x % 10) : x < 200 ? 'seratus ' + t(x - 100) : x < 1000 ? t(Math.floor(x / 100)) + ' ratus ' + t(x % 100)
+        : x < 2000 ? 'seribu ' + t(x - 1000) : x < 1e6 ? t(Math.floor(x / 1000)) + ' ribu ' + t(x % 1000) : x < 1e9 ? t(Math.floor(x / 1e6)) + ' juta ' + t(x % 1e6) : t(Math.floor(x / 1e9)) + ' miliar ' + t(x % 1e9);
+      const h = t(n).replace(/\s+/g, ' ').trim(); return h ? h.charAt(0).toUpperCase() + h.slice(1) + ' rupiah' : 'Nol rupiah'; };
+    const tgl = v => { const x = String(v || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(x) ? x.split('-').reverse().join('/') : '-'; };
+    const qr = await new Promise(ok => { const buat = () => { try { const q = qrcode(0, 'M'); q.addData(location.origin + '/pengajuan.html#bsz=' + encodeURIComponent(b.nomor_bsz)); q.make(); ok(q.createSvgTag({ cellSize: 2, margin: 0 })); } catch (e) { ok(''); } };
+      if (window.qrcode) return buat(); const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; sc.onload = buat; sc.onerror = () => ok(''); document.head.appendChild(sc); });
+    const row = (l, v) => `<tr><td class="l">${l}</td><td>:</td><td>${esc(v)}</td></tr>`;
+    const satu = i => `<div class="kb-bsz${b.berlaku ? '' : ' batal'}">${b.berlaku ? '' : '<div class="kb-bsz-batal">TIDAK BERLAKU</div>'}
+      <div class="kb-bsz-kop"><div><b>BADAN AMIL ZAKAT NASIONAL</b><br>Kota Lubuklinggau</div><div class="kb-bsz-lbr">Lembar <b>${i + 1}</b><small>${esc(b.lembar[i])}</small></div></div>
+      <div class="kb-bsz-jdl">Bukti Setoran Zakat</div>
+      <table class="kb-bsz-dt">${row('Nomor', b.nomor_bsz)}${row('Periode', b.periode)}${row('Telah terima dari', b.nama)}${row('NPWZ', b.npwz)}${row('NPWP', b.npwp)}${row('Alamat', b.alamat)}${row('Telepon/Email', b.telepon + ' / ' + b.email)}</table>
+      <table class="kb-bsz-rc"><thead><tr><th>Objek ZIS</th><th>Uraian</th><th>Via</th><th>Jumlah (Rp)</th></tr></thead><tbody>${b.rincian.map(x => `<tr><td>${esc(x.objek)}</td><td>${esc(x.uraian)}</td><td>${esc(x.via)}</td><td class="n">${rp(x.jumlah)}</td></tr>`).join('')}
+        <tr><td colspan="3" class="n"><b>Total</b></td><td class="n"><b>${rp(b.total)}</b></td></tr></tbody></table>
+      <p><b>Terbilang:</b> <i>${esc(tb(b.total))}</i></p>
+      <p class="kb-bsz-doa"><i>"Semoga Allah memberikan pahala atas apa yang engkau berikan, memberkahi harta yang tersisa, dan menjadikannya pembersih bagimu."</i></p>
+      <div class="kb-bsz-ttd"><div>Pengesahan Petugas Amil<br>Lubuklinggau, ${tgl(b.tanggal_terbit)}<div class="kb-bsz-qr">${qr}</div><b>BAZNAS Kota Lubuklinggau</b><small>e-BSZ sah tanpa tanda tangan basah · verifikasi lewat QR</small></div>
+        <div>Penyetor/Wajib Zakat<div class="kb-bsz-ruang"></div><b>${esc(b.nama)}</b></div></div></div>`;
+    isi.innerHTML = `<h3 style="margin:0 0 6px">Bukti Setor ${esc(b.nomor_bsz)}</h3>${b.berlaku ? '' : `<p class="kb-galat">Bukti ini tidak berlaku (${esc(b.alasan_tidak_berlaku)}).</p>`}
+      <div id="kb-bsz-cetak">${b.lembar.map((_, i) => satu(i)).join('')}</div>
+      <button type="button" class="lp-btn lp-emas" style="width:100%;margin-top:10px" onclick="window.print()">🖨 Cetak / simpan PDF</button>`;
+    document.body.classList.add('kb-cetak-bsz');
+  }
   muat();
 })();

@@ -7022,42 +7022,147 @@ async function olMuat() {
   if (!r.ok) { isi.innerHTML = '<div class="hint" style="color:var(--red)">' + olE(r.pesan) + '</div>'; return; }
   olData = r; olTampil();
 }
-function olTampil() {
-  const r = olData, st = ['Semua', 'Perlu diingatkan', 'Lunas', 'Belum masuk rekening', 'Sudah masuk rekening', 'Menunggu pembayaran', 'Kedaluwarsa', 'Batal', 'Refund', 'UJI'];
-  const list = r.data.filter(t => olFilter === 'Semua' || (olFilter === 'Perlu diingatkan' ? t.perlu_ingat : olFilter === 'UJI' ? t.uji === 'TRUE' : olFilter === 'Belum masuk rekening' ? olDiPg(t)
-    : olFilter === 'Sudah masuk rekening' ? t.status === 'Lunas' && /^Bank /.test(t.posisi_kas || '') : t.status === olFilter && t.uji !== 'TRUE'));
-  const asli = r.data.filter(t => t.uji !== 'TRUE');   // v188: transaksi UJI tidak ikut dihitung
-  // v63: rekap harian (tanggal WIB)
-  const wib = v => { const d = new Date(v); return isNaN(d) ? String(v || '').slice(0, 16).replace('T', ' ') : new Date(d.getTime() + 7 * 3600000).toISOString().slice(0, 16).replace('T', ' '); };
-  const hari = wib(new Date().toISOString()).slice(0, 10), tunggu = asli.filter(t => t.status === 'Menunggu pembayaran');
-  const lunasHari = asli.filter(t => t.status === 'Lunas' && wib(t.waktu_settlement || t.diubah_pada || t.dibuat_pada).slice(0, 10) === hari);
-  const tutupHari = asli.filter(t => /^(Batal|Kedaluwarsa)$/.test(t.status) && wib(t.diubah_pada || t.dibuat_pada).slice(0, 10) === hari);
-  const perlu = tunggu.filter(t => t.perlu_ingat).length, lewat = tunggu.filter(t => t.lewat_batas).length;
-  const lunas = asli.filter(t => t.status === 'Lunas'), tot = lunas.reduce((s, t) => s + t.nilai, 0), nUji = r.data.length - asli.length;
-  const rp = n => 'Rp' + Math.round(n || 0).toLocaleString('id-ID');
-  document.getElementById('ol-isi').innerHTML = `
-    ${!r.aktif || !r.kunci_siap ? '<div class="us-catat" style="background:#fff8e1;border:1px solid #f3dd97;border-radius:10px;padding:8px 12px;margin-bottom:10px">⚠️ Donasi online belum aktif. Jalankan <b>siapkanDonasiOnline()</b> di editor Apps Script, lalu isi Environment Variables di Vercel.</div>' : ''}
-    ${olTarifHtml(r)}
-    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
-      <div style="background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:10px 14px"><small style="color:var(--g500)">Lunas (tercatat)</small><b style="display:block;font-size:18px">${rp(tot)}</b><small>${lunas.length} transaksi</small></div>
-      <div style="background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:10px 14px"><small style="color:var(--g500)">Menunggu pembayaran</small><b style="display:block;font-size:18px">${tunggu.length}</b><small>${lewat ? lewat + ' lewat 24 jam' : '&nbsp;'}</small></div>
-      <div id="ol-rekap-perlu" style="background:${perlu ? '#fff8e1' : '#fff'};border-radius:12px;box-shadow:var(--shadow);padding:10px 14px;cursor:pointer" onclick="olFilter='Perlu diingatkan';olTampil()"><small style="color:var(--g500)">Perlu diingatkan</small><b style="display:block;font-size:18px">${perlu}</b><small>menunggu ≥ 2 jam, belum diingatkan</small></div>
-      <div style="background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:10px 14px"><small style="color:var(--g500)">Hari ini (${hari.split('-').reverse().join('/')})</small><b style="display:block;font-size:18px">${rp(lunasHari.reduce((a, t) => a + t.nilai, 0))}</b><small>${lunasHari.length} lunas · ${tutupHari.length} batal/tidak dibayar</small></div></div>
-    ${nUji ? `<div class="us-k" style="margin:-4px 0 8px">🧪 ${nUji} transaksi UJI tidak dihitung di ringkasan, penerimaan &amp; ekspor — <a href="#" onclick="olFilter='UJI';olTampil();return false">lihat</a></div>` : ''}
-    ${olPgHtml(asli)}${olPeralihanHtml(r, asli)}
-    ${r.boleh_wa ? `<div style="margin-bottom:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="btn btn-outline btn-sm" id="ol-sinkron" onclick="olSinkron(this)" ${tunggu.length ? '' : 'disabled'}>🔄 Sinkronkan ${tunggu.length} transaksi Menunggu dengan Midtrans</button><span class="us-k" id="ol-sinkron-hasil">Cocokkan status bila ada notifikasi yang terlewat. Rekonsiliasi saldo tetap lewat laporan settlement Midtrans tiap Jumat.</span></div>` : ''}
-    ${olRiwayatHtml(r)}${r.boleh_catat ? '' : '<div class="us-k" style="margin-bottom:8px">👁 Lihat saja — pencatatan dana masuk rekening oleh Wakil Ketua III.</div>'}${r.boleh_wa ? `<div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-outline btn-sm" id="ol-cair-btn" onclick="olCairBuka()">🏦 Catat dana masuk rekening (${asli.filter(olDiPg).length})</button><button type="button" class="btn btn-outline btn-sm" id="ol-ekspor-btn" onclick="olEkspor()">⬇️ Ekspor ke Excel (CSV)</button></div><div id="ol-cair"></div>` : ''}
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${st.map(s => `<button type="button" class="us-chip${s === olFilter ? ' on' : ''}" onclick="olFilter='${s}';olTampil()">${OL_LBL[s] || s}</button>`).join('')}<button class="btn btn-outline btn-sm" type="button" onclick="olMuat()">↻</button></div>
-    <div class="us-wrap"><table class="us-tbl"><thead><tr><th>Waktu / No. transaksi</th><th>Donatur</th><th>Kampanye</th><th class="n">Bruto</th><th class="n">MDR</th><th class="n">Neto</th><th>Masuk rekening</th><th>Metode</th><th>Status</th></tr></thead><tbody>
-    ${list.map(t => `<tr><td>${olE(wib(t.dibuat_pada))}<div class="us-k mono">${olE(t.order_id)}</div></td>
-      <td>${olE(t.nama)}${t.anonim === 'TRUE' ? ' <span class="badge b-gray">Hamba Allah</span>' : ''}<div class="us-k">${olE(t.wa)}${t.muzakiId ? ' · ' + olE(t.muzakiId) : ''}</div></td>
-      <td>${olE(t.judul)}${t.jumlah ? ' <span class="badge b-gray">' + olE(t.jumlah) + (t.layanan === 'fitrah' ? ' jiwa' : ' hari') + '</span>' : ''}<div class="us-k">${olE(t.kode_kampanye || ({ zakat: 'Zakat Mal', fitrah: 'Zakat Fitrah ' + (t.tahun_hijriah || '') + ' H', fidyah: 'Fidyah ' + (t.tahun_hijriah || '') + ' H — tanpa hak amil' }[t.layanan] || 'Infak umum'))} · ${olE(t.jenis_dana)}${t.sifat_dana ? ' · ' + olE(t.sifat_dana) : ''}</div></td><td class="n">${rp(t.nilai)}</td><td class="n">${t.biaya_mdr !== '' && t.biaya_mdr != null && /^Bank /.test(t.posisi_kas || '') ? rp(+t.biaya_mdr) : '—'}</td><td class="n">${t.nilai_neto ? rp(+t.nilai_neto) : '—'}</td>
-      <td>${t.tgl_masuk_bank ? olE(String(t.tgl_masuk_bank).slice(0, 10).split('-').reverse().join('/')) + '<div class="us-k">' + olE(String(t.posisi_kas || '').replace(/^Bank /, '')) + '</div>' : '—'}</td>
-      <td>${olE(t.payment_type || '-')}${t.bank_va ? '<div class="us-k">' + olE(t.bank_va) + '</div>' : ''}</td>
-      <td><span class="badge ${t.status === 'Lunas' ? 'b-green' : t.status === 'Menunggu pembayaran' ? 'b-gold' : 'b-gray'}">${olE(OL_LBL[t.status] || t.status)}</span>${olUjiHtml(t, r)}${olPenanda(t, r, wib)}${olStatusDana(t, r)}${t.nomor_bsz ? '<div class="us-k mono">e-BSZ ' + olE(t.nomor_bsz) + '</div>' : ''}</td></tr>`).join('') || '<tr><td colspan="9" class="hint">Belum ada transaksi.</td></tr>'}
-    </tbody></table></div>`;
+// ═════════ v224 — Transaksi Online Tahap 1: 4 tab, pencarian, filter tanggal, 4 status utama, rincian, hak akses ═════════
+let olTab = 'trx', olQ = { cari: '', status: 'Semua', tgl: 'semua', dari: '', sampai: '', belum: false, uji: false, hal: 1 };
+try { Object.assign(olQ, JSON.parse(sessionStorage.getItem('ol-q') || '{}'), { hal: 1 }); } catch (e) { }
+const OL_PER = 20, olRp = n => 'Rp' + Math.round(n || 0).toLocaleString('id-ID');
+const olWib = v => { const d = new Date(v); return isNaN(d) ? String(v || '').slice(0, 16).replace('T', ' ') : new Date(d.getTime() + 7 * 3600000).toISOString().slice(0, 16).replace('T', ' '); };
+const olTglId = v => { const s = String(v || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.split('-').reverse().join('/') : '—'; };
+const OL_METODE = { qris: 'QRIS', bank_transfer: 'Transfer VA', echannel: 'Mandiri Bill', gopay: 'GoPay', shopeepay: 'ShopeePay', credit_card: 'Kartu kredit', cstore: 'Gerai' };
+function olJenisLbl(t) { return t.layanan === 'fitrah' ? 'Zakat Fitrah ' + (t.tahun_hijriah || '') + ' H' : t.layanan === 'fidyah' ? 'Fidyah' : t.layanan === 'zakat' ? 'Zakat Mal' : t.kode_kampanye ? (t.judul || t.kode_kampanye) : 'Infak/Sedekah'; }
+function olPosisiLbl(t) {
+  if (t.status !== 'Lunas') return '';
+  if (t.posisi === 'masuk') return `<span class="ol-pos ok">✓ Masuk rekening ${olTglId(t.tgl_masuk_bank)}</span>`;
+  return `<span class="ol-pos ${t.tanda_lama ? 'lama' : 'belum'}">${t.tanda_lama ? '⚠ ' : ''}Belum dicatat masuk rekening${t.hari_belum ? ' · ' + t.hari_belum + ' hari' : ''}</span>`;
 }
-
+function olQSimpan() { try { const o = Object.assign({}, olQ); delete o.hal; sessionStorage.setItem('ol-q', JSON.stringify(o)); } catch (e) { } }
+function olSaring(data) {
+  const hari = olWib(new Date().toISOString()).slice(0, 10), q = olQ.cari.trim().toLowerCase();
+  const awal = olQ.tgl === 'hari' ? hari : olQ.tgl === '7' ? new Date(Date.parse(hari) - 6 * 864e5).toISOString().slice(0, 10) : olQ.tgl === 'bulan' ? hari.slice(0, 8) + '01' : olQ.tgl === 'pilih' ? (olQ.dari || '0000') : '0000';
+  const akhir = olQ.tgl === 'pilih' ? (olQ.sampai || '9999') : '9999';
+  return data.filter(t => (olQ.uji ? true : t.uji !== 'TRUE') && (olQ.status === 'Semua' || t.status_utama === olQ.status) && (!olQ.belum || t.posisi === 'belum')
+    && (() => { const d = olWib(t.dibuat_pada).slice(0, 10); return d >= awal && d <= akhir; })()
+    && (!q || [t.nama, t.order_id, t.judul, t.kode_kampanye].some(v => String(v || '').toLowerCase().includes(q)) || (/^\d{3,4}$/.test(q) && String(t.wa4 || '').endsWith(q))));
+}
+function olTampil() {
+  const r = olData, asli = r.data.filter(t => t.uji !== 'TRUE');
+  const tabs = [['trx', '📋 Transaksi'], ['rek', '🏦 Dana Masuk Rekening', asli.filter(olDiPg).length], ['rekap', '📊 Rekap'], ['atur', '⚙ Pengaturan']];
+  document.getElementById('ol-isi').innerHTML = `${!r.aktif || !r.kunci_siap ? '<div class="us-catat" style="background:#fff8e1;border:1px solid #f3dd97;border-radius:10px;padding:8px 12px;margin-bottom:10px">⚠️ Donasi online belum aktif. Jalankan <b>siapkanDonasiOnline()</b> di editor Apps Script, lalu isi Environment Variables di Vercel.</div>' : ''}
+    <div class="ol-tabs" role="tablist">${tabs.map(([k, l, n]) => `<button type="button" role="tab" aria-selected="${olTab === k}" onclick="olTab='${k}';olTampil()">${l}${n ? ` <b>${n}</b>` : ''}</button>`).join('')}</div>
+    ${r.peran_lihat !== 'penuh' ? `<div class="us-k" style="margin:0 0 8px">👁 ${r.peran_lihat === 'tim' ? 'Tim Pengumpulan: melihat, mencari, dan mengingatkan donatur.' : 'Lihat saja.'} Nama "Hamba Allah", nomor HP, dan email disamarkan.</div>` : ''}
+    <div id="ol-tab-isi"></div>`;
+  ({ trx: olTabTrx, rek: olTabRek, rekap: olTabRekap, atur: olTabAtur })[olTab]();
+}
+function olTabTrx() {
+  const L = olSaring(olData.data), hal = Math.min(olQ.hal, Math.max(1, Math.ceil(L.length / OL_PER))), P = L.slice((hal - 1) * OL_PER, hal * OL_PER), nUji = olData.data.filter(t => t.uji === 'TRUE').length;
+  const st = ['Semua', 'Menunggu', 'Lunas', 'Gagal', 'Refund'], jml = s => olData.data.filter(t => t.uji !== 'TRUE' && (s === 'Semua' || t.status_utama === s)).length;
+  document.getElementById('ol-tab-isi').innerHTML = `<div class="ol-saring">
+      <input type="search" id="ol-cari" placeholder="Cari nama, nomor transaksi, atau 4 digit akhir HP" value="${olE(olQ.cari)}" oninput="olQ.cari=this.value;olQ.hal=1;olQSimpan();olDaftarGambar()">
+      <select id="ol-tgl" onchange="olQ.tgl=this.value;olQ.hal=1;olQSimpan();olTabTrx()">${[['semua', 'Semua tanggal'], ['hari', 'Hari ini'], ['7', '7 hari'], ['bulan', 'Bulan ini'], ['pilih', 'Pilih tanggal…']].map(([v, l]) => `<option value="${v}" ${olQ.tgl === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      ${olQ.tgl === 'pilih' ? `<span class="ol-rentang"><input type="date" value="${olE(olQ.dari)}" onchange="olQ.dari=this.value;olQSimpan();olDaftarGambar()"> – <input type="date" value="${olE(olQ.sampai)}" onchange="olQ.sampai=this.value;olQSimpan();olDaftarGambar()"></span>` : ''}</div>
+    <div class="ol-chip">${st.map(s => `<button type="button" class="us-chip${olQ.status === s ? ' on' : ''}" onclick="olQ.status='${s}';olQ.hal=1;olQSimpan();olTabTrx()">${s} <small>${jml(s)}</small></button>`).join('')}
+      <label class="ol-cek"><input type="checkbox" ${olQ.belum ? 'checked' : ''} onchange="olQ.belum=this.checked;olQ.hal=1;olQSimpan();olDaftarGambar()"> Belum dicatat masuk rekening</label>
+      ${nUji ? `<label class="ol-cek"><input type="checkbox" ${olQ.uji ? 'checked' : ''} onchange="olQ.uji=this.checked;olQ.hal=1;olQSimpan();olDaftarGambar()"> Tampilkan UJI (${nUji})</label>` : ''}
+      <button class="btn btn-outline btn-sm" type="button" onclick="olMuat()" aria-label="Muat ulang">↻</button></div>
+    <div id="ol-daftar"></div>`;
+  olDaftarGambar();
+}
+function olDaftarGambar() {
+  const L = olSaring(olData.data), n = Math.max(1, Math.ceil(L.length / OL_PER)); if (olQ.hal > n) olQ.hal = n;
+  const P = L.slice((olQ.hal - 1) * OL_PER, olQ.hal * OL_PER), tot = L.filter(t => t.status === 'Lunas' && t.uji !== 'TRUE').reduce((a, t) => a + t.nilai, 0);
+  document.getElementById('ol-daftar').innerHTML = `<div class="us-k" style="margin:4px 0 6px">${L.length} transaksi · Lunas ${olRp(tot)}${olQ.uji ? ' (UJI tidak dihitung)' : ''}</div>
+    <div class="ol-list">${P.map(t => `<div class="ol-item${t.uji === 'TRUE' ? ' uji' : ''}">
+      <div class="ol-a"><b>${olE(t.nama || '-')}</b><span class="ol-nil">${olRp(t.nilai)}</span></div>
+      <div class="ol-b">${olE(olWib(t.dibuat_pada))} · ${olE(olJenisLbl(t))} · ${olE(OL_METODE[t.payment_type] || t.payment_type || '—')}</div>
+      <div class="ol-c"><span class="ol-st ${t.status_utama}">${olE(t.status_utama)}</span>${t.uji === 'TRUE' ? '<span class="ol-st uji">🧪 UJI</span>' : ''}${olPosisiLbl(t)}${t.perlu_ingat ? '<span class="ol-pos belum">Perlu diingatkan</span>' : ''}
+        <button type="button" class="btn btn-outline btn-sm" onclick="olRinci('${olE(t.order_id)}')">Lihat</button></div></div>`).join('') || '<div class="hint" style="padding:12px">Tidak ada transaksi yang cocok.</div>'}</div>
+    ${n > 1 ? `<div class="ol-hal"><button class="btn btn-outline btn-sm" type="button" ${olQ.hal <= 1 ? 'disabled' : ''} onclick="olQ.hal--;olDaftarGambar()">‹ Sebelumnya</button><span>Halaman ${olQ.hal} dari ${n}</span><button class="btn btn-outline btn-sm" type="button" ${olQ.hal >= n ? 'disabled' : ''} onclick="olQ.hal++;olDaftarGambar()">Berikutnya ›</button></div>` : ''}`;
+}
+let olRinTab = 'rin';
+function olRinci(order, tab) {
+  const t = olData.data.find(x => x.order_id === order); if (!t) return; olRinTab = tab || 'rin';
+  let o = document.getElementById('ol-rin'); if (!o) { o = document.createElement('div'); o.id = 'ol-rin'; o.className = 'ol-rin'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true');
+    o.addEventListener('click', e => { if (e.target === o || e.target.closest('[data-tutup]')) o.remove(); }); document.body.appendChild(o); }
+  const lunas = t.status === 'Lunas' || t.status === 'Refund', masuk = t.posisi === 'masuk';
+  const lang = [['Dibayar', lunas], ['Di Midtrans', lunas], ['Masuk rekening', masuk]];
+  const baris = (k, v) => v === '' || v == null ? '' : `<div><dt>${k}</dt><dd>${v}</dd></div>`;
+  const riw = [[t.dibuat_pada, 'Transaksi dibuat'], [t.diingatkan_pada, 'Diingatkan via WA oleh ' + (t.diingatkan_oleh || '-') + (+t.diingatkan_kali > 1 ? ' (' + t.diingatkan_kali + '×)' : '')], [t.waktu_settlement || (/^(Lunas|Refund)$/.test(t.status) ? (t.waktu_transaksi || t.diubah_pada) : ''), 'Lunas (dibayar di Midtrans)'],
+    [t.tgl_masuk_bank, 'Dicatat masuk rekening ' + String(t.posisi_kas || '').replace(/^Bank /, '')], [t.uji_pada, t.uji === 'TRUE' ? 'Ditandai UJI oleh ' + (t.uji_oleh || '-') : ''], [/^(Batal|Kedaluwarsa|Refund)$/.test(t.status) ? t.diubah_pada : '', t.status]].concat((t.kirim || []).map(k => [k.waktu, (k.jenis === 'bukti' ? 'Bukti setor' : 'Pengingat') + ' · ' + (k.saluran === 'wa' ? 'WhatsApp' : 'email') + ' · ' + k.status + ' oleh ' + k.petugas])).filter(x => x[0] && x[1]).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+  const isi = {
+    rin: `<dl class="ol-dl">${baris('No. transaksi', '<span class="mono">' + olE(t.order_id) + '</span>')}${baris('Donatur', olE(t.nama) + (t.anonim === 'TRUE' && olData.peran_lihat === 'penuh' ? ' <span class="badge b-gray">tampil sebagai Hamba Allah</span>' : ''))}
+      ${baris('WhatsApp', olE(t.wa))}${baris('Email', olE(t.email))}${baris('Nominal', '<b>' + olRp(t.nilai) + '</b>')}${baris('Jenis dana', olE(olJenisLbl(t)) + ' · ' + olE(t.jenis_dana) + (t.sifat_dana ? ' · ' + olE(t.sifat_dana) : ''))}
+      ${baris('Jumlah', t.jumlah ? olE(t.jumlah) + (t.layanan === 'fitrah' ? ' jiwa' : ' hari') + (t.jumlah_orang ? ' × ' + olE(t.jumlah_orang) + ' orang' : '') : '')}${baris('Metode', olE(OL_METODE[t.payment_type] || t.payment_type || '—') + (t.bank_va ? ' · ' + olE(t.bank_va) : ''))}
+      ${baris('Status', olE(t.status_utama) + (t.alasan ? ' — ' + olE(t.alasan) : '') + (t.status === 'Menunggu pembayaran' && t.batas ? ' · batas ' + olE(t.batas) + ' WIB' : ''))}
+      ${baris('Posisi dana', t.status === 'Lunas' ? (masuk ? 'Masuk rekening ' + olE(String(t.posisi_kas).replace(/^Bank /, '')) + ' ' + olTglId(t.tgl_masuk_bank) : 'Belum dicatat masuk rekening' + (t.hari_belum ? ' (' + t.hari_belum + ' hari sejak lunas)' : '')) : '')}
+      ${baris('MDR / Neto', masuk && t.biaya_mdr !== '' ? olRp(t.biaya_mdr) + ' / ' + olRp(t.nilai_neto) : '')}${baris('Catatan', olE(t.catatan))}</dl>${olUjiHtml(t, olData)}`,
+    bsz: t.uji === 'TRUE' ? '<p class="hint">Transaksi UJI tidak mendapat bukti setor.</p>' : t.status === 'Refund' ? `<p class="ol-warn">⛔ Transaksi direfund — bukti setor ${t.nomor_bsz ? olE(t.nomor_bsz) + ' ' : ''}TIDAK BERLAKU.</p>${t.nomor_bsz ? `<button type="button" class="btn btn-outline btn-sm" onclick="olCetakBsz('${olE(t.order_id)}',this)">🖨 Lihat bukti (bertanda tidak berlaku)</button>` : ''}`
+      : t.status !== 'Lunas' ? '<p class="hint">Bukti setor hanya untuk transaksi Lunas.</p>'
+      : `<p>${t.nomor_bsz ? 'Nomor BSZ: <b class="mono">' + olE(t.nomor_bsz) + '</b>' : 'Nomor BSZ terbit saat bukti pertama kali dicetak atau dikirim.'}</p><button type="button" class="btn btn-primary btn-sm" onclick="olCetakBsz('${olE(t.order_id)}',this)">🖨 Cetak Bukti Setor 5 lembar</button><p class="us-k" style="margin-top:6px">Lembar 1 Wajib Zakat · 2 Pajak · 3 BAZNAS · 4 LAZ/UPZ · 5 Bank. Donatur hanya menerima lembar 1 & 2.</p>`,
+    kirim: t.status === 'Menunggu pembayaran' ? (t.lunas_lain ? `<p class="hint">✅ Donatur sudah lunas lewat ${olE(t.lunas_lain)} — tidak perlu diingatkan.</p>` : t.lewat_batas ? '<p class="hint">⌛ Lewat 24 jam — tidak bisa diingatkan.</p>'
+      : olData.boleh_ingat ? `<button type="button" class="btn btn-primary btn-sm" onclick="olKirimLihat('${olE(t.order_id)}','pengingat','wa',this)">💬 ${t.diingatkan_pada ? 'Ingatkan lagi' : 'Ingatkan via WA'}</button>${t.email ? ` <button type="button" class="btn btn-outline btn-sm" onclick="olKirimLihat('${olE(t.order_id)}','pengingat','email',this)">✉ Ingatkan lewat email</button>` : ''}<p class="us-k" style="margin-top:6px">Paling banyak 3 kali, berjarak minimal 6 jam.${+t.diingatkan_kali ? ' Sudah ' + olE(t.diingatkan_kali) + '×.' : ''}</p>` : '<p class="hint">Lihat saja.</p>')
+      : t.status === 'Lunas' && t.uji !== 'TRUE' ? (olData.boleh_kirim ? `<p class="us-k">Donatur menerima tautan bukti (lembar 1 & 2) berkode acak, tanpa data pribadi di alamat.</p><div style="display:flex;gap:8px;flex-wrap:wrap">${t.wa ? `<button type="button" class="btn btn-primary btn-sm" onclick="olKirimLihat('${olE(t.order_id)}','bukti','wa',this)">💬 Kirim lewat WhatsApp</button>` : ''}${t.email ? `<button type="button" class="btn btn-outline btn-sm" id="ol-kirim-email" onclick="olKirimLihat('${olE(t.order_id)}','bukti','email',this)">✉ Kirim lewat email</button>` : ''}${!t.wa && !t.email ? '<span class="hint">Donatur tidak meninggalkan HP maupun email.</span>' : ''}</div>` : '<p class="hint">Lihat saja.</p>')
+      : '<p class="hint">Tidak ada pesan untuk status ini.</p>',
+    riw: `<ol class="ol-riw">${riw.map(x => `<li><small>${olE(olWib(x[0]))}</small> ${olE(x[1])}</li>`).join('')}</ol>`
+  };
+  o.innerHTML = `<div class="ol-rin-k"><div class="ol-rin-h"><b>${olE(t.nama || '-')} · ${olRp(t.nilai)}</b><button type="button" class="btn btn-outline btn-sm" data-tutup>Tutup</button></div>
+    <ol class="ol-lang">${lang.map(([l, ok], i) => `<li class="${ok ? 'ok' : ''}${t.status_utama === 'Gagal' && i === 0 ? ' gagal' : ''}"><span>${ok ? '✓' : i + 1}</span>${l}</li>`).join('')}</ol>
+    <div class="ol-tabs kecil" role="tablist">${[['rin', 'Rincian'], ['bsz', 'Bukti Setor'], ['kirim', t.status === 'Menunggu pembayaran' ? 'Ingatkan' : 'Kirim Bukti'], ['riw', 'Riwayat']].map(([k, l]) => `<button type="button" role="tab" aria-selected="${olRinTab === k}" onclick="olRinci('${olE(t.order_id)}','${k}')">${l}</button>`).join('')}</div>
+    <div class="ol-rin-isi">${isi[olRinTab]}</div></div>`;
+}
+function olTabRek() {
+  const r = olData, asli = r.data.filter(t => t.uji !== 'TRUE');
+  document.getElementById('ol-tab-isi').innerHTML = `${olPgHtml(asli)}${olPeralihanHtml(r, asli)}
+    ${r.boleh_catat ? `<div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-outline btn-sm" id="ol-cair-btn" onclick="olCairBuka()">🏦 Catat dana masuk rekening (${asli.filter(olDiPg).length})</button></div><div id="ol-cair"></div>` : '<div class="us-k" style="margin-bottom:8px">👁 Pencatatan dana masuk rekening oleh Wakil Ketua III.</div>'}
+    ${olRiwayatHtml(r) || '<div class="hint">Belum ada riwayat dana masuk rekening.</div>'}`;
+}
+function olTabRekap() {
+  const asli = olData.data.filter(t => t.uji !== 'TRUE'), hari = olWib(new Date().toISOString()).slice(0, 10), tunggu = asli.filter(t => t.status === 'Menunggu pembayaran');
+  const lunas = asli.filter(t => t.status === 'Lunas'), lunasHari = lunas.filter(t => olWib(t.waktu_settlement || t.diubah_pada || t.dibuat_pada).slice(0, 10) === hari);
+  const kartu = (j, v, k) => `<div class="ol-kartu"><small>${j}</small><b>${v}</b><small>${k}</small></div>`;
+  const BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const dim = { bulan: ['Bulan', t => { const b = String(t.waktu_settlement || t.waktu_transaksi || t.dibuat_pada).slice(0, 7); return b; }, k => BLN[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4)],
+    jenis: ['Jenis dana', t => olKelompok(t)[0], k => k], kampanye: ['Kampanye / layanan', t => olKelompok(t)[1], k => k], metode: ['Metode bayar', t => OL_METODE[t.payment_type] || t.payment_type || '—', k => k] };
+  const pilih = dim[olRekapDim] ? olRekapDim : 'bulan', [jdl, kunci, lbl] = dim[pilih], G = {};
+  lunas.forEach(t => { const k = kunci(t), o = G[k] = G[k] || { n: 0, bruto: 0, mdr: 0, neto: 0, belum: 0 }; o.n++; o.bruto += t.nilai;
+    if (t.posisi === 'masuk') { const m = +t.biaya_mdr || 0; o.mdr += m; o.neto += t.nilai - m; } else o.belum += t.nilai; });
+  const K = Object.keys(G).sort(pilih === 'bulan' ? (a, b) => b.localeCompare(a) : (a, b) => G[b].bruto - G[a].bruto), J = K.reduce((a, k) => { ['n', 'bruto', 'mdr', 'neto', 'belum'].forEach(f => a[f] += G[k][f]); return a; }, { n: 0, bruto: 0, mdr: 0, neto: 0, belum: 0 });
+  const nRefund = asli.filter(t => t.status === 'Refund').length;
+  document.getElementById('ol-tab-isi').innerHTML = `<div class="ol-kartus">${kartu('Lunas (tercatat)', olRp(lunas.reduce((s, t) => s + t.nilai, 0)), lunas.length + ' transaksi')}${kartu('Menunggu pembayaran', tunggu.length, tunggu.filter(t => t.lewat_batas).length + ' lewat 24 jam')}
+    ${kartu('Hari ini (' + olTglId(hari) + ')', olRp(lunasHari.reduce((a, t) => a + t.nilai, 0)), lunasHari.length + ' lunas')}${kartu('Belum dicatat masuk rekening', olRp(asli.filter(olDiPg).reduce((a, t) => a + t.nilai, 0)), asli.filter(t => t.tanda_lama).length + ' transaksi ≥ 7 hari')}</div>
+    <div class="ol-chip" role="tablist" aria-label="Rekap per">${Object.keys(dim).map(k => `<button type="button" class="us-chip${pilih === k ? ' on' : ''}" onclick="olRekapDim='${k}';olTabRekap()">Per ${dim[k][0].toLowerCase()}</button>`).join('')}</div>
+    <div class="ol-rekap"><table class="us-tbl" id="ol-rekap-tbl"><thead><tr><th>${jdl}</th><th class="n">Trx</th><th class="n">Bruto</th><th class="n">MDR</th><th class="n">Neto</th></tr></thead><tbody>
+      ${K.map(k => `<tr><td>${olE(lbl(k))}${G[k].belum ? `<div class="us-k">${olRp(G[k].belum)} belum masuk rekening</div>` : ''}</td><td class="n">${G[k].n}</td><td class="n">${olRp(G[k].bruto)}</td><td class="n">${olRp(G[k].mdr)}</td><td class="n">${olRp(G[k].neto)}</td></tr>`).join('') || '<tr><td colspan="5" class="hint">Belum ada transaksi Lunas.</td></tr>'}
+      </tbody>${K.length ? `<tfoot><tr><th>Jumlah</th><th class="n">${J.n}</th><th class="n">${olRp(J.bruto)}</th><th class="n">${olRp(J.mdr)}</th><th class="n">${olRp(J.neto)}</th></tr></tfoot>` : ''}</table></div>
+    <div class="us-k" style="margin:6px 0 10px">Hanya transaksi Lunas, tanpa UJI${nRefund ? ` dan tanpa ${nRefund} refund` : ''}. MDR & neto terisi setelah dana dicatat masuk rekening (MDR dibebankan ke Dana Amil).</div>
+    ${olData.boleh_ekspor ? '<button type="button" class="btn btn-outline btn-sm" id="ol-ekspor-btn" onclick="olEkspor()">⬇️ Ekspor ke Excel (CSV)</button>' : ''}`;
+}
+let olRekapDim = 'bulan';
+function olTabAtur() {
+  const r = olData, tunggu = r.data.filter(t => t.status === 'Menunggu pembayaran');
+  document.getElementById('ol-tab-isi').innerHTML = `${olTarifHtml(r)}
+    ${r.boleh_wa ? `<div style="margin-bottom:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="btn btn-outline btn-sm" id="ol-sinkron" onclick="olSinkron(this)" ${tunggu.length ? '' : 'disabled'}>🔄 Sinkronkan ${tunggu.length} transaksi Menunggu dengan Midtrans</button><span class="us-k" id="ol-sinkron-hasil">Cocokkan status bila ada notifikasi yang terlewat. Rutin otomatis tiap hari pukul 16.00 WIB.</span></div>` : ''}`;
+}
+(function () { const st = document.createElement('style'); st.textContent = `
+.ol-tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--g200,#e5e7eb);margin-bottom:10px;scrollbar-width:none}.ol-tabs button{flex:none;padding:9px 12px;border:0;background:none;font-weight:600;font-size:13px;color:var(--g500,#64748b);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+.ol-tabs button[aria-selected=true]{color:var(--green,#0b7a5f);border-color:var(--green,#0b7a5f)}.ol-tabs b{background:#f6c945;color:#2b2100;border-radius:9px;padding:0 6px;font-size:11px}.ol-tabs.kecil button{padding:7px 10px;font-size:12.5px}
+.ol-saring{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.ol-saring input[type=search]{flex:1 1 220px;min-height:40px;border:1px solid var(--g200,#ddd);border-radius:9px;padding:6px 10px;font-size:14px}.ol-saring select{min-height:40px;border:1px solid var(--g200,#ddd);border-radius:9px;padding:0 8px}
+.ol-rentang{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.ol-rentang input{min-height:38px;border:1px solid var(--g200,#ddd);border-radius:8px;padding:0 6px}
+.ol-chip{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px}.ol-chip small{opacity:.7}.ol-cek{display:flex;gap:5px;align-items:center;font-size:12.5px}
+.ol-list{display:flex;flex-direction:column;gap:6px}.ol-item{background:#fff;border-radius:10px;box-shadow:var(--shadow);padding:9px 12px}.ol-item.uji{opacity:.7;border:1px dashed #94a3b8}
+.ol-a{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.ol-a b{overflow-wrap:anywhere}.ol-nil{font-weight:700;white-space:nowrap}.ol-b{font-size:12px;color:var(--g500,#64748b);margin-top:2px;overflow-wrap:anywhere}
+.ol-c{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}.ol-c .btn{margin-left:auto}
+.ol-st{font-size:11.5px;font-weight:700;border-radius:20px;padding:2px 9px;background:#e2e8f0;color:#334155}.ol-st.Lunas{background:#dcfce7;color:#166534}.ol-st.Menunggu{background:#fef3c7;color:#92400e}.ol-st.Gagal{background:#fee2e2;color:#991b1b}.ol-st.Refund{background:#ede9fe;color:#5b21b6}.ol-st.uji{background:#f1f5f9;color:#475569}
+.ol-pos{font-size:11.5px;border-radius:20px;padding:2px 9px}.ol-pos.ok{background:#f0fdf4;color:#15803d}.ol-pos.belum{background:#fff8e1;color:#92400e}.ol-pos.lama{background:#fee2e2;color:#991b1b;font-weight:700}
+.ol-hal{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;font-size:13px;flex-wrap:wrap}
+.ol-rin{position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.55);display:grid;place-items:center;padding:10px}.ol-rin-k{background:#fff;border-radius:14px;width:min(620px,100%);max-height:92vh;overflow:auto;padding:12px 14px}
+.ol-rin-h{display:flex;justify-content:space-between;gap:8px;align-items:center}.ol-rin-h b{overflow-wrap:anywhere}
+.ol-lang{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:0;margin:12px 0;font-size:12px;text-align:center;color:#64748b}.ol-lang li{display:flex;flex-direction:column;align-items:center;gap:3px}
+.ol-lang span{width:28px;height:28px;border-radius:50%;border:2px dashed #cbd5e1;display:grid;place-items:center;font-weight:700}.ol-lang .ok{color:#166534;font-weight:600}.ol-lang .ok span{background:#0b7a5f;border:2px solid #0b7a5f;color:#fff}.ol-lang .gagal span{border-color:#dc2626;color:#dc2626}
+.ol-dl{margin:0;font-size:13.5px}.ol-dl div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #f1f5f9}.ol-dl dt{color:#64748b;flex:none}.ol-dl dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.ol-riw{padding-left:18px;font-size:13px}.ol-riw li{margin:4px 0}.ol-riw small{color:#64748b}
+.ol-warn{background:#fff8e1;border:1px solid #f3dd97;color:#7a4a00;border-radius:8px;padding:6px 10px;margin:6px 0;font-size:13px;font-weight:600}.ol-rekap{overflow-x:auto}.ol-rekap .us-tbl{min-width:0!important;width:100%}.ol-rekap td,.ol-rekap th{white-space:normal}
+.ol-kartus{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:10px}.ol-kartu{background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:10px 12px}.ol-kartu b{display:block;font-size:17px}.ol-kartu small{color:var(--g500,#64748b);font-size:12px}`;
+  document.head.appendChild(st); })();
 // v64: A1 pencairan Midtrans → rekening (MDR dibagi proporsional, dibebankan ke Dana Amil) · A2 ekspor jurnal/Buku Bukti Kas
 const OL_AMIL = { zakat: 12.5, fitrah: 10, fidyah: 0, infak: 20, kampanye: 20 };
 function olCairBuka(pre) {   // v180: tempel baris rekening koran → tanggal, nominal, no. referensi terisi; transaksi dicentang otomatis (paling awal dulu)
@@ -7110,10 +7215,22 @@ function olCairOtomatis() {
   if (n) { let jml = 0; c.forEach(x => { const t = olData.data.find(d => d.order_id === x.value) || {}, lunas = String(t.waktu_settlement || '').slice(0, 10); x.checked = jml < n && (!tg || !lunas || lunas <= tg); if (x.checked) jml += +x.dataset.n; }); }
   olCairHitung();
 }
+function olCairPeringatan(ids, tg, b, d, mdr) {   // v225: peringatan sebelum disimpan (server tetap memeriksa)
+  const w = [], hari = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10), maks = Math.round(b * 0.05) + 5000 * ids.length;
+  if (d > b) w.push('Jumlah masuk melebihi bruto.');
+  if (tg && tg > hari) w.push('Tanggal masuk melewati hari ini.');
+  const awal = ids.map(i => (olData.data.find(t => t.order_id === i) || {})).filter(t => String(t.waktu_settlement || '').slice(0, 10) > tg).map(t => t.order_id);
+  if (tg && awal.length) w.push('Tanggal masuk lebih awal dari tanggal lunas: ' + awal.join(', ') + '.');
+  if (mdr > maks) w.push('MDR ' + 'Rp' + mdr.toLocaleString('id-ID') + ' tidak wajar (batas Rp' + maks.toLocaleString('id-ID') + ').');
+  const sudah = ids.filter(i => /^Bank /.test((olData.data.find(t => t.order_id === i) || {}).posisi_kas || '')); if (sudah.length) w.push('Sudah pernah dicatat: ' + sudah.join(', ') + '.');
+  return w;
+}
 function olCairHitung() {
   const c = [...document.querySelectorAll('.ol-cair-c:checked')], b = c.reduce((a, x) => a + +x.dataset.n, 0), d = rpAngka(document.getElementById('ol-cair-nil')), m = b - d, maks = Math.round(b * 0.05) + 5000 * c.length;
+  const pw = d ? olCairPeringatan(c.map(x => x.value), document.getElementById('ol-cair-tgl').value, b, d, m) : [];
   document.getElementById('ol-cair-info').innerHTML = `${c.length} transaksi · bruto Rp${b.toLocaleString('id-ID')}` + (d ? ` · diterima Rp${d.toLocaleString('id-ID')} · MDR Rp${m.toLocaleString('id-ID')} (${b ? (m / b * 100).toFixed(2) : 0}%)` : '')
     + (d && (m < 0 || m > maks) ? ` <span style="color:var(--red);font-weight:600">— ${m < 0 ? 'dana diterima melebihi bruto: centang transaksi lain' : 'selisih melebihi batas wajar Rp' + maks.toLocaleString('id-ID') + ': periksa centang'}</span>` : d && b ? ' <span style="color:#15803d;font-weight:600">✓ siap disimpan</span>' : '');
+  if (pw.length) document.getElementById('ol-cair-info').insertAdjacentHTML('beforeend', '<div class="ol-warn">⚠ ' + pw.map(olE).join('<br>⚠ ') + '</div>');
 }
 async function olCairSimpan(btn) {
   const ids = [...document.querySelectorAll('.ol-cair-c:checked')].map(x => x.value), info = document.getElementById('ol-cair-info');
@@ -7128,7 +7245,7 @@ async function olCairSimpan(btn) {
 /** Dibuka dari Rekonsiliasi Bank (baris rekening koran bertanda MIDTRANS). */
 async function olCairDari(o) {
   const b = document.getElementById('tab-ol-btn'); if (!b) { toast('Menu Transaksi Online tidak tersedia untuk akun ini.', true); return; }
-  b.click(); for (let i = 0; i < 60 && !(olData && document.getElementById('ol-cair')); i++) await new Promise(r => setTimeout(r, 250));
+  olTab = 'rek'; b.click(); for (let i = 0; i < 60 && !(olData && document.getElementById('ol-cair')); i++) await new Promise(r => setTimeout(r, 250));
   if (!olData || !olData.boleh_catat) { toast('Pencatatan dana masuk Midtrans oleh Wakil Ketua III.', true); return; }
   olCairBuka(o);
 }
@@ -7184,8 +7301,8 @@ async function olSinkron(btn) {
 function olTarifHtml(r) {
   const rp = n => 'Rp' + Math.round(n || 0).toLocaleString('id-ID'), hari = new Date().toISOString().slice(0, 10);
   const blok = j => { const t = (r.tarif || []).filter(x => x.jenis === j).sort((a, b) => a.tahun_hijriah < b.tahun_hijriah ? 1 : -1); const th = t[0] && t[0].tahun_hijriah; const k = t.filter(x => x.tahun_hijriah === th);
-    const buka = k[0] && k[0].berlaku_mulai <= hari && hari <= k[0].berlaku_sampai;
-    return `<div style="flex:1;min-width:260px;background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:10px 14px"><b>${j === 'fitrah' ? '🌙 Zakat Fitrah' : 'Fidyah'}</b>${k.length ? ` ${olE(th)} H <span class="badge ${buka ? 'b-green' : 'b-gray'}">${buka ? 'Dibuka' : 'Di luar masa berlaku'}</span><div class="us-k">${olE(k[0].sk)} · ${olE(k[0].berlaku_mulai)} s.d. ${olE(k[0].berlaku_sampai)}</div>
+    const sl = (r.status_layanan || {})[j], buka = sl ? sl.buka : k[0] && k[0].berlaku_mulai <= hari && hari <= k[0].berlaku_sampai;   // v227: status dari server (fitrah terkunci sampai SK 2027)
+    return `<div style="flex:1;min-width:260px;background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:10px 14px"><b>${j === 'fitrah' ? '🌙 Zakat Fitrah' : 'Fidyah'}</b>${sl && !sl.buka ? `<div class="ol-warn" style="margin:6px 0">🔒 ${olE(sl.alasan)}</div>` : sl && sl.buka ? `<div class="us-k" style="margin:4px 0;color:#15803d;font-weight:600">✓ Dibuka untuk donatur · ${olE(sl.sk)} · s.d. ${olE(olTglId(sl.sampai))}</div>` : ''}${k.length ? ` ${olE(th)} H <span class="badge ${buka ? 'b-green' : 'b-gray'}">${buka ? 'Dibuka' : j === 'fitrah' ? 'Ditutup' : 'Di luar masa berlaku'}</span><div class="us-k">${olE(k[0].sk)} · ${olE(k[0].berlaku_mulai)} s.d. ${olE(k[0].berlaku_sampai)}</div>
         <div style="margin-top:4px">${k.map(x => olE(x.kelas) + ': <b>' + rp(x.nominal) + '</b>/' + (j === 'fitrah' ? 'jiwa' : 'hari')).join(' · ')}</div>` : '<div class="us-k">Belum diatur — layanan online tidak tampil.</div>'}
       ${r.boleh_tarif ? `<button class="btn btn-outline btn-sm" type="button" style="margin-top:6px" onclick="olTarifForm('${j}')">Atur tarif</button>` : ''}</div>`; };
   return `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">${blok('fitrah')}${blok('fidyah')}</div><div id="ol-tarif-form"></div>`;
@@ -7202,7 +7319,7 @@ function olTarifForm(j) {
       <label>Berlaku mulai<input id="olt-m" type="date" class="form-control" value="${v(0, 'berlaku_mulai')}"></label>
       <label>Berlaku sampai<input id="olt-s" type="date" class="form-control" value="${v(0, 'berlaku_sampai')}"></label></div>
     <div style="display:grid;grid-template-columns:2fr 1fr;gap:6px 8px;margin-top:8px">${[0, 1, 2].map(i => `<input id="olt-k${i}" class="form-control" placeholder="Kelas ${i + 1}${i ? ' (opsional)' : ''}, mis. Beras medium" value="${v(i, 'kelas')}"><input id="olt-n${i}" class="form-control" inputmode="numeric" placeholder="Nominal Rp" value="${k[i] ? k[i].nominal : ''}">`).join('')}</div>
-    ${j === 'fitrah' ? '<div class="us-k" style="margin-top:6px">Tanggal "sampai" sebaiknya hari terakhir Ramadan agar zakat fitrah tersalurkan sebelum salat Idulfitri.</div>' : '<div class="us-k" style="margin-top:6px">Fidyah disalurkan utuh untuk fakir miskin — tanpa hak amil.</div>'}
+    ${j === 'fitrah' ? '<div class="us-k" style="margin-top:6px">Wajib nomor <b>SK penetapan tahun 2027</b> (bukan Surat Edaran) dan berlaku mulai 2027. Tanggal "sampai" sebaiknya hari terakhir Ramadan agar zakat fitrah tersalurkan sebelum salat Idulfitri.</div>' : '<div class="us-k" style="margin-top:6px">Fidyah disalurkan utuh untuk fakir miskin — tanpa hak amil.</div>'}
     <div style="margin-top:10px;display:flex;gap:8px"><button class="btn btn-primary btn-sm" type="button" onclick="olTarifSimpan('${j}',this)">Simpan tarif</button><button class="btn btn-outline btn-sm" type="button" onclick="document.getElementById('ol-tarif-form').innerHTML=''">Batal</button></div></div>`;
 }
 async function olTarifSimpan(j, btn) {
@@ -7221,7 +7338,7 @@ async function olIngat(order, btn) {
   if (!r.ok) { alert(r.pesan); return; }
   const teks = `Assalamu'alaikum${r.nama ? ' Bapak/Ibu ' + r.nama : ''},\n\nTerima kasih telah berdonasi melalui BAZNAS Kota Lubuklinggau. Donasi *${r.judul}* sebesar *Rp${Number(r.nilai).toLocaleString('id-ID')}* (No. ${r.order_id}) belum selesai dibayar.\n\nBatas pembayaran: *${r.batas} WIB*.\nUntuk melanjutkan, ketuk tautan berikut lalu tekan *Lanjutkan Pembayaran*:\n${r.tautan}\n\nCara termudah: pilih *QRIS*, simpan/screenshot kode QR-nya, lalu pindai dari aplikasi m-banking atau e-wallet Anda.\n\nBila sudah membayar, mohon abaikan pesan ini. Jazakumullah khairan.\n— BAZNAS Kota Lubuklinggau`;
   window.open('https://wa.me/' + r.wa + '?text=' + encodeURIComponent(teks), '_blank', 'noopener');
-  olMuat();   // v63: tampilkan jejak 'Diingatkan …'
+  const rin = document.getElementById('ol-rin'); if (rin) rin.remove(); olMuat();   // v63: tampilkan jejak 'Diingatkan …'
 }
 
 // ═════════ v188 — UJI, saldo Kas di Payment Gateway per jenis dana, Bruto/MDR/Neto, unggah laporan settlement Midtrans ═════════
@@ -7237,18 +7354,18 @@ function olPgHtml(asli) {
   const L = asli.filter(olDiPg); if (!L.length) return '';
   const rp = n => 'Rp' + Math.round(n || 0).toLocaleString('id-ID'), G = {}; let tot = 0;
   L.forEach(t => { const [g, s] = olKelompok(t); const o = G[g] = G[g] || { n: 0, sub: {} }; o.n += t.nilai; o.sub[s] = (o.sub[s] || 0) + t.nilai; tot += t.nilai; });
-  const jumat = (() => { const d = new Date(Date.now() + 7 * 36e5); d.setUTCDate(d.getUTCDate() + ((5 - d.getUTCDay() + 7) % 7 || 7)); return d.toISOString().slice(0, 10).split('-').reverse().join('/'); })();
+  const ps = olData.perkiraan_settlement || '', jumat = ps ? ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][new Date(ps + 'T00:00:00Z').getUTCDay()] + ' ' + olTglId(ps) : '-';   // v225: memperhitungkan hari libur
   return `<div id="ol-pg" style="background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:10px 14px;margin-bottom:10px;border-left:4px solid #b45309">
-    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:baseline"><b>💳 Saldo Kas di Payment Gateway</b><b style="font-size:18px">${rp(tot)}</b><span class="us-k">${L.length} transaksi Lunas belum masuk rekening (bruto) · perkiraan settlement Jumat ${jumat}: ${rp(tot)} sebelum MDR</span></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:baseline"><b>💳 Saldo Kas di Payment Gateway</b><b style="font-size:18px">${rp(tot)}</b><span class="us-k">${L.length} transaksi Lunas belum masuk rekening (bruto) · perkiraan settlement ${jumat}${ps && new Date(ps + 'T00:00:00Z').getUTCDay() !== 5 ? ' (Jumat libur)' : ''}: ${rp(tot)} sebelum MDR</span></div>
     <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px">${Object.keys(G).map(g => `<div style="min-width:180px"><small style="color:var(--g500)">${olE(g)}</small><b style="display:block">${rp(G[g].n)}</b>${Object.keys(G[g].sub).length > 1 || /kampanye/.test(g) ? Object.keys(G[g].sub).map(s => `<div class="us-k">· ${olE(s)}: ${rp(G[g].sub[s])}</div>`).join('') : ''}</div>`).join('')}</div>
     <div class="us-k" style="margin-top:4px">Dana terikat (kampanye, fidyah) hanya untuk peruntukannya — tidak termasuk dana bebas.</div>${olPgIngat(L)}</div>`;
 }
 // v189: pengingat settlement — Lunas di Kas PG lebih dari 7 hari / hari Jumat
 function olPgIngat(L) {
-  const hr = new Date(Date.now() + 7 * 36e5), batas = new Date(hr.getTime() - 7 * 864e5).toISOString().slice(0, 10), jumat = hr.getUTCDay() === 5;
+  const hr = new Date(Date.now() + 7 * 36e5), batas = new Date(hr.getTime() - 7 * 864e5).toISOString().slice(0, 10), jumat = !!olData.perkiraan_settlement && olData.perkiraan_settlement === hr.toISOString().slice(0, 10);   // v225: jadwal settlement (libur diperhitungkan)
   const lama = L.filter(t => String(t.waktu_settlement || t.dibuat_pada || '').slice(0, 10) <= batas), n = lama.reduce((s, t) => s + t.nilai, 0);
   if (!lama.length && !jumat) return '';
-  return `<div id="ol-pg-ingat" style="margin-top:6px;padding:6px 10px;border-radius:8px;background:${jumat ? '#fee2e2' : '#fff8e1'};font-size:13px">⏰ ${jumat ? '<b>Hari ini Jumat — jadwal settlement Midtrans.</b> Unduh laporan settlement & Transactions, catat pencairan di sini, lalu cocokkan di 🧮 Rekonsiliasi → Kas di Payment Gateway. ' : ''}${lama.length ? lama.length + ' transaksi (Rp' + Math.round(n).toLocaleString('id-ID') + ') sudah lebih dari 7 hari di Payment Gateway.' : ''}</div>`;
+  return `<div id="ol-pg-ingat" style="margin-top:6px;padding:6px 10px;border-radius:8px;background:${jumat ? '#fee2e2' : '#fff8e1'};font-size:13px">⏰ ${jumat ? '<b>Hari ini jadwal settlement Midtrans.</b> Unduh laporan settlement & Transactions, catat pencairan di sini, lalu cocokkan di 🧮 Rekonsiliasi → Kas di Payment Gateway. ' : ''}${lama.length ? lama.length + ' transaksi (Rp' + Math.round(n).toLocaleString('id-ID') + ') sudah lebih dari 7 hari di Payment Gateway.' : ''}</div>`;
 }
 function olPeralihanHtml(r, asli) {
   const L = asli.filter(t => olDiPg(t) && !t.no_bkm_pg); if (!L.length || !r.boleh_catat) return '';
@@ -7296,11 +7413,15 @@ function olSetCocok(aoa, nama) {
     const stM = iS >= 0 ? String(r[iS]).trim().toLowerCase() : '', g = olSetAngka(r[iG]), f = iF >= 0 ? olSetAngka(r[iF]) : NaN, n = iN >= 0 ? olSetAngka(r[iN]) : NaN, mdr = !isNaN(f) ? Math.abs(f) : !isNaN(n) && !isNaN(g) ? g - n : NaN;
     const t = data.find(x => x.order_id === id), tg = iT >= 0 ? String(r[iT] instanceof Date ? r[iT].toISOString() : r[iT]).slice(0, 10) : '';
     const ket = refund.has(id) ? 'refund di Midtrans' : stM && !/settle|success|capture|sukses|berhasil/.test(stM) ? 'status Midtrans: ' + stM : !t ? 'tidak ada di aplikasi' : t.uji === 'TRUE' ? 'transaksi UJI' : t.status !== 'Lunas' ? 'status ' + t.status : /^Bank /.test(t.posisi_kas || '') ? 'sudah masuk rekening ' + (t.tgl_masuk_bank || '') : Math.round(g) !== Math.round(t.nilai) ? 'bruto beda (aplikasi ' + rp(t.nilai) + ')' : !tanpaFee && (isNaN(mdr) || mdr < 0 || mdr > g) ? 'MDR tidak terbaca' : '';
-    B.push({ id, g, mdr, tg, ok: !ket, ket }); });
+    const ket2 = ket || (!isNaN(mdr) && mdr > Math.round(g * 0.05) + 5000 ? 'MDR tidak wajar' : tg && t && String(t.waktu_settlement || '').slice(0, 10) > tg ? 'tanggal settlement sebelum lunas' : tg && tg > new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10) ? 'tanggal di masa depan' : !isNaN(mdr) && mdr < 0 ? 'neto melebihi bruto' : '');   // v225
+    B.push({ id, g, mdr, tg, ok: !ket2, ket: ket2 }); });
   if (!B.length) { out.innerHTML = '<span style="color:var(--red)">Tidak ada baris Order ID "ONL-…" di laporan.</span>'; return; }
   const ok = B.filter(b => b.ok), tg = ok.map(b => b.tg).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)).sort().pop() || new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10), br = ok.reduce((a, b) => a + b.g, 0), md = ok.reduce((a, b) => a + b.mdr, 0);
   olSet = { nama, B, ok, tanpaFee, br };
-  out.innerHTML = `<b>② Hasil pencocokan per nomor transaksi</b> <span class="us-k">${olE(nama)} · ${B.length} baris · ✓ ${ok.length} siap dicatat${B.length - ok.length ? ' · ✗ ' + (B.length - ok.length) + ' dilewati' : ''}</span>
+  const lewat = B.filter(b => !b.ok), sdh = lewat.filter(b => /sudah masuk rekening/.test(b.ket)).length;
+  out.innerHTML = `${lewat.length ? `<div class="ol-warn">⚠ ${lewat.length} baris tidak dicatat${sdh ? ` (${sdh} sudah pernah dicatat — tidak akan dicatat ganda)` : ''}: lihat kolom Keterangan.</div>` : ''}
+    ${ok.length ? `<div class="ol-kartus" id="ol-set-ringkas"><div class="ol-kartu"><small>Total bruto</small><b>${rp(br)}</b><small>${ok.length} transaksi cocok</small></div><div class="ol-kartu"><small>MDR (Dana Amil)</small><b>${tanpaFee ? 'dari dana masuk' : rp(md)}</b><small>${tanpaFee ? 'isi dana masuk di bawah' : br ? (100 * md / br).toFixed(2) + '% dari bruto' : ''}</small></div><div class="ol-kartu"><small>Jumlah masuk rekening</small><b>${tanpaFee ? '—' : rp(br - md)}</b><small>harus sama dengan rekening koran</small></div></div>` : ''}
+    <b>② Hasil pencocokan per nomor transaksi</b> <span class="us-k">${olE(nama)} · ${B.length} baris · ✓ ${ok.length} siap dicatat${B.length - ok.length ? ' · ✗ ' + (B.length - ok.length) + ' dilewati' : ''}</span>
     <div class="us-wrap" style="max-height:260px;overflow:auto;margin:6px 0"><table class="us-tbl" id="ol-set-tbl"><thead><tr><th></th><th>No. transaksi</th><th>Settlement</th><th class="n">Bruto</th><th class="n">MDR</th><th class="n">Neto</th><th>Keterangan</th></tr></thead><tbody>
     ${B.map(b => `<tr${b.ok ? '' : ' style="opacity:.6"'}><td>${b.ok ? '✓' : '✗'}</td><td class="mono">${olE(b.id)}</td><td>${olE(b.tg)}</td><td class="n">${rp(b.g)}</td><td class="n">${isNaN(b.mdr) ? '—' : rp(b.mdr)}</td><td class="n">${isNaN(b.mdr) ? '—' : rp(b.g - b.mdr)}</td><td class="us-k">${olE(b.ket || 'cocok')}</td></tr>`).join('')}</tbody></table></div>
     ${ok.length ? `<b>③ Catat dana masuk rekening</b><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:4px">
@@ -7320,6 +7441,59 @@ async function olSetSimpan(btn) {
   btn.disabled = false; if (!r.ok) { toast(r.pesan, true); return; }
   toast(`✅ ${r.kode}: ${r.jumlah} transaksi, neto Rp${r.diterima.toLocaleString('id-ID')} (MDR Rp${r.mdr.toLocaleString('id-ID')})${r.jurnal ? ' · jurnal ' + r.jurnal : ''}`); olMuat();
 }
+
+// ═════════ v226 — Tahap 3: Bukti Setor 5 lembar, kirim bukti/pengingat (pratinjau dulu), Log ═════════
+function bszLembarHtml(b, i, qr) {
+  const rp = n => Math.round(n || 0).toLocaleString('id-ID'), tb = typeof terbilang === 'function' ? terbilang(b.total) : '';
+  const row = (l, v) => `<tr><td class="l">${l}</td><td class="s">:</td><td>${olE(v)}</td></tr>`;
+  return `<div class="bsz5${b.berlaku ? '' : ' batal'}">${b.berlaku ? '' : `<div class="cap-batal">TIDAK BERLAKU<small>${olE(b.alasan_tidak_berlaku || '')}</small></div>`}
+    <div class="kop"><img src="${typeof DOK_LOGO !== 'undefined' ? DOK_LOGO : ''}" alt=""><div><b>BADAN AMIL ZAKAT NASIONAL</b><br>Kota Lubuklinggau<br><small>Jl. Letkol Sukirno Kompleks Ex. Pemda, Kel. Air Kuti, Kec. Lubuk Linggau Timur I, Kota Lubuklinggau 31625 · Telp 0812-7144-8282</small></div>
+      <div class="lbr"><div>Lembar</div><b>${i + 1}</b><small>${olE(b.lembar[i])}</small></div></div>
+    <div class="jdl">Bukti Setoran Zakat</div>
+    <table class="dt">${row('Nomor', b.nomor_bsz)}${row('Periode', b.periode)}${row('Telah terima dari', b.nama)}${row('NPWZ', b.npwz || '-')}${row('NPWP', b.npwp || '-')}${row('Alamat', b.alamat || '-')}${row('Telepon/Email', (b.telepon || '-') + ' / ' + (b.email || '-'))}</table>
+    <table class="rc"><thead><tr><th>Objek ZIS</th><th>Uraian</th><th>Via</th><th>Jumlah (Rp)</th></tr></thead><tbody>${b.rincian.map(x => `<tr><td>${olE(x.objek)}</td><td>${olE(x.uraian)}</td><td>${olE(x.via)}</td><td class="n">${rp(x.jumlah)}</td></tr>`).join('')}
+      <tr><td colspan="3" class="n"><b>Total</b></td><td class="n"><b>${rp(b.total)}</b></td></tr></tbody></table>
+    <p class="tb"><b>Terbilang:</b> <i>${olE(tb)}</i></p>
+    <p class="doa">آجَرَكَ اللهُ فِيْمَا أَعْطَيْتَ، وَبَارَكَ لَكَ فِيْمَا أَبْقَيْتَ، وَجَعَلَهُ لَكَ طَهُوْرًا<br><i>"Semoga Allah memberikan pahala atas apa yang engkau berikan, memberkahi harta yang tersisa, dan menjadikannya pembersih bagimu."</i></p>
+    <table class="ttd"><tr><td><div>Pengesahan Petugas Amil</div><div>Lubuklinggau, ${olE(olTglId(b.tanggal_terbit))}</div><div class="qr">${qr || ''}</div><div><b>BAZNAS Kota Lubuklinggau</b></div><small>e-BSZ sah tanpa tanda tangan basah · verifikasi lewat QR</small></td>
+      <td><div>Penyetor/Wajib Zakat</div><div>&nbsp;</div><div class="ruang"></div><div><b>${olE(b.nama)}</b></div></td></tr></table>
+    <div class="ket">No. transaksi ${olE(b.order_id)} · tanggal setor ${olE(olTglId(b.tanggal))}</div></div>`;
+}
+const BSZ5_CSS = `@page{size:A5 landscape;margin:7mm}body{font-family:Arial,sans-serif;font-size:9.5pt;color:#111}.bsz5{position:relative;page-break-after:always;border:1px solid #0b7a5f;padding:5mm 6mm;min-height:120mm}.bsz5:last-child{page-break-after:auto}
+.kop{display:flex;gap:3mm;align-items:center;border-bottom:2px solid #0b7a5f;padding-bottom:2mm}.kop img{width:16mm;height:16mm;object-fit:contain}.kop>div:nth-child(2){flex:1;font-size:9pt;line-height:1.3}.kop small{font-size:7pt;color:#444}
+.lbr{border:1px solid #0b7a5f;text-align:center;padding:1mm 3mm;min-width:30mm}.lbr div{font-size:7.5pt}.lbr b{font-size:16pt;display:block;line-height:1}.lbr small{font-size:7pt}
+.jdl{text-align:center;font-weight:bold;font-size:12pt;margin:2mm 0}.dt td{padding:.4mm 1mm;vertical-align:top}.dt .l{width:32mm}.dt .s{width:2mm}
+.rc{width:100%;border-collapse:collapse;margin-top:2mm}.rc th,.rc td{border:1px solid #555;padding:1mm 1.5mm}.rc th{background:#e6f4f1}.rc .n{text-align:right}
+.tb{margin:1.5mm 0}.doa{font-size:8.5pt;text-align:center;margin:1.5mm 0}.ttd{width:100%;margin-top:1mm;text-align:center;font-size:8.5pt}.ttd td{width:50%;vertical-align:top}.ttd small{font-size:6.5pt;color:#444}.ruang{height:18mm}.qr svg{width:18mm;height:18mm}
+.ket{font-size:6.5pt;color:#555;text-align:right}.cap-batal{position:absolute;top:40%;left:15%;right:15%;text-align:center;color:#c00;border:3px solid #c00;font-size:22pt;font-weight:bold;transform:rotate(-12deg);opacity:.75;background:rgba(255,255,255,.6)}.cap-batal small{display:block;font-size:9pt}`;
+async function olCetakBsz(order, btn) {
+  const w = window.open('', '_blank', 'width=1000,height=750,scrollbars=yes'); if (!w) { toast('Popup diblokir browser. Izinkan popup untuk halaman ini.', true); return; }
+  w.document.write('<p style="font-family:sans-serif;padding:20px">Menyiapkan bukti setor…</p>'); if (btn) btn.disabled = true;
+  let r; try { r = await dbApi('online_bsz', { order_id: order }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  if (btn) btn.disabled = false; if (!r.ok) { w.close(); toast(r.pesan, true); return; }
+  const qrOk = typeof mzMuatQr === 'function' ? await mzMuatQr() : false, qr = qrOk ? mzQrSvg(location.origin + '/pengajuan.html#bsz=' + encodeURIComponent(r.bsz.nomor_bsz), 2) : '';
+  w.document.open(); w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>Bukti Setor ${olE(r.bsz.nomor_bsz)}</title><style>${BSZ5_CSS}</style></head><body>${r.bsz.lembar.map((_, i) => bszLembarHtml(r.bsz, i, qr)).join('')}</body></html>`);
+  w.document.close(); w.onload = () => setTimeout(() => { w.focus(); w.print(); }, 400);
+  if (r.baru) olMuat();
+}
+async function olKirimLihat(order, jenis, saluran, btn) {
+  if (btn) btn.disabled = true;
+  let r; try { r = await dbApi('online_kirim_siapkan', { order_id: order, jenis, saluran }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  if (btn) btn.disabled = false; if (!r.ok) { toast(r.pesan, true); return; }
+  const o = document.querySelector('#ol-rin .ol-rin-isi'); if (!o) return;
+  o.innerHTML = `<b>Pratinjau ${jenis === 'bukti' ? 'bukti setor' : 'pengingat'} — ${saluran === 'wa' ? 'WhatsApp' : 'email'} ke ${olE(r.ke)}</b>${saluran === 'email' ? `<div class="us-k">Subjek: ${olE(r.subjek)}</div>` : ''}
+    <pre class="ol-pra" id="ol-pra">${olE(r.pesan)}</pre>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-primary btn-sm" id="ol-kirim-ok" onclick="olKirimJalan('${olE(order)}','${jenis}','${saluran}',this)">${saluran === 'wa' ? '💬 Buka WhatsApp' : '✉ Kirim email'}</button><button type="button" class="btn btn-outline btn-sm" onclick="olRinci('${olE(order)}','${jenis === 'bukti' ? 'kirim' : 'kirim'}')">Batal</button></div>
+    <p class="us-k" style="margin-top:6px">${saluran === 'wa' ? 'Tercatat di Log sebagai "WA dibuka" — pastikan pesan terkirim dari ponsel Anda.' : 'Email dikirim server dari alamat resmi BAZNAS dan tercatat di Log.'}</p>`;
+}
+async function olKirimJalan(order, jenis, saluran, btn) {
+  const w = saluran === 'wa' ? window.open('', '_blank') : null; btn.disabled = true;
+  let r; try { r = await dbApi('online_kirim', { order_id: order, jenis, saluran }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+  btn.disabled = false; if (!r.ok) { if (w) w.close(); toast(r.pesan, true); return; }
+  if (saluran === 'wa') { const u = 'https://wa.me/' + r.wa + '?text=' + encodeURIComponent(r.pesan_wa); if (w) w.location.href = u; else window.open(u, '_blank', 'noopener'); }   // popup diblokir → buka langsung
+  toast(r.pesan); const rin = document.getElementById('ol-rin'); if (rin) rin.remove(); olMuat();
+}
+(function () { const st = document.createElement('style'); st.textContent = `.ol-pra{white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;font:13px/1.45 inherit;max-height:40vh;overflow:auto;margin:8px 0}`; document.head.appendChild(st); })();
 
 // ════════════════════════════════════════════
 // v43 — RKAT & ANGGARAN (tahap 1): impor template SIMBA (lk1/lk2/lk3), pos anggaran, pagu vs realisasi per Pilar Linggau Juara
@@ -8063,7 +8237,7 @@ div.pgw-kp{cursor:default}button.pgw-kp:hover,button.pgw-kp:focus-visible{border
 .pgw-dok{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--g100,#e5e7eb)}.pgw-dok>div{flex:1;min-width:0}.pgw-dok small{display:block;font-size:12px;color:var(--g500,#64748b)}.pgw-dok small.x{color:#c0392b}
 .pgw-wj{font-size:11px;background:#e6f3ee;color:#0a6b53;border-radius:6px;padding:1px 6px}.pgw-unggah{position:relative;overflow:hidden;cursor:pointer}.pgw-unggah input{position:absolute;inset:0;opacity:0;cursor:pointer}.pgw-sibuk{opacity:.5;pointer-events:none}
 .pgw-lihat{position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.6);display:grid;place-items:center;padding:12px}.pgw-lihat-k{background:#fff;border-radius:12px;max-width:min(900px,100%);width:100%;max-height:92vh;display:flex;flex-direction:column;overflow:hidden}
-.pgw-lihat-h{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid #e5e7eb}.pgw-lihat-k img{max-width:100%;max-height:80vh;object-fit:contain;margin:auto}.pgw-lihat-k iframe{width:100%;height:80vh;border:0}
+.pgw-lihat-h{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid #e5e7eb}.pgw-lihat-k img{max-width:100%;max-height:80vh;object-fit:contain;margin:auto}.pgw-lihat-k iframe{width:100%;height:80vh;border:0}.pgw-pdf{overflow:auto;max-height:82vh;background:#f1f5f9;padding:8px}.pgw-pdf canvas{display:block;width:100%;height:auto;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);margin:0 auto 8px}
 .pgw-ring-box{display:flex;align-items:baseline;gap:10px;margin:6px 0 10px}.pgw-big{font-size:30px;font-weight:800;color:#0a6b53}
 .pgw-kurang{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.pgw-dl{margin:0;font-size:13.5px}.pgw-dl div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--g100,#e5e7eb)}
 .pgw-dl dt{color:var(--g500,#64748b)}.pgw-dl dd{margin:0;text-align:right;font-weight:600;overflow-wrap:anywhere}
@@ -8297,11 +8471,28 @@ async function pgwDokUnggah(jenis, inp) {
 async function pgwDokLihat(id, label) {
   let r; try { r = await dbApi('pegawai_dok_buka', { id }); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
   if (!r.ok) { toast(r.pesan, true); return; }
-  const by = Uint8Array.from(atob(r.base64), c => c.charCodeAt(0)), url = URL.createObjectURL(new Blob([by], { type: r.mime }));
+  const by = Uint8Array.from(atob(r.base64), c => c.charCodeAt(0)), pdf = r.mime === 'application/pdf', url = URL.createObjectURL(new Blob([by], { type: r.mime }));
   const o = document.createElement('div'); o.className = 'pgw-lihat'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', label);
-  o.innerHTML = `<div class="pgw-lihat-k"><div class="pgw-lihat-h"><b>${pgwE(label)}</b><button type="button" class="btn btn-outline btn-sm">Tutup</button></div>${r.mime === 'application/pdf' ? `<iframe src="${url}" title="${pgwE(label)}"></iframe>` : `<img src="${url}" alt="${pgwE(label)}">`}</div>`;
-  const tutup = () => { URL.revokeObjectURL(url); o.remove(); }; o.addEventListener('click', ev => { if (ev.target === o || ev.target.closest('button')) tutup(); });
+  // v223: PDF digambar dengan PDF.js (dihosting sendiri) — penampil PDF bawaan browser diblokir kebijakan keamanan situs (object-src 'none') dan tidak ada di HP Android.
+  o.innerHTML = `<div class="pgw-lihat-k"><div class="pgw-lihat-h"><b>${pgwE(label)}</b><span><a class="btn btn-outline btn-sm" href="${url}" download="${pgwE(r.nama || label)}">Unduh</a> <button type="button" class="btn btn-outline btn-sm" data-tutup>Tutup</button></span></div>${pdf ? '<div class="pgw-pdf"><div class="hint" style="padding:12px">Memuat PDF…</div></div>' : `<img src="${url}" alt="${pgwE(label)}">`}</div>`;
+  const tutup = () => { URL.revokeObjectURL(url); o.remove(); }; o.addEventListener('click', ev => { if (ev.target === o || ev.target.closest('[data-tutup]')) tutup(); });
   document.body.appendChild(o);
+  if (pdf) await pdfGambar(o.querySelector('.pgw-pdf'), by);
+}
+/** v223: tampilkan PDF (Uint8Array) sebagai gambar per halaman ke dalam wadah. Dipakai ulang modul lain. */
+let pdfJsJanji = null;
+async function pdfGambar(wadah, bytes) {
+  try {
+    if (!pdfJsJanji) pdfJsJanji = import('/vendor/pdf.min.js').then(m => { m.GlobalWorkerOptions.workerSrc = '/vendor/pdf.worker.min.js'; return m; });
+    const lib = await pdfJsJanji, dok = await lib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
+    wadah.innerHTML = ''; const lebar = Math.min(wadah.clientWidth || 860, 1200), rasio = Math.min(window.devicePixelRatio || 1, 2);
+    for (let i = 1; i <= dok.numPages; i++) {
+      const hal = await dok.getPage(i), v0 = hal.getViewport({ scale: 1 }), v = hal.getViewport({ scale: (lebar - 16) / v0.width * rasio });
+      const c = document.createElement('canvas'); c.width = v.width; c.height = v.height; c.setAttribute('aria-label', 'Halaman ' + i + ' dari ' + dok.numPages);
+      wadah.appendChild(c); await hal.render({ canvasContext: c.getContext('2d'), viewport: v }).promise;
+      if (dok.numPages > 1) wadah.insertAdjacentHTML('beforeend', `<div class="hint" style="text-align:center;margin:2px 0 10px">Halaman ${i} dari ${dok.numPages}</div>`);
+    }
+  } catch (e) { wadah.innerHTML = '<div class="hint" style="padding:12px">PDF tidak dapat ditampilkan di sini. Gunakan tombol <b>Unduh</b> untuk membukanya.</div>'; }
 }
 function pgwTerapkanMeta() {
   const m = pgwMeta || {}, tag = (el, t, cls) => { const l = el.closest('label'); if (l && !l.querySelector('.pgw-tk')) l.insertAdjacentHTML('beforeend', `<span class="pgw-tk ${cls || ''}">${t}</span>`); };
@@ -21160,7 +21351,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.25-1523';
+const APP_VERSI='2026.12.25-1911';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
