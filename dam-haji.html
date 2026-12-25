@@ -95,6 +95,10 @@ details.faq .belum{color:var(--g500);font-style:italic}
 .tutup{text-align:center;padding:30px 16px;color:var(--g500)}
 
 /* v218 Tahap 1: hitung mundur, tarif, 4 tab */
+.ck-q{border-bottom:1px solid var(--g100);padding:10px 0}.ck-q b{display:block;font-size:14px}.ck-q .s{font-size:12.5px;color:var(--g500);margin:2px 0 6px}.ck-q .s.k3{color:var(--teal);font-weight:700}.ck-q .s.k2{color:#7c5c00;font-weight:700}.ck-q .s.k1{color:var(--red)}
+.ck-q .jw{font-size:13.5px;background:var(--g50);border-radius:6px;padding:6px 9px;margin-bottom:6px}.ck-q .tb{display:flex;gap:8px}.ck-q .tb button{flex:1;padding:9px;font-size:14px}
+.ck-bar{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:6px 0 10px}.ck-bar i{height:8px;border-radius:4px;background:var(--g300)}.ck-bar .k1{background:var(--red)}.ck-bar .k2{background:var(--gold)}.ck-bar .k3{background:var(--teal)}
+
 .top{background:linear-gradient(135deg,#0d7c66,#06382e);color:#fff;border-radius:var(--radius);padding:16px;margin-bottom:12px;display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}
 .cd{background:rgba(0,0,0,.25);border-radius:12px;padding:10px 14px;text-align:center;min-width:96px}.cd b{display:block;font-size:40px;line-height:1;color:#f6c945}.cd span{font-size:12.5px}
 .top h2{font-size:17px;line-height:1.3}.top p{font-size:13.5px;opacity:.95;margin-top:3px}
@@ -203,6 +207,9 @@ details.faq .belum{color:var(--g500);font-style:italic}
     <div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="btn ghost" onclick="tab('faq')">6 Pertanyaan</button><button type="button" class="btn" onclick="tab('bayar')">Cara Bayar</button></div></div></div>
 </section>
 <section id="sec-faq" class="hidden">
+  <div class="card"><h2>CEKLIS PEMAHAMAN SAYA</h2><div class="body"><div id="ck-masuk"><p style="font-size:13.5px;margin-bottom:10px">Sudah terdaftar di Meja Konsultasi? Tandai pertanyaan yang sudah Anda pahami; petugas akan mengonfirmasi.</p>
+    <div class="grid"><div><label>Kode jemaah</label><input id="ck-kode" maxlength="12" placeholder="DAM27-0012" autocapitalize="characters"></div><div><label>4 digit akhir No. WA</label><input id="ck-wa4" inputmode="numeric" maxlength="4"></div>
+    <div class="full"><button type="button" class="btn ghost" id="ck-buka" onclick="ckBuka()">Buka ceklis saya</button></div></div></div><div class="err" id="ck-err"></div><div id="ck-isi"></div></div></div>
   <div class="card"><h2>6 PERTANYAAN DASAR</h2><div class="body" id="faq"></div></div>
 </section>
 <section id="sec-bayar" class="hidden">
@@ -543,6 +550,19 @@ async function muat(){
   $('a-kat').innerHTML='<option value="">— pilih —</option>'+r.kategori.map(k=>`<option>${esc(k)}</option>`).join('');
   const h=(location.hash||'').slice(1); tab(['faq','bayar','kons','adu','cek'].includes(h)?h:'info');
 }
+
+// v218 Tahap 3: ceklis mandiri jemaah (kode jemaah + 4 digit akhir WA, dikirim POST; tanpa data pribadi di respons)
+let CK=null;const CKS=['Belum ditandai','Masih bingung — petugas akan menjelaskan','Ditandai paham — menunggu konfirmasi petugas','Dikonfirmasi petugas ✓'];
+async function ckBuka(){err('ck','');const kode=v('ck-kode').toUpperCase(),wa4=v('ck-wa4');if(!/^DAM\d{2}-\d{4}$/.test(kode)||!/^\d{4}$/.test(wa4))return err('ck','Isi kode jemaah (contoh DAM27-0012) dan 4 digit akhir nomor WA.');
+  const b=$('ck-buka');b.disabled=true;let r;try{r=await api('dam_jemaah_cek',{kode,wa4});}catch(e){r={ok:false,pesan:'Gagal terhubung.'};}b.disabled=false;
+  if(!r.ok)return err('ck',r.pesan);CK={kode,wa4,d:r.data};ckGambar();}
+function ckGambar(){const d=CK.d,n=d.ceklis.filter(c=>c.s===3).length;$('ck-masuk').classList.add('hidden');
+  $('ck-isi').innerHTML=`<p style="font-size:14px"><b>${esc(d.nama)}</b> · ${esc(d.kode)} — <b>${n} dari 6</b> sudah dikonfirmasi petugas.</p><div class="ck-bar">${d.ceklis.map(c=>`<i class="k${c.s}"></i>`).join('')}</div>`
+  +d.ceklis.map((c,i)=>`<div class="ck-q"><b>${i+1}. ${esc(c.t)}</b><div class="s k${c.s}">${CKS[c.s]}</div>${c.jawab?`<div class="jw">${esc(c.jawab)}</div>`:''}${c.s===3||d.terkunci?'':`<div class="tb"><button type="button" class="btn ghost" data-ck="${i+1}" data-st="1">Masih bingung</button><button type="button" class="btn" data-ck="${i+1}" data-st="2">Saya paham</button></div>`}</div>`).join('')
+  +(d.terkunci?'<p class="hint" style="margin-top:8px">Pilihan Anda sudah dicatat petugas; ceklis tidak dapat diubah.</p>':'')+'<button type="button" class="btn ghost" style="margin-top:10px" onclick="CK=null;$(\'ck-isi\').innerHTML=\'\';$(\'ck-masuk\').classList.remove(\'hidden\')">Keluar</button>';
+  $('ck-isi').querySelectorAll('[data-ck]').forEach(b=>b.onclick=()=>ckTandai(+b.dataset.ck,+b.dataset.st,b));}
+async function ckTandai(no,st,b){b.disabled=true;let r;try{r=await api('dam_jemaah_tandai',{kode:CK.kode,wa4:CK.wa4,no,status:st});}catch(e){r={ok:false,pesan:'Gagal terhubung.'};}
+  if(!r.ok){b.disabled=false;return err('ck',r.pesan);}err('ck','');CK.d=r.data;ckGambar();}
 async function kirimKons(){
   err('k','');const s=[];if(v('k-nama').length<3)s.push('Isi nama.');if(!waOk(v('k-wa')))s.push('Nomor WhatsApp tidak sah (contoh 0812xxxxxxx).');
   if(v('k-kecamatan')&&WL&&!WL.valid())s.push('Pilih alamat sampai desa/kelurahan, atau kosongkan kecamatan.');if(s.length)return err('k',s.join(' '));

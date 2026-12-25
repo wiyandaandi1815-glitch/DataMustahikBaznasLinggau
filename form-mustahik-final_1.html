@@ -11593,7 +11593,7 @@ async function qbJurnalTertunda() {
 // pilihan sadar & sukarela (tercatat), log kontak & pendampingan, pengingat batas waktu, referensi transaksi bank resmi
 // (aplikasi TIDAK menerima uang), konfirmasi ke jemaah, laporan pelaksanaan. NIK opsional. Helper nisab-block.js (nsE, nsModal, nsGalat, nsF).
 // ════════════════════════════════════════════
-let dmhD = null, dmhCari = '', dmhTahap = '', dmhStat = '', dmhKec = '', dmhK = null, dmhWl = null, dmhAktif = 'jemaah';   // v159: + KBIHU, alamat berjenjang
+let dmhD = null, dmhCari = '', dmhTahap = '', dmhStat = '', dmhKec = '', dmhK = null, dmhWl = null, dmhAktif = 'tugas', dmhPg = 0, dmhF5 = '', dmhLain = 'kbihu';   // v218: + tugas, tahap 1–5   // v159: + KBIHU, alamat berjenjang
 const DMH_WARNA = { Tahu: ['#f1f5f9', '#475569'], Tertarik: ['#fef3c7', '#92400e'], Bertindak: ['#dcfce7', '#166534'], BAZNAS: ['#ccfbf1', '#115e59'], 'Lembaga lain': ['#f1f5f9', '#64748b'],
   'Belum memilih': ['#fff7ed', '#9a3412'], Dicek: ['#dbeafe', '#1e40af'], Dikonfirmasi: ['#dcfce7', '#166534'], Dilaksanakan: ['#166534', '#fff'] };
 const dmhChip = s => { const c = DMH_WARNA[s] || ['#f1f5f9', '#475569']; return s ? `<span class="ns-chip" style="background:${c[0]};color:${c[1]}">${nsE(s)}</span>` : ''; };
@@ -11607,8 +11607,11 @@ const dmhChip = s => { const c = DMH_WARNA[s] || ['#f1f5f9', '#475569']; return 
     const p = document.createElement('div'); p.id = 't-dam'; p.className = 'tab-pane';
     p.innerHTML = `<div class="main"><div class="ns-kepala"><div><div class="pg-title">DAM Haji</div>
       <div class="pg-sub">Edukasi &amp; pendampingan jemaah (Keputusan Pleno 10 Des 2026). Peran BAZNAS Kota: <b>menginformasikan, mengarahkan, mendampingi</b>. Pembayaran DAM hanya lewat <b>kanal bank resmi BAZNAS RI</b> — aplikasi ini tidak menerima uang, hanya mencatat referensi transaksi.</div></div>
-      <div class="ns-aksi"><select id="dmh-mus" onchange="dmhMuat(this.value)" style="width:auto"></select><button class="btn btn-primary btn-sm" type="button" onclick="dmhForm()">+ Jemaah</button></div></div>
-      <div class="ns-tabbar" id="dmh-tabbar"><button type="button" class="on" data-dmh-tab="jemaah" onclick="dmhTab('jemaah')">👤 Jemaah</button><button type="button" data-dmh-tab="kbihu" onclick="dmhTab('kbihu')">🤝 KBIHU &amp; Kemitraan</button><button type="button" data-dmh-tab="aduan" onclick="dmhTab('aduan')">📣 Pengaduan <small id="adu-jml"></small></button><button type="button" data-dmh-tab="atur" onclick="dmhTab('atur')">🌐 Halaman Publik</button><button type="button" data-dmh-tab="dasbor" onclick="dmhTab('dasbor')">📊 Dasbor &amp; Laporan</button><button type="button" data-dmh-tab="keu" onclick="dmhTab('keu')">💰 Keuangan DAM <small id="keu-mode-chip"></small></button></div>
+      <div class="ns-aksi"><select id="dmh-mus" onchange="dmhMuat(this.value)" style="width:auto"></select><button class="btn btn-outline btn-sm" type="button" id="dmh-impor-btn" onclick="dmhImpor()" style="display:none">📥 Impor</button><button class="btn btn-primary btn-sm" type="button" onclick="dmhForm()">+ Jemaah</button></div></div>
+      <div class="ns-tabbar" id="dmh-tabbar"><button type="button" class="on" data-dmh-tab="tugas" onclick="dmhTab('tugas')">📋 Tugas <small id="dmh-tgs-jml"></small></button><button type="button" data-dmh-tab="jemaah" onclick="dmhTab('jemaah')">👤 Jemaah</button><button type="button" data-dmh-tab="ringkasan" onclick="dmhTab('ringkasan')">📊 Ringkasan</button><button type="button" data-dmh-tab="lainnya" onclick="dmhTab('lainnya')">⋯ Lainnya <small id="adu-jml"></small></button></div>
+      <div class="dmh-lainbar" id="dmh-lainbar" style="display:none"><button type="button" data-dmh-sub="kbihu" onclick="dmhTab('kbihu')">🤝 KBIHU</button><button type="button" data-dmh-sub="aduan" onclick="dmhTab('aduan')">📣 Pengaduan</button><button type="button" data-dmh-sub="atur" onclick="dmhTab('atur')">🌐 Halaman Publik</button><button type="button" data-dmh-sub="dasbor" onclick="dmhTab('dasbor')">🗂 Laporan</button><button type="button" data-dmh-sub="keu" onclick="dmhTab('keu')">💰 Keuangan DAM <small id="keu-mode-chip"></small></button></div>
+      <div id="dmh-v-tugas"><div id="dmh-tugas" class="dmh-daftar"><div class="hint">Memuat…</div></div></div>
+      <div id="dmh-v-ringkasan" style="display:none"><div id="dmh-ringkas" class="ns-ringkas"></div><div id="dmh-rk-isi"></div></div>
       <div id="dmh-v-keu" style="display:none"><div id="keu-isi"><div class="hint">Memuat…</div></div></div>
       <div id="dmh-v-dasbor" style="display:none"><div class="qb-fil"><label class="hint">Periode aktivitas</label><input type="date" id="dsb-dari"><input type="date" id="dsb-sampai">
         <button class="btn btn-outline btn-sm" type="button" onclick="dsbMuat()">Terapkan</button><button class="btn btn-outline btn-sm" type="button" onclick="document.getElementById('dsb-dari').value='';document.getElementById('dsb-sampai').value='';dsbMuat()">Seluruh musim</button>
@@ -11617,11 +11620,10 @@ const dmhChip = s => { const c = DMH_WARNA[s] || ['#f1f5f9', '#475569']; return 
       <div id="dmh-v-aduan" style="display:none"><div id="adu-ringkas" class="ns-ringkas"></div><div id="adu-isi" class="qb-wrap"></div></div>
       <div id="dmh-v-atur" style="display:none"><div id="atr-isi"></div></div>
       <div id="dmh-v-kbihu" style="display:none"><div id="kbh-ringkas" class="ns-ringkas"></div><div id="kbh-isi" class="qb-wrap"></div></div>
-      <div id="dmh-v-jemaah"><div id="dmh-ringkas" class="ns-ringkas"></div>
-      <div class="qb-fil"><input id="dmh-cari" placeholder="Cari nama / porsi / KBIHU / kode" oninput="dmhCari=this.value;dmhTabel()">
-        <select id="dmh-f-tahap" onchange="dmhTahap=this.value;dmhTabel()"><option value="">Semua tahap</option><option>Tahu</option><option>Tertarik</option><option>Bertindak</option></select>
-        <select id="dmh-f-stat" onchange="dmhStat=this.value;dmhTabel()"><option value="">Semua status</option><option value="tempo">Batas ≤ 7 hari</option><option value="BAZNAS">Pilih BAZNAS</option><option value="Dicek">Dicek</option><option value="Dikonfirmasi">Dikonfirmasi</option><option value="Dilaksanakan">Dilaksanakan</option></select><select id="dmh-f-kec" onchange="dmhKec=this.value;dmhTabel()"><option value="">Semua kecamatan</option></select></div>
-      <div id="dmh-isi" class="qb-wrap"><div class="hint">Memuat…</div></div></div></div>`;
+      <div id="dmh-v-jemaah" style="display:none">
+      <div class="qb-fil"><input id="dmh-cari" placeholder="Cari nama / porsi / KBIHU / kode" oninput="dmhCari=this.value;dmhPg=0;dmhTabel()">
+        <select id="dmh-f-t5" onchange="dmhF5=this.value;dmhPg=0;dmhTabel()"><option value="">Semua tahap</option><option value="1">1 Data</option><option value="2">2 Edukasi</option><option value="3">3 Pilihan</option><option value="4">4 Bukti</option><option value="5">5 Laporan</option><option value="6">Selesai</option><option value="tempo">Batas ≤ 7 hari</option></select><select id="dmh-f-kec" onchange="dmhKec=this.value;dmhPg=0;dmhTabel()"></select></div>
+      <div id="dmh-isi" class="dmh-daftar"><div class="hint">Memuat…</div></div></div></div>`;
     const imp = document.getElementById('t-import'); (imp ? imp.parentNode : document.body).insertBefore(p, imp || null);
   };
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', pasang) : pasang();
@@ -11634,30 +11636,6 @@ async function dmhMuat(mus) {
     dmhGambar(); kbhGambar(); aduGambar(); atrGambar(); }
   catch (e) { isi.innerHTML = '<div class="ns-kosong">Gagal terhubung ke server. <button class="btn btn-outline btn-sm" type="button" onclick="dmhMuat()">Coba lagi</button></div>'; }
 }
-function dmhGambar() {
-  const d = dmhD, k = d.ringkas;
-  document.getElementById('dmh-mus').innerHTML = d.daftar_musim.map(t => `<option value="${t}" ${t === d.musim ? 'selected' : ''}>Musim haji ${t}</option>`).join('');
-  const kartu = (v, l, s) => `<div class="ns-kartu"><small>${l}</small><b style="font-size:18px">${v}</b><span>${s || ''}</span></div>`;
-  const kecs = [...new Set(d.jemaah.map(o => o.kecamatan).filter(Boolean))].sort(), fk = document.getElementById('dmh-f-kec');
-  if (fk) fk.innerHTML = '<option value="">Semua kecamatan</option>' + kecs.map(k => `<option ${k === dmhKec ? 'selected' : ''}>${nsE(k)}</option>`).join('');
-  document.getElementById('dmh-ringkas').innerHTML = kartu(k.jemaah, 'Jemaah', `Retail ${k.retail} · Komunitas ${k.komunitas}`) + kartu(`${k.tahu} · ${k.tertarik} · ${k.bertindak}`, 'Tahu · Tertarik · Bertindak')
-    + kartu(k.baznas, 'Memilih BAZNAS', k.lain ? `Lembaga lain ${k.lain}` : '') + kartu(k.dikonfirmasi + k.dilaksanakan, 'Terkonfirmasi', `Dicek ${k.dicek} · Dilaksanakan ${k.dilaksanakan}`)
-    + kartu(`<span style="color:${k.jatuh_tempo ? 'var(--red)' : 'inherit'}">${k.jatuh_tempo}</span>`, 'Batas ≤ 7 hari', 'belum tuntas');
-  dmhTabel();
-}
-function dmhTabel() {
-  const d = dmhD; if (!d) return; const q = dmhCari.toLowerCase();
-  const L = d.jemaah.filter(o => (!q || [o.kode, o.nama, o.porsi, o.kbihu].join(' ').toLowerCase().includes(q)) && (!dmhTahap || o.tahap === dmhTahap) && (!dmhKec || o.kecamatan === dmhKec)
-    && (!dmhStat || (dmhStat === 'tempo' ? (!o.selesai && o.sisa_hari !== null && o.sisa_hari <= 7) : dmhStat === 'BAZNAS' ? o.pilihan === 'BAZNAS' : o.status_bayar === dmhStat)));
-  const bt = o => o.batas_tgl ? `${nsTgl(o.batas_tgl)}${o.selesai ? '' : `<small style="color:${o.sisa_hari <= 7 ? 'var(--red)' : 'inherit'}">${o.sisa_hari < 0 ? 'lewat ' + (-o.sisa_hari) + ' hari' : o.sisa_hari + ' hari lagi'}</small>`}` : '—';
-  document.getElementById('dmh-isi').innerHTML = L.length ? `<table class="qb-tbl" id="dmh-tbl"><thead><tr><th>Kode</th><th>Jemaah</th><th>Jalur</th><th>Tahap</th><th>Pilihan</th><th>Batas</th><th>Transaksi</th><th>Kontak</th><th></th></tr></thead><tbody>
-    ${L.map(o => `<tr data-dmh="${o.kode}"><td class="mono">${o.kode}</td><td>${nsE(o.nama)}<small>${o.sumber === 'publik' ? '<b style="color:#0d7c66">🌐 dari halaman publik</b> · ' : ''}${o.porsi ? 'Porsi ' + nsE(o.porsi) : 'Porsi —'}${o.ada_nik ? ' · NIK ' + nsE(o.nik) : ''}${o.wa ? ' · ' + nsE(o.wa) : ''}</small></td>
-      <td>${nsE(o.jalur)}${o.kbihu ? `<small>${nsE(o.kbihu)}${o.kbihu && !o.kbihu_kode ? ' (teks lama)' : ''}</small>` : ''}${o.kelurahan ? `<small>📍 ${nsE(o.kelurahan)}, ${nsE(o.kecamatan)}${o.rt ? ' RT ' + nsE(o.rt) + '/RW ' + nsE(o.rw) : ''}</small>` : ''}</td><td>${dmhChip(o.tahap)}</td><td>${dmhChip(o.pilihan)}${o.pilihan_tgl ? `<small>${nsTgl(o.pilihan_tgl)} · ${nsE(o.pilihan_oleh)}</small>` : ''}</td>
-      <td>${bt(o)}</td><td>${dmhChip(o.status_bayar) || '—'}${o.ref_bank ? `<small>${nsE(o.bank)} · ${nsE(o.ref_bank)}</small>` : ''}</td><td>${o.kontak.length}×${o.kontak_terakhir ? `<small>${nsTgl(o.kontak_terakhir)}</small>` : ''}</td>
-      <td><div class="qb-aksi"><button class="btn btn-outline" type="button" onclick="dmhForm('${o.kode}')">Ubah</button><button class="btn btn-outline" type="button" onclick="dmhKontak('${o.kode}')">Kontak</button>
-      ${o.pilihan === 'BAZNAS' ? `<button class="btn btn-primary" type="button" onclick="dmhTrans('${o.kode}')">Transaksi</button>` : ''}${d.boleh_hapus && !o.status_bayar ? `<button class="btn btn-outline" type="button" onclick="dmhHapus('${o.kode}')">Hapus</button>` : ''}</div></td></tr>`).join('')}</tbody></table>`
-    : `<div class="ns-kosong">${d.jemaah.length ? 'Tidak ada jemaah sesuai saringan.' : 'Belum ada jemaah musim ini. Klik <b>+ Jemaah</b> setelah konsultasi / data KBIHU.'}</div>`;
-}
 const dmhCari1 = kode => dmhD.jemaah.find(o => o.kode === kode);
 const dmhOpt = (arr, v) => arr.map(x => `<option ${x === v ? 'selected' : ''}>${nsE(x)}</option>`).join('');
 function dmhForm(kode) {
@@ -11668,9 +11646,8 @@ function dmhForm(kode) {
     ${nsF('Nomor porsi', `<input id="dmh-porsi" inputmode="numeric" value="${nsE(o.porsi || '')}">`)}
     ${dmhWlIsian('dmh', o)}
     ${nsF('Jalur', `<select id="dmh-jalur">${dmhOpt(P.jalur, o.jalur)}</select>`)}${nsF('KBIHU', `<select id="dmh-kbihu-kode"><option value="">— tidak / belum —</option>${((dmhK && dmhK.kbihu) || []).map(k => `<option value="${k.kode}" ${k.kode === o.kbihu_kode ? 'selected' : ''}>${nsE(k.nama)} (${k.kode})</option>`).join('')}</select>${o.kbihu && !o.kbihu_kode ? `<input id="dmh-kbihu" type="hidden" value="${nsE(o.kbihu)}"><div class="hint" style="font-size:11.5px">Teks lama: ${nsE(o.kbihu)} — pilih dari daftar KBIHU.</div>` : ''}`, false, 'Wajib untuk jalur Komunitas/KBIHU. Tambah KBIHU di tab KBIHU &amp; Kemitraan.')}
-    ${nsF('Tahap', `<select id="dmh-tahap">${dmhOpt(P.tahap, o.tahap)}</select>`)}${nsF('Pilihan pelaksanaan DAM', `<select id="dmh-pil" onchange="document.getElementById('dmh-suk-w').style.display=this.value==='Belum memilih'?'none':''">${dmhOpt(P.pilihan, o.pilihan)}</select>`)}
-    <div class="lebar" id="dmh-suk-w" style="${o.pilihan === 'Belum memilih' ? 'display:none' : ''}"><label style="font-weight:400;display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="dmh-suk" style="width:auto!important" ${o.sukarela ? 'checked' : ''}>
-      <span>Jemaah menentukan pilihan ini secara <b>sadar dan sukarela</b>, tanpa paksaan, setelah mendapat penjelasan yang benar; tercatat pada formulir resmi.</span></label></div>
+    ${nsF('Jenis haji', `<select id="dmh-jh"><option value="">— pilih —</option>${dmhOpt(P.jenis_haji || [], o.jenis_haji)}</select>`, true, "Haji ifrad tidak terkena DAM tamattu'/qiran.")}${nsF('Tahap corong (Tahu/Tertarik/Bertindak)', `<select id="dmh-tahap">${dmhOpt(P.tahap, o.tahap)}</select>`)}
+    ${o.pilihan && o.pilihan !== 'Belum memilih' ? `<div class="lebar hint">Pilihan tercatat: <b>${nsE(o.pilihan)}${o.lokasi ? ' · ' + nsE(o.lokasi) : ''}</b> (diubah lewat tahap Pilihan).</div>` : ''}
     ${nsF('No. formulir pilihan', `<input id="dmh-form" value="${nsE(o.formulir || '')}">`)}${nsF('Batas waktu tindak lanjut', `<input id="dmh-batas" type="date" value="${nsE(o.batas_tgl || '')}">`)}
     <div class="lebar">${nsF('Catatan', `<textarea id="dmh-cat" rows="2">${nsE(o.catatan || '')}</textarea>`)}</div></div>`,
     `<button class="btn btn-primary" type="button" onclick="dmhSimpan('${kode || ''}')">Simpan</button>`);
@@ -11680,9 +11657,9 @@ async function dmhSimpan(kode) {
   const v = id => (document.getElementById(id) || {}).value || '';
   const wlv = dmhWlBaca('dmh', dmhWl); if (wlv.galat) return nsGalat(wlv.galat);
   const d = { kode, musim: dmhD.musim, nama: v('dmh-nama'), wa: v('dmh-wa'), nik: v('dmh-nik'), porsi: v('dmh-porsi'), ...wlv, jalur: v('dmh-jalur'), kbihu: v('dmh-kbihu'), kbihu_kode: v('dmh-kbihu-kode'),
-    tahap: v('dmh-tahap'), pilihan: v('dmh-pil'), sukarela: !!(document.getElementById('dmh-suk') || {}).checked, formulir: v('dmh-form'), batas_tgl: v('dmh-batas'), catatan: v('dmh-cat') };
+    tahap: v('dmh-tahap'), jenis_haji: v('dmh-jh'), pilihan: (kode && dmhCari1(kode).pilihan) || 'Belum memilih', sukarela: !!(kode && dmhCari1(kode).sukarela), formulir: v('dmh-form'), batas_tgl: v('dmh-batas'), catatan: v('dmh-cat') };   // v218: pilihan lewat tahap Pilihan
   const r = await dbApi('dam_simpan', d); if (!r.ok) return nsGalat(r.pesan);
-  closeModal('modal-nsb'); toast(r.pesan); dmhMuat();
+  closeModal('modal-nsb'); toast(r.pesan); await dmhMuat(); const jb = r.kode && dmhCari1(r.kode); if (jb && jb.alur.no > 1 && jb.alur.no < 6) dmhBuka(r.kode);
 }
 function dmhKontak(kode) {
   const o = dmhCari1(kode), P = dmhD.pilihan;
@@ -11727,11 +11704,14 @@ async function dmhHapus(kode) {
 }
 
 // ════════ v159 — DAM Haji A2: KBIHU & kegiatan kemitraan + alamat berjenjang (komponen Wil) ════════
-function dmhTab(t) {
-  dmhAktif = t; document.querySelectorAll('#dmh-tabbar [data-dmh-tab]').forEach(b => b.classList.toggle('on', b.dataset.dmhTab === t));
+const DMH_LAIN = ['kbihu', 'aduan', 'atur', 'dasbor', 'keu'];
+function dmhTab(t) {   // v218: 4 tab utama (Tugas, Jemaah, Ringkasan, Lainnya); Lainnya berisi KBIHU, Pengaduan, Halaman Publik, Laporan, Keuangan DAM
+  if (t === 'lainnya') t = dmhLain; const atas = DMH_LAIN.indexOf(t) >= 0 ? 'lainnya' : t; if (atas === 'lainnya') dmhLain = t; dmhAktif = t;
+  document.querySelectorAll('#dmh-tabbar [data-dmh-tab]').forEach(b => b.classList.toggle('on', b.dataset.dmhTab === atas));
+  const lb = document.getElementById('dmh-lainbar'); if (lb) { lb.style.display = atas === 'lainnya' ? '' : 'none'; lb.querySelectorAll('[data-dmh-sub]').forEach(b => b.classList.toggle('on', b.dataset.dmhSub === t)); }
   if (t === 'dasbor' && (!dsbD || dsbD.musim !== (dmhD && dmhD.musim))) dsbMuat();
   if (t === 'keu') keuMuat();
-  ['jemaah', 'kbihu', 'aduan', 'atur', 'dasbor', 'keu'].forEach(v => { const e = document.getElementById('dmh-v-' + v); if (e) e.style.display = t === v ? '' : 'none'; });
+  ['tugas', 'jemaah', 'ringkasan'].concat(DMH_LAIN).forEach(v => { const e = document.getElementById('dmh-v-' + v); if (e) e.style.display = t === v ? '' : 'none'; });
 }
 // isian alamat: isian asli disembunyikan oleh Wil (nama resmi tetap terisi) + jalan, RT, RW
 function dmhWlIsian(p, o) {
@@ -12197,6 +12177,166 @@ async function kbhStatus(kode, ke, alasan) {
   if (!r.ok) return document.getElementById('kbs-ke') ? nsGalat(r.pesan) : toast(r.pesan, true);
   closeModal('modal-nsb'); toast(r.pesan); dmhMuat();
 }
+
+// ════════ v218 Tahap 2+3 — alur 5 tahap per jemaah (satu status, satu tombol utama), ceklis 6 pertanyaan, kartu (pengganti tabel 9 kolom), impor ════════
+const DMH_T5 = ['Data', 'Edukasi', 'Pilihan', 'Bukti', 'Laporan'], DMH_CK = ['Belum', 'Perlu dijelaskan', 'Ditandai jemaah', 'Dikonfirmasi petugas'];
+const dmhJam = w => w ? new Date(w).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+function dmhKartu(o) {
+  const a = o.alur || { no: 1, nama: 'Data', ket: '', langkah: 'Lengkapi Data' }, sel = a.no >= 6;
+  return `<div class="dmh-kartu${sel ? ' sel' : ''}" data-dmh="${o.kode}"><div class="dmh-k-isi" onclick="dmhBuka('${o.kode}')" role="button" tabindex="0">
+    <div><b>${nsE(o.nama)}</b> <small class="mono">${o.kode}</small></div>
+    <small>${sel ? '✅ Selesai' : `Tahap ${a.no} · ${a.nama}`} · ${nsE(o.kbihu || 'daftar sendiri')}${o.sumber === 'publik' ? ' · <b style="color:#0d7c66">🌐 dari halaman publik</b>' : o.sumber === 'impor' ? ' · 📥 impor' : ''}</small>
+    <em>${nsE(a.ket)}</em>${a.no === 2 ? `<span class="dmh-dt" aria-label="ceklis 6 pertanyaan">${o.ceklis.map(c => `<i class="k${c.s}"></i>`).join('')}</span>` : ''}
+    <small class="hint">${o.porsi ? 'Porsi ' + nsE(o.porsi) : 'Porsi —'}${o.wa ? ' · ' + nsE(o.wa) : ''} · ${nsE(o.tahap || '')}${o.status_bayar ? ' · ' + nsE(o.status_bayar) : ''}${o.ref_bank ? ' · ' + nsE(o.bank) + ' ' + nsE(o.ref_bank) : ''}${o.kontak.length ? ' · ' + o.kontak.length + '× kontak' : ''}${o.kelurahan ? ' · 📍 ' + nsE(o.kelurahan) + ', ' + nsE(o.kecamatan) + (o.rt ? ' RT ' + nsE(o.rt) + '/RW ' + nsE(o.rw) : '') : ''}</small></div>
+    <div class="dmh-k-akhir">${a.langkah ? `<button class="btn btn-primary" type="button" onclick="dmhBuka('${o.kode}')">${a.langkah}</button>` : `<button class="btn btn-outline" type="button" onclick="dmhBuka('${o.kode}')">Lihat</button>`}
+    <div class="dmh-k-kecil"><button type="button" onclick="dmhForm('${o.kode}')">Ubah</button><button type="button" onclick="dmhKontak('${o.kode}')">Kontak</button>${dmhD.boleh_hapus && !o.status_bayar ? `<button type="button" onclick="dmhHapus('${o.kode}')">Hapus</button>` : ''}</div></div></div>`;
+}
+function dmhHalaman(L, id) {
+  const per = 10, g = Math.max(1, Math.ceil(L.length / per)); dmhPg = Math.min(dmhPg, g - 1);
+  return L.slice(dmhPg * per, dmhPg * per + per).map(dmhKartu).join('') + (g > 1 ? `<div class="dmh-pg"><button class="btn btn-outline btn-sm" type="button" ${dmhPg ? '' : 'disabled'} onclick="dmhPg--;${id}()">‹ Sebelumnya</button><span>${dmhPg + 1} dari ${g}</span><button class="btn btn-outline btn-sm" type="button" ${dmhPg < g - 1 ? '' : 'disabled'} onclick="dmhPg++;${id}()">Berikutnya ›</button></div>` : '');
+}
+function dmhGambar() {
+  const d = dmhD;
+  document.getElementById('dmh-mus').innerHTML = d.daftar_musim.map(t => `<option value="${t}" ${t === d.musim ? 'selected' : ''}>Musim haji ${t}</option>`).join('');
+  const ib = document.getElementById('dmh-impor-btn'); if (ib) ib.style.display = d.boleh_impor ? '' : 'none';
+  const kecs = [...new Set(d.jemaah.map(o => o.kecamatan).filter(Boolean))].sort(), fk = document.getElementById('dmh-f-kec');
+  if (fk) fk.innerHTML = '<option value="">Semua kecamatan</option>' + kecs.map(k => `<option ${k === dmhKec ? 'selected' : ''}>${nsE(k)}</option>`).join('');
+  dmhTugas(); dmhTabel(); dmhRingkasan(); dmhTab(dmhAktif);
+}
+function dmhTugas() {
+  const el = document.getElementById('dmh-tugas'); if (!el || !dmhD) return;
+  const L = dmhD.jemaah.filter(o => o.alur.no < 6).sort((a, b) => b.alur.no - a.alur.no || (a.sisa_hari ?? 999) - (b.sisa_hari ?? 999));
+  const j = document.getElementById('dmh-tgs-jml'); if (j) j.textContent = L.length ? '(' + L.length + ')' : '';
+  el.innerHTML = L.length ? `<div class="hint" style="margin-bottom:8px">${L.length} jemaah belum tuntas — diurutkan dari tahap paling lanjut. Satu tombol utama per jemaah.</div>` + dmhHalaman(L, 'dmhTugas')
+    : `<div class="ns-kosong">${dmhD.jemaah.length ? '✅ Semua jemaah sudah tuntas.' : 'Belum ada jemaah musim ini. Klik <b>+ Jemaah</b>' + (dmhD.boleh_impor ? ' atau <b>📥 Impor</b>' : '') + '.'}</div>`;
+}
+function dmhTabel() {
+  const d = dmhD; if (!d) return; const q = dmhCari.toLowerCase();
+  const L = d.jemaah.filter(o => (!q || [o.kode, o.nama, o.porsi, o.kbihu].join(' ').toLowerCase().includes(q)) && (!dmhKec || o.kecamatan === dmhKec)
+    && (!dmhF5 || (dmhF5 === 'tempo' ? (!o.selesai && o.sisa_hari !== null && o.sisa_hari <= 7) : String(o.alur.no) === dmhF5)));
+  document.getElementById('dmh-isi').innerHTML = L.length ? dmhHalaman(L, 'dmhTabel')
+    : `<div class="ns-kosong">${d.jemaah.length ? 'Tidak ada jemaah sesuai saringan.' : 'Belum ada jemaah musim ini.'}</div>`;
+}
+function dmhRingkasan() {
+  const d = dmhD, k = d.ringkas, el = document.getElementById('dmh-rk-isi'); if (!el) return;
+  const kartu = (v, l, s) => `<div class="ns-kartu"><small>${l}</small><b style="font-size:18px">${v}</b><span>${s || ''}</span></div>`;
+  document.getElementById('dmh-ringkas').innerHTML = kartu(k.jemaah, 'Jemaah tercatat', `Retail ${k.retail} · Komunitas ${k.komunitas}`) + kartu(k.aktif, 'Belum tuntas', (k.per_tahap || []).slice(0, 5).map((n, i) => (i + 1) + ':' + n).join(' · '))
+    + kartu(k.baznas, 'Memilih BAZNAS', k.lain ? `Lembaga lain ${k.lain}` : '') + kartu(`<span style="color:${k.jatuh_tempo ? 'var(--red)' : 'inherit'}">${k.jatuh_tempo}</span>`, 'Batas ≤ 7 hari', 'belum tuntas');
+  const bar = (l, v) => `<div class="dmh-br"><div><span>${l}</span><b>${v}</b></div><i><s style="width:${k.jemaah ? v / k.jemaah * 100 : 0}%"></s></i></div>`;
+  const urut = (k.ceklis_belum || []).map((n, i) => ({ i, n, p: (k.ceklis_perlu || [])[i] || 0 })).sort((a, b) => b.n - a.n || b.p - a.p);
+  el.innerHTML = `<div class="dmh-rk2"><div class="dsh-kartu"><div class="dsh-jdl">Perjalanan jemaah</div>${bar('Tercatat', k.jemaah)}${bar('Paham 6 pertanyaan', k.paham6 || 0)}${bar('Memilih BAZNAS', k.baznas)}${bar('Sudah bayar (bukti dicek)', k.bayar || 0)}${bar('Menerima sertifikat', k.sertifikat || 0)}</div>
+    <div class="dsh-kartu"><div class="dsh-jdl">Pertanyaan yang paling perlu dijelaskan</div><div class="hint" style="margin-bottom:6px">Di antara ${k.aktif} jemaah yang belum tuntas.</div>
+    ${urut.map(u => `<div class="dsh-baris"><span>${u.i + 1}. ${nsE((d.faq_t || [])[u.i] || '')}</span><b>${u.n} orang${u.p ? ` <small style="color:var(--red)">(${u.p} minta dijelaskan)</small>` : ''}</b></div>`).join('')}</div></div>`;
+}
+function dmhFaqSingkat(i) {
+  const f = dmhT && dmhT.atur && dmhT.atur.faq[i]; if (!f || !f.s) return '<small class="hint">Jawaban singkat belum diisi (Lainnya › Halaman Publik).</small>';
+  return `<details class="dmh-fs"><summary>Jawaban singkat${f.tinjau_s.status === 'ok' ? ' ✓ ditinjau' : ' <span class="atr-chip atr-belum">DRAF</span>'}</summary><div>${nsE(f.s)}</div></details>`;
+}
+function dmhBuka(kode) {
+  const o = dmhCari1(kode); if (!o) return; const a = o.alur, st = a.no;
+  if (st === 1) return dmhForm(kode);
+  const step = `<div class="dmh-step">${DMH_T5.map((x, i) => `<span class="${i + 1 < st ? 'ok' : i + 1 === st ? 'on' : ''}">${i + 1} ${x}</span>`).join('')}</div>`;
+  const dl = r => `<dl class="dmh-dl">${r.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+  const tarif = dmhD.tarif || {}, rp = v => 'Rp' + Number(v || 0).toLocaleString('id-ID');
+  let isi = step + `<div class="dmh-ket">${nsE(a.ket)}</div>`, tombol = `<button class="btn btn-outline" type="button" onclick="dmhKontak('${kode}')">Kontak</button><button class="btn btn-outline" type="button" onclick="dmhForm('${kode}')">Ubah data</button>`;
+  if (st === 2) {
+    isi += `<div class="hint" style="margin:6px 0 8px">Jelaskan tiap pertanyaan, lalu tandai. Pilihan baru bisa dicatat setelah keenamnya <b>dikonfirmasi petugas</b>.</div>` + o.ceklis.map((c, i) => `<div class="dmh-ck k${c.s}">
+      <div class="dmh-ck-t"><b>${i + 1}. ${nsE((dmhD.faq_t || [])[i] || '')}</b><small>${DMH_CK[c.s]}${c.oleh ? ' · ' + nsE(c.oleh) + ', ' + dmhJam(c.pada) : ''}</small>${dmhFaqSingkat(i)}</div>
+      <div class="dmh-ck-b">${c.s === 3 ? '<span class="dmh-ok">✓</span>' : `<button class="btn btn-outline btn-sm" type="button" onclick="dmhCk('${kode}',${i + 1},1)">Perlu dijelaskan</button><button class="btn btn-primary btn-sm" type="button" onclick="dmhCk('${kode}',${i + 1},3)">${c.s === 2 ? 'Konfirmasi paham' : 'Sudah paham'}</button>`}</div></div>`).join('');
+    isi += `<div class="hint" style="margin-top:8px">Jemaah juga bisa menandai sendiri di HP: <b>dam-haji.html › 6 Pertanyaan</b> dengan kode <b>${kode}</b> + 4 digit akhir WA.</div>`;
+  } else if (st === 3) {
+    isi += `<div class="qb-form"><div class="lebar">${nsF('Pilihan jemaah', `<div class="dmh-seg">${['BAZNAS', 'Lembaga lain', 'Puasa'].map(v => `<label><input type="radio" name="dmh-p" value="${v}" onchange="document.getElementById('dmh-lok-w').style.display=this.value==='BAZNAS'?'':'none'"> ${v === 'Puasa' ? 'Puasa 10 hari' : v}</label>`).join('')}</div>`, true)}</div>
+      <div class="lebar" id="dmh-lok-w" style="display:none">${nsF('Tempat pelaksanaan', `<div class="dmh-seg">${Object.keys(tarif).map(l => `<label><input type="radio" name="dmh-l" value="${l}"> ${l === 'Indonesia' ? 'Di Indonesia' : 'Di Arab Saudi'} · ${rp(tarif[l])}</label>`).join('')}</div>`, true)}</div>
+      <div class="lebar"><label class="dmh-suk"><input type="checkbox" id="dmh-p-suk"> <span>Jemaah memilih dengan <b>sadar dan sukarela</b>, tanpa paksaan, setelah memahami 6 pertanyaan dasar dan perbedaan pendapat ulama tentang tempat penyembelihan.</span></label></div></div>`;
+    tombol += `<button class="btn btn-primary" type="button" onclick="dmhPilih('${kode}')">Simpan Pilihan</button>`;
+  } else if (st === 4) {
+    const bank = ((dmhT && dmhT.atur && dmhT.atur.bank) || []).filter(b => (b.petunjuk || '').replace(/<[^>]+>/g, '').trim());
+    isi += `<div class="dmh-wr">Jemaah membayar sendiri lewat bank resmi. Petugas <b>tidak menerima uang</b>; hanya memeriksa bukti. Tarif ${nsE(o.lokasi)}: <b>${rp(tarif[o.lokasi])}</b>.</div>
+      <div class="qb-form">${nsF('Bank', `<input id="dmh-t-bank" list="dmh-bank-l" placeholder="mis. Bank Syariah Indonesia (BSI)"><datalist id="dmh-bank-l">${bank.map(b => `<option value="${nsE(b.nama)}">`).join('')}</datalist>`, true)}${nsF('Nomor referensi', '<input id="dmh-t-ref">', true)}
+      ${nsF('Tanggal bayar', `<input id="dmh-t-tgl" type="date" max="${new Date().toISOString().slice(0, 10)}">`, true)}${nsF('Nominal di bukti', nsRpIn('dmh-t-nom', 0), true)}</div>`;
+    tombol += `<button class="btn btn-primary" type="button" onclick="dmhBukti('${kode}')">Bukti Sudah Dicek</button>`;
+  } else if (st === 5 && o.status_bayar === 'Dicek') {
+    isi += dl([['Bank & referensi', nsE(o.bank + ' · ' + o.ref_bank)], ['Tanggal bayar', nsTgl(o.ref_tgl)], ['Nominal', rp(o.ref_nominal)]]) + `<div class="dmh-wa">${nsE(dmhPesan(o))}</div>`;
+    tombol += o.wa ? `<button class="btn btn-primary" type="button" onclick="dmhKirimWa('${kode}')">Kirim WA</button>` : `<button class="btn btn-primary" type="button" onclick="dmhTransKirim2('${kode}','konfirmasi')">Tandai sudah dikonfirmasi</button>`;
+  } else if (st === 5) {
+    isi += dl([['Bank & referensi', nsE(o.bank + ' · ' + o.ref_bank)], ['Konfirmasi WA', o.wa_konfirmasi_pada ? dmhJam(o.wa_konfirmasi_pada) + ' · ' + nsE(o.wa_konfirmasi_oleh) : nsTgl(String(o.konfirmasi_pada).slice(0, 10))]])
+      + `<div class="qb-form" style="margin-top:8px">${nsF('Nomor sertifikat BAZNAS RI', '<input id="dmh-t-ser" maxlength="60">', true, 'Diisi setelah jemaah menerima sertifikat dan laporan pelaksanaan.')}</div>`;
+    tombol += `<button class="btn btn-primary" type="button" onclick="dmhSertifikat('${kode}')">Selesai</button>`;
+  } else {
+    isi += dl([['Nomor porsi', nsE(o.porsi || '—')], ['Jenis haji', nsE(o.jenis_haji || '—')], ['Pilihan', nsE(o.pilihan === 'Belum memilih' ? '—' : o.pilihan + (o.lokasi ? ' · ' + o.lokasi : ''))],
+      ...(o.ref_bank ? [['Bank & referensi', nsE(o.bank + ' · ' + o.ref_bank)], ['Dibayar', nsTgl(o.ref_tgl)]] : []), ...(o.sertifikat ? [['Sertifikat', nsE(o.sertifikat)]] : []), ...(o.laporan && !o.sertifikat ? [['Laporan', nsE(o.laporan)]] : [])]);
+  }
+  if (o.status_bayar && dmhD.boleh_hapus) tombol += `<button class="btn btn-outline" type="button" onclick="dmhTrans('${kode}')">Riwayat / buka ulang</button>`;
+  nsModal(o.nama + ' · ' + kode, isi, tombol);
+}
+async function dmhSegar(kode, r) { if (!r.ok) return nsGalat(r.pesan); toast(r.pesan, !!r.peringatan); await dmhMuat(); const o = dmhCari1(kode); if (o && o.alur.no < 6) dmhBuka(kode); else closeModal('modal-nsb'); }
+async function dmhCk(kode, no, status) { dmhSegar(kode, await dbApi('dam_ceklis_simpan', { kode, no, status })); }
+async function dmhPilih(kode) {
+  const o = dmhCari1(kode), p = (document.querySelector('[name=dmh-p]:checked') || {}).value, l = (document.querySelector('[name=dmh-l]:checked') || {}).value;
+  if (!p) return nsGalat('Tentukan pilihan jemaah dulu.'); if (p === 'BAZNAS' && !l) return nsGalat('Pilih tempat pelaksanaan.'); if (!document.getElementById('dmh-p-suk').checked) return nsGalat('Centang pernyataan sadar dan sukarela.');
+  const d = { kode, musim: dmhD.musim, nama: o.nama, wa: o.wa, nik: o.nik, porsi: o.porsi, alamat: o.alamat, kbihu: o.kbihu, kbihu_kode: o.kbihu_kode, jalur: o.jalur, tahap: o.tahap, formulir: o.formulir, batas_tgl: o.batas_tgl, catatan: o.catatan,
+    provinsi: o.provinsi, kota: o.kota, kecamatan: o.kecamatan, kelurahan: o.kelurahan, kodeWilayah: o.kodeWilayah, rt: o.rt, rw: o.rw, jenis_haji: o.jenis_haji, pilihan: p, lokasi: p === 'BAZNAS' ? l : '', sukarela: true };
+  dmhSegar(kode, await dbApi('dam_simpan', d));
+}
+async function dmhTransKirim2(kode, langkah, x) { dmhSegar(kode, await dbApi('dam_transaksi', { kode, langkah, ...(x || {}) })); }
+function dmhBukti(kode) {
+  const v = id => (document.getElementById(id) || {}).value || '';
+  if (!v('dmh-t-bank') || !v('dmh-t-ref') || !v('dmh-t-tgl') || !v('dmh-t-nom')) return nsGalat('Lengkapi bank, nomor referensi, tanggal, dan nominal.');
+  dmhTransKirim2(kode, 'cek', { bank: v('dmh-t-bank'), ref_bank: v('dmh-t-ref'), ref_tgl: v('dmh-t-tgl'), ref_nominal: v('dmh-t-nom') });
+}
+function dmhKirimWa(kode) {
+  const o = dmhCari1(kode), wa = String(o.wa || '').replace(/^0/, '62');
+  window.open('https://wa.me/' + wa + '?text=' + encodeURIComponent(dmhPesan(o)), '_blank', 'noopener');
+  dmhTransKirim2(kode, 'konfirmasi');
+}
+function dmhSertifikat(kode) { const s = (document.getElementById('dmh-t-ser').value || '').trim(); if (s.length < 3) return nsGalat('Isi nomor sertifikat.'); dmhTransKirim2(kode, 'laporan', { sertifikat: s }); }
+// ── impor calon jemaah (WK I/WK III/Ketua): templat → pratinjau → terapkan ──
+let dmhImpBaris = null;
+function dmhImpor() {
+  dmhImpBaris = null;
+  nsModal('Impor calon jemaah · musim ' + dmhD.musim, `<ol class="hint" style="margin:0 0 10px 18px"><li>Unduh templat, isi satu baris per calon jemaah (nama &amp; nomor porsi wajib).</li><li>Pilih berkas untuk melihat pratinjau. Nomor porsi ganda (di berkas atau sudah tercatat) ditolak.</li><li>Klik <b>Impor</b> untuk menyimpan baris yang sah.</li></ol>
+    <button class="btn btn-outline" type="button" onclick="dmhTemplat()">⬇️ Unduh templat Excel</button>
+    <div class="field" style="margin-top:10px"><label>Berkas Excel (.xlsx)</label><input type="file" id="dmh-imp-f" accept=".xlsx,.xls,.csv" onchange="dmhImporBaca(this)"></div><div id="dmh-imp-hasil"></div>`, '<span id="dmh-imp-tb"></span>');
+}
+const DMH_IMP_KOL = ['nama', 'wa', 'porsi', 'jenis_haji', 'kbihu', 'nik', 'alamat'];
+function dmhTemplat() {
+  if (typeof XLSX === 'undefined') return toast('Pustaka Excel belum termuat, coba lagi.', true);
+  const ws = XLSX.utils.aoa_to_sheet([DMH_IMP_KOL, ['(contoh — hapus baris ini) Nama Jemaah', '081200000000', '0000000000', "Tamattu'", '', '', '']]); ws['!cols'] = [28, 16, 16, 12, 24, 18, 32].map(w => ({ wch: w }));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Calon Jemaah'); XLSX.writeFile(wb, 'templat-calon-jemaah-dam-' + dmhD.musim + '.xlsx');
+}
+async function dmhImporBaca(inp) {
+  const f = inp.files[0], el = document.getElementById('dmh-imp-hasil'); if (!f) return; if (typeof XLSX === 'undefined') return nsGalat('Pustaka Excel belum termuat — muat ulang halaman.');
+  el.innerHTML = '<div class="hint">Membaca…</div>'; nsGalat('');
+  const wb = XLSX.read(await f.arrayBuffer()), rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' });
+  const nk = s => String(s).toLowerCase().replace(/[^a-z]/g, ''), peta = { nama: 'nama', namajemaah: 'nama', wa: 'wa', nowa: 'wa', whatsapp: 'wa', hp: 'wa', nohp: 'wa', porsi: 'porsi', nomorporsi: 'porsi', noporsi: 'porsi', jenishaji: 'jenis_haji', kbihu: 'kbihu', nik: 'nik', alamat: 'alamat' };
+  const h = (rows[0] || []).map(c => peta[nk(c)] || ''); if (h.indexOf('nama') < 0 || h.indexOf('porsi') < 0) { el.innerHTML = ''; return nsGalat('Kolom "nama" dan "porsi" tidak ditemukan di baris pertama. Pakai templat.'); }
+  dmhImpBaris = rows.slice(1).map((r, i) => { const o = { _baris: i + 2 }; h.forEach((k, j) => { if (k) o[k] = String(r[j] || '').trim(); }); return o; }).filter(o => (o.nama || o.porsi) && !/^\(contoh/i.test(o.nama || ''));
+  const r = await dbApi('dam_impor', { musim: dmhD.musim, baris: dmhImpBaris }); if (!r.ok) { el.innerHTML = ''; return nsGalat(r.pesan); }
+  el.innerHTML = `<div class="hint" style="margin:8px 0">${dmhImpBaris.length} baris: <b style="color:#166534">${r.sah} sah</b>${r.ditolak ? `, <b style="color:var(--red)">${r.ditolak} bermasalah</b> (tidak diimpor)` : ''}.</div>
+    <div class="dmh-imp">${r.baris.map(b => `<div class="${b.ok ? '' : 'buruk'}"><span>${b.baris}</span><span><b>${nsE(b.nama || '—')}</b><small>Porsi ${nsE(b.porsi || '—')}${b.jenis_haji ? ' · ' + nsE(b.jenis_haji) : ''}${b.kbihu ? ' · ' + nsE(b.kbihu) : ''}</small></span><span>${b.ok ? '✓' + (b.catatan ? `<small>${nsE(b.catatan)}</small>` : '') : nsE(b.masalah.join('; '))}</span></div>`).join('')}</div>`;
+  document.getElementById('dmh-imp-tb').innerHTML = r.sah ? `<button class="btn btn-primary" type="button" onclick="dmhImporTerap()">Impor ${r.sah} calon jemaah</button>` : '';
+}
+async function dmhImporTerap() {
+  const r = await dbApi('dam_impor', { musim: dmhD.musim, baris: dmhImpBaris, terapkan: true }); if (!r.ok) return nsGalat(r.pesan);
+  closeModal('modal-nsb'); toast(r.pesan); await dmhMuat(); dmhTab('jemaah');
+}
+(function () { if (typeof document === 'undefined') return; const c = document.createElement('style');
+  c.textContent = `.dmh-lainbar{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 12px}.dmh-lainbar button{border:1px solid var(--g200,#e5e7eb);background:#fff;border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer}.dmh-lainbar button.on{background:var(--c-utama,#0d7c66);color:#fff;border-color:transparent}
+.dmh-daftar{display:grid;gap:8px}.dmh-kartu{display:flex;gap:10px;align-items:center;border:1px solid var(--g200,#e5e7eb);border-radius:12px;padding:10px 12px;background:#fff}.dmh-kartu.sel{opacity:.8}
+.dmh-k-isi{flex:1;min-width:0;cursor:pointer;display:flex;flex-direction:column;gap:2px}.dmh-k-isi small{display:block;font-size:12.5px;color:var(--g600,#4b5563)}.dmh-k-isi em{font-style:normal;font-weight:600;color:var(--c-utama,#0d7c66);font-size:13.5px}.dmh-k-isi .hint{overflow-wrap:anywhere}
+.dmh-k-akhir{display:flex;flex-direction:column;gap:4px;align-items:flex-end;flex:none}.dmh-k-kecil{display:flex;gap:2px}.dmh-k-kecil button{border:0;background:none;color:var(--g500,#6b7280);font-size:12px;cursor:pointer;padding:4px 6px}
+.dmh-dt{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;max-width:220px;margin:3px 0}.dmh-dt i{height:6px;border-radius:3px;background:#e5e7eb}.dmh-dt .k1{background:#dc2626}.dmh-dt .k2{background:#f59e0b}.dmh-dt .k3{background:#0d7c66}
+.dmh-pg{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-top:4px}
+.dmh-step{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:8px}.dmh-step span{font-size:12px;border-top:4px solid #e5e7eb;padding-top:3px;color:var(--g500,#6b7280);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dmh-step .ok{border-color:#0d7c66}.dmh-step .on{border-color:#f59e0b;color:#111;font-weight:700}
+.dmh-ket{font-weight:600;margin-bottom:6px}.dmh-ck{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;border-bottom:1px solid var(--g100,#f3f4f6);padding:8px 0}.dmh-ck-t{min-width:0}.dmh-ck-t small{display:block;font-size:12px;color:var(--g500,#6b7280)}
+.dmh-ck.k1 .dmh-ck-t small{color:#b91c1c}.dmh-ck.k2 .dmh-ck-t small{color:#b45309;font-weight:600}.dmh-ck-b{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;flex:none}.dmh-ok{color:#0d7c66;font-weight:800;font-size:18px}
+.dmh-fs summary{font-size:12px;cursor:pointer;color:var(--c-utama,#0d7c66)}.dmh-fs div{font-size:13px;background:#f8fafb;border-radius:6px;padding:6px 8px;margin-top:3px}
+.dmh-seg{display:flex;flex-wrap:wrap;gap:6px}.dmh-seg label{display:flex;gap:6px;align-items:center;border:1px solid #d1d5db;border-radius:8px;padding:8px 10px;font-weight:600;cursor:pointer}.dmh-seg input{width:auto!important}.dmh-seg label:has(input:checked){border-color:#0d7c66;background:#e6f4f1}
+.dmh-suk{display:flex;gap:8px;align-items:flex-start;font-weight:400!important}.dmh-suk input{width:auto!important;margin-top:3px}.dmh-wr{border:2px solid #f6c945;border-radius:10px;padding:8px 12px;font-size:13.5px;margin-bottom:8px}
+.dmh-wa{white-space:pre-wrap;background:#ecfdf5;border-radius:10px;padding:10px 12px;font-size:13.5px;margin-top:8px}.dmh-dl{margin:0;font-size:13.5px}.dmh-dl div{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--g100,#f3f4f6)}.dmh-dl dt{color:var(--g500,#6b7280)}.dmh-dl dd{margin:0;font-weight:600;text-align:right;overflow-wrap:anywhere}
+.dmh-rk2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.dmh-br{margin-bottom:8px}.dmh-br div{display:flex;justify-content:space-between;font-size:13.5px}.dmh-br i{display:block;height:9px;background:#f1f5f9;border-radius:99px;overflow:hidden;margin-top:3px}.dmh-br s{display:block;height:100%;background:#0d7c66}
+.dmh-imp{max-height:280px;overflow:auto;border:1px solid #e5e7eb;border-radius:8px}.dmh-imp div{display:grid;grid-template-columns:36px 1fr auto;gap:8px;padding:6px 8px;border-bottom:1px solid #f3f4f6;font-size:13px}.dmh-imp small{display:block;color:#6b7280}.dmh-imp .buruk{background:#fef2f2;color:#991b1b}
+@media(max-width:700px){.dmh-kartu{flex-direction:column;align-items:stretch}.dmh-k-akhir{flex-direction:row;justify-content:space-between;align-items:center}.dmh-rk2{grid-template-columns:1fr}.dmh-ck{flex-direction:column}.dmh-ck-b{justify-content:flex-start}}`; document.head.appendChild(c); })();
 
 // ═════════ v163 — 🆘 BAZNAS TANGGAP BENCANA (Pendistribusian) ═════════
 // Alur 4 langkah: ① catat kejadian (berita acara) ② daftarkan penerima darurat (ringan, NIK opsional, prioritas otomatis)
@@ -20557,7 +20697,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.25-0210';
+const APP_VERSI='2026.12.25-0252';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
