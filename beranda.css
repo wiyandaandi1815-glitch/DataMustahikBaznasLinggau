@@ -331,3 +331,15 @@ body.kb-beranda.kb-mode-detail #kabar-app{max-width:none;margin:0}
 @media (max-width:999px){.kb-tun .kb-dd-isi{position:absolute;top:calc(100% + 8px);right:0;left:auto;min-width:250px;max-width:calc(100vw - 24px);background:#fff;border:1px solid var(--lp-line);border-radius:12px;box-shadow:0 14px 30px -8px rgba(15,23,42,.25);margin:0;padding:6px}}
 .kb-tun.buka .kb-tun-btn,.lp-nav .kb-tun-btn:hover{background:linear-gradient(180deg,#F7B733,var(--lp-amber));color:#2A1A00}
 @media (max-width:440px){.lp-ztabs{display:grid;grid-template-columns:1fr 1fr}.lp-ztab{font-size:13px}}
+/* v222 Qurban Tahap 1: hitung mundur, harga sementara, cicilan, akad, 5 tahap */
+.lp-qb-hitung{display:flex;align-items:center;gap:14px;background:var(--lp-em-d,#044E2B);color:#fff;border-radius:18px;padding:14px 18px;margin:0 0 18px}
+.lp-qb-hitung b{font:800 40px/1 var(--lp-h);color:#F7B733;flex:none}.lp-qb-hitung span{font-weight:600}.lp-qb-hitung small{display:block;font-weight:400;opacity:.85;font-size:13px;margin-top:2px}
+.lp-qb-sem{display:inline-block;align-self:flex-start;background:#FBF3DC;color:#7a5200!important;border-radius:8px;padding:2px 8px;font-weight:600}
+.lp-qb-cicil{margin-top:6px}.lp-qb-cicil b{color:var(--lp-em-d,#044E2B)}
+.lp-qb-kartu .lp-btn[disabled]{opacity:.6;cursor:default;transform:none}
+.kb-qb-akad-teks{max-height:150px;overflow-y:auto;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.55;color:#1f2937}
+.kb-qb-tahap{list-style:none;padding:0;margin:6px 0 12px;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;font-size:11px;text-align:center;color:var(--lp-muted,#5B6878)}
+.kb-qb-tahap li{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;overflow-wrap:anywhere}.kb-qb-tahap span{width:26px;height:26px;border-radius:50%;border:2px dashed #cbd5e1;display:grid;place-items:center;font-weight:700;font-size:12px}
+.kb-qb-tahap .ok span{background:var(--lp-em,#0B7A5F);border:2px solid var(--lp-em,#0B7A5F);color:#fff}.kb-qb-tahap .on{color:var(--lp-ink,#0E1F17);font-weight:700}.kb-qb-tahap .on span{border:2px solid #F7B733;background:#FBF3DC;color:#5f4100}
+.kb-qb-tahap small{display:none}
+.lp-qb-aksi .lp-ghost{color:var(--lp-em-d,#044E2B)!important;border-color:var(--lp-em,#0B7A5F);background:#fff}.lp-qb-aksi .lp-ghost:hover{background:var(--lp-mint,#E9F5EE)}
