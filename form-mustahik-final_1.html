@@ -10713,11 +10713,18 @@ async function bkLainPosting() {
 async function bkLainBuang() { if (!confirm('Buang semua draf mutasi & kasbon?')) return; const r = await dbApi('bbk_lain_buang', {}); toast(r.pesan, !r.ok); bkMuat(); }
 
 // ════════════════════════════════════════════
-// v135 — CoA & PETA AKUN (Akuntansi tahap 1): daftar akun 8 digit Klasifikasi Akun BAZNAS + peta jenis transaksi → akun debet/kredit.
-// Impor dari sheet MASTER Buku Bukti Kas (diurai di peramban). Dikelola WK III; lainnya melihat.
+// v135 — CoA & PETA AKUN (Akuntansi tahap 1). v237 — tampilan baru: pohon akun buka-tutup + panel detail (saldo s.d. hari ini,
+// dipakai di peta, keterangan, buku besar), tambah sub-akun dengan kode otomatis, peta transaksi berupa kartu per modul + popup
+// edit berpencarian dengan pratinjau jurnal, impor/ekspor di menu ⋯ Lainnya. Dikelola WK III; lainnya melihat.
+// Tingkat kode: 1 Kelompok · 2 Golongan · 4 Jenis · 6 Objek · 8 Rincian (hanya Rincian yang disimpan & bisa dijurnal).
 // ════════════════════════════════════════════
 let caData = null, caTab = 'akun', caKel = '', caCari = '', caNon = false;
 const caE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const CO_TINGKAT = [1, 2, 4, 6, 8], CO_TL = { 1: 'Kelompok', 2: 'Golongan', 4: 'Jenis', 6: 'Objek', 8: 'Rincian' };
+const CO_TOKEN = { RKAT: 'Akun dari pos RKAT yang dipilih', REK: 'Kas/Bank sesuai cara bayar & sumber dana', BEBAN: 'Dipilih saat input transaksi' };
+const CO_MODUL = [['terima', '📥 Penerimaan ZIS & DSKL'], ['salur', '🤲 Penyaluran'], ['ops', '🧾 Klaim/Operasional'], ['kk', '👛 Kas Kecil & Cash Advance'], ['online', '🌐 Transaksi Online'],
+  ['mutasi', '🔁 Mutasi Kas/Bank'], ['amil', '⚖️ Hak Amil & UPZ'], ['gaji', '💼 Gaji'], ['lain', '📎 Lainnya']];
+let coBuka = {}, coPilih = '', coPohon = null, coPetaCari = '', coModulTutup = {};
 (function () {
   if (typeof document === 'undefined') return;
   const pasang = () => {
@@ -10728,61 +10735,270 @@ const caE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
     const p = document.createElement('div'); p.id = 't-coa'; p.className = 'tab-pane';
     p.innerHTML = `<div class="main"><div class="pg-title">CoA & Peta Akun</div>
       <div class="pg-sub">Bagan akun 8 digit Klasifikasi Akun BAZNAS (PSAK 109) dan aturan jurnal setiap jenis transaksi. Kode akun = kode KKeu RKAT (5.1.03.02.01 = 51030201). Akun tidak pernah dihapus, hanya dinonaktifkan.</div>
-      <div id="ca-atas" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:10px"></div><div id="ca-isi"><div class="hint">Memuat…</div></div></div>`;
+      <div id="ca-atas" class="co-atas"></div><div id="ca-isi"><div class="hint">Memuat…</div></div></div>`;
     const imp = document.getElementById('t-import'); (imp ? imp.parentNode : document.body).insertBefore(p, imp || null);
-    const st = document.createElement('style'); st.textContent = `.ca-tbl{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:var(--shadow);font-size:12.5px;min-width:0!important}
-.ca-tbl th{background:var(--g50)!important;color:var(--g500)!important;text-align:left!important;padding:7px 8px;font-size:11px;text-transform:uppercase;border:0!important;white-space:nowrap}
-.ca-tbl td{text-align:left!important;padding:5px 8px;border-top:1px solid var(--g100);vertical-align:top;min-width:0!important;white-space:normal;border-left:0!important;border-right:0!important}
-.ca-kd{font-family:'IBM Plex Mono',monospace;font-weight:700;white-space:nowrap}.ca-jl{color:var(--g500);font-size:11.5px}.ca-non td{opacity:.45}
-.ca-l1 td{background:#f0fdf9;font-weight:700}.ca-chip{display:inline-block;font-size:10.5px;border-radius:8px;padding:1px 7px;background:var(--g100);margin-right:3px}
-.ca-tab{display:flex;gap:6px;margin-bottom:10px}.ca-tab button.on{background:var(--teal);color:#fff;border-color:var(--teal)}
-.ca-in{font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--g200);border-radius:6px;width:110px;font-family:'IBM Plex Mono',monospace}`;
+    const st = document.createElement('style'); st.textContent = `.co-atas{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.co-tab{display:flex;gap:6px;flex:1;flex-wrap:wrap}.co-tab button{min-height:42px;padding:0 16px;border-radius:12px;border:1.5px solid var(--g200);background:#fff;font-weight:700;font-size:14px;cursor:pointer}
+.co-tab button.on{background:var(--teal);color:#fff;border-color:var(--teal)}.co-tab small{font-weight:500;opacity:.8;margin-left:4px}
+.co-lain{position:relative}.co-lain-m{position:absolute;right:0;top:46px;background:#fff;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.15);padding:6px;z-index:30;min-width:240px;display:none}
+.co-lain-m.buka{display:block}.co-lain-m button,.co-lain-m label{display:block;width:100%;text-align:left;padding:10px 12px;border:0;background:none;border-radius:8px;font:inherit;font-size:13.5px;cursor:pointer}
+.co-lain-m button:hover,.co-lain-m label:hover{background:var(--g50)}
+.co-sar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.co-sar input[type=search]{flex:1;min-width:200px;min-height:40px;padding:0 12px;border:1px solid var(--g200);border-radius:10px;font:inherit}
+.co-chip{min-height:34px;padding:0 12px;border-radius:99px;border:1px solid var(--g200);background:#fff;font-size:12.5px;cursor:pointer}.co-chip.on{background:#e6f4ef;border-color:var(--teal);color:var(--teal);font-weight:700}
+.co-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,40%);gap:14px;align-items:start}.co-wrap.tanpa{grid-template-columns:minmax(0,1fr)}
+.co-pohon{background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:6px 0;max-height:72vh;overflow:auto}
+.co-n{display:flex;align-items:center;gap:6px;min-height:40px;padding:4px 10px;cursor:pointer;border-left:3px solid transparent;font-size:13.5px}
+.co-n:hover{background:var(--g50)}.co-n.pilih{background:#e6f4ef;border-left-color:var(--teal)}.co-n.cocok .co-nm{background:#fff3c4;border-radius:4px}
+.co-tg{width:22px;text-align:center;color:var(--g500);flex:none;font-size:12px}.co-kd{font-family:'IBM Plex Mono',monospace;color:var(--g500);font-size:12px;flex:none}
+.co-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.co-n.l1 .co-nm{font-weight:800}.co-n.l2 .co-nm{font-weight:700}
+.co-b{font-size:10.5px;border-radius:8px;padding:1px 7px;background:var(--g100);color:var(--g700,#334155);flex:none;white-space:nowrap}.co-b.kas{background:#e0f2fe;color:#075985}.co-b.dn{background:#f0fdf4;color:#166534}
+.co-n.non .co-nm{text-decoration:line-through;color:var(--g400)}.co-b.non{background:#f1f5f9;color:#64748b}
+.co-det{background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:14px 16px;position:sticky;top:10px;max-height:80vh;overflow:auto}
+.co-det h3{margin:2px 0 4px;font-size:17px}.co-bc{font-size:12px;color:var(--g500)}.co-bc a{color:var(--teal);cursor:pointer;text-decoration:none}.co-bc a:hover{text-decoration:underline}
+.co-gr{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:13px;margin:10px 0}.co-gr dt{color:var(--g500)}.co-gr dd{margin:0}
+.co-saldo{font:800 22px/1.2 'IBM Plex Mono',monospace;text-align:right}.co-ket{background:var(--g50);border-radius:10px;padding:8px 10px;font-size:13px;white-space:pre-wrap}
+.co-aksi{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.co-aksi .btn{min-height:40px}.co-x{display:none}
+.co-warn{background:#fef3c7;color:#92400e;border-radius:10px;padding:8px 10px;font-size:12.5px;margin:8px 0}
+.co-mod{margin-bottom:12px}.co-mod h4{display:flex;align-items:center;gap:8px;margin:0 0 6px;cursor:pointer;font-size:14.5px;min-height:36px}.co-mod h4 small{color:var(--g500);font-weight:500}
+.co-kartu{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.co-k{background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:10px 12px;cursor:pointer;border:1px solid transparent}.co-k:hover{border-color:var(--teal)}.co-k.non{opacity:.55}
+.co-k b{display:block;font-size:13.5px}.co-k .co-jr{font-size:12.5px;color:var(--g700,#334155);margin-top:6px;line-height:1.5}
+.co-pick{border:1px solid var(--g200);border-radius:10px;overflow:hidden}.co-pick input{width:100%;border:0;border-bottom:1px solid var(--g200);padding:10px 12px;font:inherit}
+.co-pick ul{list-style:none;margin:0;padding:0;max-height:190px;overflow:auto}.co-pick li{padding:8px 12px;cursor:pointer;font-size:13px;display:flex;gap:8px;align-items:baseline}
+.co-pick li:hover{background:var(--g50)}.co-pick li.on{background:#e6f4ef;font-weight:700}.co-pick li.tk{background:#fffbeb}.co-pick li small{color:var(--g500)}
+.co-mini{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px;min-width:0!important;background:#fff;table-layout:fixed}.co-mini th:first-child,.co-mini td:first-child{width:60%}.co-mini th{background:var(--g50)!important;color:var(--g500)!important;font-size:11px;text-transform:uppercase;border:0!important}
+.co-mini th,.co-mini td{padding:6px 8px!important;border:0!important;border-bottom:1px solid var(--g100)!important;text-align:left!important;min-width:0!important;white-space:normal}.co-mini td.r,.co-mini th.r{text-align:right!important;font-family:'IBM Plex Mono',monospace;white-space:nowrap}
+.co-cek{display:flex!important;gap:8px;align-items:center;justify-content:flex-start!important;font-size:13px;font-weight:400;margin:6px 0}.co-cek input{width:auto!important;margin:0}
+@media (max-width:900px){.co-wrap{grid-template-columns:minmax(0,1fr)}.co-det{position:fixed;left:0;right:0;bottom:0;top:auto;max-height:88vh;border-radius:18px 18px 0 0;z-index:60;box-shadow:0 -10px 40px rgba(0,0,0,.25);padding-bottom:24px}
+  .co-x{display:inline-flex}.co-wrap.tanpa .co-det{display:none}.co-n{min-height:44px}.co-kartu{grid-template-columns:minmax(0,1fr)}}`;
     document.head.appendChild(st);
+    document.addEventListener('click', e => { const m = document.getElementById('co-lain-m'); if (m && m.classList.contains('buka') && !e.target.closest('.co-lain')) m.classList.remove('buka'); });
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang); else pasang();
 })();
 async function caMuat() {
   try { const r = await dbApi('coa_daftar', {}); if (!r.ok) { document.getElementById('ca-isi').innerHTML = `<div class="hint">${caE(r.pesan)}</div>`; return; }
-    caData = r; caGambar(); }
+    caData = r; coPohon = coBangun(r); caGambar(); }
   catch (e) { document.getElementById('ca-isi').innerHTML = '<div class="hint">Gagal terhubung ke server.</div>'; }
 }
-const caNama = k => { const a = caData && caData.akun.find(x => x.kode === k); return a ? a.nama_pendek || a.nama : (['RKAT', 'REK', 'BEBAN'].includes(k) ? ({ RKAT: 'akun KKeu pos RKAT', REK: 'kas/bank sesuai cara·bank·dana', BEBAN: 'dipilih saat input' })[k] : k ? '⚠ tidak ada di CoA' : ''); };
-function caGambar() {
-  const r = caData, kel = r.kelompok;
-  document.getElementById('ca-atas').innerHTML = `<div class="ca-tab"><button class="btn btn-outline btn-sm ${caTab === 'akun' ? 'on' : ''}" type="button" onclick="caTab='akun';caGambar()">Daftar akun (${r.akun.length})</button>
-    <button class="btn btn-outline btn-sm ${caTab === 'peta' ? 'on' : ''}" type="button" onclick="caTab='peta';caGambar()">Peta transaksi (${r.peta.length})</button></div>
-    ${r.boleh_kelola ? `<label class="btn btn-primary" style="cursor:pointer">⬆ Impor dari Buku Bukti Kas<input type="file" accept=".xlsm,.xlsx" style="display:none" onchange="caImpor(this)"></label>
-      ${r.akun.length ? '<button class="btn btn-outline" type="button" onclick="caAkunForm()">+ Akun</button>' : ''}` : ''}
-    <button class="btn btn-outline btn-sm" type="button" onclick="caMuat()">↻</button>`;
-  const isi = document.getElementById('ca-isi');
-  if (!r.akun.length) { isi.innerHTML = `<div class="hint" style="background:#fff;padding:16px;border-radius:12px;box-shadow:var(--shadow)">CoA belum diimpor. ${r.boleh_kelola ? 'Klik <b>⬆ Impor dari Buku Bukti Kas</b> lalu pilih file <b>Buku_Bukti_Kas_BAZNAS_Lubuklinggau.xlsm</b> — sistem membaca sheet MASTER (akun 8 digit & jenis transaksi).' : 'Menunggu Wakil Ketua III mengimpor CoA.'}</div>`; return; }
-  if (caTab === 'peta') {
-    isi.innerHTML = `<div class="hint" style="margin-bottom:8px">Token: <b>RKAT</b> = akun dari kode KKeu pos RKAT · <b>REK</b> = akun kas/bank sesuai cara, bank & sumber dana · <b>BEBAN</b> = dipilih saat input. Baris <span class="ca-chip">web</span> dipakai otomatis oleh BKK aplikasi.</div>
-      <div style="overflow:auto"><table class="ca-tbl"><thead><tr><th>Kode</th><th>Jenis transaksi</th><th>Bukti</th><th>Debet</th><th>Kredit</th><th>Sumber</th>${r.boleh_kelola ? '<th></th>' : ''}</tr></thead><tbody>
-      ${r.peta.map(p => `<tr class="${p.aktif === 'FALSE' ? 'ca-non' : ''}"><td class="ca-kd">${caE(p.kode)}</td><td><b>${caE(p.nama)}</b>${p.catatan ? `<div class="ca-jl">${caE(p.catatan)}</div>` : ''}</td><td>${caE(p.bukti)}</td>
-        <td>${r.boleh_kelola ? `<input class="ca-in" id="cp-d-${caE(p.kode)}" value="${caE(p.debet)}" list="ca-dl">` : `<span class="ca-kd">${caE(p.debet)}</span>`}<div class="ca-jl">${caE(caNama(p.debet))}</div></td>
-        <td>${r.boleh_kelola ? `<input class="ca-in" id="cp-k-${caE(p.kode)}" value="${caE(p.kredit)}" list="ca-dl">` : `<span class="ca-kd">${caE(p.kredit)}</span>`}<div class="ca-jl">${caE(caNama(p.kredit))}</div></td>
-        <td>${/^WEB-/.test(p.kode) ? '<span class="ca-chip">web</span>' : ''}${caE(p.sumber)}</td>
-        ${r.boleh_kelola ? `<td><button class="btn btn-outline btn-sm" type="button" onclick="caPetaSimpan('${caE(p.kode)}',this)">Simpan</button></td>` : ''}</tr>`).join('')}</tbody></table></div>
-      <datalist id="ca-dl"><option value="RKAT"><option value="REK"><option value="BEBAN">${r.akun.filter(a => a.aktif !== 'FALSE').map(a => `<option value="${caE(a.kode)}">${caE(a.nama_pendek)}</option>`).join('')}</datalist>`;
-    return;
-  }
-  const q = caCari.trim().toLowerCase();
-  const L = r.akun.filter(a => (!caKel || a.kode.charAt(0) === caKel) && (caNon || a.aktif !== 'FALSE') && (!q || (a.kode + ' ' + a.nama).toLowerCase().includes(q)));
-  let lalu = '';
-  isi.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;align-items:flex-end">
-      <div class="field" style="margin:0"><label>Kelompok</label><select onchange="caKel=this.value;caGambar()"><option value="">Semua</option>${Object.keys(kel).map(k => `<option value="${k}" ${caKel === k ? 'selected' : ''}>${k} · ${caE(kel[k])}</option>`).join('')}</select></div>
-      <div class="field" style="margin:0;flex:1;min-width:200px"><label>Cari kode / nama</label><input id="ca-cari" value="${caE(caCari)}" placeholder="mis. 5103 / Miskin / Operasional" oninput="caCari=this.value;clearTimeout(window._caT);window._caT=setTimeout(()=>{caGambar();const i=document.getElementById('ca-cari');i.focus();i.setSelectionRange(i.value.length,i.value.length)},250)"></div>
-      <label style="font-size:12.5px;display:flex;gap:4px;align-items:center"><input type="checkbox" ${caNon ? 'checked' : ''} onchange="caNon=this.checked;caGambar()"> tampilkan nonaktif</label>
-      <span class="hint">${L.length} akun</span></div>
-    <div style="overflow:auto;max-height:68vh"><table class="ca-tbl"><thead><tr><th>Kode</th><th>Nama akun</th><th>Saldo normal</th><th>Dana</th><th></th></tr></thead><tbody>
-    ${L.map(a => { const g = a.kode.slice(0, 2), h = g !== lalu ? (lalu = g, `<tr class="ca-l1"><td class="ca-kd">${g}</td><td colspan="4">${caE(a.nama.split(/\s*[›>]\s*/).slice(0, 2).join(' › '))}</td></tr>`) : '';
-      return h + `<tr class="${a.aktif === 'FALSE' ? 'ca-non' : ''}"><td class="ca-kd">${caE(a.kode)}</td><td>${caE(a.nama_pendek)}<div class="ca-jl">${caE(a.nama)}</div></td>
-        <td>${a.normal === 'D' ? 'Debet' : 'Kredit'}</td><td>${a.kas_bank === 'TRUE' ? '<span class="ca-chip">kas/bank</span>' : ''}${caE(a.dana)}${a.dipakai ? ' <span class="ca-chip">dipakai</span>' : ''}</td>
-        <td>${r.boleh_kelola ? `<button class="btn btn-outline btn-sm" type="button" onclick="caAkunForm('${caE(a.kode)}')">Ubah</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
+const caNama = k => { const a = caData && caData.akun.find(x => x.kode === k); return a ? a.nama_pendek || a.nama : (CO_TOKEN[k] || (k ? '⚠ tidak ada di CoA' : '')); };
+const coSeg = n => String(n || '').split(/\s*[›>]\s*/).filter(Boolean);
+const coRp = v => (v < 0 ? '−' : '') + 'Rp' + Math.abs(Number(v) || 0).toLocaleString('id-ID', { maximumFractionDigits: 2 });
+/** Pohon dari daftar akun 8 digit: simpul 1/2/4/6 (virtual bila tidak ada barisnya) + daun 8 digit. */
+function coBangun(r) {
+  const N = {}, rk = r.ringkas || {};
+  const simpul = (kode, lv) => N[kode] || (N[kode] = { kode, lv, anak: [], nama: '', jalur: '', akun: null, saldo: 0, n: 0, aktif: 0, jml: 0 });
+  r.akun.forEach(a => {
+    const s = coSeg(a.nama); let induk = null;
+    CO_TINGKAT.forEach((lv, i) => {
+      const k = a.kode.slice(0, lv), n = simpul(k, lv);
+      if (!n.nama) n.nama = lv === 1 ? (r.kelompok[k] || k) : lv === 8 ? (s.slice(3).join(' › ') || a.nama_pendek || a.nama) : (s[i - 1] || '');
+      if (!n.jalur && lv > 1) n.jalur = lv === 8 ? a.nama : s.slice(0, i).join(' › ');
+      if (induk && !induk.anak.includes(n)) induk.anak.push(n); n.induk = induk; induk = n;
+    });
+    const d = N[a.kode]; d.akun = a; const g = rk[a.kode] || [0, 0, 0]; d.saldo = g[0]; d.n = g[1];
+    let p = d; while (p) { if (p !== d) { p.saldo += g[0]; p.n += g[1]; } p.jml++; if (a.aktif !== 'FALSE') p.aktif++; p = p.induk; }
+  });
+  Object.values(N).forEach(n => n.anak.sort((a, b) => a.kode < b.kode ? -1 : 1));
+  const akar = Object.values(N).filter(n => n.lv === 1).sort((a, b) => a.kode < b.kode ? -1 : 1);
+  const asing = Object.keys(rk).filter(k => !N[k] || N[k].lv !== 8);   // jurnal memakai kode Header / di luar CoA
+  return { N, akar, asing };
 }
+const coNormal = n => n.akun ? n.akun.normal : ((n.kode.charAt(0) === '1' || n.kode.charAt(0) === '5') ? 'D' : 'K');
+const coSaldoTampil = n => coNormal(n) === 'D' ? n.saldo : -n.saldo;
+function caGambar() {
+  const r = caData;
+  document.getElementById('ca-atas').innerHTML = `<div class="co-tab"><button type="button" class="${caTab === 'akun' ? 'on' : ''}" onclick="caTab='akun';caGambar()">🌳 Daftar Akun<small>(${r.akun.length})</small></button>
+    <button type="button" class="${caTab === 'peta' ? 'on' : ''}" onclick="caTab='peta';caGambar()">🔀 Peta Transaksi<small>(${r.peta.length})</small></button></div>
+    <button class="btn btn-outline btn-sm" type="button" title="Muat ulang" onclick="caMuat()">↻</button>
+    <div class="co-lain"><button class="btn btn-outline btn-sm" type="button" onclick="document.getElementById('co-lain-m').classList.toggle('buka')">⋯ Lainnya</button>
+      <div class="co-lain-m" id="co-lain-m">${r.akun.length ? '<button type="button" onclick="coEkspor()">⬇ Ekspor CoA (Excel)</button>' : ''}
+        ${r.boleh_kelola ? `<label>⬆ Impor dari Buku Bukti Kas<input type="file" accept=".xlsm,.xlsx" style="display:none" onchange="caImpor(this)"></label>` : ''}</div></div>`;
+  const isi = document.getElementById('ca-isi');
+  if (!r.akun.length) { isi.innerHTML = `<div class="hint" style="background:#fff;padding:16px;border-radius:12px;box-shadow:var(--shadow)">CoA belum diimpor. ${r.boleh_kelola ? 'Buka <b>⋯ Lainnya › ⬆ Impor dari Buku Bukti Kas</b> lalu pilih file <b>Buku_Bukti_Kas_BAZNAS_Lubuklinggau.xlsm</b> — sistem membaca sheet MASTER (akun 8 digit & jenis transaksi).' : 'Menunggu Wakil Ketua III mengimpor CoA.'}</div>`; return; }
+  if (caTab === 'peta') return coPetaGambar();
+  isi.innerHTML = `<div class="co-sar"><input type="search" id="ca-cari" value="${caE(caCari)}" placeholder="Cari kode atau nama akun, mis. 5103 / Miskin / Qurban" oninput="caCari=this.value;clearTimeout(window._caT);window._caT=setTimeout(coPohonGambar,250)">
+      <button class="btn btn-outline btn-sm" type="button" onclick="coBukaSemua(true)">Buka semua</button><button class="btn btn-outline btn-sm" type="button" onclick="coBukaSemua(false)">Tutup semua</button></div>
+    <div class="co-sar">${[['', 'Semua']].concat(Object.keys(r.kelompok).map(k => [k, r.kelompok[k] === 'Kewajiban' ? 'Liabilitas' : r.kelompok[k]])).map(([k, l]) => `<button type="button" class="co-chip ${caKel === k ? 'on' : ''}" onclick="caKel='${k}';caGambar()">${caE(l)}</button>`).join('')}
+      <label style="font-size:12.5px;display:flex;gap:6px;align-items:center;margin-left:auto"><input type="checkbox" ${caNon ? 'checked' : ''} onchange="caNon=this.checked;coPohonGambar()"> Tampilkan nonaktif</label></div>
+    ${coPohon.asing.length ? `<div class="co-warn">⚠ Jurnal memakai ${coPohon.asing.length} kode yang bukan akun Rincian (Header/di luar CoA): ${coPohon.asing.slice(0, 8).map(caE).join(', ')}. Periksa di Buku Besar.</div>` : ''}
+    <div class="co-wrap ${coPilih ? '' : 'tanpa'}" id="co-wrap"><div class="co-pohon" id="co-pohon"></div><div class="co-det" id="co-det"></div></div>`;
+  coPohonGambar(); if (coPilih) coDetail(coPilih);
+}
+function coBukaSemua(b) { coBuka = {}; if (b) Object.values(coPohon.N).forEach(n => { if (n.lv < 8) coBuka[n.kode] = true; }); else coBuka.__tutup = true; coPohonGambar(); }
+function coPohonGambar() {
+  const box = document.getElementById('co-pohon'); if (!box) return;
+  const q = caCari.trim().toLowerCase(), tampil = {}, cocok = {};
+  const lolos = n => (caNon || !n.akun || n.akun.aktif !== 'FALSE') && (caNon || n.lv === 8 || n.aktif > 0);
+  if (q) Object.values(coPohon.N).forEach(n => { if (n.lv === 8 && lolos(n) && (n.kode + ' ' + (n.akun ? n.akun.nama : n.nama)).toLowerCase().includes(q)) { cocok[n.kode] = 1; let p = n; while (p) { tampil[p.kode] = 1; p = p.induk; } } });
+  const terbuka = n => q ? !!tampil[n.kode] : coBuka.__tutup ? !!coBuka[n.kode] : (coBuka[n.kode] !== undefined ? coBuka[n.kode] : n.lv === 1);
+  let h = '', jml = 0;
+  const jalan = (n, d) => {
+    if (caKel && n.kode.charAt(0) !== caKel) return; if (!lolos(n)) return; if (q && !tampil[n.kode]) return;
+    const daun = n.lv === 8, a = n.akun, buka = !daun && terbuka(n), dn = a ? a.dana : '';
+    jml++;
+    h += `<div class="co-n l${CO_TINGKAT.indexOf(n.lv) + 1} ${coPilih === n.kode ? 'pilih' : ''} ${cocok[n.kode] ? 'cocok' : ''} ${a && a.aktif === 'FALSE' ? 'non' : ''}" style="padding-left:${10 + d * 18}px" data-k="${n.kode}" title="${caE(n.jalur || n.nama)}" onclick="coKlik('${n.kode}',event)">
+      <span class="co-tg">${daun ? '·' : buka ? '▾' : '▸'}</span><span class="co-kd">${n.kode}</span><span class="co-nm">${caE(n.nama || '(tanpa nama)')}</span>
+      ${a && a.kas_bank === 'TRUE' ? '<span class="co-b kas">kas/bank</span>' : ''}${dn ? `<span class="co-b dn">${caE(dn)}</span>` : ''}${a && a.aktif === 'FALSE' ? '<span class="co-b non">Nonaktif</span>' : ''}${!daun ? `<span class="co-b">${n.jml}</span>` : ''}</div>`;
+    if (buka) n.anak.forEach(c => jalan(c, d + 1));
+  };
+  coPohon.akar.forEach(n => jalan(n, 0));
+  box.innerHTML = h || '<div class="hint" style="padding:14px">Tidak ada akun yang cocok.</div>';
+  const c = box.querySelector('.co-n.cocok'); if (q && c) c.scrollIntoView({ block: 'nearest' });
+}
+function coKlik(kode, ev) {
+  const n = coPohon.N[kode]; if (!n) return;
+  if (n.lv < 8 && ev && ev.target.classList.contains('co-tg')) { coBuka[kode] = !(coBuka[kode] !== undefined ? coBuka[kode] : (coBuka.__tutup ? false : n.lv === 1)); coPohonGambar(); return; }
+  if (n.lv < 8 && !caCari) coBuka[kode] = true;
+  coPilih = kode; const w = document.getElementById('co-wrap'); w && w.classList.remove('tanpa'); coPohonGambar(); coDetail(kode);
+}
+function coTutupDetail() { coPilih = ''; const w = document.getElementById('co-wrap'); w && w.classList.add('tanpa'); coPohonGambar(); }
+function coPetaPakai(kode) { return (caData.peta || []).filter(p => p.debet === kode || p.kredit === kode); }
+function coDetail(kode) {
+  const n = coPohon.N[kode], box = document.getElementById('co-det'); if (!n || !box) return;
+  const a = n.akun, kelola = caData.boleh_kelola, rantai = []; let p = n.induk; while (p) { rantai.unshift(p); p = p.induk; }
+  const pakai = a ? coPetaPakai(kode) : [], hdr = n.lv < 8, th = String(caData.periode || '').slice(0, 4);
+  const ket = a ? a.keterangan : '';
+  box.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div class="co-bc">${rantai.map(x => `<a onclick="coKlik('${x.kode}')">${caE(x.nama)}</a>`).join(' › ') || CO_TL[n.lv]}</div><button class="btn btn-outline btn-sm co-x" type="button" onclick="coTutupDetail()">✕</button></div>
+    <h3><span class="co-kd" style="font-size:14px">${n.kode}</span> ${caE(n.nama)}</h3>${a ? `<div class="co-bc">${caE(a.nama)}</div>` : ''}
+    <dl class="co-gr"><dt>Status</dt><dd>${a ? (a.aktif === 'FALSE' ? '<span class="co-b non">Nonaktif</span>' : '<span class="co-b dn">Aktif</span>') : `${n.aktif} aktif dari ${n.jml} rincian`}</dd>
+      <dt>Jenis</dt><dd>${hdr ? `<b>Header</b> (${CO_TL[n.lv]}) — induk, tidak bisa dijurnal` : '<b>Detail (Postable)</b> — bisa dijurnal'}</dd>
+      <dt>Saldo normal</dt><dd>${coNormal(n) === 'D' ? 'Debet' : 'Kredit'}</dd>${a ? `<dt>Dana</dt><dd>${caE(a.dana || '—')}${a.kas_bank === 'TRUE' ? ' · kas/bank' : ''}</dd>` : ''}
+      <dt>Saldo s.d. ${caE(caData.periode || 'hari ini')}</dt><dd class="co-saldo">${coRp(coSaldoTampil(n))}</dd><dt>Transaksi ${th}</dt><dd>${n.n.toLocaleString('id-ID')} baris jurnal${hdr ? ' (seluruh anak)' : ''}</dd></dl>
+    ${coPohon.asing.includes(kode) ? '<div class="co-warn">⚠ Ada jurnal yang memakai kode Header ini langsung — seharusnya memakai akun Rincian.</div>' : ''}
+    ${a ? `<div style="font-weight:700;font-size:13px;margin-top:6px">Dipakai di peta transaksi</div>${pakai.length ? `<ul style="margin:4px 0 0;padding-left:18px;font-size:13px">${pakai.map(q => `<li><a href="#" onclick="caTab='peta';caGambar();coPetaForm('${caE(q.kode)}');return false">${caE(q.kode)} — ${caE(q.nama)}</a> (${q.debet === kode ? 'debet' : 'kredit'})</li>`).join('')}</ul>` : '<div class="hint">Tidak dipakai peta transaksi.</div>'}
+      <div style="font-weight:700;font-size:13px;margin-top:10px">Keterangan penggunaan</div><div class="co-ket">${ket ? caE(ket) : '<span class="hint">Belum ada panduan kapan akun ini dipakai.</span>'}</div>` : ''}
+    <div class="co-aksi">${a || n.lv >= 4 ? `<button class="btn btn-outline" type="button" onclick="coBukuBesar('${kode}')">📒 Buka Buku Besar</button>` : ''}
+      ${kelola && a ? `<button class="btn btn-outline" type="button" onclick="coUbahForm('${kode}')">✏️ Ubah</button><button class="btn btn-outline" type="button" onclick="coAktif('${kode}',${a.aktif === 'FALSE'})">${a.aktif === 'FALSE' ? 'Aktifkan' : 'Nonaktifkan'}</button>` : ''}
+      ${kelola && (n.lv === 4 || n.lv === 6) ? `<button class="btn btn-primary" type="button" onclick="coSubForm('${kode}')">+ Sub-akun</button>` : ''}</div>`;
+}
+function coBukuBesar(kode) {
+  const b = document.getElementById('tab-jurnal-btn'); if (!b || typeof jrBB === 'undefined') return toast('Menu Jurnal & Buku Besar tidak tersedia.', true);
+  let ak = kode; if (kode.length < 8) { const n = coPohon.N[kode], f = []; const c = x => { if (x.lv === 8) f.push(x.kode); else x.anak.forEach(c); }; c(n); ak = f[0] || ''; if (f.length > 1) toast('Buku Besar dibuka untuk akun pertama ' + ak + '; pilih akun lain di sana.'); }
+  const th = String(caData.periode || '').slice(0, 4);
+  Object.assign(jrBB, { akun: ak, dari: th + '-01', sampai: caData.periode, dana: '', data: null, auto: true }); jrTab = 'bukubesar'; b.click();
+}
+function coUsulKode(n) {
+  const pakai = new Set(caData.akun.map(a => a.kode));
+  if (n.lv === 6) { for (let i = 1; i <= 99; i++) { const k = n.kode + String(i).padStart(2, '0'); if (!pakai.has(k) && !n.anak.some(c => c.kode > k)) return k; } for (let i = 1; i <= 99; i++) { const k = n.kode + String(i).padStart(2, '0'); if (!pakai.has(k)) return k; } return ''; }
+  const ob = new Set(caData.akun.filter(a => a.kode.startsWith(n.kode)).map(a => a.kode.slice(0, 6)));
+  let mx = 0; ob.forEach(o => { mx = Math.max(mx, Number(o.slice(4))); }); for (let i = mx + 1; i <= 99; i++) { const o = n.kode + String(i).padStart(2, '0'); if (!ob.has(o)) return o + '01'; } return '';
+}
+function coSubForm(kode) {
+  const n = coPohon.N[kode], obj = n.lv === 4, usul = coUsulKode(n), anakN = (n.n || 0);
+  bkModal('Sub-akun baru di bawah ' + n.kode, `<div class="field"><label>Induk</label><input value="${caE(n.kode + ' — ' + (n.jalur || n.nama))}" disabled></div>
+    ${obj ? `<div class="field"><label>Nama Objek baru (tingkat 6 digit) *</label><input id="co-s-obj" maxlength="60" placeholder="mis. Pembelian Hewan Qurban" oninput="coSubPra('${kode}')"></div>` : ''}
+    <div class="field"><label>Kode (8 digit) — diusulkan otomatis</label><input id="co-s-kd" maxlength="8" inputmode="numeric" value="${usul}" oninput="coSubPra('${kode}')" style="font-family:'IBM Plex Mono',monospace"></div>
+    <div class="field"><label>Nama pendek *</label><input id="co-s-nm" maxlength="80" placeholder="mis. Dana Titipan Qurban" oninput="coSubPra('${kode}')"></div>
+    <div class="field"><label>Keterangan penggunaan</label><textarea id="co-s-ket" rows="2" maxlength="300" placeholder="Kapan akun ini dipakai (panduan Bendahara)"></textarea></div>
+    ${anakN ? `<div class="co-warn">Akun di bawah induk ini sudah dipakai ${anakN.toLocaleString('id-ID')} baris jurnal tahun ini. Transaksi lama tidak diubah.</div>` : ''}
+    <div class="co-ket" id="co-s-pra"></div>`,
+    `<button class="btn btn-primary" type="button" onclick="coSubSimpan('${kode}',this)">Simpan</button>`);
+  coSubPra(kode);
+}
+function coSubCek(kode) {
+  const n = coPohon.N[kode], g = id => (document.getElementById(id) || {}).value || '', kd = g('co-s-kd').trim(), nm = g('co-s-nm').trim(), ob = g('co-s-obj').trim(), obj = n.lv === 4;
+  const e = []; if (!/^\d{8}$/.test(kd)) e.push('Kode harus 8 angka.'); else if (!kd.startsWith(n.kode)) e.push('Kode harus diawali ' + n.kode + '.');
+  else if (caData.akun.some(a => a.kode === kd)) e.push('Kode ' + kd + ' sudah dipakai.'); else if (obj && coPohon.N[kd.slice(0, 6)]) e.push('Objek ' + kd.slice(0, 6) + ' sudah ada — tambahkan dari objek tersebut.');
+  else if (!obj && kd.slice(0, 6) !== n.kode) e.push('Kode harus di bawah objek ' + n.kode + '.');
+  if (nm.length < 3) e.push('Isi nama pendek.'); if (obj && ob.length < 3) e.push('Isi nama objek.');
+  const jalur = (n.jalur || n.nama) + (obj ? ' › ' + ob : '') + ' › ' + nm;
+  return { e, kd, jalur: (n.lv === 4 ? coSeg(jalur) : coSeg(jalur)).join(' › '), ket: g('co-s-ket') };
+}
+function coSubPra(kode) {
+  const c = coSubCek(kode), kel = c.kd.charAt(0), normal = kel === '1' || kel === '5' ? 'Debet' : 'Kredit';
+  document.getElementById('co-s-pra').innerHTML = c.e.length ? `<span style="color:var(--red)">${c.e.map(caE).join(' ')}</span>` : `<b>Pratinjau</b><br>${caE(c.kd)} · ${caE(c.jalur)}<br>Saldo normal: ${normal} · Jenis: <b>Detail (Postable)</b> · dana ditetapkan otomatis dari kode & nama.`;
+}
+async function coSubSimpan(kode, btn) {
+  const c = coSubCek(kode); if (c.e.length) return bkGalat(c.e.join(' '));
+  btn.disabled = true; bkGalat('');
+  try { const r = await dbApi('coa_simpan', { kode: c.kd, nama: c.jalur, keterangan: c.ket, baru: true }); if (!r.ok) return bkGalat(r.pesan); toast(r.pesan); closeModal('modal-bk'); coPilih = c.kd; let p = c.kd.slice(0, 6); coBuka[p] = coBuka[c.kd.slice(0, 4)] = coBuka[c.kd.slice(0, 2)] = coBuka[c.kd.slice(0, 1)] = true; await caMuat(); }
+  catch (e) { bkGalat('Gagal terhubung ke server.'); } finally { btn.disabled = false; }
+}
+function coUbahForm(kode) {
+  const a = caData.akun.find(x => x.kode === kode), s = coSeg(a.nama), induk = s.slice(0, 3).join(' › '), pendek = s.slice(3).join(' › ') || a.nama_pendek;
+  bkModal('Ubah akun ' + kode, `<div class="field"><label>Kode</label><input value="${kode}" disabled></div>
+    <div class="field"><label>Induk</label><input value="${caE(induk)}" disabled></div>
+    <div class="field"><label>Nama pendek *</label><input id="co-u-nm" maxlength="80" value="${caE(pendek)}"></div>
+    <div class="field"><label>Keterangan penggunaan</label><textarea id="co-u-ket" rows="3" maxlength="300">${caE(a.keterangan || '')}</textarea></div>
+    <p class="hint">Kode tidak dapat diubah. Nama berjenjang dibentuk otomatis dari induk + nama pendek.</p>`,
+    `<button class="btn btn-primary" type="button" onclick="coUbahSimpan('${kode}',this)">Simpan</button>`);
+}
+async function coUbahSimpan(kode, btn) {
+  const a = caData.akun.find(x => x.kode === kode), s = coSeg(a.nama), nm = document.getElementById('co-u-nm').value.trim(); if (nm.length < 3) return bkGalat('Isi nama pendek.');
+  const jalur = (s.length > 3 ? s.slice(0, 3) : s.slice(0, Math.max(1, s.length - 1))).concat(nm).join(' › ');
+  btn.disabled = true; bkGalat('');
+  try { const r = await dbApi('coa_simpan', { kode, nama: jalur, keterangan: document.getElementById('co-u-ket').value }); if (!r.ok) return bkGalat(r.pesan); toast(r.pesan); closeModal('modal-bk'); await caMuat(); }
+  catch (e) { bkGalat('Gagal terhubung ke server.'); } finally { btn.disabled = false; }
+}
+async function coAktif(kode, aktif) {
+  const a = caData.akun.find(x => x.kode === kode), pakai = coPetaPakai(kode).filter(p => p.aktif !== 'FALSE');
+  if (!aktif && pakai.length) { bkModal('Tidak bisa dinonaktifkan', `<p>Akun <b>${kode}</b> masih dipakai peta transaksi berikut. Ganti akunnya di peta tersebut dulu:</p><ul>${pakai.map(p => `<li>${caE(p.kode)} — ${caE(p.nama)}</li>`).join('')}</ul>`, `<button class="btn btn-primary" type="button" onclick="closeModal('modal-bk');caTab='peta';caGambar()">Buka Peta Transaksi</button>`); return; }
+  if (!confirm((aktif ? 'Aktifkan' : 'Nonaktifkan') + ' akun ' + kode + ' ' + (a.nama_pendek || '') + '?' + (aktif ? '' : '\n\nTransaksi lama tidak berubah; akun tidak bisa dipilih untuk transaksi baru.'))) return;
+  try { const r = await dbApi('coa_simpan', { kode, nama: a.nama, aktif }); toast(r.pesan, !r.ok); if (r.ok) await caMuat(); } catch (e) { toast('Gagal terhubung ke server.', true); }
+}
+// ── Peta transaksi per modul ──
+function coModul(p) {
+  const t = (p.nama + ' ' + p.sumber + ' ' + p.kode).toLowerCase();
+  if (/gaji/.test(t)) return 'gaji'; if (/amil|upz/.test(t)) return 'amil'; if (/online|midtrans|gateway/.test(t)) return 'online';
+  if (/penyaluran|mustahik|lembaga|rpd|usulan/.test(t)) return 'salur'; if (/penerimaan (zis|via bank|lain)|pengembalian dana/.test(t)) return 'terima';
+  if (/kas kecil|uang muka|cash advance/.test(t)) return 'kk'; if (/pemindahbukuan|penyetoran|penarikan|mutasi/.test(t)) return 'mutasi';
+  if (/pembayaran langsung|pengeluaran|operasional|manual|klaim/.test(t)) return 'ops'; return 'lain';
+}
+const coAkunLbl = k => CO_TOKEN[k] ? `<i>${caE(CO_TOKEN[k])}</i>` : `${caE(caNama(k))} <span class="co-kd">${caE(k)}</span>`;
+function coPetaGambar() {
+  const r = caData, q = coPetaCari.trim().toLowerCase(), isi = document.getElementById('ca-isi');
+  const L = r.peta.filter(p => !q || (p.kode + ' ' + p.nama + ' ' + p.debet + ' ' + p.kredit + ' ' + caNama(p.debet) + ' ' + caNama(p.kredit)).toLowerCase().includes(q));
+  const G = {}; L.forEach(p => (G[coModul(p)] = G[coModul(p)] || []).push(p));
+  isi.innerHTML = `<div class="co-sar"><input type="search" id="co-p-cari" value="${caE(coPetaCari)}" placeholder="Cari jenis transaksi, kode, atau akun" oninput="coPetaCari=this.value;clearTimeout(window._coP);window._coP=setTimeout(()=>{coPetaGambar();const i=document.getElementById('co-p-cari');i.focus();i.setSelectionRange(i.value.length,i.value.length)},250)"></div>
+    <div class="hint" style="margin-bottom:10px">Setiap jenis transaksi menentukan akun debet & kredit. Lencana <span class="co-b">web</span> = dipakai otomatis oleh aplikasi. ${r.boleh_kelola ? 'Klik kartu untuk mengubah.' : 'Klik kartu untuk melihat.'}</div>
+    ${CO_MODUL.filter(m => G[m[0]]).map(([k, l]) => `<div class="co-mod"><h4 onclick="coModulTutup['${k}']=!coModulTutup['${k}'];coPetaGambar()">${coModulTutup[k] ? '▸' : '▾'} ${l} <small>(${G[k].length})</small></h4>
+      ${coModulTutup[k] ? '' : `<div class="co-kartu">${G[k].map(p => `<div class="co-k ${p.aktif === 'FALSE' ? 'non' : ''}" data-p="${caE(p.kode)}" onclick="coPetaForm('${caE(p.kode)}')"><b>${caE(p.nama)}</b>
+        <span class="co-kd">${caE(p.kode)}</span> <span class="co-b">${caE(p.bukti === 'BM' ? 'JU/BM' : p.bukti)}</span>${/^WEB-/.test(p.kode) ? ' <span class="co-b kas">web</span>' : ''}${p.aktif === 'FALSE' ? ' <span class="co-b non">Nonaktif</span>' : ''}
+        <div class="co-jr">Dr ${coAkunLbl(p.debet)}<br>Cr ${coAkunLbl(p.kredit)}</div></div>`).join('')}</div>`}</div>`).join('') || '<div class="hint">Tidak ada peta yang cocok.</div>'}`;
+}
+let coPF = null;
+function coPick(id, nilai) {
+  return `<div class="co-pick" id="${id}"><input type="search" placeholder="Cari kode / nama akun…" oninput="coPickIsi('${id}',this.value)"><ul></ul><input type="hidden" value="${caE(nilai)}"></div>`;
+}
+function coPickIsi(id, q) {
+  const w = document.getElementById(id), v = w.querySelector('input[type=hidden]').value, ul = w.querySelector('ul'); q = String(q || '').toLowerCase();
+  const tk = Object.keys(CO_TOKEN).filter(k => !q || (k + ' ' + CO_TOKEN[k]).toLowerCase().includes(q)).map(k => `<li class="tk ${v === k ? 'on' : ''}" data-v="${k}"><b>${k}</b><small>${caE(CO_TOKEN[k])}</small></li>`);
+  const A = caData.akun.filter(a => a.aktif !== 'FALSE' && (!q || (a.kode + ' ' + a.nama).toLowerCase().includes(q)));
+  const ak = A.slice(0, 60).map(a => `<li class="${v === a.kode ? 'on' : ''}" data-v="${a.kode}"><span class="co-kd">${a.kode}</span><span>${caE(a.nama_pendek)}</span><small>${caE(a.dana || '')}</small></li>`);
+  const sel = v ? `<li class="on" style="position:sticky;top:0;z-index:1;border-bottom:1px solid var(--g200)" data-v="${caE(v)}">✓ Terpilih: ${CO_TOKEN[v] ? '<b>' + v + '</b> <small>' + caE(CO_TOKEN[v]) + '</small>' : `<span class="co-kd">${caE(v)}</span><span>${caE(caNama(v))}</span>`}</li>` : '';
+  ul.innerHTML = sel + tk.concat(ak).join('') + (A.length > 60 ? `<li style="cursor:default"><small>${A.length - 60} akun lagi — persempit pencarian</small></li>` : '');
+  ul.querySelectorAll('li[data-v]').forEach(li => li.onclick = () => { w.querySelector('input[type=hidden]').value = li.dataset.v; coPickIsi(id, w.querySelector('input[type=search]').value); coPetaPra(); });
+  const on = ul.querySelector('li.on'); on && on.scrollIntoView({ block: 'nearest' });
+}
+function coPetaForm(kode) {
+  const p = caData.peta.find(x => x.kode === kode); if (!p) return; const kelola = caData.boleh_kelola; coPF = kode;
+  if (!kelola) { bkModal(p.nama, `<div class="co-gr" style="display:grid"><dt>Kode</dt><dd>${caE(p.kode)} · ${caE(p.bukti)}</dd><dt>Debet</dt><dd>${coAkunLbl(p.debet)}</dd><dt>Kredit</dt><dd>${coAkunLbl(p.kredit)}</dd><dt>Catatan</dt><dd>${caE(p.catatan || '—')}</dd></div>`, ''); return; }
+  bkModal('Peta transaksi: ' + p.nama, `<div class="hint" style="margin-bottom:8px">${caE(p.kode)} · ${caE(p.bukti)} · sumber ${caE(p.sumber)}. Hanya akun aktif & Detail (Postable) yang bisa dipilih.</div>
+    <div class="field"><label>Debet</label>${coPick('co-pd', p.debet)}</div><div class="field"><label>Kredit</label>${coPick('co-pk', p.kredit)}</div>
+    <div class="field"><label>Catatan</label><input id="co-pc" maxlength="300" value="${caE(p.catatan || '')}"></div>
+    <label class="co-cek"><input type="checkbox" id="co-pa" ${p.aktif !== 'FALSE' ? 'checked' : ''}> Aktif</label>
+    <div style="font-weight:700;font-size:13px;margin-top:10px">Pratinjau jurnal (contoh Rp1.000.000)</div><div id="co-ppra"></div>`,
+    `<button class="btn btn-primary" type="button" onclick="coPetaSimpan(this)">Simpan</button>`);
+  coPickIsi('co-pd', ''); coPickIsi('co-pk', ''); coPetaPra();
+}
+const coPickNilai = id => document.querySelector('#' + id + ' input[type=hidden]').value;
+function coPetaPra() {
+  const d = coPickNilai('co-pd'), k = coPickNilai('co-pk'), w = document.getElementById('co-ppra'); if (!w) return;
+  const ak = x => caData.akun.find(a => a.kode === x), e = [];
+  if (d && d === k) e.push('Debet dan kredit tidak boleh sama.');
+  const ad = ak(d), akk = ak(k); if (ad && akk && ad.dana && akk.dana && ad.dana !== akk.dana) e.push(`Dana berbeda (${ad.dana} ↔ ${akk.dana}) — pastikan ada pinjaman antardana/reklas.`);
+  w.innerHTML = `<table class="co-mini"><thead><tr><th>Akun</th><th class="r">Debet</th><th class="r">Kredit</th></tr></thead><tbody><tr><td>${coAkunLbl(d)}</td><td class="r">1.000.000</td><td class="r"></td></tr><tr><td style="padding-left:24px">${coAkunLbl(k)}</td><td class="r"></td><td class="r">1.000.000</td></tr></tbody></table>${e.length ? `<div class="co-warn">${e.map(caE).join('<br>')}</div>` : ''}`;
+}
+async function coPetaSimpan(btn) {
+  const d = coPickNilai('co-pd'), k = coPickNilai('co-pk'); if (d === k) return bkGalat('Akun debet dan kredit tidak boleh sama.');
+  btn.disabled = true; bkGalat('');
+  try { const r = await dbApi('coa_peta_simpan', { kode: coPF, debet: d, kredit: k, catatan: document.getElementById('co-pc').value, aktif: document.getElementById('co-pa').checked }); if (!r.ok) return bkGalat(r.pesan); toast(r.pesan); closeModal('modal-bk'); await caMuat(); }
+  catch (e) { bkGalat('Gagal terhubung ke server.'); } finally { btn.disabled = false; }
+}
+// ── impor & ekspor ──
 async function caImpor(inp) {
-  const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+  const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return; const m = document.getElementById('co-lain-m'); m && m.classList.remove('buka');
   if (typeof XLSX === 'undefined') return toast('Pustaka Excel belum termuat, coba lagi.', true);
   toast('Membaca ' + f.name + '…');
   try {
@@ -10793,28 +11009,19 @@ async function caImpor(inp) {
       const k = String(r[0]).trim(); if (/^\d{8}$/.test(k) && String(r[1]).trim()) akun.push({ kode: k, nama: String(r[1]).trim() });
       if (r[8] && /^(BKK|BKM|BM)$/.test(String(r[9]).trim())) peta.push({ nama: String(r[8]).trim(), bukti: String(r[9]).trim(), efek: r[10], debet: String(r[11]).trim(), kredit: String(r[12]).trim() });
     });
-    if (!confirm(`Ditemukan ${akun.length} akun dan ${peta.length} jenis transaksi di sheet MASTER.\n\nImpor ke aplikasi? (akun yang sudah ada hanya diperbarui namanya; tidak ada yang dihapus)`)) return;
+    const ada = {}; (caData ? caData.akun : []).forEach(a => ada[a.kode] = a.nama); const nb = s => String(s).replace(/\s*>\s*/g, ' › ').trim();
+    let baru = 0, ubah = 0, tetap = 0; akun.forEach(a => { if (!(a.kode in ada)) baru++; else if (nb(ada[a.kode]) !== nb(a.nama)) ubah++; else tetap++; });
+    if (!confirm(`Ringkasan impor dari sheet MASTER:\n• ${baru} akun baru\n• ${ubah} akun berubah nama\n• ${tetap} akun tidak berubah\n• ${peta.length} jenis transaksi (hanya yang belum ada yang ditambah)\n\nTidak ada akun yang dihapus. Lanjutkan impor?`)) return;
     const r = await dbApi('coa_impor', { akun, peta }); toast(r.pesan, !r.ok); if (r.ok) caMuat();
   } catch (e) { toast('File tidak dapat dibaca: ' + e.message, true); }
 }
-async function caPetaSimpan(kode, btn) {
-  btn.disabled = true;
-  try { const r = await dbApi('coa_peta_simpan', { kode, debet: document.getElementById('cp-d-' + kode).value.trim(), kredit: document.getElementById('cp-k-' + kode).value.trim() }); toast(r.pesan, !r.ok); if (r.ok) caMuat(); }
-  catch (e) { toast('Gagal terhubung ke server.', true); } finally { btn.disabled = false; }
-}
-function caAkunForm(kode) {
-  const a = kode ? caData.akun.find(x => x.kode === kode) : null;
-  bkModal(a ? 'Ubah akun ' + a.kode : 'Tambah akun', `<div class="field"><label>Kode (8 digit) *</label><input id="ca-k" maxlength="8" inputmode="numeric" value="${caE(a ? a.kode : '')}" ${a ? 'readonly' : ''} placeholder="mis. 53040210"></div>
-    <div class="field"><label>Nama berjenjang *</label><textarea id="ca-n" rows="2" placeholder="Penyaluran/Beban > Amil > Belanja Administrasi Umum > Barang Habis Pakai > …">${caE(a ? a.nama : '')}</textarea></div>
-    ${a ? `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ca-a" ${a.aktif !== 'FALSE' ? 'checked' : ''}> Aktif (bisa dipilih untuk transaksi baru)</label>${a.dipakai ? '<p class="hint">Akun ini sudah dipakai transaksi — menonaktifkan tidak mengubah transaksi lama.</p>' : ''}` : '<p class="hint">Saldo normal & dana ditentukan otomatis dari kode.</p>'}`,
-    `<button class="btn btn-primary" type="button" onclick="caAkunSimpan(${a ? 'false' : 'true'},this)">Simpan</button>`);
-}
-async function caAkunSimpan(baru, btn) {
-  btn.disabled = true; bkGalat('');
-  try { const a = document.getElementById('ca-a');
-    const r = await dbApi('coa_simpan', { kode: document.getElementById('ca-k').value, nama: document.getElementById('ca-n').value, baru, aktif: a ? a.checked : undefined });
-    if (!r.ok) return bkGalat(r.pesan); toast(r.pesan); closeModal('modal-bk'); caMuat(); }
-  catch (e) { bkGalat('Gagal terhubung ke server.'); } finally { btn.disabled = false; }
+function coEkspor() {
+  const m = document.getElementById('co-lain-m'); m && m.classList.remove('buka');
+  if (typeof XLSX === 'undefined') return toast('Pustaka Excel belum termuat, coba lagi.', true);
+  const rk = caData.ringkas || {}, A = caData.akun.map(a => ({ Kode: a.kode, 'Nama berjenjang': a.nama, 'Nama pendek': a.nama_pendek, Kelompok: a.kelompok, 'Saldo normal': a.normal === 'D' ? 'Debet' : 'Kredit', Dana: a.dana, 'Kas/Bank': a.kas_bank === 'TRUE' ? 'Ya' : '', Status: a.aktif === 'FALSE' ? 'Nonaktif' : 'Aktif', ['Saldo s.d. ' + caData.periode]: rk[a.kode] ? (a.normal === 'D' ? rk[a.kode][0] : -rk[a.kode][0]) : 0, Keterangan: a.keterangan || '' }));
+  const P = caData.peta.map(p => ({ Kode: p.kode, 'Jenis transaksi': p.nama, Bukti: p.bukti, Debet: p.debet, 'Nama debet': caNama(p.debet), Kredit: p.kredit, 'Nama kredit': caNama(p.kredit), Sumber: p.sumber, Status: p.aktif === 'FALSE' ? 'Nonaktif' : 'Aktif', Catatan: p.catatan || '' }));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(A), 'CoA'); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(P), 'Peta Transaksi');
+  XLSX.writeFile(wb, 'CoA-BAZNAS-Lubuklinggau-' + caData.periode + '.xlsx');
 }
 
 /* v137 — Mesin hitung zakat BAZNAS Kota Lubuklinggau (satu sumber untuk kalkulator publik kabar.html & simulasi di aplikasi).
@@ -21909,7 +22116,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.26-2142';
+const APP_VERSI='2026.12.26-2244';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
