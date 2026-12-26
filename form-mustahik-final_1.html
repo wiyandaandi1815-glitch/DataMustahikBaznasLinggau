@@ -10898,7 +10898,7 @@ function coKlik(kode, ev) {
   coPilih = kode; const w = document.getElementById('co-wrap'); w && w.classList.remove('tanpa'); coPohonGambar(); coDetail(kode);
 }
 function coBukaAkun(kode) {
-  closeModal('modal-co'); caTab = 'akun'; coTampil = 'pohon'; caCari = ''; caKel = ''; coBuka.__tutup = false;
+  if (document.getElementById('modal-co')) closeModal('modal-co'); caTab = 'akun'; coTampil = 'pohon'; caCari = ''; caKel = ''; coBuka.__tutup = false;
   let n = coPohon.N[kode]; if (!n) return toast('Akun ' + coT(kode) + ' tidak ada di CoA.', true); let p = n.induk; while (p) { coBuka[p.kode] = true; p = p.induk; }
   coPilih = kode; caGambar(); setTimeout(() => { const e = document.querySelector(`.co-n[data-k="${kode}"]`); e && e.scrollIntoView({ block: 'center' }); }, 50);
 }
@@ -22423,7 +22423,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.27-0013';
+const APP_VERSI='2026.12.27-0041';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
