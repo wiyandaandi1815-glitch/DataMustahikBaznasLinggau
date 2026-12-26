@@ -329,7 +329,7 @@
   // v235: utamakan menu admin "Rekening & QRIS Publik" (data.rekening_publik: {id,kelompok,bank,no,an,ket,qris}); kelompok kosong → teks lama
   function rekTeks(teks) {
     const L = [];
-    String(teks || '').split(/[;\n·]+/).forEach(s => { const m = s.match(/(\d[\d\s.-]{6,}\d)/); if (!m) return; const bank = s.replace(m[1], '').replace(/[-–:·,|]+\s*$/, '').replace(/\b(rek(ening)?\.?|zakat|infa[kq]|sedekah|qurban|a\.?n\.?.*)$/i, '').replace(/[-–:·,|]+\s*$/, '').trim(); L.push({ bank: bank || 'Rekening', no: m[1].trim() }); });
+    String(teks || '').split(/[;\n·]+/).forEach(s => { const m = s.match(/(\d[\d\s.-]{6,}\d)/); if (!m) return; const bank = s.replace(m[1], '').replace(/[-–:·,|]+\s*$/, '').replace(/\b(rek(ening)?\.?|zakat|infa[kq]|sedekah|qurban|a\.?n\.?.*)$/i, '').replace(/[\s\-–—:·,|]+$/, '').trim(); L.push({ bank: bank || 'Rekening', no: m[1].trim() }); });
     return L;
   }
   function rekDaftar(jenis) {
