@@ -369,3 +369,22 @@ body.kb-beranda.kb-mode-detail #kabar-app{max-width:none;margin:0}
 .kb-qb-ph{flex:none!important;text-align:right;font:800 18px/1.2 var(--lp-h);color:var(--lp-em-d,#044E2B)}
 @media(max-width:480px){.lp-qb-langkah li{font-size:13px}.kb-qb-ph{font-size:16px}}
 .lp-qb-kartu .lp-ghost{color:var(--lp-em-d,#044E2B)!important;border-color:var(--lp-em,#0B7A5F);background:#fff}.lp-qb-kartu .lp-ghost:hover{background:var(--lp-mint,#E9F5EE)}
+/* v235 rekening & QRIS publik */
+.lp-bq{background:linear-gradient(90deg,#8A5A12,#C08A2E)}
+.lp-k.q{color:#8A5A12}
+.lp-acc-tx{min-width:0}
+.lp-acc-ket{font-size:12.5px;color:var(--lp-muted);margin-top:2px}
+.lp-acc-aksi{display:flex;gap:8px;flex-wrap:wrap}
+.lp-qris{border-color:var(--lp-emas-tinta);color:var(--lp-emas-tinta)}
+.lp-qris:hover{background:var(--lp-emas-lembut)}
+.kb-qris-dlg{width:min(420px,94vw)}
+.kb-qris-isi{padding:16px 20px 20px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+.kb-qris-gbr{background:#fff;border:1px solid var(--lp-line,#e3ece6);border-radius:16px;padding:12px;display:grid;place-items:center;min-height:220px}
+.kb-qris-gbr img{width:100%;max-width:340px;height:auto;image-rendering:-webkit-optimize-contrast}
+.kb-qris-cat{font-size:13px;color:var(--lp-body,#3d5247);margin:0;line-height:1.5}
+.kb-qris-aksi{display:flex;flex-direction:column;gap:8px}
+.kb-qris-aksi .lp-btn,.kb-qris-aksi .lp-copy{justify-content:center;width:100%}
+.kb-qb-reks{border:1px solid #EBD9A6;border-radius:12px;overflow:hidden;background:#fff;margin:0 0 10px}
+.kb-qb-reks .lp-acc{padding:12px 14px}.kb-qb-reks .lp-acc:first-child{border-top:0}.kb-qb-reks .lp-no{font-size:18px}
+@media (max-width:520px){.lp-acc-aksi{width:100%}.lp-acc-aksi .lp-copy{flex:1;justify-content:center}}
+.kb-qris-dlg .kb-upz-kepala h3{color:#fff}

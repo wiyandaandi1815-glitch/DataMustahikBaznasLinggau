@@ -5789,6 +5789,114 @@ async function hlSimpan(id){
 }
 
 // ════════════════════════════════════════════
+// v235 — 💳 REKENING & QRIS PUBLIK: atur bagian "Kanal Pembayaran Resmi" di kabar.html (menu bidang Pengumpulan).
+// Kelompok Zakat · Infak/Sedekah · Qurban (titipan). Hanya WK3 mengubah; tanpa hapus — rekening dinonaktifkan.
+// QRIS: dikecilkan di browser (sisi terpanjang ≤1000 px), disimpan di Drive privat, tampil di publik lewat tombol "QRIS".
+// ════════════════════════════════════════════
+let rpData = null, rpQrisBaru = null; const rpFotoCache = {};
+const rpE = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const RP_KLS = { zakat: ['Rekening Zakat', 'rp-z'], infak: ['Rekening Infak/Sedekah', 'rp-i'], qurban: ['Rekening Qurban (titipan)', 'rp-q'] };
+(function () {
+  const pasang = () => {
+    const bar = document.querySelector('.tab-bar'); if (!bar || document.getElementById('tab-rp-btn')) return;
+    const b = document.createElement('button'); b.className = 'tab-btn'; b.id = 'tab-rp-btn'; b.type = 'button'; b.innerHTML = '💳 Rekening & QRIS Publik';
+    b.onclick = function () { switchTab('t-rekpub', this); rpMuat(); };
+    const ref = document.getElementById('tab-hl-btn'); if (ref) ref.after(b); else bar.appendChild(b);
+    const p = document.createElement('div'); p.id = 't-rekpub'; p.className = 'tab-pane';
+    p.innerHTML = `<div class="main"><div class="pg-title">Rekening & QRIS Publik</div>
+      <div class="pg-sub">Tampil di bagian <b>Kanal Pembayaran Resmi</b> <a href="kabar.html#rekening" target="_blank" rel="noopener noreferrer">kabar.html</a>. Rekening Qurban juga tampil di hasil pendaftaran qurban. Bila satu kelompok belum diisi, halaman publik memakai teks rekening lama di menu Nisab &amp; Jenis Zakat.</div>
+      <div id="rp-atas" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px"></div>
+      <div id="rp-daftar" class="rp-grid"><div class="hint">Memuat…</div></div></div>`;
+    const imp = document.getElementById('t-import'); (imp ? imp.parentNode : document.body).insertBefore(p, imp || null);
+    const st = document.createElement('style'); st.textContent = `.rp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px;align-items:start}
+.rp-kel{background:#fff;border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+.rp-kel-h{padding:12px 16px;color:#fff;font-weight:800;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.rp-kel-h small{font-weight:600;opacity:.85;font-size:11.5px}
+.rp-z{background:linear-gradient(90deg,#0E5E3A,#178A55)}.rp-i{background:linear-gradient(90deg,#00747A,#1BA3A3)}.rp-q{background:linear-gradient(90deg,#8A5A12,#C08A2E)}
+.rp-acc{display:flex;gap:12px;align-items:center;padding:12px 16px;border-top:1px solid var(--g200)}
+.rp-acc.mati{opacity:.55}.rp-acc .rp-tx{flex:1;min-width:0;font-size:12.5px;color:var(--g500)}
+.rp-acc .rp-no{font:800 18px/1.2 inherit;color:var(--g900);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.rp-acc .rp-bank{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--teal)}
+.rp-qr{width:64px;height:64px;border-radius:8px;border:1px solid var(--g200);background:var(--g100) center/contain no-repeat;flex:none;display:grid;place-items:center;font-size:10px;color:var(--g400);text-align:center}
+.rp-kosong{padding:14px 16px;font-size:12.5px;color:var(--g500);border-top:1px solid var(--g200)}
+.rp-pra{width:200px;height:200px;border-radius:10px;border:1px dashed var(--g300);background:var(--g100) center/contain no-repeat;margin-top:6px}`;
+    document.head.appendChild(st);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang); else pasang();
+})();
+async function rpFoto(fid, el) {
+  if (!fid || !el) return;
+  if (!rpFotoCache[fid]) { try { const r = await dbApi('rekpub_foto', { foto: fid }); if (r.ok) rpFotoCache[fid] = 'data:' + r.mime + ';base64,' + r.base64; } catch (e) { } }
+  if (rpFotoCache[fid]) { el.style.backgroundImage = 'url("' + rpFotoCache[fid] + '")'; el.textContent = ''; }
+}
+async function rpMuat() {
+  const box = document.getElementById('rp-daftar'); if (!box) return; box.innerHTML = '<div class="hint">Memuat…</div>';
+  let r; try { r = await dbApi('rekpub_daftar'); } catch (e) { box.innerHTML = '<div class="hint" style="color:var(--red)">Gagal terhubung ke server.</div>'; return; }
+  if (!r.ok) { box.innerHTML = '<div class="hint" style="color:var(--red)">' + rpE(r.pesan) + '</div>'; return; }
+  rpData = r;
+  document.getElementById('rp-atas').innerHTML = (r.boleh_ubah ? '<button class="btn btn-primary" type="button" onclick="rpForm()">+ Rekening</button>' : '<span class="hint">Mengubah rekening & QRIS publik khusus Wakil Ketua III.</span>') +
+    '<button class="btn btn-outline btn-sm" type="button" onclick="rpMuat()">↻ Muat ulang</button>';
+  box.innerHTML = Object.keys(RP_KLS).map(k => {
+    const L = r.data.filter(x => x.kelompok === k), [jdl, kls] = RP_KLS[k], akt = L.filter(x => x.aktif).length;
+    return `<div class="rp-kel" data-rp-kel="${k}"><div class="rp-kel-h ${kls}"><span>${jdl}</span><small>${akt} aktif${r.boleh_ubah ? ` · <a href="#" style="color:#fff" onclick="rpForm(null,'${k}');return false">+ tambah</a>` : ''}</small></div>
+      ${L.length ? L.map(x => `<div class="rp-acc${x.aktif ? '' : ' mati'}" data-rp="${rpE(x.id)}">
+        <div class="rp-qr" ${x.qris_id ? `data-rpf="${rpE(x.qris_id)}"` : ''}>${x.qris_id ? '…' : 'tanpa<br>QRIS'}</div>
+        <div class="rp-tx"><div class="rp-bank">${rpE(x.bank)}</div><div class="rp-no">${rpE(x.no_rek)}</div>
+          <div>a.n. ${rpE(x.atas_nama)}${x.keterangan ? ' · ' + rpE(x.keterangan) : ''}</div>
+          <div><span class="badge ${x.aktif ? 'b-green' : 'b-gray'}">${x.aktif ? 'Tampil' : 'Nonaktif'}</span> <span class="mono">${rpE(x.id)} · urutan ${x.urut}</span></div></div>
+        ${r.boleh_ubah ? `<button class="btn btn-outline btn-sm" type="button" onclick="rpForm('${rpE(x.id)}')">Ubah</button>` : ''}</div>`).join('')
+        : `<div class="rp-kosong">${k === 'qurban' ? 'Belum diisi — publik memakai rekening qurban lama (menu Qurban › Harga).' : 'Belum diisi — publik memakai teks rekening di menu Nisab & Jenis Zakat.'}</div>`}</div>`;
+  }).join('');
+  box.querySelectorAll('[data-rpf]').forEach(el => rpFoto(el.dataset.rpf, el));
+}
+function rpModal(judul, isi, tombol) {
+  let m = document.getElementById('modal-rp');
+  if (!m) { m = document.createElement('div'); m.className = 'modal-overlay'; m.id = 'modal-rp'; m.innerHTML = '<div class="modal" style="max-width:640px"><div class="modal-hdr"><h3 id="rp-judul"></h3><button class="x-btn" onclick="closeModal(\'modal-rp\')">×</button></div><div class="modal-body" id="rp-isi"></div><div class="modal-ftr" id="rp-ftr"></div></div>'; document.body.appendChild(m); }
+  document.getElementById('rp-judul').textContent = judul; document.getElementById('rp-isi').innerHTML = isi; document.getElementById('rp-ftr').innerHTML = tombol; openModal('modal-rp');
+}
+function rpForm(id, kel) {
+  const x = id && rpData ? rpData.data.find(z => z.id === id) : null; if (id && !x) return; rpQrisBaru = null;
+  const v = k => rpE(x ? x[k] : ''), k0 = x ? x.kelompok : (kel || 'zakat');
+  rpModal(x ? 'Ubah ' + x.id : 'Rekening publik baru', `<div id="rp-galat" style="display:none;background:#fdecea;border:1px solid #f5c6c0;color:#c0392b;border-radius:8px;padding:8px 12px;margin-bottom:10px"></div>
+    <div class="grid g2">
+    <div class="field"><label>Kelompok <span style="color:var(--red)">*</span></label><select id="rp-f-kel">${Object.keys(RP_KLS).map(k => `<option value="${k}"${k === k0 ? ' selected' : ''}>${RP_KLS[k][0]}</option>`).join('')}</select></div>
+    <div class="field"><label>Urutan tampil</label><input id="rp-f-urut" type="number" min="1" max="99" value="${x ? x.urut : 1}"/></div>
+    <div class="field"><label>Nama bank <span style="color:var(--red)">*</span></label><input id="rp-f-bank" maxlength="60" value="${v('bank')}" placeholder="mis. BSI / Bank Sumsel Babel Syariah"/></div>
+    <div class="field"><label>Nomor rekening <span style="color:var(--red)">*</span></label><input id="rp-f-no" maxlength="30" inputmode="numeric" value="${v('no_rek')}" placeholder="mis. 7020637794"/></div>
+    <div class="field c2"><label>Atas nama</label><input id="rp-f-an" maxlength="80" value="${x ? v('atas_nama') : 'BAZNAS Kota Lubuklinggau'}"/><div class="hint">Wajib atas nama BAZNAS — publik diingatkan BAZNAS tidak memakai rekening pribadi.</div></div>
+    <div class="field c2"><label>Keterangan singkat</label><input id="rp-f-ket" maxlength="120" value="${v('keterangan')}" placeholder="mis. Berita transfer: FIDYAH untuk pembayaran fidyah"/></div>
+    <div class="field c2"><label><input type="checkbox" id="rp-f-aktif" ${!x || x.aktif ? 'checked' : ''}/> Tampil di halaman publik (hilangkan centang untuk menurunkan; data tidak dihapus)</label></div>
+    <div class="field c2"><label>Gambar QRIS ${x && x.qris_id ? '(kosongkan bila tidak diganti)' : '(opsional)'}</label>
+      <input id="rp-f-qris" type="file" accept="image/png,image/jpeg,image/webp" onchange="rpPilihQris(this)"/>
+      <div class="hint">Unggah QRIS resmi dari bank (PNG/JPG). Pastikan nama merchant di QRIS tertulis <b>BAZNAS Kota Lubuklinggau</b>. Gambar dikecilkan otomatis.</div>
+      <div style="display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap"><div class="rp-pra" id="rp-pra"></div>
+      ${x && x.qris_id ? '<label style="font-size:13px"><input type="checkbox" id="rp-f-lepas"/> Lepas QRIS lama (tanpa QRIS)</label>' : ''}</div></div></div>`,
+    `<button class="btn btn-outline" onclick="closeModal('modal-rp')">Batal</button><button class="btn btn-primary" id="rp-simpan" onclick="rpSimpan(${x ? `'${rpE(x.id)}'` : 'null'})">Simpan</button>`);
+  if (x && x.qris_id) rpFoto(x.qris_id, document.getElementById('rp-pra'));
+}
+function rpPilihQris(inp) {
+  const f = inp.files && inp.files[0]; if (!f) return;
+  const img = new Image(), u = URL.createObjectURL(f);
+  img.onload = () => {
+    const s = Math.min(1, 1000 / Math.max(img.width, img.height)), W = Math.round(img.width * s), H = Math.round(img.height * s), c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, W, H);
+    let d = c.toDataURL('image/png'), mime = 'image/png'; if (d.length > 900000) { d = c.toDataURL('image/jpeg', 0.92); mime = 'image/jpeg'; }
+    rpQrisBaru = { mime, base64: d.split(',')[1] }; document.getElementById('rp-pra').style.backgroundImage = 'url("' + d + '")'; URL.revokeObjectURL(u);
+    if (Math.min(img.width, img.height) < 400) toast('Gambar QRIS kecil — bisa sulit dipindai. Gunakan file asli dari bank.', true);
+  };
+  img.onerror = () => { toast('File gambar tidak bisa dibaca.', true); URL.revokeObjectURL(u); };
+  img.src = u;
+}
+async function rpSimpan(id) {
+  const g = document.getElementById('rp-galat'), b = document.getElementById('rp-simpan'), val = k => document.getElementById('rp-f-' + k).value, lp = document.getElementById('rp-f-lepas');
+  const d = { id: id || '', kelompok: val('kel'), bank: val('bank'), no_rek: val('no').trim(), atas_nama: val('an'), keterangan: val('ket'), urut: val('urut'), aktif: document.getElementById('rp-f-aktif').checked };
+  if (rpQrisBaru) d.qris = rpQrisBaru; else if (lp && lp.checked) d.hapus_qris = true;
+  b.disabled = true; g.style.display = 'none';
+  try { const r = await dbApi('rekpub_simpan', d); if (!r.ok) { g.textContent = r.pesan; g.style.display = 'block'; return; } toast(r.pesan); closeModal('modal-rp'); rpMuat(); }
+  catch (e) { toast('Gagal terhubung ke server.', true); } finally { b.disabled = false; }
+}
+
+// ════════════════════════════════════════════
 // v41 — PPID: kelola dokumen informasi publik, permohonan informasi, keberatan, profil (bidang Administrasi, SDM, Umum & Komunikasi).
 // WK4 & WK3 mengelola; Ketua memutus keberatan; lainnya melihat. NIK pemohon tersamar; KTP hanya dibuka PPID & Ketua (tercatat di Log).
 // ════════════════════════════════════════════
@@ -9383,7 +9491,7 @@ async function akKirimWa() {
 // WK3: Pengaturan › 🔐 Hak Akses (matriks jabatan × menu + pengecualian per orang). Jabatan rangkap diisi di Data Pegawai.
 const HK_DOM = {
   muzaki: ['#tab-mz-btn', 't-muzaki'], online: ['#tab-ol-btn', 't-online'], penggalang: ['#tab-pg-btn', 't-penggalang'], kabar: ['#tab-kt-btn', 't-konten'],
-  highlight: ['#tab-hl-btn', 't-highlight'], pengajuan: ['#tab-pj-btn', 't-pengajuan'], usulan: ['#tab-us-btn', 't-usulan'],
+  highlight: ['#tab-hl-btn', 't-highlight'], rekpub: ['#tab-rp-btn', 't-rekpub'], pengajuan: ['#tab-pj-btn', 't-pengajuan'], usulan: ['#tab-us-btn', 't-usulan'],
   survei: ['a.tab-btn[href="survei.html"]', ''], monitoring: ['a.tab-btn[href="survei.html#monitoring"]', ''],
   mustahik_daftar: ['[onclick^="switchTab(\'t-daftar\'"]', 't-daftar'], mustahik_input: ['[onclick^="switchTab(\'t-form\'"]', 't-form'],
   beasiswa: ['#tab-lb-btn', 't-beasiswa'], rkat: ['#tab-rkat-btn', 't-rkat'], ppid: ['#tab-ppid-btn', 't-ppid'], pegawai: ['#tab-pegawai-btn', 't-pegawai'],
@@ -17047,7 +17155,7 @@ function krTampil(k) {
 // ════════════════════════════════════════════
 (function(){
   const SB_GRUP=[
-    {ik:'💰',nama:'Pengumpulan',pendek:'Pengumpulan',isi:['#tab-mz-btn','#tab-ol-btn','#tab-pg-btn','#tab-kt-btn','#tab-hl-btn','#tab-qb-btn','#tab-dam-btn']},
+    {ik:'💰',nama:'Pengumpulan',pendek:'Pengumpulan',isi:['#tab-mz-btn','#tab-ol-btn','#tab-pg-btn','#tab-kt-btn','#tab-hl-btn','#tab-qb-btn','#tab-rp-btn','#tab-dam-btn']},
     {ik:'🤲',nama:'Pendistribusian & Pendayagunaan',pendek:'Penyaluran',isi:['#tab-pj-btn','#tab-us-btn','@survei','@monitoring','[onclick^="switchTab(\'t-daftar\'"]','[onclick^="switchTab(\'t-form\'"]','#tab-lb-btn','#tab-lmb-btn','#tab-bcn-btn','#tab-io-btn','#tab-prb-btn']},
     {ik:'📊',nama:'Keuangan, Pelaporan & Akuntansi',pendek:'Keuangan',isi:['!Perencanaan','#tab-rkat-btn',   // v136: peta menu lengkap; '#tab-r-*' = menu rencana (segera)
       '!Transaksi','#tab-bkm-btn','#tab-r-terima-btn','#tab-kh-btn','#tab-r-kas-btn','#tab-bh-btn','#tab-r-bank-btn','#tab-pc-btn','#tab-r-kaskecil-btn','#tab-bkk-btn','#tab-mut-btn','#tab-r-mutasi-btn','#tab-ju-btn','#tab-r-jurnal-btn','#tab-rv-btn','#tab-r-reversal-btn',   // v151: menu jadi B5/B6 di tempatnya
@@ -21658,7 +21766,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.26-0216';
+const APP_VERSI='2026.12.26-2057';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){

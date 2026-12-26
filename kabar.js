@@ -326,11 +326,44 @@
   const ikonSvg = (d, w) => `<svg width="${w || 22}" height="${w || 22}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const kelasKmp = k => { const c = programKelas(k.program); return /qurban|kurban/i.test(k.program + ' ' + k.judul + ' ' + k.jenis_dana) ? 'eko' : c === 'lain' ? 'sos' : c; };
   // rekening: dari menu Nisab & Jenis Zakat (teks bebas, mis. "Bank Sumsel Babel Syariah 803-01-00247; BSI 7020-637-794") — bila kosong pakai cadangan konfigurasi
-  function rekDaftar(jenis) {
-    const P = zP(), teks = jenis === 'zakat' ? P.rek_zakat : P.rek_infak, L = [];
-    String(teks || '').split(/[;\n]+/).forEach(s => { const m = s.match(/(\d[\d\s.-]{6,}\d)/); if (!m) return; const bank = s.replace(m[1], '').replace(/[-–:·,|]+\s*$/, '').replace(/\b(rek(ening)?\.?|zakat|infa[kq]|sedekah|a\.?n\.?.*)$/i, '').trim(); L.push([bank || 'Rekening', m[1].trim()]); });
-    return L.length ? L : ((C.rekening || {})[jenis] || []);
+  // v235: utamakan menu admin "Rekening & QRIS Publik" (data.rekening_publik: {id,kelompok,bank,no,an,ket,qris}); kelompok kosong → teks lama
+  function rekTeks(teks) {
+    const L = [];
+    String(teks || '').split(/[;\n·]+/).forEach(s => { const m = s.match(/(\d[\d\s.-]{6,}\d)/); if (!m) return; const bank = s.replace(m[1], '').replace(/[-–:·,|]+\s*$/, '').replace(/\b(rek(ening)?\.?|zakat|infa[kq]|sedekah|qurban|a\.?n\.?.*)$/i, '').replace(/[-–:·,|]+\s*$/, '').trim(); L.push({ bank: bank || 'Rekening', no: m[1].trim() }); });
+    return L;
   }
+  function rekDaftar(jenis) {
+    const R = ((data && data.rekening_publik) || []).filter(x => x.kelompok === jenis);
+    if (R.length) return R;
+    if (jenis === 'qurban') return rekTeks(data && data.qurban && data.qurban.rekening);
+    const P = zP(), L = rekTeks(jenis === 'zakat' ? P.rek_zakat : P.rek_infak);
+    return L.length ? L : ((C.rekening || {})[jenis] || []).map(([bank, no]) => ({ bank, no }));
+  }
+  const svgSalin = '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>', svgQris = '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>';
+  function rekBaris(x, judul, kls) {
+    return `<div class="lp-acc"><div class="lp-acc-tx"><div class="lp-k ${kls}">${esc(x.bank)} · ${judul}</div><div class="lp-no">${esc(x.no)}</div>${x.ket ? `<div class="lp-acc-ket">${esc(x.ket)}</div>` : ''}</div>
+      <div class="lp-acc-aksi">${x.qris ? `<button type="button" class="lp-copy lp-qris" data-qris="${esc(x.id)}" aria-label="Tampilkan QRIS ${esc(x.bank)}">${ikonSvg(svgQris, 18)}QRIS</button>` : ''}<button type="button" class="lp-copy" data-salin="${esc(String(x.no).replace(/\D/g, ''))}">${ikonSvg(svgSalin, 18)}Salin</button></div></div>`;
+  }
+  // v235: dialog QRIS (gambar lewat /api/foto bila ada, cadangan foto_publik); tombol unduh & salin nomor
+  function qrisBuka(id) {
+    const x = ((data && data.rekening_publik) || []).find(k => k.id === id); if (!x || !x.qris) return;
+    const KEL = { zakat: 'Zakat', infak: 'Infak/Sedekah', qurban: 'Qurban (titipan)' };
+    let d = document.getElementById('kb-qris-dlg');
+    if (!d) { d = document.createElement('dialog'); d.id = 'kb-qris-dlg'; d.className = 'kb-upz-dlg kb-qris-dlg'; document.body.appendChild(d);
+      d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-qris-tutup]')) d.close(); }); }
+    const src = fotoSrc(x.id, x.qris), nama = 'QRIS-' + x.bank.replace(/[^A-Za-z0-9]+/g, '-') + '-' + (KEL[x.kelompok] || '').replace(/[^A-Za-z]+/g, '') + '.png';
+    d.innerHTML = `<div class="kb-upz-kepala"><div><h3>QRIS ${esc(KEL[x.kelompok] || '')}</h3><p>${esc(x.bank)} · a.n. ${esc(x.an || 'BAZNAS Kota Lubuklinggau')}</p></div><button type="button" data-qris-tutup aria-label="Tutup">×</button></div>
+      <div class="kb-qris-isi"><div class="kb-qris-gbr"><img id="kb-qris-img" alt="Kode QRIS ${esc(x.bank)} a.n. ${esc(x.an || 'BAZNAS Kota Lubuklinggau')}"></div>
+        <p class="kb-qris-cat">Pindai dengan aplikasi bank atau dompet digital. Pastikan nama penerima yang muncul <b>BAZNAS Kota Lubuklinggau</b> sebelum membayar.</p>
+        <div class="kb-qris-aksi"><a class="lp-btn lp-emas" id="kb-qris-unduh" download="${esc(nama)}" href="#">Unduh QRIS</a>
+        <button type="button" class="lp-copy" data-salin="${esc(String(x.no).replace(/\D/g, ''))}">${ikonSvg(svgSalin, 18)}Salin no. rek ${esc(x.no)}</button></div>
+        ${x.ket ? `<p class="kb-qris-cat">${esc(x.ket)}</p>` : ''}</div>`;
+    const img = d.querySelector('#kb-qris-img'), un = d.querySelector('#kb-qris-unduh'), pakai = u => { img.src = u; un.href = u; };
+    img.onerror = async () => { img.onerror = null; try { const r = await api('foto_publik', { id: x.id, foto: x.qris }); if (r.ok) pakai('data:' + r.mime + ';base64,' + r.base64); } catch (e) { } };
+    if (src) pakai(src); else img.onerror();
+    if (d.showModal) d.showModal(); else d.setAttribute('open', ''); lacak('lihat_qris', { kelompok: x.kelompok });
+  }
+  document.addEventListener('click', e => { const q = e.target.closest('[data-qris]'); if (q) { e.preventDefault(); qrisBuka(q.dataset.qris); } });
   const waKonfirm = (jenis, nominal) => 'https://wa.me/' + (C.wa || '6281271448282') + '?text=' + encodeURIComponent(`Assalamu'alaikum BAZNAS Kota Lubuklinggau.\nSaya ingin konfirmasi transfer:\n- Jenis: ${jenis}\n- Nominal: ${nominal ? rp(nominal) : ''}\n- Nama: \n- Bank pengirim: \nBukti transfer saya lampirkan. Mohon diterbitkan Bukti Setor Zakat (BSZ). Terima kasih.`);
   function lpToast(m) { const t = document.getElementById('lp-toast'); if (!t) return; t.textContent = m; t.classList.add('tampil'); clearTimeout(lpToast.t); lpToast.t = setTimeout(() => t.classList.remove('tampil'), 2400); }
   function lpHero(tayang) {
@@ -522,8 +555,7 @@
       ${P.ada && P.dasar_hukum ? `<details class="kb-zrinci lp-dasar"><summary>Dasar hukum</summary><p>${esc(P.dasar_hukum)}</p></details>` : ''}`;
   }
   function lpRekening() {
-    const blok = (jenis, judul, kls) => rekDaftar(jenis).map(([b, n]) => `<div class="lp-acc"><div><div class="lp-k ${kls}">${esc(b)} · ${judul}</div><div class="lp-no">${esc(n)}</div></div>
-      <button type="button" class="lp-copy" data-salin="${esc(n.replace(/\D/g, ''))}">${ikonSvg('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>', 18)}Salin</button></div>`).join('');
+    const blok = (jenis, judul, kls) => rekDaftar(jenis).map(x => rekBaris(x, judul, kls)).join(''), rq = rekDaftar('qurban');
     return `<section class="lp-sec" id="rekening"><div class="lp-wrap">
       <div class="lp-head lp-rv"><span class="lp-alis">Kanal Pembayaran Resmi</span><h2>Transfer hanya ke rekening atas nama BAZNAS Kota Lubuklinggau</h2>
         <p>Pisahkan rekening zakat dan infak agar dana tercatat sesuai peruntukannya. Untuk fidyah, gunakan rekening infak dengan berita transfer <b>FIDYAH</b>.</p></div>
@@ -531,6 +563,7 @@
         <div class="lp-banks">
           <div class="lp-bank lp-rv"><div class="lp-bank-h lp-bz"><span>Rekening Zakat</span><small>a.n. BAZNAS Kota Lubuklinggau</small></div>${blok('zakat', 'Zakat', 'z')}</div>
           <div class="lp-bank lp-rv"><div class="lp-bank-h lp-bi"><span>Rekening Infak/Sedekah</span><small>a.n. BAZNAS Kota Lubuklinggau</small></div>${blok('infak', 'Infak/Sedekah', 'i')}</div>
+          ${rq.length ? `<div class="lp-bank lp-rv"><div class="lp-bank-h lp-bq"><span>Rekening Qurban</span><small>Dana titipan · terpisah dari zakat &amp; infak</small></div>${blok('qurban', 'Qurban', 'q')}</div>` : ''}
           <p class="kb-aman">${svgPerisai}<span>Bukti Setor Zakat (BSZ) dapat menjadi pengurang penghasilan kena pajak. BAZNAS tidak pernah meminta transfer ke rekening pribadi.</span></p>
         </div>
         <aside class="lp-niat lp-rv" aria-label="Bacaan niat zakat mal">
@@ -609,7 +642,8 @@
     ['SAPI', '🐂', 'Sapi Utuh', '1 ekor dibayar 1 orang, boleh atas nama s.d. 7 orang', 'sapi'], ['TITIP', '🤝', 'Titip Sembelih', 'hewan milik sendiri — BAZNAS menyembelih & menyalurkan', '']];
   function qbKatIsi() {
     const q = qbInfo(); if (!q) return ''; const KL = q.katalog || [], buka = qbBuka(), j = QB.j, mode = QB.m || 'SAPI17';
-    const std = j === 'sapi' ? q.paket.find(p => p.kode === mode) : j === 'kambing' ? q.paket.find(p => p.kode === 'KAMBING') : null;
+    const adaKat = KL.some(k => k.berharga !== false && (j === 'sapi' ? k.jenis === 'sapi' : k.jenis === 'kambing' || k.jenis === 'domba'));   // v235: pilihan standar disembunyikan bila kelas katalog sudah berharga
+    const std = adaKat ? null : j === 'sapi' ? q.paket.find(p => p.kode === mode) : j === 'kambing' ? q.paket.find(p => p.kode === 'KAMBING') : null;
     const ci = h => q.tabungan_buka && h ? qbCicil(h, q) : null;
     const kartu = (judul, sub, bobot, ciri, h, satuan, tombol, catH) => `<div class="lp-qb-kartu lp-qb-hewan"><div class="lp-qb-jenis">${judul}</div><small>${sub}${bobot ? ' · ' + esc(bobot) : ''}</small>
       ${h ? `<div class="lp-qb-harga">${rp(h)}</div><small>${satuan}</small>${catH ? `<small>${catH}</small>` : ''}${ci(h) ? `<small class="lp-qb-cicil">atau menabung <b>${rp(ci(h).per_bulan)}/bulan</b> × ${ci(h).bulan} bulan</small>` : ''}` : '<div class="lp-qb-tunggu">Harga diumumkan setelah SK</div>'}
@@ -684,7 +718,8 @@
   }
   function qbKatGambar() {   // v232/v234: pilihan hewan sesuai cara berqurban (kelas sapi untuk patungan & utuh)
     const q = qbInfo(), f = document.getElementById('qb-form'), kw = document.getElementById('qb-kat-w'); if (!q || !f || !kw) return;
-    const d = QB.d, pk = f.paket.value, L = (q.katalog || []).filter(k => qbKatOk(k, pk)), std = q.paket.find(x => x.kode === pk);
+    const d = QB.d, pk = f.paket.value, L = (q.katalog || []).filter(k => qbKatOk(k, pk)), std0 = q.paket.find(x => x.kode === pk);
+    const std = std0 && (!L.length || (d.kodeUnit && !d.kat)) ? std0 : null;   // v235: standar hanya bila belum ada kelas berharga, atau bergabung ke kelompok sapi standar
     const au = document.getElementById('qb-atas-h'); if (au) { au.hidden = pk !== 'SAPI'; document.getElementById('qb-atas-l').innerHTML = pk === 'SAPI' ? 'Atas nama <small>(1–7 orang)</small>' : 'Qurban atas nama <small>(bila berbeda, mis. untuk orang tua)</small>'; }
     kw.hidden = !L.length; if (!L.length) { f.katalog.innerHTML = ''; d.kat = ''; qbPilihanGambar(); return; }
     if (!L.some(k => k.kode === d.kat) && (d.kat || !std)) d.kat = std ? '' : L[0].kode;
@@ -727,7 +762,7 @@
   }
   function qbHasil(s, rek, baru) {
     const isi = lembar(), wa = 'https://wa.me/' + (C.wa || '6281271448282') + '?text=' + encodeURIComponent(`Assalamu'alaikum BAZNAS Kota Lubuklinggau.\nSaya konfirmasi qurban ${s.tahun}:\n- Kode: ${s.kode}\n- Paket: ${(QBL[s.paket] || [s.paket])[0]}${s.kelas ? ' — ' + s.kelas : ''}${s.kode_hewan ? ' (' + s.kode_hewan + ' slot ' + s.slot + ')' : ''}\n- Setoran: Rp…`);
-    const ci = s.cicilan, sdL = { kembali: 'dikembalikan', infak: 'diinfakkan' };
+    const ci = s.cicilan, sdL = { kembali: 'dikembalikan', infak: 'diinfakkan' }, rqP = ((data && data.rekening_publik) || []).filter(x => x.kelompok === 'qurban');   // v235
     isi.innerHTML = `<h3 style="margin:0 0 6px">${baru ? 'Pendaftaran diterima 🤲' : 'Qurban Saya'}</h3>${qbTahapHtml(s.tahap)}
       <div class="kb-qb-kode"><small>Kode pendaftaran</small><b>${esc(s.kode)}</b><button type="button" class="kb-btn garis" data-salin="${esc(s.kode)}">Salin</button></div>
       <dl class="kb-qb-dl"><dt>Nama</dt><dd>${esc(s.nama)}</dd><dt>Paket</dt><dd>${esc((QBL[s.paket] || [s.paket])[0])}${s.kelas ? ' · ' + esc(s.kelas) : ''} · ${s.cara_bayar === 'tabungan' ? 'tabungan' : 'tunai'}</dd>
@@ -739,7 +774,7 @@
       ${s.tahan_sampai ? `<dt>Slot ditahan s.d.</dt><dd>${new Date(s.tahan_sampai).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}</dd>` : ''}</dl>
       ${s.riwayat && s.riwayat.length ? `<ul class="kb-qb-riw">${s.riwayat.map(x => `<li><span>${tglP(x.tanggal)}</span><span>${esc(x.no)}</span><b>${x.jenis === 'kembali' ? '−' : ''}${rp(x.jumlah)}</b></li>`).join('')}</ul>` : ''}
       ${s.kode_hewan && baru ? `<p class="kb-qb-cat">Bagikan kode <b>${esc(s.kode_hewan)}</b> ke teman yang ingin satu sapi dengan Anda.</p>` : ''}
-      ${s.status !== 'lunas' && s.status !== 'batal' ? `<div class="kb-qb-rek"><b>Cara setor</b><p>${rek ? 'Transfer ke rekening khusus qurban: <b>' + esc(rek) + '</b>, lalu konfirmasi lewat WhatsApp.' : 'Setor tunai ke kantor BAZNAS Kota Lubuklinggau, atau minta nomor rekening khusus qurban lewat WhatsApp.'} Kuitansi atas nama pekurban diterbitkan petugas Keuangan.</p>
+      ${s.status !== 'lunas' && s.status !== 'batal' ? `<div class="kb-qb-rek"><b>Cara setor</b><p>${rqP.length ? 'Transfer ke rekening khusus qurban di bawah, lalu konfirmasi lewat WhatsApp.' : rek ? 'Transfer ke rekening khusus qurban: <b>' + esc(rek) + '</b>, lalu konfirmasi lewat WhatsApp.' : 'Setor tunai ke kantor BAZNAS Kota Lubuklinggau, atau minta nomor rekening khusus qurban lewat WhatsApp.'} Kuitansi atas nama pekurban diterbitkan petugas Keuangan.</p>${rqP.length ? `<div class="kb-qb-reks">${rqP.map(x => rekBaris(x, 'Qurban', 'q')).join('')}</div>` : ''}
         <a class="kb-btn utama" style="width:100%;text-align:center" target="_blank" rel="noopener noreferrer" href="${wa}">Konfirmasi via WhatsApp</a></div>` : ''}
       <p class="kb-qb-cat">Cek status kapan saja dengan kode ini + 4 digit terakhir nomor WA.</p>
       <button class="kb-btn garis" type="button" style="width:100%;margin-top:8px" data-tutup>Tutup</button>`;
