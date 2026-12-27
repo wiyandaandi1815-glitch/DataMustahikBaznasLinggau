@@ -1334,5 +1334,22 @@
       <button type="button" class="lp-btn lp-emas" style="width:100%;margin-top:10px" onclick="window.print()">🖨 Cetak / simpan PDF</button>`;
     document.body.classList.add('kb-cetak-bsz');
   }
+  // v242: tautan kecil "Masuk tim lapangan Qurban" — peringatan dulu (khusus petugas); Batal → kembali ke beranda
+  document.addEventListener('click', e => {
+    const a = e.target.closest('[data-petugas-qurban]'); if (!a) return; e.preventDefault();
+    let d = document.getElementById('kb-petugas');
+    if (!d) {
+      d = document.createElement('div'); d.id = 'kb-petugas'; d.className = 'kb-petugas'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'kb-petugas-j');
+      d.innerHTML = `<div class="kb-petugas-isi"><div class="kb-petugas-ikon" aria-hidden="true">🐄</div><h3 id="kb-petugas-j">Khusus Petugas Hari Raya Qurban</h3>
+        <p>Menu ini hanya untuk panitia dan petugas penyembelihan qurban BAZNAS Kota Lubuklinggau, yang bertugas pada hari Iduladha (10 Dzulhijjah) dan hari tasyrik (11–13 Dzulhijjah).</p>
+        <p>Untuk mendaftar, Anda memerlukan <b>akun Google</b> dan <b>kode undangan lokasi</b> dari BAZNAS.</p>
+        <p class="kb-petugas-tanya">Apakah Anda petugas dan ingin mendaftar/masuk?</p>
+        <div class="kb-petugas-tombol"><button type="button" class="lp-btn" data-pq="batal">Batal</button><a class="lp-btn lp-emas" data-pq="lanjut" href="qurban-lapangan.html">Ya, lanjut</a></div></div>`;
+      document.body.appendChild(d);
+      d.addEventListener('click', x => { if (x.target === d || x.target.closest('[data-pq="batal"]')) { d.classList.remove('buka'); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+      document.addEventListener('keydown', x => { if (x.key === 'Escape' && d.classList.contains('buka')) { d.classList.remove('buka'); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+    }
+    d.classList.add('buka'); d.querySelector('[data-pq="lanjut"]').focus();
+  });
   muat();
 })();
