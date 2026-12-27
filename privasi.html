@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kebijakan Privasi — BAZNAS Kota Lubuklinggau</title>
+<meta name="description" content="Kebijakan privasi layanan daring BAZNAS Kota Lubuklinggau: data yang dikumpulkan, dasar dan tujuan pemrosesan, keamanan, masa simpan, serta hak Anda menurut UU Pelindungan Data Pribadi.">
+<link rel="icon" href="/logo-baznas.jpg">
+<style>
+:root{--teal:#0d7c66;--teal-dark:#0a6654;--teal-light:#e6f4f1;--g50:#f8fafb;--g100:#f1f4f6;--g300:#d3dae0;--g500:#6b7780;--g700:#36424a;--g900:#1d262c}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--g50);color:var(--g700);font-size:15.5px;line-height:1.65}
+header{background:var(--teal);color:#fff;padding:26px 16px;text-align:center}
+header h1{font-size:24px;font-weight:800;margin:0}
+header p{font-size:14px;opacity:.92;margin:6px 0 0}
+main{max-width:820px;margin:0 auto;padding:20px 16px 40px}
+.ringkas{background:var(--teal-light);border:1px solid #b2ddd6;border-radius:14px;padding:14px 18px;margin-bottom:18px}
+.ringkas ul{margin:6px 0 0;padding-left:20px}
+.isi{background:#fff;border-radius:14px;box-shadow:0 1px 4px rgba(0,0,0,.07);padding:6px 22px 18px}
+nav.daftar{background:#fff;border-radius:14px;box-shadow:0 1px 4px rgba(0,0,0,.07);padding:12px 18px;margin-bottom:18px;font-size:14px}
+nav.daftar ol{margin:6px 0 0;padding-left:20px;columns:2;column-gap:28px}@media(max-width:600px){nav.daftar ol{columns:1}}
+nav.daftar a{color:var(--teal-dark)}
+h2{font-size:18px;color:var(--g900);margin:22px 0 6px;scroll-margin-top:80px}
+h3{font-size:15.5px;color:var(--g900);margin:14px 0 4px}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0}
+th,td{border:1px solid var(--g300);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:var(--g100)}
+@media(max-width:600px){table,thead,tbody,tr,th,td{display:block}thead{display:none}td{border:0;border-bottom:1px solid var(--g100);padding:5px 0}tr{border:1px solid var(--g300);border-radius:10px;padding:8px 10px;margin-bottom:8px}td::before{content:attr(data-l);display:block;font-size:12px;font-weight:700;color:var(--g500)}}
+.kontak{background:var(--g100);border-radius:12px;padding:12px 16px}
+a{color:var(--teal-dark)}
+small.muted{color:var(--g500)}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="situs.css">
+<script>/* v170.1 — penunjuk proses global: setiap permintaan ke server menampilkan garis kemajuan di atas layar, tombol yang diklik
+   menjadi "sedang memproses" (tidak bisa diklik ganda), dan pesan "Memproses…" bila lebih dari 2 detik. Dipasang di semua halaman. */
+(function () {
+  if (window.__muatPasang) return; window.__muatPasang = 1;
+  var gaya = document.createElement('style');
+  gaya.textContent = '#muat-bar{position:fixed;top:0;left:0;right:0;height:3px;z-index:2147483646;pointer-events:none;opacity:0;transition:opacity .2s;overflow:hidden}'
+    + '#muat-bar.on{opacity:1}#muat-bar i{position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,transparent,#0d7c66,#34d399,transparent);animation:muat-gesr 1.1s linear infinite}'
+    + '@keyframes muat-gesr{from{left:-40%}to{left:100%}}'
+    + '#muat-pesan{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483646;background:#0f172a;color:#fff;font:600 13px/1.3 system-ui,sans-serif;padding:8px 14px;border-radius:20px;box-shadow:0 6px 20px rgba(0,0,0,.25);display:none;pointer-events:none}'
+    + '#muat-pesan.on{display:block}'
+    + '.muat-sibuk{position:relative;pointer-events:none!important;opacity:.7;cursor:progress}'
+    + '.muat-sibuk::after{content:"";display:inline-block;width:.85em;height:.85em;margin-left:.45em;vertical-align:-.1em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:muat-putar .7s linear infinite}'
+    + '@keyframes muat-putar{to{transform:rotate(360deg)}}';
+  (document.head || document.documentElement).appendChild(gaya);
+  var bar, pesan, n = 0, tPesan = 0, tLama = 0, klik = null, tKlik = 0;
+  function pasang() { if (bar || !document.body) return; bar = document.createElement('div'); bar.id = 'muat-bar'; bar.innerHTML = '<i></i>'; pesan = document.createElement('div'); pesan.id = 'muat-pesan'; document.body.appendChild(bar); document.body.appendChild(pesan); }
+  function mulai() { pasang(); if (!bar) return; bar.classList.add('on'); clearTimeout(tPesan); clearTimeout(tLama);
+    tPesan = setTimeout(function () { if (n > 0) { pesan.textContent = '⏳ Memproses… mohon tunggu'; pesan.classList.add('on'); } }, 2000);
+    tLama = setTimeout(function () { if (n > 0) pesan.textContent = '⏳ Masih memproses — data besar bisa sampai 1 menit, jangan tutup halaman'; }, 15000); }
+  function selesai() { if (n > 0) return; clearTimeout(tPesan); clearTimeout(tLama); if (bar) bar.classList.remove('on'); if (pesan) pesan.classList.remove('on'); }
+  document.addEventListener('click', function (e) { var b = e.target && e.target.closest ? e.target.closest('button,.btn,input[type=submit],input[type=button]') : null; if (b) { klik = b; tKlik = Date.now(); } }, true);
+  var asli = window.fetch; if (!asli) return;
+  window.fetch = function (u, o) {
+    var url = String(u && u.url ? u.url : u), m = String((o && o.method) || (u && u.method) || 'GET').toUpperCase();
+    if (!(/script\.google(usercontent)?\.com|\/api\//.test(url) || m === 'POST')) return asli.apply(this, arguments);
+    n++; mulai(); var b = null;
+    if (klik && Date.now() - tKlik < 1500 && document.contains(klik)) { b = klik; b.dataset.muat = String((+b.dataset.muat || 0) + 1); b.classList.add('muat-sibuk'); b.setAttribute('aria-busy', 'true'); }
+    var akhir = function () { n = Math.max(0, n - 1); selesai(); if (b) { var k = (+b.dataset.muat || 1) - 1; b.dataset.muat = String(k); if (k <= 0) { b.classList.remove('muat-sibuk'); b.removeAttribute('aria-busy'); } } };
+    return asli.apply(this, arguments).then(function (r) { akhir(); return r; }, function (e) { akhir(); throw e; });
+  };
+})();
+</script>
+</head>
+<body data-hal="privasi" class="st">
+<header class="kb-nav">
+  <div class="kb-wrap kb-nav-isi">
+    <a class="kb-merek" href="kabar.html"><img src="logo-baznas.jpg" alt="Logo BAZNAS Kota Lubuklinggau" width="42" height="42"><span><b>Kebijakan Privasi</b><small>BAZNAS Kota Lubuklinggau</small></span></a>
+    <button type="button" class="kb-burger" id="kb-burger" aria-expanded="false" aria-controls="kb-menu" aria-label="Buka menu">☰</button>
+    <nav class="kb-menu" id="kb-menu" aria-label="Menu utama">
+      <a href="kabar.html#kampanye">Kampanye</a><a href="kabar.html#kabar">Kabar</a><a href="kabar.html#beasiswa">Beasiswa</a>
+      <div class="kb-dd" id="kb-dd">
+        <button type="button" class="kb-dd-btn" aria-expanded="false" aria-haspopup="true">PPID <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M5.2 7.2a.8.8 0 011.1 0L10 11.2l3.7-4a.8.8 0 111.1 1.1l-4.2 4.5a.8.8 0 01-1.1 0L5.2 8.3a.8.8 0 010-1.1z"/></svg></button>
+        <div class="kb-dd-isi" role="menu">
+          <a role="menuitem" href="ppid.html#profil">Profil PPID<small>Dasar hukum, struktur &amp; kontak</small></a>
+          <a role="menuitem" href="ppid.html#berkala">Informasi Berkala<small>Laporan keuangan, kinerja, rencana kerja</small></a>
+          <a role="menuitem" href="ppid.html#setiap-saat">Informasi Setiap Saat<small>Regulasi, SOP, keputusan</small></a>
+          <a role="menuitem" href="ppid.html#dip">Daftar Informasi Publik<small>Semua dokumen &amp; status keterbukaan</small></a>
+          <a role="menuitem" href="ppid.html#permohonan">Permohonan Informasi<small>Formulir &amp; cek status</small></a>
+          <a role="menuitem" href="ppid.html#keberatan">Pengajuan Keberatan<small>Alur &amp; formulir keberatan</small></a>
+          <a role="menuitem" href="ppid.html#faq">FAQ PPID<small>Pertanyaan yang sering diajukan</small></a>
+        </div>
+      </div>
+      <a href="dam-haji.html">DAM Haji</a><a href="pengajuan.html#setoran">Cek setoran</a></nav>
+    <a class="kb-cta kb-cta-nav" href="kabar.html#zakat">Tunaikan Zakat</a>
+  </div>
+</header>
+<header class="st-judul"><h1>Kebijakan Privasi</h1><p>Layanan daring BAZNAS Kota Lubuklinggau · berlaku sejak 27 Desember 2026</p></header>
+<main>
+<div class="ringkas"><b>Ringkasnya</b>
+<ul>
+<li>Kami hanya mengumpulkan data yang diperlukan untuk menghimpun dan menyalurkan zakat, infak, sedekah, qurban, serta melayani permohonan informasi.</li>
+<li>Data Anda <b>tidak dijual</b> dan tidak dipakai untuk iklan.</li>
+<li>Anda berhak melihat, memperbaiki, meminta penghapusan, dan menarik persetujuan atas data pribadi Anda.</li>
+<li>Pertanyaan atau permintaan: <a href="mailto:baznaskota.lubuklinggau@baznas.go.id">baznaskota.lubuklinggau@baznas.go.id</a> · WA 0812-7144-8282.</li>
+</ul></div>
+<nav class="daftar" aria-label="Daftar isi"><b>Daftar isi</b><ol>
+<li><a href="#pengendali">Siapa kami</a></li><li><a href="#data">Data yang kami kumpulkan</a></li><li><a href="#dasar">Dasar &amp; tujuan pemrosesan</a></li>
+<li><a href="#google">Masuk dengan akun Google</a></li><li><a href="#keamanan">Penyimpanan &amp; keamanan</a></li><li><a href="#berbagi">Pihak yang menerima data</a></li>
+<li><a href="#cookie">Cookie, analitik &amp; penyimpanan di perangkat</a></li><li><a href="#masa">Masa simpan</a></li><li><a href="#hak">Hak Anda</a></li>
+<li><a href="#anak">Data anak</a></li><li><a href="#insiden">Jika terjadi kebocoran data</a></li><li><a href="#perubahan">Perubahan kebijakan &amp; kontak</a></li></ol></nav>
+<div class="isi">
+<h2 id="pengendali">1. Siapa kami</h2>
+<p>Pengendali data pribadi untuk seluruh layanan di situs ini adalah <b>Badan Amil Zakat Nasional (BAZNAS) Kota Lubuklinggau</b>, Jl. Letkol Sukirno, Kompleks Ex. Pemda, Kel. Air Kuti, Kec. Lubuklinggau Timur I, Kota Lubuklinggau, Sumatera Selatan. BAZNAS Kota Lubuklinggau menjalankan tugas pengelolaan zakat berdasarkan Undang-Undang Nomor 23 Tahun 2011 tentang Pengelolaan Zakat. Kebijakan ini disusun dengan merujuk pada Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP).</p>
+<p>Kebijakan ini berlaku untuk layanan: kabar &amp; donasi daring (kabar.html), pengajuan bantuan dan cek setoran, pendaftaran muzaki/donatur, penggalang &amp; UPZ, program Qurban (termasuk layar Hari Penyembelihan untuk tim lapangan), DAM Haji, PPID, dan aplikasi internal pegawai.</p>
+
+<h2 id="data">2. Data yang kami kumpulkan</h2>
+<table><thead><tr><th>Layanan</th><th>Data yang dikumpulkan</th></tr></thead><tbody>
+<tr><td data-l="Layanan">Pengajuan bantuan (mustahik)</td><td data-l="Data">Nama, NIK, nomor KK, alamat, nomor telepon/WA, susunan keluarga, kondisi ekonomi dan tempat tinggal, berkas pendukung dan foto hasil survei.</td></tr>
+<tr><td data-l="Layanan">Muzaki, donatur &amp; donasi daring</td><td data-l="Data">Nama, nomor WA, email, NPWP (bila diisi), alamat, riwayat setoran. Pembayaran daring diproses Midtrans; kami <b>tidak</b> menerima atau menyimpan nomor kartu/rekening Anda.</td></tr>
+<tr><td data-l="Layanan">Program Qurban</td><td data-l="Data">Nama pekurban, nomor WA, nama yang diniatkan (atas nama), pilihan paket dan setoran, serta foto hewan saat disembelih dan dibagikan.</td></tr>
+<tr><td data-l="Layanan">Tim lapangan Qurban</td><td data-l="Data">Nama, alamat email, dan ID akun Google (bila masuk dengan Google), nomor WA, tugas di lapangan, catatan langkah penyembelihan dan foto yang Anda ambil, waktu terakhir masuk.</td></tr>
+<tr><td data-l="Layanan">PPID</td><td data-l="Data">Nama, identitas, alamat, kontak, dan isi permohonan informasi atau keberatan.</td></tr>
+<tr><td data-l="Layanan">DAM Haji, penggalang &amp; UPZ</td><td data-l="Data">Nama, kontak, identitas lembaga/kelompok, dan isi konsultasi atau pengaduan.</td></tr>
+<tr><td data-l="Layanan">Aplikasi pegawai</td><td data-l="Data">Nama, email, jabatan, dan catatan aktivitas (log) untuk pengawasan internal.</td></tr>
+</tbody></table>
+<p>NIK, nomor KK, dan data kesehatan/ekonomi termasuk data yang kami perlakukan dengan pengamanan tambahan.</p>
+
+<h2 id="dasar">3. Dasar &amp; tujuan pemrosesan</h2>
+<p>Sesuai Pasal 20 ayat (2) UU PDP, kami memproses data berdasarkan:</p>
+<ul>
+<li><b>Persetujuan Anda</b> saat mengisi formulir, mendaftar, atau masuk dengan akun Google;</li>
+<li><b>pelaksanaan tugas pelayanan publik dan kewenangan</b> BAZNAS dalam menghimpun, menyalurkan, dan mendayagunakan zakat menurut UU 23/2011;</li>
+<li><b>kewajiban hukum</b>, antara lain pelaporan kepada BAZNAS RI, BAZNAS Provinsi, dan pemerintah daerah, serta audit; dan</li>
+<li><b>pemenuhan perjanjian</b>, misalnya akad wakalah qurban.</li>
+</ul>
+<p>Tujuannya: memverifikasi kelayakan penerima, mencatat dan memberi bukti setoran, menyalurkan bantuan tepat sasaran, menyelenggarakan qurban (termasuk mengabarkan pelaksanaan kepada pekurban), melayani permohonan informasi publik, menyusun laporan keuangan dan kinerja, serta menjaga keamanan sistem.</p>
+
+<h2 id="google">4. Masuk dengan akun Google</h2>
+<p>Tim lapangan Qurban dapat masuk memakai akun Google. Kami hanya meminta izin dasar <b>nama, alamat email, dan ID akun</b> (openid, email, profile). Kami <b>tidak</b> mengakses Gmail, Drive, kontak, atau data Google Anda yang lain.</p>
+<ul>
+<li>Data tersebut hanya dipakai untuk mengenali Anda saat masuk, mencatat siapa yang mengerjakan setiap langkah di lapangan, dan memungkinkan Wakil Ketua III mengelola anggota tim.</li>
+<li>Data tidak dijual, tidak dipakai untuk iklan, dan tidak dibagikan kepada pihak lain di luar yang tercantum pada bagian 6.</li>
+<li>Penggunaan dan pemindahan informasi yang diterima dari Google API mematuhi <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>, termasuk ketentuan <i>Limited Use</i>.</li>
+<li>Anda dapat mencabut akses kapan saja di <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">pengaturan akun Google</a>, dan dapat meminta akun tim lapangan Anda dihapus (bagian 9).</li>
+</ul>
+
+<h2 id="keamanan">5. Penyimpanan &amp; keamanan</h2>
+<ul>
+<li>Data disimpan di Google Sheets dan folder Google Drive <b>privat</b> yang dikelola pimpinan BAZNAS Kota Lubuklinggau, dan hanya dibuka lewat aplikasi; berkas foto dan dokumen tidak dibagikan secara publik.</li>
+<li>Seluruh koneksi memakai HTTPS. Data pribadi seperti NIK tidak dikirim melalui alamat (URL).</li>
+<li>Akses dibatasi menurut peran: petugas hanya melihat data yang diperlukan tugasnya; kode akses lapangan hanya membuka satu lokasi selama masa berlakunya.</li>
+<li>Setiap perubahan data penting tercatat di log aktivitas.</li>
+<li>Data penerima manfaat yang ditampilkan kepada publik (mis. kabar penyaluran) disamarkan.</li>
+</ul>
+
+<h2 id="berbagi">6. Pihak yang menerima data</h2>
+<p>Kami tidak menjual data pribadi. Data hanya diberikan kepada:</p>
+<ul>
+<li><b>BAZNAS RI dan BAZNAS Provinsi Sumatera Selatan</b>, untuk pelaporan dan pencatatan (antara lain melalui SIMBA);</li>
+<li><b>instansi pemerintah</b> bila diwajibkan peraturan perundang-undangan;</li>
+<li><b>penyedia layanan</b> yang memproses data atas nama kami: Google (penyimpanan, server aplikasi, dan verifikasi masuk), Vercel (hosting situs), dan Midtrans (pembayaran daring).</li>
+</ul>
+
+<h2 id="cookie">7. Cookie, analitik &amp; penyimpanan di perangkat</h2>
+<p>Halaman publik memakai Google Analytics untuk menghitung kunjungan, dengan sinyal Google dan personalisasi iklan dinonaktifkan. Aplikasi menyimpan sebagian data di perangkat Anda (penyimpanan lokal), misalnya sesi masuk dan catatan lapangan yang belum terkirim saat tidak ada sinyal. Data ini terhapus saat Anda menekan <b>Keluar</b> atau membersihkan data peramban.</p>
+
+<h2 id="masa">8. Masa simpan</h2>
+<ul>
+<li>Data mustahik, muzaki, pekurban, dan transaksi disimpan selama diperlukan untuk penyaluran, pelaporan, dan audit, <b>sekurang-kurangnya 10 tahun</b> mengikuti masa simpan arsip keuangan.</li>
+<li>Akun tim lapangan Qurban disimpan antartahun agar tidak perlu mendaftar ulang, dan <b>dihapus atas permintaan pemiliknya</b>. Catatan langkah yang sudah menjadi bagian laporan pelaksanaan tetap disimpan tanpa data kontak.</li>
+<li>Setelah masa simpan berakhir, data dihapus atau dimusnahkan sesuai UU PDP, kecuali peraturan menentukan lain.</li>
+</ul>
+
+<h2 id="hak">9. Hak Anda</h2>
+<p>Sesuai Pasal 5 sampai Pasal 13 UU PDP, Anda berhak:</p>
+<ul>
+<li>mendapat informasi tentang identitas kami, dasar hukum, tujuan, dan penggunaan data (Pasal 5);</li>
+<li>melengkapi, memperbarui, atau memperbaiki data yang keliru (Pasal 6);</li>
+<li>mengakses dan memperoleh salinan data Anda (Pasal 7);</li>
+<li>meminta pemrosesan diakhiri, dan data dihapus atau dimusnahkan (Pasal 8);</li>
+<li>menarik kembali persetujuan (Pasal 9);</li>
+<li>keberatan atas keputusan yang sepenuhnya otomatis (Pasal 10) — layanan kami tidak membuat keputusan kelayakan secara otomatis tanpa petugas;</li>
+<li>menunda atau membatasi pemrosesan (Pasal 11);</li>
+<li>menggugat dan menerima ganti rugi atas pelanggaran (Pasal 12); dan</li>
+<li>memperoleh data Anda dalam format yang dapat dibaca mesin (Pasal 13).</li>
+</ul>
+<p>Ajukan permintaan secara tertulis (Pasal 14) melalui email atau WA di bawah, atau melalui <a href="ppid.html#permohonan">formulir PPID</a>. Sertakan nama, layanan yang dipakai, dan kode pendaftaran bila ada. Kami dapat meminta verifikasi identitas sebelum memproses permintaan. Penghapusan data tertentu dapat dibatasi bila data masih diperlukan untuk memenuhi kewajiban hukum, misalnya laporan keuangan zakat.</p>
+
+<h2 id="anak">10. Data anak</h2>
+<p>Data anak (misalnya anggota keluarga mustahik atau peserta beasiswa) hanya diproses dengan persetujuan orang tua atau wali, dan hanya sebatas yang diperlukan untuk penyaluran.</p>
+
+<h2 id="insiden">11. Jika terjadi kebocoran data</h2>
+<p>Bila terjadi kegagalan pelindungan data pribadi, kami akan memberitahukan secara tertulis kepada Anda dan lembaga yang berwenang paling lambat <b>3 × 24 jam</b>, sesuai Pasal 46 UU PDP, beserta data yang terdampak dan langkah penanganannya.</p>
+
+<h2 id="perubahan">12. Perubahan kebijakan &amp; kontak</h2>
+<p>Kebijakan ini dapat diperbarui mengikuti perubahan layanan atau peraturan. Tanggal berlaku di bagian atas halaman akan diubah setiap kali ada pembaruan.</p>
+<div class="kontak"><b>Kontak pelindungan data</b><br>
+BAZNAS Kota Lubuklinggau — PPID<br>
+Email: <a href="mailto:baznaskota.lubuklinggau@baznas.go.id">baznaskota.lubuklinggau@baznas.go.id</a><br>
+Telepon/WA: <a href="https://wa.me/6281271448282" target="_blank" rel="noopener">0812-7144-8282</a><br>
+Alamat: Jl. Letkol Sukirno, Kompleks Ex. Pemda, Kel. Air Kuti, Kec. Lubuklinggau Timur I, Kota Lubuklinggau</div>
+</div>
+</main>
+<footer class="st-kaki">
+  <div class="st-catatan"><a href="privasi.html">Kebijakan Privasi</a> · berlaku sejak 27 Desember 2026</div>
+  <img src="logo-baznas.jpg" alt="Logo BAZNAS Kota Lubuklinggau" width="44" height="44"><br>
+  <b>Badan Amil Zakat Nasional (BAZNAS) Kota Lubuklinggau</b><br>
+  Jl. Letkol Sukirno Kompleks Ex. Pemda, Air Kuti, Lubuklinggau Timur I · 0812-7144-8282<br>
+  <a href="kabar.html">Kabar Kebaikan</a> · <a href="ppid.html">PPID &amp; keterbukaan informasi</a> · <a href="privasi.html">Kebijakan privasi</a> · <a href="pengajuan.html#setoran">Cek setoran &amp; verifikasi BSZ</a> · <a href="https://kotalubuklinggau.baznas.go.id/" target="_blank" rel="noopener noreferrer">Laporan keuangan ↗</a> · <a href="pengajuan.html">Ajukan bantuan</a> · <a href="muzaki.html">Daftar muzaki/donatur</a> · <a href="penggalang.html">Penggalang &amp; UPZ</a>
+</footer>
+
+<script src="situs.js" defer></script>
+</body>
+</html>
