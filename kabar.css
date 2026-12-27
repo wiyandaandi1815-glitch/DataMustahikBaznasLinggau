@@ -359,3 +359,6 @@ body.kb-mode-detail #kabar-app .kb-samping{position:static;margin-top:18px}
 .kb-dampak.kb-dampak4 .kb-himpun span{display:block;font-size:12px;color:var(--kb-redup);margin-top:1px}
 .kb-dampak.kb-dampak4 .kb-himpun{grid-column:1/-1}
 @media(min-width:900px){.kb-dampak.kb-dampak4.kb-dampak5{grid-template-columns:repeat(5,1fr)}.kb-dampak.kb-dampak4 .kb-himpun{grid-column:auto}}
+/* v244: kalkulator zakat penghasilan — bantuan cara hitung & catatan hasil */
+.kb-zbantu{margin:6px 0 0;font-size:12.5px;line-height:1.45;color:var(--kb-abu,#64748b)}
+.kb-hasilz .kb-zcatatan{display:block;margin-top:6px;font-size:12.5px;line-height:1.45;opacity:.9}

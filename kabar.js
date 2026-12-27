@@ -237,7 +237,7 @@
   function zkIsianHtml(P) {
     if (!zkSiap()) return '<p class="kb-kecil">Memuat kalkulator…</p>';
     const J = P.jenis.find(j => j.kode === ZS.kode) || P.jenis[0]; ZS.kode = J.kode;
-    const F = ZK.isian(P, ZS.kode);
+    const F = ZK.isian(P, ZS.kode, ZS.v);   // v244: isian penghasilan sesuai cara hitung
     if (ZS.kode === 'pertanian' && ZS.v.harga == null) ZS.v.harga = /beras|biji/i.test(ZS.v.komoditas || '') ? (P.tani || {}).harga_beras : (P.tani || {}).harga_gabah;
     F.forEach(f => { if (ZS.v[f.id] == null) ZS.v[f.id] = ZK.bawaan(P, ZS.kode, f); });
     const id = f => 'kb-zf-' + f.id;
@@ -245,11 +245,12 @@
       const v = ZS.v[f.id], opsi = f.opsional ? ' <small>(opsional)</small>' : '';
       if (f.tipe === 'ya' || (f.tipe === 'pilih' && f.ops.length <= 3 && f.ops.every(o => o.length <= 22))) {
         const ops = f.tipe === 'ya' ? [['ya', 'Ya'], ['tidak', 'Tidak']] : f.ops.map(o => [o, o]);
-        return `<div class="kb-zlbl"><span>${esc(f.label)}</span><div class="kb-zseg" role="radiogroup" aria-label="${esc(f.label)}">${ops.map(o => `<button type="button" role="radio" aria-checked="${o[0] === v}" data-zf="${f.id}" data-zv="${esc(o[0])}">${esc(o[1])}</button>`).join('')}</div></div>`;
+        const bantu = ZS.kode === 'penghasilan' && f.id === 'periode' && ZK.BANTU_PERIODE ? `<p class="kb-zbantu">${esc(ZK.BANTU_PERIODE[v] || ZK.BANTU_PERIODE.Bulanan)}</p>` : '';   // v244
+        return `<div class="kb-zlbl"><span>${esc(f.label)}</span><div class="kb-zseg" role="radiogroup" aria-label="${esc(f.label)}">${ops.map(o => `<button type="button" role="radio" aria-checked="${o[0] === v}" data-zf="${f.id}" data-zv="${esc(o[0])}">${esc(o[1])}</button>`).join('')}</div>${bantu}</div>`;
       }
       if (f.tipe === 'pilih') return `<label for="${id(f)}">${esc(f.label)}<select class="kb-zsel" id="${id(f)}" data-zf="${f.id}">${f.ops.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
-      const rpT = f.tipe === 'rp', n = ZK.ang(v);
-      return `<label for="${id(f)}">${esc(f.label)}${opsi}<span class="kb-rpin">${rpT ? '<span>Rp</span>' : ''}<input id="${id(f)}" data-zf="${f.id}" inputmode="${rpT || f.tipe === 'ekor' ? 'numeric' : 'decimal'}" autocomplete="off" placeholder="0" value="${n ? (rpT || f.tipe === 'ekor' ? Math.round(n).toLocaleString('id-ID') : String(v)) : ''}">${rpT ? '' : `<span>${{ gram: 'gram', kg: 'kg', ekor: 'ekor' }[f.tipe] || ''}</span>`}</span></label>`;
+      const rpT = f.tipe === 'rp', n = ZK.ang(v), bulat = rpT || f.tipe === 'ekor' || f.tipe === 'bulan';   // v244: tipe bulan (1–12)
+      return `<label for="${id(f)}">${esc(f.label)}${opsi}<span class="kb-rpin">${rpT ? '<span>Rp</span>' : ''}<input id="${id(f)}" data-zf="${f.id}" data-tipe="${f.tipe}" inputmode="${bulat ? 'numeric' : 'decimal'}" autocomplete="off" placeholder="0" value="${n ? (bulat ? Math.round(n).toLocaleString('id-ID') : String(v)) : ''}">${rpT ? '' : `<span>${{ gram: 'gram', kg: 'kg', ekor: 'ekor', bulan: 'bulan' }[f.tipe] || ''}</span>`}</span></label>`;
     }).map((h, i) => h + zkHargaCatatan(P, F[i])).join('');
   }
   // v220: harga acuan emas/perak/gabah/beras — tanggal & sumber; tetap bisa diubah pengunjung; harga kosong = pesan jelas
@@ -268,9 +269,9 @@
     if (ZT === 'mal' && !ZS.kode) { ZS.hasil = null; return '<small>Zakat Mal</small><b>—</b><span>Pilih jenis harta terlebih dahulu.</span>'; }
     const h = ZK.hitung(P, ZS.kode, ZS.v); ZS.hasil = h;   // v220: nilai hasil dibawa ke formulir pembayaran
     const kepala = ZK.JUDUL[h.status] || '', angka = ZK.angka(h);
-    const pesan = h.status === 'belum' && P.pesan_belum ? P.pesan_belum : h.pesan || '';
+    const pesan = h.status === 'belum' && P.pesan_belum ? P.pesan_belum : h.pesan || '', catatan = h.catatan ? `<span class="kb-zcatatan">${esc(h.catatan)}</span>` : '';   // v244: catatan tetap tampil
     const rinci = h.status !== 'kosong' && h.rincian.length ? `<details class="kb-zrinci"><summary>Rincian perhitungan</summary><dl>${h.rincian.map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl></details>` : '';
-    return `<small>${kepala}${h.status === 'wajib' && (ZS.kode === 'penghasilan' || ZS.kode === 'profesi') ? ' per ' + (ZS.v.periode === 'Tahunan' ? 'tahun' : 'bulan') : ''}</small><b>${esc(angka)}</b><span>${esc(pesan)}</span>${ZK.KONSULTASI && ZK.KONSULTASI.includes(ZS.kode) ? `<a class="kb-btn garis kb-zwa" href="${esc(zkWa(ZS.kode))}" target="_blank" rel="noopener noreferrer" data-lacak="konsultasi_wa">💬 Konsultasi via WA</a>` : ''}${h.alih ? '<button type="button" class="kb-btn garis" data-zk-alih="perdagangan" style="margin-top:6px">Hitung sebagai zakat perdagangan →</button>' : ''}${rinci}`;
+    return `<small>${kepala}${h.status === 'wajib' && ZS.kode === 'penghasilan' && h.satuan ? ' ' + esc(h.satuan) : h.status === 'wajib' && ZS.kode === 'profesi' ? ' per ' + (ZS.v.periode === 'Tahunan' ? 'tahun' : 'bulan') : ''}</small><b>${esc(angka)}</b><span>${esc(pesan)}</span>${catatan}${ZK.KONSULTASI && ZK.KONSULTASI.includes(ZS.kode) ? `<a class="kb-btn garis kb-zwa" href="${esc(zkWa(ZS.kode))}" target="_blank" rel="noopener noreferrer" data-lacak="konsultasi_wa">💬 Konsultasi via WA</a>` : ''}${h.alih ? '<button type="button" class="kb-btn garis" data-zk-alih="perdagangan" style="margin-top:6px">Hitung sebagai zakat perdagangan →</button>' : ''}${rinci}`;
   }
   function zkNisabTeks(P) {
     const n = P.nisab || {};
@@ -991,7 +992,8 @@
     }
     else if (e.target.matches && e.target.matches('#kb-zf input[data-zf]')) {   // v137
       const el = e.target, f = el.dataset.zf, rpT = el.closest('.kb-rpin') && el.closest('.kb-rpin').firstElementChild.tagName === 'SPAN' && el.closest('.kb-rpin').firstElementChild.textContent === 'Rp';
-      if (rpT || f === 'ekor') { const v = el.value.replace(/\D/g, '').slice(0, 13); el.value = v ? (+v).toLocaleString('id-ID') : ''; ZS.v[f] = v; } else { el.value = el.value.replace(/[^\d,.]/g, '').slice(0, 12); ZS.v[f] = el.value.replace(',', '.'); }
+      if (el.dataset.tipe === 'bulan') { const v = el.value.replace(/\D/g, '').slice(0, 2); el.value = v; ZS.v[f] = v; }   // v244
+      else if (rpT || f === 'ekor') { const v = el.value.replace(/\D/g, '').slice(0, 13); el.value = v ? (+v).toLocaleString('id-ID') : ''; ZS.v[f] = v; } else { el.value = el.value.replace(/[^\d,.]/g, '').slice(0, 12); ZS.v[f] = el.value.replace(',', '.'); }
       zkPerbarui(false);
     }
   });
@@ -1143,7 +1145,8 @@
         : d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email) ? 'Alamat email tidak valid.' : !d.setuju ? 'Centang pernyataan niat.' : '';
       g('ol-galat').textContent = gal; return !gal;
     }
-    Object.assign(OL.d, { nilai: Number((g('ol-nilai').value || '').replace(/\D/g, '')), nama: g('ol-nama').value.trim(), wa: g('ol-wa').value.trim(), email: g('ol-email').value.trim(),
+    const nKetik = Number((g('ol-nilai').value || '').replace(/\D/g, '')); if (OL.d.nilaiDariKalkulator && nKetik !== OL.d.nilai) OL.d.nilaiDariKalkulator = false;   // v244: diubah pengunjung → bukan dari kalkulator
+    Object.assign(OL.d, { nilai: nKetik, nama: g('ol-nama').value.trim(), wa: g('ol-wa').value.trim(), email: g('ol-email').value.trim(),
       doa: g('ol-doa').value.trim(), anonim: g('ol-anonim').checked, setuju: g('ol-setuju').checked,
       npwp: g('ol-npwp') ? g('ol-npwp').value.replace(/\D/g, '') : '', nik: g('ol-nik') ? g('ol-nik').value.replace(/\D/g, '') : '', alamat: g('ol-alamat') ? g('ol-alamat').value.trim() : '' });
     const d = OL.d, gal = d.nilai < 10000 ? 'Nominal minimal Rp10.000.' : d.nama.length < 3 ? 'Isi nama lengkap.' : !/^(\+?62|0)8\d{7,12}$/.test(d.wa.replace(/[\s-]/g, '')) ? 'Nomor WhatsApp tidak valid (contoh 081234567890).'
@@ -1293,7 +1296,9 @@
     else if (t.dataset.olUmum) {   // v47: zakat mal / infak tidak terikat tanpa kampanye
       const j = t.dataset.olUmum, grup = /^(fitrah|fidyah)$/.test(j) ? 'khusus-' + j : 'umum';
       OL.x = { id: '', umum: j, judul: UMUM[j].judul }; OL.d = OL.d.x === grup ? OL.d : { x: grup };
-      const hz = ZS.hasil; if (j === 'zakat' && hz && hz.status === 'wajib' && hz.zakat >= 10000) OL.d.nilai = hz.zakat;   // v220: nilai hasil hitung dibawa ke formulir
+      const hz = ZS.hasil;   // v220: nilai hasil hitung dibawa ke formulir; v244: nilai lama dari kalkulator dikosongkan bila hasil bukan "wajib" (nominal ketikan pengunjung tetap)
+      if (j === 'zakat') { if (hz && hz.status === 'wajib' && hz.zakat >= 10000) { OL.d.nilai = hz.zakat; OL.d.nilaiDariKalkulator = true; }
+        else if (OL.d.nilaiDariKalkulator) { delete OL.d.nilai; OL.d.nilaiDariKalkulator = false; } }
       if (j === 'fidyah') { const b = fdBatas(); if (b.o >= 1 && b.o <= 10 && b.h >= 1 && b.h <= 60) Object.assign(OL.d, { orang: b.o, hari: b.h, atas_nama: FD.atas }); }
       lacak('donasi_online_buka', { konten_id: j }); olForm();
     }

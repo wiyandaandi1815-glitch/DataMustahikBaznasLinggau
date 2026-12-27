@@ -8,9 +8,7 @@
   const HAUL = { id: 'haul', label: 'Harta sudah dimiliki genap 1 tahun (haul)?', tipe: 'ya', awal: 'ya' };
   // Bentuk isian per jenis. pengurang:true = hanya tampil bila jenis mengizinkan pengurang.
   const FORM = {
-    penghasilan: [{ id: 'periode', label: 'Periode penghasilan', tipe: 'pilih', ops: ['Bulanan', 'Tahunan'] },
-      { id: 'utama', label: 'Gaji / penghasilan tetap', tipe: 'rp' }, { id: 'lain', label: 'Penghasilan lain (bonus, THR, honor)', tipe: 'rp', opsional: 1 },
-      { id: 'kurang', label: 'Cicilan utang jatuh tempo', tipe: 'rp', opsional: 1, pengurang: 1 }],
+    penghasilan: null,   // v244: diisi PENGHASILAN di bawah (bulanan, rapel, tahunan)
     profesi: [{ id: 'periode', label: 'Periode', tipe: 'pilih', ops: ['Bulanan', 'Tahunan'] },
       { id: 'utama', label: 'Pendapatan profesi / jasa', tipe: 'rp' }, { id: 'kurang', label: 'Biaya operasional langsung', tipe: 'rp', opsional: 1, pengurang: 1 }],
     tabungan: [{ id: 'utama', label: 'Saldo tabungan / deposito / giro', tipe: 'rp' }, { id: 'kurang', label: 'Bunga bank (non-halal, tidak dihitung)', tipe: 'rp', opsional: 1, pengurang: 1 }, HAUL],
@@ -31,6 +29,64 @@
     hasillaut: [{ id: 'utama', label: 'Nilai hasil laut / perikanan bersih setahun', tipe: 'rp' }, { id: 'kurang', label: 'Biaya operasional', tipe: 'rp', opsional: 1, pengurang: 1 }],
     sewa: [{ id: 'utama', label: 'Pendapatan sewa setahun', tipe: 'rp' }, { id: 'kurang', label: 'Biaya pemeliharaan / operasional', tipe: 'rp', opsional: 1, pengurang: 1 }]
   };
+  // v244 — Zakat penghasilan (SK ZIS ASN): bulanan, rapel, tahunan. Semua rupiah bilangan bulat, dibulatkan ke bawah. Dasar bruto (tanpa pengurang).
+  const PENGHASILAN = [
+    { id: 'periode', label: 'Cara hitung', tipe: 'pilih', ops: ['Bulanan', 'Rapel', 'Tahunan'] },
+    { id: 'utama', label: 'Gaji & tunjangan tetap bulan ini (bruto)', tipe: 'rp', mode: 'Bulanan' },
+    { id: 'tpp', label: 'TPP untuk bulan ini', tipe: 'rp', opsional: 1, mode: 'Bulanan' },
+    { id: 'lain', label: 'THR / gaji ke-13 / bonus yang diterima bulan ini', tipe: 'rp', opsional: 1, mode: 'Bulanan' },
+    { id: 'r_gaji', label: 'Gaji & tunjangan tetap per bulan (bruto)', tipe: 'rp', mode: 'Rapel' },
+    { id: 'r_total', label: 'Total rapel yang diterima (TPP / tunjangan)', tipe: 'rp', mode: 'Rapel' },
+    { id: 'r_bulan', label: 'Rapel untuk berapa bulan?', tipe: 'bulan', mode: 'Rapel' },
+    { id: 'r_sudah', label: 'Zakat yang sudah dibayar per bulan pada bulan-bulan itu', tipe: 'rp', opsional: 1, mode: 'Rapel' },
+    { id: 't_rutin', label: 'Total gaji, tunjangan & TPP setahun (bruto)', tipe: 'rp', mode: 'Tahunan' },
+    { id: 't_lain', label: 'Total THR, gaji ke-13 & bonus setahun', tipe: 'rp', opsional: 1, mode: 'Tahunan' },
+    { id: 't_sudah', label: 'Zakat penghasilan yang sudah dibayar tahun ini', tipe: 'rp', opsional: 1, mode: 'Tahunan' }
+  ];
+  FORM.penghasilan = PENGHASILAN;
+  const BANTU_PERIODE = { Bulanan: 'Untuk gaji dan TPP yang diterima setiap bulan.', Rapel: 'Untuk TPP atau tunjangan beberapa bulan yang cair sekaligus. Bila nilainya berbeda tiap bulan, konsultasikan dengan petugas.',
+    Tahunan: 'Untuk memeriksa nisab setahun, termasuk THR dan gaji ke-13.' };
+  function hitungPenghasilan(N, tarif, v, ang, rp) {
+    const R = [], H = { status: 'belum', zakat: 0, rincian: R, natura: [] };
+    const i = x => Math.floor(ang(x)), bps = Math.round(Number(tarif) * 100);        // 2,5% = 250
+    const kadar = (dasar, bagi) => Math.floor(dasar * bps / (10000 * (bagi || 1)));   // selalu ke bawah
+    const NB = Number(N.penghasilan_bulan) || 0, NT = Number(N.penghasilan_tahun) || 0;
+    const mode = ['Rapel', 'Tahunan'].includes(v.periode) ? v.periode : 'Bulanan';
+    const nisab = mode === 'Tahunan' ? NT : NB, teks = rp(nisab) + (mode === 'Tahunan' ? ' per tahun' : ' per bulan');
+    H.mode = mode; H.nisab = nisab; H.nisab_teks = teks;
+    const akhir = (status, pesan, catatan) => { H.status = status; H.pesan = pesan; if (catatan) H.catatan = catatan; return H; };
+    const tutup = () => { R.push(['Nisab', teks]); R.push(['Kadar', String(tarif).replace('.', ',') + '%']); };
+    const BELUM = 'Belum mencapai nisab, sehingga tidak wajib zakat penghasilan. Anda tetap dapat berinfak/bersedekah secara sukarela.';
+    if (!(nisab > 0)) return akhir('nisab_kosong', 'Nisab belum ditetapkan BAZNAS Kota Lubuklinggau. Silakan konsultasi dengan petugas.');
+    if (mode === 'Bulanan') {
+      const rutin = i(v.utama) + i(v.tpp), thr = i(v.lain); H.satuan = 'bulan ini';
+      if (!rutin && !thr) return akhir('kosong', 'Isi penghasilan untuk menghitung.');
+      R.push(['Penghasilan rutin sebulan', rp(rutin)]); if (thr) R.push(['THR / gaji ke-13 / bonus', rp(thr)]); tutup();
+      if (rutin < NB) return akhir('belum', BELUM, thr ? 'THR, gaji ke-13, dan bonus tidak ditambahkan ke gaji bulanan. Pada akhir tahun, pakai pilihan "Tahunan" untuk memeriksa nisab setahun.' : '');
+      const a = kadar(rutin), b = kadar(thr); H.zakat = a + b;
+      R.push(['Zakat penghasilan rutin', rp(a)]); if (thr) R.push(['Zakat THR / gaji ke-13 / bonus', rp(b)]);
+      return akhir('wajib', 'Penghasilan rutin sudah mencapai nisab. Zakat bulan ini ' + rp(H.zakat) + '.');
+    }
+    if (mode === 'Rapel') {
+      const g = i(v.r_gaji), t = i(v.r_total), n = i(v.r_bulan), s = i(v.r_sudah);
+      if (!g || !t || !n) return akhir('kosong', 'Isi gaji per bulan, total rapel, dan jumlah bulannya.');
+      if (n > 12) return akhir('kosong', 'Jumlah bulan rapel paling banyak 12. Untuk lebih dari 12 bulan, hitung per tahun.');
+      const total = g * n + t; H.satuan = 'untuk rapel ' + n + ' bulan';
+      R.push(['Rapel per bulan', rp(Math.floor(t / n))]); R.push(['Penghasilan per bulan hak', rp(Math.floor(total / n))]); tutup();
+      if (total < NB * n) return akhir('belum', BELUM, 'Rapel dibagi ke bulan haknya, bukan dihitung sebagai penghasilan satu bulan.');
+      const z = kadar(total, n), k = Math.max(0, z - s); H.zakat = k * n;
+      R.push(['Zakat per bulan', rp(z)]); if (s) R.push(['Sudah dibayar per bulan', rp(s)]); R.push(['Kekurangan', rp(k) + ' x ' + n + ' bulan']);
+      if (!H.zakat) return akhir('lunas', 'Zakat untuk bulan-bulan rapel sudah terpenuhi.');
+      return akhir('wajib', 'Penghasilan per bulan hak sudah mencapai nisab. Zakat yang ditunaikan saat rapel diterima ' + rp(H.zakat) + '.', s ? '' : 'Bila gaji bulan-bulan itu sudah dizakati, isi zakat yang sudah dibayar agar tidak dobel.');
+    }
+    const r = i(v.t_rutin == null ? v.utama : v.t_rutin), l = i(v.t_lain == null ? v.lain : v.t_lain), s = i(v.t_sudah), tot = r + l; H.satuan = 'tahun ini';
+    if (!tot) return akhir('kosong', 'Isi penghasilan setahun untuk menghitung.');
+    R.push(['Penghasilan rutin setahun', rp(r)]); if (l) R.push(['THR, gaji ke-13 & bonus', rp(l)]); R.push(['Jumlah setahun', rp(tot)]); tutup();
+    if (tot < NT) return akhir('belum', BELUM);
+    const z = kadar(tot); H.zakat = Math.max(0, z - s); R.push(['Zakat setahun', rp(z)]); if (s) R.push(['Sudah dibayar', rp(s)]);
+    if (!H.zakat) return akhir('lunas', 'Zakat penghasilan tahun ini sudah terpenuhi.');
+    return akhir('wajib', 'Penghasilan setahun sudah mencapai nisab. Zakat yang ditunaikan ' + rp(H.zakat) + ', boleh sekaligus atau bertahap.');
+  }
   const HEWAN_LABEL = { Kambing: 'kambing (umur 2 tahun) atau domba (umur 1 tahun)', "Tabi'": "tabi'/tabi'ah (sapi umur 1 tahun)", Musinnah: 'musinnah (sapi betina umur 2 tahun)',
     'Bintu makhadh': 'bintu makhadh (unta betina umur 1 tahun)', 'Bintu labun': 'bintu labun (unta betina umur 2 tahun)', Hiqqah: 'hiqqah (unta betina umur 3 tahun)', "Jadza'ah": "jadza'ah (unta betina umur 4 tahun)" };
   // kombinasi a×A + b×B ≤ n yang paling mendekati n; seri → lebih banyak B (hewan yang lebih tua)
@@ -60,8 +116,9 @@
     if (f.tipe === 'pilih') return f.ops[0]; if (f.tipe === 'ya') return f.awal || 'ya'; return '';
   }
   /** Isian yang tampil untuk jenis ini (mengikuti izin pengurang & pilihan ternak yang aktif). */
-  function isian(P, kode) {
-    const J = jenisDari(P, kode), F = (FORM[kode] || []).filter(f => !f.pengurang || J.pengurang);
+  function isian(P, kode, v) {
+    const J = jenisDari(P, kode); let F = (FORM[kode] || []).filter(f => !f.pengurang || J.pengurang);
+    if (kode === 'penghasilan') { const m = ['Rapel', 'Tahunan'].includes(v && v.periode) ? v.periode : 'Bulanan'; F = F.filter(f => !f.mode || f.mode === m); }   // v244: isian sesuai cara hitung
     if (kode === 'peternakan') { const unta = ((P && P.ternak) || []).some(t => /unta/i.test(t.jenis)); return F.map(f => f.id === 'ternak' && !unta ? Object.assign({}, f, { ops: f.ops.filter(o => o !== 'Unta') }) : f); }
     return F;
   }
@@ -81,7 +138,8 @@
       H.pesan = 'Sudah mencapai nisab' + (J.haul ? ' dan haul' : '') + '. Zakat yang ditunaikan ' + rp(H.zakat) + (kode === 'penghasilan' || kode === 'profesi' ? ' per ' + per : '') + '.';
       return H;
     };
-    if (kode === 'penghasilan' || kode === 'profesi') {
+    if (kode === 'penghasilan') return hitungPenghasilan(N, tarif, v, ang, rp);   // v244
+    if (kode === 'profesi') {
       const bruto = ang(v.utama) + ang(v.lain), kur = J.pengurang ? ang(v.kurang) : 0, d = Math.max(0, bruto - kur);
       R.push(['Penghasilan ' + (per === 'tahun' ? 'setahun' : 'sebulan'), rp(bruto)]); if (kur) R.push(['Dikurangi', rp(kur)]); R.push(['Dasar zakat', rp(d)]);
       const ns = per === 'tahun' ? N.penghasilan_tahun : N.penghasilan_bulan; return selesai(d, ns, rp(ns) + ' per ' + per, tarif);
@@ -134,7 +192,7 @@
     const L = KELOMPOK.map(g => [g[0], jenis.filter(j => g[1].includes(j.kode)).sort((a, b) => g[1].indexOf(a.kode) - g[1].indexOf(b.kode))]);
     L.push(['Lainnya', jenis.filter(j => !dikenal.includes(j.kode))]); return L.filter(g => g[1].length);
   }
-  const JUDUL = { wajib: 'Zakat yang ditunaikan', belum: 'Belum mencapai nisab', tidak: 'Tidak terkena zakat ternak', alih: 'Dihitung sebagai zakat perdagangan', kosong: 'Isi data untuk menghitung', nisab_kosong: 'Nisab belum ditetapkan' };
+  const JUDUL = { wajib: 'Zakat yang ditunaikan', belum: 'Belum mencapai nisab', tidak: 'Tidak terkena zakat ternak', alih: 'Dihitung sebagai zakat perdagangan', kosong: 'Isi data untuk menghitung', nisab_kosong: 'Nisab belum ditetapkan', lunas: 'Zakat sudah terpenuhi' };
   /** Angka utama hasil: rupiah bila ada, selain itu gram/kg/ekor — kewajiban yang ada tidak pernah tampil "Rp0". */
   function angka(h) {
     if (h.status === 'wajib') {
@@ -142,8 +200,8 @@
       if (h.natura && h.natura.length) return h.natura.map(x => x.jumlah + ' ekor ' + x.hewan).join(' + ');
       if (h.zakat_gram) return gr(h.zakat_gram); if (h.zakat_kg) return kg(h.zakat_kg); return rp(0);
     }
-    return h.status === 'belum' ? 'Infak semampunya' : h.status === 'kosong' ? 'Rp 0' : '—';
+    return h.status === 'belum' ? 'Infak semampunya' : h.status === 'kosong' || h.status === 'lunas' ? 'Rp 0' : '—';
   }
-  const api = { KELOMPOK, KONSULTASI, kelompok, JUDUL, angka, FORM, ternak, hitung, isian, bawaan, hargaHewan, rp, kg, gr, ang, HEWAN_LABEL, NISAB_TERNAK };
+  const api = { PENGHASILAN, BANTU_PERIODE, hitungPenghasilan, KELOMPOK, KONSULTASI, kelompok, JUDUL, angka, FORM, ternak, hitung, isian, bawaan, hargaHewan, rp, kg, gr, ang, HEWAN_LABEL, NISAB_TERNAK };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ZK = api;
 })(typeof window !== 'undefined' ? window : this);
