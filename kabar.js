@@ -663,6 +663,7 @@
     const buka = qbBuka(), KL = q.katalog || [];
     if (!QB.j) QB.j = KL.some(k => k.jenis === 'sapi') || q.paket.some(p => p.kode === 'SAPI17') ? 'sapi' : 'kambing';
     const sisaH = q.iduladha ? qbHariKe(q.hari_ini || new Date().toISOString().slice(0, 10), q.iduladha) : null;
+    const pl = q.pelaksanaan, pel = pl && pl.disembelih ? `<div class="lp-qb-pel lp-rv"><b>🐄 Pelaksanaan Qurban ${pl.tahun}</b><span>${pl.disembelih} dari ${pl.hewan} hewan telah disembelih${pl.lokasi ? ' di ' + pl.lokasi + ' lokasi' : ''}${pl.kantong.total ? ` · <b>${pl.kantong.total.toLocaleString('id-ID')}</b> kantong daging tersalurkan (mustahik/warga ${pl.kantong.mustahik.toLocaleString('id-ID')}, pekurban ${pl.kantong.pekurban.toLocaleString('id-ID')}, panitia ${pl.kantong.panitia.toLocaleString('id-ID')})` : ''}.</span><small>Pekurban dapat melihat foto hewannya lewat tombol Cek Status.</small></div>` : '';   // v239
     const hitung = sisaH !== null && sisaH >= 0 ? `<div class="lp-qb-hitung lp-rv"><b>${sisaH}</b><span>hari menuju Iduladha ${q.tahun}<small>${tglP(q.iduladha)}${q.iduladha_tetap ? '' : ' (perkiraan)'}${q.batas_lunas ? ' · batas pelunasan tabungan ' + tglP(q.batas_lunas) : ''}</small></span></div>` : '';
     const langkah = `<ol class="lp-qb-langkah lp-rv"><li><b>1</b>Pilih cara berqurban</li><li><b>2</b>Pilih hewan</li><li><b>3</b>Isi data &amp; setujui akad</li><li><b>4</b>Setor tunai atau menabung</li></ol>`;
     const titip = q.paket.filter(p => p.kode.indexOf('TITIP') === 0);
@@ -677,7 +678,7 @@
     return `<section class="lp-sec lp-lunak" id="qurban"><div class="lp-wrap">
       <div class="lp-head lp-rv"><span class="lp-alis">Program Qurban ${q.tahun}</span><h2>Berqurban tunai, menabung, atau patungan sapi bersama BAZNAS</h2>
         <p>Pilih hewan, daftar sendiri di sini, lalu setor tunai atau cicil. Harga sudah termasuk biaya penyembelihan — <b>upah jagal tidak diambil dari bagian hewan qurban</b>. Dana qurban dicatat sebagai titipan, terpisah dari zakat dan infak.${q.harga_sementara ? ' <b>Harga sementara, menunggu SK.</b>' : ''}</p></div>
-      ${hitung}${langkah}<h3 class="lp-qb-h3 lp-rv">① Pilih cara berqurban</h3>${cara}
+      ${pel}${hitung}${langkah}<h3 class="lp-qb-h3 lp-rv">① Pilih cara berqurban</h3>${cara}
       <h3 class="lp-qb-h3 lp-rv" id="qurban-katalog">② Pilih hewan qurban</h3><div id="qb-kat-isi" class="lp-rv">${qbKatIsi()}</div>${buka ? unit : ''}
       <div class="lp-qb-aksi lp-rv"><button type="button" class="lp-btn lp-ghost" data-qb="cek">Qurban Saya — cek status</button><span>${q.pekurban ? q.pekurban.toLocaleString('id-ID') + ' pekurban sudah terdaftar.' : ''} Punya kode kelompok sapi dari teman? Pilih <b>Patungan Sapi</b> lalu masukkan kodenya.</span></div>
     </div></section>`;
@@ -772,12 +773,26 @@
       <dt>Akad wakalah</dt><dd>${s.akad ? 'Disetujui ' + tglP(s.akad_pada) + (s.sisa_dana ? ' · sisa dana ' + (sdL[s.sisa_dana] || s.sisa_dana) : '') : '<b>Belum</b> — hubungi petugas'}</dd>
       ${ci ? `<dt>Cicilan</dt><dd>${rp(ci.per_bulan)}/bulan × ${ci.bulan} bulan · lunas s.d. ${tglP(ci.batas_lunas)}</dd>` : ''}
       ${s.tahan_sampai ? `<dt>Slot ditahan s.d.</dt><dd>${new Date(s.tahan_sampai).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}</dd>` : ''}</dl>
+      ${s.unit && s.unit.pelaksanaan ? qbPelHtml(s.unit.pelaksanaan) : ''}
       ${s.riwayat && s.riwayat.length ? `<ul class="kb-qb-riw">${s.riwayat.map(x => `<li><span>${tglP(x.tanggal)}</span><span>${esc(x.no)}</span><b>${x.jenis === 'kembali' ? '−' : ''}${rp(x.jumlah)}</b></li>`).join('')}</ul>` : ''}
       ${s.kode_hewan && baru ? `<p class="kb-qb-cat">Bagikan kode <b>${esc(s.kode_hewan)}</b> ke teman yang ingin satu sapi dengan Anda.</p>` : ''}
       ${s.status !== 'lunas' && s.status !== 'batal' ? `<div class="kb-qb-rek"><b>Cara setor</b><p>${rqP.length ? 'Transfer ke rekening khusus qurban di bawah, lalu konfirmasi lewat WhatsApp.' : rek ? 'Transfer ke rekening khusus qurban: <b>' + esc(rek) + '</b>, lalu konfirmasi lewat WhatsApp.' : 'Setor tunai ke kantor BAZNAS Kota Lubuklinggau, atau minta nomor rekening khusus qurban lewat WhatsApp.'} Kuitansi atas nama pekurban diterbitkan petugas Keuangan.</p>${rqP.length ? `<div class="kb-qb-reks">${rqP.map(x => rekBaris(x, 'Qurban', 'q')).join('')}</div>` : ''}
         <a class="kb-btn utama" style="width:100%;text-align:center" target="_blank" rel="noopener noreferrer" href="${wa}">Konfirmasi via WhatsApp</a></div>` : ''}
       <p class="kb-qb-cat">Cek status kapan saja dengan kode ini + 4 digit terakhir nomor WA.</p>
       <button class="kb-btn garis" type="button" style="width:100%;margin-top:8px" data-tutup>Tutup</button>`;
+  }
+  let qbKred = null;   // v239: kode + 4 digit WA hanya di memori halaman, untuk membuka foto hewan sendiri
+  function qbPelHtml(p) {
+    const jm = v => v ? new Date(v).toLocaleString('id-ID', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';
+    return `<div class="kb-qb-pel"><b>Pelaksanaan penyembelihan</b><ul>${[['Hewan tiba di lokasi', p.tiba_pada], ['Disembelih', p.sembelih_pada], ['Daging dibagikan', p.dibagi_pada]].map(x => `<li class="${x[1] ? 'ok' : ''}"><span>${x[1] ? '✓' : '○'}</span>${x[0]}${x[1] ? ' <small>' + esc(jm(x[1])) + '</small>' : ''}</li>`).join('')}</ul>
+      ${p.kantong ? `<p>${p.kantong} kantong daging dari hewan ini telah dibagikan.</p>` : ''}${p.foto && p.foto.length ? `<div class="kb-qb-foto">${p.foto.map(f => `<figure data-qb-foto="${esc(f.id)}"><div>memuat foto…</div><figcaption>${esc(f.label)}</figcaption></figure>`).join('')}</div>` : ''}</div>`;
+  }
+  async function qbFotoMuat() {
+    if (!qbKred) return;
+    for (const fg of document.querySelectorAll('[data-qb-foto]')) {
+      try { const r = await api('qurban_cek_foto', { kode: qbKred.kode, wa4: qbKred.wa4, id: fg.dataset.qbFoto }); const d = fg.querySelector('div'); if (!d) continue;
+        if (r.ok) { const im = document.createElement('img'); im.alt = fg.querySelector('figcaption').textContent; im.src = 'data:' + r.mime + ';base64,' + r.base64; d.replaceWith(im); } else d.textContent = 'Foto tidak dapat dimuat'; } catch (e) { }
+    }
   }
   function qbCekForm() {
     const isi = lembar();
@@ -789,7 +804,7 @@
   }
   async function qbCekKirim(f) {
     const g = document.getElementById('qb-galat'), b = f.querySelector('[type=submit]'); b.disabled = true; g.hidden = true;
-    try { const r = await api('qurban_cek', { kode: f.kode.value, wa4: f.wa4.value }); if (!r.ok) throw new Error(r.pesan); qbHasil(r.data, qbInfo() ? qbInfo().rekening : '', false); }
+    try { const r = await api('qurban_cek', { kode: f.kode.value, wa4: f.wa4.value }); if (!r.ok) throw new Error(r.pesan); qbKred = { kode: f.kode.value, wa4: f.wa4.value }; qbHasil(r.data, qbInfo() ? qbInfo().rekening : '', false); qbFotoMuat(); }
     catch (er) { g.textContent = er.message || 'Gagal terhubung.'; g.hidden = false; b.disabled = false; }
   }
   document.addEventListener('submit', e => { if (e.target.id === 'qb-form') { e.preventDefault(); qbKirim(e.target); } else if (e.target.id === 'qb-cek') { e.preventDefault(); qbCekKirim(e.target); } });

@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#115e59">
+<title>Hari Penyembelihan Qurban — BAZNAS Kota Lubuklinggau</title>
+<style>
+:root{--teal:#0f766e;--teal-d:#115e59;--teal-l:#e6f4f1;--gold:#b7791f;--g50:#f8fafc;--g100:#f1f5f9;--g200:#e2e8f0;--g300:#cbd5e1;--g500:#64748b;--g700:#334155;--g800:#1f2937;--red:#b91c1c;--hijau:#15803d}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--g800);background:#eef3f2;padding-bottom:env(safe-area-inset-bottom)}
+header{background:var(--teal-d);color:#fff;padding:10px 14px calc(10px);position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+header .judul{flex:1;min-width:0}
+header h1{font-size:16px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header small{display:block;opacity:.85;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sinyal{font-size:12px;font-weight:700;border-radius:20px;padding:4px 10px;background:rgba(255,255,255,.16);white-space:nowrap}
+.sinyal.mati{background:#fde68a;color:#78350f}
+main{max-width:720px;margin:0 auto;padding:12px 12px 90px}
+.btn{font:inherit;font-weight:700;border:0;border-radius:12px;padding:12px 16px;min-height:50px;background:var(--teal);color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.btn:active{transform:scale(.98)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn.lebar{width:100%}
+.btn.sek{background:#fff;color:var(--teal-d);border:2px solid var(--teal)}
+.btn.emas{background:var(--gold)}
+.btn.hijau{background:var(--hijau)}
+.btn.kecil{min-height:38px;padding:7px 12px;font-size:14px;border-radius:10px}
+.btn.polos{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.5);min-height:36px;padding:6px 10px;font-size:13px}
+.kartu{background:#fff;border-radius:16px;padding:14px;margin:0 0 12px;box-shadow:0 1px 3px rgba(15,23,42,.08)}
+label.lb{display:block;font-size:14px;font-weight:700;margin:12px 0 6px}
+input.in{width:100%;font:inherit;font-size:17px;padding:12px;border:2px solid var(--g300);border-radius:12px;background:#fff;min-height:52px}
+input.in:focus{outline:none;border-color:var(--teal)}
+input.kode{text-transform:uppercase;letter-spacing:2px;font-weight:700;text-align:center;font-size:22px}
+.galat{background:#fef2f2;color:var(--red);border-radius:10px;padding:10px 12px;font-size:14px;margin:10px 0;display:none}
+.hint{font-size:13.5px;color:var(--g500)}
+.tautan{background:none;border:0;color:var(--teal-d);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:8px 0}
+/* ringkas */
+.prog{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}.prog b{font-size:28px;color:var(--teal-d)}.prog span{color:var(--g500);font-size:14px}
+.bar{display:flex;height:12px;border-radius:8px;overflow:hidden;background:var(--g200)}.bar i{display:block;height:100%}
+.leg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.leg button{font:inherit;border:2px solid transparent;border-radius:12px;padding:6px 4px;background:var(--g50);cursor:pointer;text-align:center}
+.leg button b{display:block;font-size:20px}.leg button small{font-size:11.5px;color:var(--g500);font-weight:600}
+.leg button.on{border-color:var(--teal);background:var(--teal-l)}
+.c-belum{background:#94a3b8}.c-tiba{background:#f59e0b}.c-sembelih{background:#0ea5e9}.c-selesai{background:#16a34a}
+/* antrean */
+.antre{display:none;align-items:center;gap:10px;background:#fff7ed;border:1.5px solid #fdba74;color:#9a3412;border-radius:14px;padding:10px 12px;margin-bottom:12px;font-size:14px;font-weight:600}
+.antre.on{display:flex}.antre span{flex:1}
+.gagal{display:none;background:#fef2f2;border:1.5px solid #fca5a5;color:var(--red);border-radius:14px;padding:10px 12px;margin-bottom:12px;font-size:14px}
+.gagal.on{display:block}.gagal ul{margin:6px 0 8px;padding-left:18px}
+.cari{display:flex;gap:8px;margin-bottom:12px}.cari input{flex:1}
+/* hewan */
+.hw{background:#fff;border-radius:18px;padding:14px;margin:0 0 12px;box-shadow:0 1px 3px rgba(15,23,42,.08);border-left:6px solid #94a3b8}
+.hw.tiba{border-left-color:#f59e0b}.hw.disembelih{border-left-color:#0ea5e9}.hw.selesai{border-left-color:#16a34a;opacity:.92}
+.hw-atas{display:flex;align-items:center;gap:12px}
+.hw-ikon{font-size:34px;line-height:1;width:52px;height:52px;border-radius:14px;background:var(--g100);display:flex;align-items:center;justify-content:center;flex:none}
+.hw-tag{font-size:24px;font-weight:800;letter-spacing:.5px;line-height:1.1}
+.hw-sub{font-size:13px;color:var(--g500)}
+.langkah{display:flex;gap:4px;margin:12px 0 10px}
+.langkah div{flex:1;text-align:center;font-size:12px;color:var(--g500);font-weight:600}
+.langkah div i{display:flex;align-items:center;justify-content:center;width:30px;height:30px;margin:0 auto 3px;border-radius:50%;background:var(--g200);color:var(--g500);font-style:normal;font-weight:800;font-size:14px}
+.langkah div.ok i{background:var(--hijau);color:#fff}.langkah div.ok{color:var(--hijau)}
+.langkah div.on i{background:var(--gold);color:#fff;box-shadow:0 0 0 4px #fde68a}.langkah div.on{color:var(--g800)}
+.langkah small{display:block;font-weight:500;font-size:11px}
+.awas{background:#fef2f2;color:var(--red);border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600;margin:8px 0}
+.niat{background:var(--teal-l);border-radius:12px;padding:8px 12px;margin:8px 0;font-size:14px}
+.niat summary{font-weight:700;color:var(--teal-d);cursor:pointer;padding:2px 0}
+.niat ol{margin:6px 0 2px;padding-left:22px}.niat li{margin:2px 0}
+.hw-aksi{display:flex;gap:8px;margin-top:10px}.hw-aksi .btn:first-child{flex:1}
+.antri-tanda{display:inline-block;font-size:11px;font-weight:700;color:#9a3412;background:#ffedd5;border-radius:10px;padding:1px 8px;margin-left:6px}
+.selesai-tanda{font-size:14px;color:var(--hijau);font-weight:700}
+.kosong{text-align:center;color:var(--g500);padding:30px 10px}
+/* lembar bawah */
+.tirai{position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:50;display:none;align-items:flex-end;justify-content:center}
+.tirai.on{display:flex}
+.lembar{background:#fff;width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));animation:naik .18s ease-out}
+@keyframes naik{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
+.lembar h2{margin:0 0 4px;font-size:19px}
+.lembar .tutup{float:right;background:var(--g100);border:0;border-radius:50%;width:36px;height:36px;font-size:18px;cursor:pointer}
+.tahap{border:2px solid var(--g200);border-radius:14px;padding:12px;margin:12px 0}
+.tahap.ok{border-color:#86efac;background:#f0fdf4}
+.tahap h3{margin:0 0 6px;font-size:15px;display:flex;align-items:center;gap:8px}
+.tahap h3 i{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--teal);color:#fff;font-style:normal;font-size:13px}
+.tahap.ok h3 i{background:var(--hijau)}
+.cek{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;padding:6px 0;cursor:pointer}
+.cek input{width:26px;height:26px;accent-color:var(--hijau)}
+.pratinjau{width:100%;max-height:260px;object-fit:contain;border-radius:12px;background:var(--g100);margin-top:8px;display:none}
+.hitung{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--g100)}
+.hitung span{flex:1;font-weight:600;font-size:15px}.hitung span small{display:block;font-weight:500;color:var(--g500);font-size:12px}
+.hitung button{width:46px;height:46px;border-radius:12px;border:2px solid var(--teal);background:#fff;color:var(--teal-d);font-size:22px;font-weight:800;cursor:pointer}
+.hitung input{width:70px;text-align:center;font:inherit;font-size:20px;font-weight:700;border:2px solid var(--g300);border-radius:12px;height:46px}
+.total{display:flex;justify-content:space-between;font-size:17px;font-weight:800;padding:12px 2px}
+.pilihan{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.pilihan button{font:inherit;font-weight:700;border:2px solid var(--g300);background:#fff;border-radius:12px;padding:10px 14px;cursor:pointer;flex:1;min-width:30%}
+.pilihan button.on{border-color:var(--teal);background:var(--teal-l);color:var(--teal-d)}
+.lok{display:block;width:100%;text-align:left;font:inherit;background:#fff;border:2px solid var(--g200);border-radius:14px;padding:14px;margin-bottom:10px;cursor:pointer}
+.lok b{font-size:17px;display:block}.lok small{color:var(--g500)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1f2937;color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;font-weight:600;z-index:80;max-width:92vw;box-shadow:0 6px 20px rgba(0,0,0,.25);display:none}
+.toast.on{display:block}.toast.salah{background:var(--red)}
+.foto-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px}.foto-grid figure{margin:0}.foto-grid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:var(--g100)}.foto-grid figcaption{font-size:12px;color:var(--g500)}
+.langkah-masuk{counter-reset:n;list-style:none;padding:0;margin:12px 0}.langkah-masuk li{counter-increment:n;display:flex;gap:10px;align-items:flex-start;margin:8px 0;font-size:14.5px}
+.langkah-masuk li::before{content:counter(n);flex:none;width:26px;height:26px;border-radius:50%;background:var(--teal-l);color:var(--teal-d);font-weight:800;display:flex;align-items:center;justify-content:center;font-size:13px}
+.atau{display:flex;align-items:center;gap:10px;color:var(--g500);font-size:13px;margin:16px 0 4px}.atau::before,.atau::after{content:'';flex:1;height:1px;background:var(--g200)}
+#g-btn{display:flex;justify-content:center;min-height:44px}
+.akun-kartu{display:flex;align-items:center;gap:10px;background:var(--teal-l);border-radius:12px;padding:10px 12px;margin:8px 0}.akun-kartu b{display:block}
+.pyb{display:flex;gap:8px;margin-bottom:8px}.pyb input{flex:1}.pyb button{width:48px;border-radius:12px;border:2px solid #fca5a5;background:#fff;color:var(--red);font-size:20px;cursor:pointer}
+.saran{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.saran button{font:inherit;font-size:13px;font-weight:600;border:1.5px solid var(--teal);background:#fff;color:var(--teal-d);border-radius:20px;padding:6px 12px;cursor:pointer}
+.hw-ubah{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.hw-ubah button{font:inherit;font-size:13.5px;font-weight:700;border:0;background:var(--g100);color:var(--g700);border-radius:10px;padding:8px 12px;cursor:pointer}
+.hw-ubah small{align-self:center;color:var(--g500);font-size:12px}
+.tim-li{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--g100)}.tim-li small{color:var(--g500)}
+#dft-peran{flex-direction:column}#dft-peran button{text-align:left}
+[hidden]{display:none!important}
+</style>
+<script>/* v170.1 — penunjuk proses global: setiap permintaan ke server menampilkan garis kemajuan di atas layar, tombol yang diklik
+   menjadi "sedang memproses" (tidak bisa diklik ganda), dan pesan "Memproses…" bila lebih dari 2 detik. Dipasang di semua halaman. */
+(function () {
+  if (window.__muatPasang) return; window.__muatPasang = 1;
+  var gaya = document.createElement('style');
+  gaya.textContent = '#muat-bar{position:fixed;top:0;left:0;right:0;height:3px;z-index:2147483646;pointer-events:none;opacity:0;transition:opacity .2s;overflow:hidden}'
+    + '#muat-bar.on{opacity:1}#muat-bar i{position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,transparent,#0d7c66,#34d399,transparent);animation:muat-gesr 1.1s linear infinite}'
+    + '@keyframes muat-gesr{from{left:-40%}to{left:100%}}'
+    + '#muat-pesan{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483646;background:#0f172a;color:#fff;font:600 13px/1.3 system-ui,sans-serif;padding:8px 14px;border-radius:20px;box-shadow:0 6px 20px rgba(0,0,0,.25);display:none;pointer-events:none}'
+    + '#muat-pesan.on{display:block}'
+    + '.muat-sibuk{position:relative;pointer-events:none!important;opacity:.7;cursor:progress}'
+    + '.muat-sibuk::after{content:"";display:inline-block;width:.85em;height:.85em;margin-left:.45em;vertical-align:-.1em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:muat-putar .7s linear infinite}'
+    + '@keyframes muat-putar{to{transform:rotate(360deg)}}';
+  (document.head || document.documentElement).appendChild(gaya);
+  var bar, pesan, n = 0, tPesan = 0, tLama = 0, klik = null, tKlik = 0;
+  function pasang() { if (bar || !document.body) return; bar = document.createElement('div'); bar.id = 'muat-bar'; bar.innerHTML = '<i></i>'; pesan = document.createElement('div'); pesan.id = 'muat-pesan'; document.body.appendChild(bar); document.body.appendChild(pesan); }
+  function mulai() { pasang(); if (!bar) return; bar.classList.add('on'); clearTimeout(tPesan); clearTimeout(tLama);
+    tPesan = setTimeout(function () { if (n > 0) { pesan.textContent = '⏳ Memproses… mohon tunggu'; pesan.classList.add('on'); } }, 2000);
+    tLama = setTimeout(function () { if (n > 0) pesan.textContent = '⏳ Masih memproses — data besar bisa sampai 1 menit, jangan tutup halaman'; }, 15000); }
+  function selesai() { if (n > 0) return; clearTimeout(tPesan); clearTimeout(tLama); if (bar) bar.classList.remove('on'); if (pesan) pesan.classList.remove('on'); }
+  document.addEventListener('click', function (e) { var b = e.target && e.target.closest ? e.target.closest('button,.btn,input[type=submit],input[type=button]') : null; if (b) { klik = b; tKlik = Date.now(); } }, true);
+  var asli = window.fetch; if (!asli) return;
+  window.fetch = function (u, o) {
+    var url = String(u && u.url ? u.url : u), m = String((o && o.method) || (u && u.method) || 'GET').toUpperCase();
+    if (!(/script\.google(usercontent)?\.com|\/api\//.test(url) || m === 'POST')) return asli.apply(this, arguments);
+    n++; mulai(); var b = null;
+    if (klik && Date.now() - tKlik < 1500 && document.contains(klik)) { b = klik; b.dataset.muat = String((+b.dataset.muat || 0) + 1); b.classList.add('muat-sibuk'); b.setAttribute('aria-busy', 'true'); }
+    var akhir = function () { n = Math.max(0, n - 1); selesai(); if (b) { var k = (+b.dataset.muat || 1) - 1; b.dataset.muat = String(k); if (k <= 0) { b.classList.remove('muat-sibuk'); b.removeAttribute('aria-busy'); } } };
+    return asli.apply(this, arguments).then(function (r) { akhir(); return r; }, function (e) { akhir(); throw e; });
+  };
+})();
+</script>
+</head>
+<body>
+<header><div class="judul"><h1 id="hd-judul">Hari Penyembelihan Qurban</h1><small id="hd-sub">BAZNAS Kota Lubuklinggau</small></div>
+  <span id="sinyal" class="sinyal">● Online</span><button id="btn-menu" class="btn polos" type="button" hidden aria-label="Menu">☰ Menu</button></header>
+<main>
+  <!-- MASUK -->
+  <section id="v-masuk" hidden>
+    <div class="kartu">
+      <h2 style="margin:4px 0 6px;font-size:20px">Masuk Petugas Lapangan</h2>
+      <ol class="langkah-masuk"><li>Masuk dengan <b>akun Google</b> Anda. Pertama kali, isi data singkat dan <b>kode undangan lokasi</b> dari Wakil Ketua III.</li><li>Daftar hewan di lokasi Anda akan muncul.</li><li>Untuk tiap hewan, tekan tombol besar sesuai urutan: <b>Tiba → Sembelih → Bagi</b>.</li></ol>
+      <div id="g-wrap" hidden><div id="g-btn"></div><div class="atau">atau pakai kode akses lokasi</div></div>
+      <form id="f-kode" autocomplete="off">
+        <label class="lb" for="in-kode">Kode akses lokasi</label>
+        <input id="in-kode" class="in kode" maxlength="12" placeholder="QL-XXXX-XXXX" inputmode="text" autocapitalize="characters" spellcheck="false">
+        <div id="galat-masuk" class="galat" role="alert"></div>
+        <button class="btn lebar" type="submit" style="margin-top:12px">Masuk</button>
+      </form>
+      <button id="btn-akun" class="tautan" type="button">Petugas BAZNAS? Masuk dengan email &amp; password</button>
+      <form id="f-akun" hidden autocomplete="on">
+        <label class="lb" for="in-email">Email</label><input id="in-email" class="in" type="email" autocomplete="username">
+        <label class="lb" for="in-pw">Password</label><input id="in-pw" class="in" type="password" autocomplete="current-password">
+        <button class="btn lebar sek" type="submit" style="margin-top:12px">Masuk dengan akun</button>
+      </form>
+    </div>
+    <p class="hint" style="text-align:center">Masuk pertama kali perlu sinyal. Setelah itu, catatan tetap tersimpan di HP saat sinyal hilang dan terkirim otomatis.</p>
+  </section>
+  <!-- DAFTAR AKUN GOOGLE -->
+  <section id="v-daftar" hidden><div class="kartu">
+    <h2 id="dft-judul" style="margin:4px 0 6px;font-size:20px">Daftar Tim Lapangan</h2>
+    <div class="akun-kartu"><span style="font-size:26px">👤</span><div><b id="dft-nama-g"></b><small id="dft-email" class="hint"></small></div></div>
+    <form id="f-daftar" autocomplete="off">
+      <div id="dft-baru">
+        <label class="lb" for="dft-nama">1. Nama lengkap</label><input id="dft-nama" class="in" maxlength="60">
+        <label class="lb" for="dft-wa">2. Nomor WhatsApp</label><input id="dft-wa" class="in" inputmode="tel" maxlength="15" placeholder="0812xxxxxxxx">
+        <label class="lb">3. Tugas Anda di lapangan</label><div class="pilihan" id="dft-peran"></div>
+      </div>
+      <label class="lb" for="dft-kode"><span id="dft-no">4.</span> Kode undangan lokasi</label>
+      <input id="dft-kode" class="in kode" maxlength="12" placeholder="QL-XXXX-XXXX" autocapitalize="characters" spellcheck="false">
+      <p class="hint" style="margin:6px 0 0">Minta kode ke Wakil Ketua III atau penanggung jawab lokasi. Cukup sekali; berikutnya cukup masuk dengan Google.</p>
+      <div id="galat-daftar" class="galat" role="alert"></div>
+      <button class="btn lebar" type="submit" style="margin-top:12px">Daftar &amp; Masuk</button>
+      <button class="tautan" type="button" id="dft-batal">Batal</button>
+    </form></div></section>
+  <!-- PILIH LOKASI (staf) -->
+  <section id="v-lokasi" hidden><div class="kartu"><h2 style="margin:0 0 4px;font-size:19px">Pilih lokasi penyembelihan</h2><p class="hint" style="margin:0 0 12px">Anda masuk sebagai petugas BAZNAS — bisa membuka semua lokasi.</p><div id="lok-isi"></div></div></section>
+  <!-- UTAMA -->
+  <section id="v-utama" hidden>
+    <div class="kartu" id="ringkas"></div>
+    <div id="antre" class="antre"><span id="antre-teks"></span><button class="btn kecil emas" type="button" id="btn-kirim">Kirim</button></div>
+    <div id="gagal" class="gagal"></div>
+    <div class="cari"><input id="in-cari" class="in" type="search" placeholder="Cari nomor kalung / nama pekurban" style="min-height:46px;font-size:15px"></div>
+    <div id="daftar"></div>
+  </section>
+</main>
+<div id="tirai" class="tirai"><div class="lembar" id="lembar" role="dialog" aria-modal="true"></div></div>
+<div id="toast" class="toast" role="status"></div>
+<input id="in-foto" type="file" accept="image/*" capture="environment" hidden>
+<script>
+'use strict';
+const DB_URL='https://script.google.com/macros/s/AKfycbwcFWag2lgTgaaV5lKBWU_YDrhSHEAgPgXyrfFR9tq6uRyzrg5t_158fHzSBX6183me/exec';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const jam=iso=>{if(!iso)return'';const d=new Date(iso);return isNaN(d)?'':d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});};
+const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+let token=LS.get('qlap_token')||'',D=null,lokasiPilih=LS.get('qlap_lokasi')||'',filter='kerja',cari='',kirimJalan=false;
+const IKON={sapi:'🐄',kambing:'🐐',domba:'🐑'};
+const STAT_LBL={belum:'Belum tiba',tiba:'Di lokasi',disembelih:'Disembelih',selesai:'Selesai'};
+// ── simpanan di HP (IndexedDB) ──
+let _db=null;
+function db(){if(_db)return _db;_db=new Promise(res=>{try{const r=indexedDB.open('baznas_qlap',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);}catch(e){res(null)}});return _db;}
+async function kv(k,v){const d=await db();if(!d)return v===undefined?null:undefined;return new Promise(res=>{try{const t=d.transaction('kv',v===undefined?'readonly':'readwrite'),s=t.objectStore('kv');if(v===undefined){const q=s.get(k);q.onsuccess=()=>res(q.result==null?null:q.result);q.onerror=()=>res(null);}else{v===null?s.delete(k):s.put(v,k);t.oncomplete=()=>res();t.onerror=()=>res();}}catch(e){res(null)}});}
+// ── server ──
+async function api(aksi,data,ms){
+  const ac=new AbortController(),t=setTimeout(()=>ac.abort(),ms||30000);
+  try{const r=await fetch(DB_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({aksi,token,data:data||{}}),redirect:'follow',signal:ac.signal});return await r.json();}
+  finally{clearTimeout(t);}
+}
+function toast(m,salah){const t=$('toast');t.textContent=m;t.className='toast on'+(salah?' salah':'');clearTimeout(toast._t);toast._t=setTimeout(()=>t.className='toast',3200);}
+function tampil(id){['v-masuk','v-daftar','v-lokasi','v-utama'].forEach(v=>$(v).hidden=v!==id);$('btn-menu').hidden=id==='v-masuk'||id==='v-daftar';}
+function sinyal(){const on=navigator.onLine;$('sinyal').textContent=on?'● Online':'○ Tanpa sinyal';$('sinyal').className='sinyal'+(on?'':' mati');}
+// ── masuk dengan Google (v240) ──
+let gDaftar=null,gPeran='';
+function fmtKode(v){v=String(v).toUpperCase().replace(/[^A-Z0-9]/g,'');if(v&&v.indexOf('QL')!==0)v='QL'+v;v=v.slice(0,10);return v.length>6?v.slice(0,2)+'-'+v.slice(2,6)+'-'+v.slice(6):v.length>2?v.slice(0,2)+'-'+v.slice(2):v;}
+async function siapGoogle(){
+  let cid=LS.get('qlap_gcid')||'';
+  if(navigator.onLine){try{const r=await api('qurban_tim_konfig',{},10000);cid=r&&r.ok?r.client_id:'';LS.set('qlap_gcid',cid);}catch(e){}}
+  if(!cid)return;
+  const muat=()=>{try{google.accounts.id.initialize({client_id:cid,callback:r=>masukGoogle(r.credential),ux_mode:'popup',auto_select:false,itp_support:true});
+    google.accounts.id.renderButton($('g-btn'),{theme:'filled_blue',size:'large',shape:'pill',text:'signin_with',locale:'id',width:Math.min(320,$('g-btn').clientWidth||300)});$('g-wrap').hidden=false;}catch(e){}};
+  if(window.google&&google.accounts)return muat();
+  const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=muat;document.head.appendChild(sc);
+}
+async function masukGoogle(cred){
+  galatMasuk('');token='';
+  try{const r=await api('qurban_tim_masuk',{credential:cred});
+    if(!r.ok)return galatMasuk(r.pesan||'Gagal masuk dengan Google.');
+    if(r.token)return masuk(r.token);
+    gDaftar=r;bukaDaftar(r);}
+  catch(e){galatMasuk('Gagal terhubung. Masuk pertama kali perlu sinyal internet.');}
+}
+window.masukGoogle=masukGoogle;
+function bukaDaftar(r){
+  const baru=r.perlu==='daftar';$('dft-baru').hidden=!baru;$('dft-no').textContent=baru?'4.':'';
+  $('dft-judul').textContent=baru?'Daftar Tim Lapangan':'Masukkan Kode Undangan';$('dft-nama-g').textContent=r.profil.nama;$('dft-email').textContent=r.profil.email;
+  if(baru){$('dft-nama').value=r.profil.nama;gPeran='';$('dft-peran').innerHTML=(r.peran_pilihan||[]).map(p=>`<button type="button" data-p="${p.kode}">${esc(p.label)}</button>`).join('');}
+  $('dft-kode').value='';galatDaftar('');$('hd-judul').textContent='Hari Penyembelihan Qurban';tampil('v-daftar');
+}
+function galatDaftar(m){const g=$('galat-daftar');g.textContent=m;g.style.display=m?'block':'none';}
+$('dft-peran').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;gPeran=b.dataset.p;[...$('dft-peran').children].forEach(x=>x.className=x===b?'on':'');});
+$('dft-kode').addEventListener('input',e=>{e.target.value=fmtKode(e.target.value);});
+$('dft-batal').onclick=()=>{gDaftar=null;tampil('v-masuk');};
+$('f-daftar').addEventListener('submit',async e=>{e.preventDefault();if(!gDaftar)return;const baru=gDaftar.perlu==='daftar';
+  if(baru&&$('dft-nama').value.trim().length<3)return galatDaftar('Isi nama lengkap Anda.');
+  if(baru&&!/^(08|628)\d{7,12}$/.test($('dft-wa').value.replace(/\D/g,'')))return galatDaftar('Isi nomor WhatsApp aktif, contoh 081234567890.');
+  if(baru&&!gPeran)return galatDaftar('Pilih tugas Anda di lapangan.');
+  if(!/^QL-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test($('dft-kode').value))return galatDaftar('Kode undangan terdiri dari QL + 8 huruf/angka, contoh QL-7K3P-9M2X.');
+  const b=e.submitter||$('f-daftar').querySelector('[type=submit]');b.disabled=true;
+  try{const r=await api('qurban_tim_daftar',{daftar_token:gDaftar.daftar_token,nama:$('dft-nama').value.trim(),wa:$('dft-wa').value,peran:gPeran,kode:$('dft-kode').value});
+    if(!r.ok){if(r.kode==='AUTH'){gDaftar=null;tampil('v-masuk');return galatMasuk(r.pesan);}return galatDaftar(r.pesan);}
+    gDaftar=null;if(r.token)return masuk(r.token);tampil('v-masuk');galatMasuk('');toast(r.pesan);}
+  catch(x){galatDaftar('Gagal terhubung. Coba lagi saat ada sinyal.');}finally{b.disabled=false;}});
+// ── masuk ──
+$('in-kode').addEventListener('input',e=>{e.target.value=fmtKode(e.target.value);});
+$('btn-akun').onclick=()=>{$('f-akun').hidden=!$('f-akun').hidden;};
+$('f-kode').addEventListener('submit',async e=>{e.preventDefault();const k=$('in-kode').value.trim();if(!/^QL-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(k))return galatMasuk('Kode akses terdiri dari QL + 8 huruf/angka, contoh QL-7K3P-9M2X.');await masuk(k);});
+$('f-akun').addEventListener('submit',async e=>{e.preventDefault();galatMasuk('');try{token='';const r=await api('login',{email:$('in-email').value.trim(),password:$('in-pw').value});if(!r.ok)return galatMasuk(r.pesan||'Email atau password salah.');$('in-pw').value='';await masuk(r.token);}catch(x){galatMasuk('Gagal terhubung. Masuk pertama kali perlu sinyal internet.');}});
+function galatMasuk(m){const g=$('galat-masuk');g.textContent=m;g.style.display=m?'block':'none';if(m&&!$('f-akun').hidden&&!$('v-masuk').hidden)$('f-akun').before(g);}
+async function masuk(t){
+  galatMasuk('');token=t;
+  try{const r=await api('qurban_lap_muat',{});if(!r.ok){token='';return galatMasuk(r.pesan||'Kode tidak dapat dipakai.');}
+    LS.set('qlap_token',t);if(r.pilih_lokasi){tampilLokasi(r);return;}await terima(r);tampil('v-utama');}
+  catch(x){token='';galatMasuk('Gagal terhubung. Masuk pertama kali perlu sinyal internet.');}
+}
+function tampilLokasi(r){
+  $('hd-judul').textContent='Pilih Lokasi';$('hd-sub').textContent=r.nama||'';
+  $('lok-isi').innerHTML=r.lokasi_daftar.filter(l=>l.aktif).map(l=>`<button class="lok" type="button" data-lok="${esc(l.kode)}"><b>📍 ${esc(l.nama)}</b><small>${esc(l.alamat||'')} · ${l.hewan} hewan · PJ ${esc(l.pj||'-')}</small></button>`).join('')
+    +(r.tanpa_lokasi?`<button class="lok" type="button" data-lok="_tanpa"><b>❔ Belum diberi lokasi</b><small>${r.tanpa_lokasi} hewan</small></button>`:'')||'<div class="kosong">Belum ada lokasi penyembelihan.</div>';
+  tampil('v-lokasi');
+}
+$('lok-isi').addEventListener('click',async e=>{const b=e.target.closest('[data-lok]');if(!b)return;lokasiPilih=b.dataset.lok;LS.set('qlap_lokasi',lokasiPilih);b.disabled=true;await muat(true);tampil('v-utama');});
+async function muat(paksa){
+  if(!navigator.onLine&&!paksa)return;
+  try{const r=await api('qurban_lap_muat',lokasiPilih?{lokasi:lokasiPilih,tahun:D&&D.tahun}:{});
+    if(!r.ok){if(r.kode==='AUTH'){keluar(r.pesan);}else toast(r.pesan,true);return;}
+    if(r.pilih_lokasi){tampilLokasi(r);return;}await terima(r);}
+  catch(e){if(paksa)toast('Tidak ada sinyal — menampilkan data terakhir di HP.',true);}
+}
+async function terima(r){
+  // pertahankan perubahan yang masih di antrean
+  D=r;await kv('data',r);const A=(await kv('antre'))||[];A.forEach(terapkanLokal);gambar();
+}
+function keluar(pesan){
+  try{if(window.google&&google.accounts)google.accounts.id.disableAutoSelect();}catch(e){}
+  token='';D=null;LS.del('qlap_token');LS.del('qlap_lokasi');lokasiPilih='';kv('data',null);
+  $('hd-judul').textContent='Hari Penyembelihan Qurban';$('hd-sub').textContent='BAZNAS Kota Lubuklinggau';tampil('v-masuk');if(pesan)galatMasuk(pesan);
+}
+$('btn-menu').onclick=async()=>{const A=(await kv('antre'))||[];bukaLembar(`<button class="tutup" type="button" data-tutup aria-label="Tutup">✕</button><h2>Menu</h2>
+  ${D&&D.akun?`<div class="akun-kartu"><span style="font-size:26px">👤</span><div><b>${esc(D.akun.nama)}</b><small class="hint">${esc(D.akun.peran_label)} · ${esc(D.akun.email||'')}</small></div></div>`:`<p class="hint">${esc(D?D.nama:'')}</p>`}
+  ${D&&D.akun&&D.akun.peran_lap==='koordinator'?'<button class="btn lebar sek" type="button" data-m="tim" style="margin:8px 0">👥 Tim lokasi ini</button>':''}
+  <button class="btn lebar sek" type="button" data-m="muat" style="margin:8px 0">🔄 Muat ulang data</button>
+  ${D&&!D.lapangan?'<button class="btn lebar sek" type="button" data-m="lokasi" style="margin:8px 0">📍 Ganti lokasi</button>':''}
+  <button class="btn lebar" type="button" data-m="keluar" style="margin:8px 0;background:#fff;color:var(--red);border:2px solid #fca5a5">Keluar</button>
+  ${A.length?`<p class="awas">Masih ada ${A.length} catatan belum terkirim. Jangan keluar sebelum terkirim.</p>`:''}`);};
+// ── antrean (tetap tersimpan saat sinyal hilang) ──
+async function antre(aksi,data){
+  const A=(await kv('antre'))||[],it={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),aksi,data,dibuat:new Date().toISOString()};
+  it.data.uid=it.id;it.data.pada=it.dibuat;if(D&&!D.lapangan)it.data.tahun=D.tahun;
+  A.push(it);await kv('antre',A);terapkanLokal(it);await kv('data',D);gambar();kirimAntre();
+}
+function hewanCari(k){return D&&D.hewan.find(h=>h.kode===k);}
+function terapkanLokal(it){
+  const h=hewanCari(it.data.kode_hewan);if(!h)return;h._antre=true;
+  if(it.aksi==='qurban_lap_langkah'){const l=it.data.langkah;
+    if(l==='tiba'&&!h.tiba_pada){h.tiba_pada=it.dibuat;h.status='tiba';}
+    if(l==='sembelih'&&!h.sembelih_pada){if(!h.tiba_pada)h.tiba_pada=it.dibuat;h.sembelih_pada=it.dibuat;h.penyembelih_daftar=it.data.penyembelih;h.penyembelih=it.data.penyembelih.join('; ');h.status='disembelih';if(!h.foto.some(f=>f.jenis==='sembelih'))h.foto.push({id:'',jenis:'sembelih',lokal:true});}
+    const milik=()=>{h.bisa=h.bisa||{};h.bisa.urungkan=l;h.bisa.sampai=new Date(Date.now()+(D.ubah_menit||30)*60000).toISOString();if(l==='sembelih')h.bisa.ubah_sembelih=true;if(l==='bagi')h.bisa.ubah_bagi=true;};milik();
+    if(l==='bagi'){h.dibagi_pada=h.dibagi_pada||it.dibuat;const k=it.data.kantong;h.kantong={pekurban:+k.pekurban||0,mustahik:+k.mustahik||0,panitia:+k.panitia||0,lain:+k.lain||0};h.kantong.total=h.kantong.pekurban+h.kantong.mustahik+h.kantong.panitia+h.kantong.lain;h.status='selesai';}
+  }else if(it.aksi==='qurban_lap_ubah'){if(it.data.penyembelih){h.penyembelih_daftar=it.data.penyembelih;h.penyembelih=it.data.penyembelih.join('; ');}
+    if(it.data.kantong){const k=it.data.kantong;h.kantong={pekurban:+k.pekurban||0,mustahik:+k.mustahik||0,panitia:+k.panitia||0,lain:+k.lain||0};h.kantong.total=h.kantong.pekurban+h.kantong.mustahik+h.kantong.panitia+h.kantong.lain;}
+  }else if(it.aksi==='qurban_lap_urungkan'){const l=h.bisa&&h.bisa.urungkan;
+    if(l==='bagi'){h.dibagi_pada='';h.kantong=null;h.status='disembelih';}else if(l==='sembelih'){h.sembelih_pada='';h.penyembelih='';h.penyembelih_daftar=[];h.status='tiba';}else if(l==='tiba'){h.tiba_pada='';h.status='belum';}
+    h.bisa={urungkan:'',ubah_sembelih:false,ubah_bagi:false,sampai:''};
+  }else if(it.aksi==='qurban_lap_foto'&&!h.foto.some(f=>f.uid===it.id))h.foto.push({id:'',jenis:it.data.jenis,lokal:true,uid:it.id});
+}
+async function kirimAntre(){
+  if(kirimJalan||!token||!navigator.onLine)return;kirimJalan=true;let terkirim=0,berubah=false;
+  try{
+    for(;;){const A=(await kv('antre'))||[];if(!A.length)break;const it=A[0];let r;
+      try{r=await api(it.aksi,it.data,60000);}catch(e){break;}   // tanpa sinyal: coba lagi nanti
+      if(!r||r.kode==='SIBUK')break;
+      if(r.kode==='AUTH'){keluar(r.pesan+' Catatan yang belum terkirim tetap tersimpan di HP ini.');break;}
+      A.shift();await kv('antre',A);berubah=true;
+      if(r.ok)terkirim++;else{const G=(await kv('gagal'))||[];G.push({pesan:r.pesan||'Ditolak server',kode_hewan:it.data.kode_hewan,aksi:it.aksi,langkah:it.data.langkah||it.data.jenis,pada:it.dibuat});await kv('gagal',G);}
+    }
+  }finally{kirimJalan=false;}
+  if(berubah){if(terkirim)toast(terkirim+' catatan terkirim ✓');await muat();}
+  gambarAntre();
+}
+window.addEventListener('online',()=>{sinyal();kirimAntre();muat();});
+window.addEventListener('offline',sinyal);
+setInterval(()=>{if(token)kirimAntre();},20000);
+setInterval(()=>{if(token&&navigator.onLine&&!kirimJalan&&$('tirai').className.indexOf('on')<0)muat();},90000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&token)kirimAntre();});
+$('btn-kirim').onclick=()=>{if(!navigator.onLine)return toast('Belum ada sinyal. Catatan terkirim otomatis saat sinyal kembali.',true);kirimAntre();};
+async function gambarAntre(){
+  const A=(await kv('antre'))||[],G=(await kv('gagal'))||[];
+  $('antre').className='antre'+(A.length?' on':'');$('antre-teks').textContent=A.length?`⏳ ${A.length} catatan menunggu dikirim${navigator.onLine?'…':' — terkirim otomatis saat ada sinyal'}`:'';
+  const g=$('gagal');g.className='gagal'+(G.length?' on':'');
+  g.innerHTML=G.length?`<b>⚠ ${G.length} catatan ditolak server</b><ul>${G.map(x=>`<li>${esc(x.kode_hewan)} · ${esc(x.langkah||'')}: ${esc(x.pesan)}</li>`).join('')}</ul><button class="btn kecil sek" type="button" id="btn-gagal-ok">Mengerti, tutup</button>`:'';
+  const b=$('btn-gagal-ok');if(b)b.onclick=async()=>{await kv('gagal',[]);gambarAntre();};
+}
+// ── tampilan utama ──
+function gambar(){
+  if(!D)return;const H=D.hewan,n=k=>H.filter(h=>h.status===k).length,tot=H.length||1;
+  const sm=n('disembelih')+n('selesai');
+  $('hd-judul').textContent='📍 '+D.lokasi.nama;$('hd-sub').textContent=(D.lapangan?D.nama.replace(/^Lapangan [^·]+· /,''):D.nama)+' · Qurban '+D.tahun;
+  $('ringkas').innerHTML=`<div class="prog"><b>${sm}/${H.length}</b><span>hewan sudah disembelih</span></div>
+    <div class="bar" aria-hidden="true"><i class="c-selesai" style="width:${n('selesai')/tot*100}%"></i><i class="c-sembelih" style="width:${n('disembelih')/tot*100}%"></i><i class="c-tiba" style="width:${n('tiba')/tot*100}%"></i></div>
+    <div class="leg">${[['belum','Belum tiba','c-belum'],['tiba','Di lokasi','c-tiba'],['disembelih','Disembelih','c-sembelih'],['selesai','Selesai','c-selesai']].map(x=>`<button type="button" data-f="${x[0]}" class="${filter===x[0]?'on':''}"><b>${n(x[0])}</b><small>${x[1]}</small></button>`).join('')}</div>
+    <div class="pilihan" style="margin-top:10px"><button type="button" data-f="kerja" class="${filter==='kerja'?'on':''}">Perlu dikerjakan</button><button type="button" data-f="semua" class="${filter==='semua'?'on':''}">Semua (${H.length})</button></div>`;
+  const q=cari.toLowerCase();
+  const L=H.filter(h=>(filter==='semua'||(filter==='kerja'?h.status!=='selesai':h.status===filter))&&(!q||(h.no_tag+' '+h.kode+' '+(h.pekurban||[]).map(p=>p.nama+' '+(p.atas_nama||[]).join(' ')).join(' ')).toLowerCase().includes(q)));
+  $('daftar').innerHTML=L.length?L.map(kartuHewan).join(''):`<div class="kosong">${H.length?(filter==='kerja'?'🎉 Semua hewan di lokasi ini sudah selesai.':'Tidak ada hewan pada pilihan ini.'):'Belum ada hewan di lokasi ini.'}</div>`;
+  gambarAntre();
+}
+$('ringkas').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;filter=filter===b.dataset.f&&b.dataset.f!=='kerja'?'kerja':b.dataset.f;gambar();});
+$('in-cari').addEventListener('input',e=>{cari=e.target.value.trim();gambar();});
+function kartuHewan(h){
+  const tag=h.no_tag||h.kode,st=h.status,ke=st==='belum'?1:st==='tiba'?2:st==='disembelih'?3:4;
+  const L=[['Tiba',h.tiba_pada],['Disembelih',h.sembelih_pada],['Dibagi',h.dibagi_pada]];
+  const nama=(h.pekurban||[]).map(p=>p.atas_nama&&p.atas_nama.length?p.atas_nama.map(a=>`<li>${esc(a)} <small class="hint">(${esc(p.nama)})</small></li>`).join(''):`<li>${esc(p.nama)}</li>`).join('');
+  const nOps=h.foto.filter(f=>f.jenis!=='sembelih').length;
+  let utama;
+  if(st==='belum')utama=`<button class="btn lebar" type="button" data-a="tiba" data-k="${h.kode}">① Tandai Tiba di Lokasi</button>`;
+  else if(st==='tiba')utama=`<button class="btn lebar emas" type="button" data-a="sembelih" data-k="${h.kode}" ${h.siap?'':'disabled'}>② Sembelih — Ambil Foto</button>`;
+  else if(st==='disembelih')utama=`<button class="btn lebar hijau" type="button" data-a="bagi" data-k="${h.kode}">③ Catat Pembagian Daging</button>`;
+  else utama=`<div class="selesai-tanda" style="flex:1">✓ Selesai · ${h.kantong?h.kantong.total+' kantong':''}</div>`;
+  return `<article class="hw ${st}"><div class="hw-atas"><div class="hw-ikon">${IKON[h.jenis]||'🐄'}</div><div style="flex:1;min-width:0"><div class="hw-tag">${esc(tag)}${h._antre?'<span class="antri-tanda">belum terkirim</span>':''}</div>
+    <div class="hw-sub">${esc(h.skema_label)}${h.kelas?' · '+esc(h.kelas):''}${h.no_tag?' · '+esc(h.kode):''}</div></div></div>
+    <div class="langkah">${L.map((x,i)=>`<div class="${i+1<ke?'ok':i+1===ke?'on':''}"><i>${i+1<ke?'✓':i+1}</i>${x[0]}<small>${jam(x[1])||'&nbsp;'}</small></div>`).join('')}</div>
+    ${!h.siap&&st!=='disembelih'&&st!=='selesai'?`<div class="awas">⛔ ${esc(h.siap_label||'Belum lolos pemeriksaan kesehatan')}. JANGAN disembelih sebagai qurban — hubungi Wakil Ketua III.</div>`:''}
+    ${nama?`<details class="niat" ${st==='tiba'?'open':''}><summary>Niat atas nama (${(h.pekurban||[]).reduce((s,p)=>s+Math.max(1,(p.atas_nama||[]).length),0)} orang)</summary><ol>${nama}</ol></details>`:''}
+    ${h.penyembelih?`<div class="hint">Penyembelih: <b>${esc(h.penyembelih.replace(/; /g,', '))}</b></div>`:''}
+    <div class="hw-aksi">${utama}${st!=='belum'?`<button class="btn kecil sek" type="button" data-a="foto" data-k="${h.kode}" ${nOps>=D.foto_opsi_maks?'disabled':''} title="Foto pilihan">📷 ${nOps}/${D.foto_opsi_maks}</button>`:''}</div>${ubahHtml(h)}</article>`;
+}
+function ubahHtml(h){const b=h.bisa;if(!b||!b.sampai||Date.parse(b.sampai)<Date.now())return'';const sisa=Math.max(1,Math.round((Date.parse(b.sampai)-Date.now())/60000));
+  return `<div class="hw-ubah">${b.ubah_sembelih?`<button type="button" data-a="ubahpyb" data-k="${h.kode}">✎ Ubah penyembelih</button>`:''}${b.ubah_bagi?`<button type="button" data-a="ubahbagi" data-k="${h.kode}">✎ Ubah jumlah</button>`:''}${b.urungkan?`<button type="button" data-a="urungkan" data-k="${h.kode}">↶ Urungkan ${({tiba:'Tiba',sembelih:'Sembelih',bagi:'Bagi'})[b.urungkan]}</button>`:''}<small>sisa ${sisa} menit</small></div>`;}
+$('daftar').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const h=hewanCari(b.dataset.k);if(!h)return;
+  ({tiba:lembarTiba,sembelih:lembarSembelih,bagi:lembarBagi,foto:lembarFoto,ubahpyb:h=>lembarSembelih(h,true),ubahbagi:h=>lembarBagi(h,true),urungkan:lembarUrungkan})[b.dataset.a](h);});
+function lembarUrungkan(h){const l=h.bisa.urungkan,n={tiba:'Tiba',sembelih:'Sembelih',bagi:'Bagi'}[l];
+  bukaLembar(`<button class="tutup" type="button" data-tutup aria-label="Tutup">✕</button><h2>↶ Urungkan ${n} — ${judulH(h)}</h2>
+    <p>Langkah <b>${n}</b> yang Anda catat akan dibatalkan, lalu bisa dicatat ulang. Dipakai bila salah tekan atau salah hewan.</p>${l==='sembelih'?'<p class="hint">Foto yang sudah diambil tetap tersimpan.</p>':''}
+    <button class="btn lebar" type="button" id="b-ok" style="background:var(--red)">Ya, urungkan ${n}</button>`);
+  $('b-ok').onclick=async()=>{tutupLembar();await antre('qurban_lap_urungkan',{kode_hewan:h.kode});toast('Langkah '+n+' diurungkan');};}
+async function lembarTim(){bukaLembar('<button class="tutup" type="button" data-tutup aria-label="Tutup">✕</button><h2>👥 Tim lokasi ini</h2><div id="tim-isi" class="hint">Memuat…</div>');
+  try{const r=await api('qurban_lap_tim',{});$('tim-isi').innerHTML=r.ok?(r.tim.map(t=>`<div class="tim-li"><span><b>${esc(t.nama)}</b><br><small>${esc(t.peran)}${t.aktif?'':' · nonaktif'}</small></span><small>${t.terakhir_masuk?'masuk '+jam(t.terakhir_masuk):'belum masuk'}</small></div>`).join('')||'Belum ada anggota.')+'<p class="hint">Penambahan atau perubahan anggota dilakukan Wakil Ketua III.</p>':esc(r.pesan);}
+  catch(e){$('tim-isi').textContent='Perlu sinyal untuk melihat daftar tim.';}}
+// ── lembar bawah ──
+function bukaLembar(html){$('lembar').innerHTML=html;$('tirai').className='tirai on';}
+function tutupLembar(){$('tirai').className='tirai';$('lembar').innerHTML='';$('lembar').onclick=null;$('lembar').oninput=null;fotoTunggu=null;}
+$('tirai').addEventListener('click',e=>{if(e.target.id==='tirai'||e.target.closest('[data-tutup]'))tutupLembar();
+  const m=e.target.closest('[data-m]');if(m){const a=m.dataset.m;tutupLembar();if(a==='muat')muat(true);if(a==='keluar')kv('antre').then(A=>{if(A&&A.length&&!confirm('Masih ada catatan belum terkirim di HP ini. Tetap keluar? (catatan tetap tersimpan)'))return;keluar();});if(a==='lokasi'){lokasiPilih='';LS.del('qlap_lokasi');muat(true);}if(a==='tim')lembarTim();}});
+const judulH=h=>`${IKON[h.jenis]||'🐄'} ${esc(h.no_tag||h.kode)}`;
+function lembarTiba(h){
+  bukaLembar(`<button class="tutup" type="button" data-tutup aria-label="Tutup">✕</button><h2>① Hewan tiba — ${judulH(h)}</h2>
+    <p class="hint">Cocokkan nomor kalung/telinga di hewan dengan nomor di layar.</p>
+    <label class="cek"><input type="checkbox" id="c-cocok"> Nomor di hewan sama: <b>${esc(h.no_tag||h.kode)}</b></label>
+    <button class="btn lebar" type="button" id="b-ok" disabled style="margin-top:12px">Ya, sudah tiba di lokasi</button>`);
+  $('c-cocok').onchange=e=>$('b-ok').disabled=!e.target.checked;
+  $('b-ok').onclick=async()=>{tutupLembar();await antre('qurban_lap_langkah',{kode_hewan:h.kode,langkah:'tiba'});toast(judulH(h).replace(/<[^>]+>/g,'')+' tercatat tiba ✓');};
+}
+let fotoTunggu=null;
+$('in-foto').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f||!fotoTunggu)return;const cb=fotoTunggu;try{cb(await kecilkan(f));}catch(x){toast('Foto tidak terbaca, coba ambil ulang.',true);}});
+function ambilFoto(cb){fotoTunggu=cb;$('in-foto').click();}
+function kecilkan(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),img=new Image();img.onload=()=>{const s=Math.min(1,1000/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);const d=c.toDataURL('image/jpeg',.72);res({mime:'image/jpeg',base64:d.split(',')[1],url:d});};img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('foto'));};img.src=u;});}
+function pybHtml(L){return L.map((v,i)=>`<div class="pyb"><input class="in" maxlength="60" value="${esc(v)}" placeholder="Nama juru sembelih" aria-label="Penyembelih ${i+1}">${L.length>1?`<button type="button" data-hapus="${i}" aria-label="Hapus">✕</button>`:''}</div>`).join('');}
+function pybAmbil(){return[...$('pyb-isi').querySelectorAll('input')].map(i=>i.value.trim()).filter(v=>v.length>=3).filter((v,i,a)=>a.indexOf(v)===i);}
+function pybSiap(cek){const maks=D.penyembelih_maks||5,isi=()=>[...$('pyb-isi').querySelectorAll('input')].map(i=>i.value);
+  const gambarSaran=()=>{const ada=isi().map(v=>v.trim());const S=[...new Set([...(D.penyembelih_saran||[]),...JSON.parse(LS.get('qlap_pyb_riwayat')||'[]')])].filter(n=>ada.indexOf(n)<0).slice(0,8);
+    $('pyb-saran').innerHTML=S.map(n=>`<button type="button" data-saran="${esc(n)}">+ ${esc(n)}</button>`).join('');};
+  $('pyb-isi').oninput=()=>{cek();};
+  $('pyb-isi').onclick=e=>{const b=e.target.closest('[data-hapus]');if(!b)return;const L=isi();L.splice(+b.dataset.hapus,1);$('pyb-isi').innerHTML=pybHtml(L.length?L:['']);gambarSaran();cek();};
+  $('pyb-tambah').onclick=()=>{const L=isi();if(L.length>=maks)return toast('Maksimal '+maks+' penyembelih.',true);L.push('');$('pyb-isi').innerHTML=pybHtml(L);$('pyb-isi').lastElementChild.querySelector('input').focus();cek();};
+  $('pyb-saran').onclick=e=>{const b=e.target.closest('[data-saran]');if(!b)return;let L=isi().filter(v=>v.trim());if(L.length>=maks)return toast('Maksimal '+maks+' penyembelih.',true);L.push(b.dataset.saran);$('pyb-isi').innerHTML=pybHtml(L);gambarSaran();cek();};
+  gambarSaran();}
+function pybIngat(L){const R=JSON.parse(LS.get('qlap_pyb_riwayat')||'[]');L.forEach(n=>{const i=R.indexOf(n);if(i>=0)R.splice(i,1);R.unshift(n);});LS.set('qlap_pyb_riwayat',JSON.stringify(R.slice(0,12)));}
+function lembarSembelih(h,ubah){
+  if(!h.siap&&!ubah)return toast('Hewan ini belum lolos pemeriksaan kesehatan.',true);
+  if(ubah){const L0=h.penyembelih_daftar&&h.penyembelih_daftar.length?h.penyembelih_daftar:[''];
+    bukaLembar(`<button class="tutup" type="button" data-tutup aria-label="Tutup">✕</button><h2>✎ Ubah penyembelih — ${judulH(h)}</h2>
+      <div class="tahap ok"><h3><i>✎</i>Nama penyembelih</h3><div id="pyb-isi">${pybHtml(L0)}</div><div class="saran" id="pyb-saran"></div><button class="btn kecil sek" type="button" id="pyb-tambah">+ Tambah penyembelih</button></div>
+      <button class="btn lebar emas" type="button" id="b-ok">Simpan perubahan</button>`);
+    const cek=()=>{$('b-ok').disabled=!pybAmbil().length;};pybSiap(cek);cek();
+    $('b-ok').onclick=async()=>{const L=pybAmbil();pybIngat(L);tutupLembar();await antre('qurban_lap_ubah',{kode_hewan:h.kode,penyembelih:L});toast('Penyembelih diperbarui ✓');};return;}
+  const nama=(h.pekurban||[]).map(p=>p.atas_nama&&p.atas_nama.length?p.atas_nama.join(', '):p.nama);
+  let foto=null;const R=JSON.parse(LS.get('qlap_pyb_riwayat')||'[]'),pyb=R[0]||'';
+  bukaLembar(`<button class="tutup" type="button" data-tutup aria-label="Tutup">✕</button><h2>② Penyembelihan — ${judulH(h)}</h2>
+    <div class="tahap" id="t1"><h3><i>1</i>Niat atas nama</h3><ol style="margin:4px 0 8px;padding-left:22px">${nama.map(n=>`<li><b>${esc(n)}</b></li>`).join('')||'<li class="hint">Tidak ada nama</li>'}</ol>
+      <label class="cek"><input type="checkbox" id="c-niat"> Nama-nama sudah disebutkan</label></div>
+    <div class="tahap" id="t2"><h3><i>2</i>Foto saat penyembelihan <small class="hint">(wajib)</small></h3>
+      <button class="btn lebar sek" type="button" id="b-foto">📷 Ambil Foto</button><img id="pv" class="pratinjau" alt="Pratinjau foto"></div>
+    <div class="tahap" id="t3"><h3><i>3</i>Penyembelih <small class="hint">(boleh lebih dari satu)</small></h3><div id="pyb-isi">${pybHtml([pyb])}</div><div class="saran" id="pyb-saran"></div><button class="btn kecil sek" type="button" id="pyb-tambah">+ Tambah penyembelih</button></div>
+    <div id="g-s" class="galat"></div>
+    <button class="btn lebar emas" type="button" id="b-ok" disabled>Simpan — Hewan Disembelih</button>
+    <p class="hint" style="text-align:center">Tanpa sinyal tetap bisa disimpan; terkirim otomatis.</p>`);
+  const cek=()=>{const a=$('c-niat').checked,b=!!foto,c=pybAmbil().length>0;$('t1').className='tahap'+(a?' ok':'');$('t2').className='tahap'+(b?' ok':'');$('t3').className='tahap'+(c?' ok':'');$('b-ok').disabled=!(a&&b&&c);};
+  $('c-niat').onchange=cek;pybSiap(cek);cek();
+  $('b-foto').onclick=()=>ambilFoto(f=>{foto=f;const p=$('pv');p.src=f.url;p.style.display='block';$('b-foto').textContent='📷 Ganti foto';cek();});
+  $('b-ok').onclick=async()=>{const p=pybAmbil();pybIngat(p);tutupLembar();await antre('qurban_lap_langkah',{kode_hewan:h.kode,langkah:'sembelih',penyembelih:p,foto:{mime:foto.mime,base64:foto.base64}});toast((h.no_tag||h.kode)+' tercatat disembelih ✓');};
+}
+function lembarBagi(h,ubah){
+  const K=D.kelompok||{pekurban:'Pekurban',mustahik:'Mustahik/warga',panitia:'Panitia & relawan (bukan upah)',lain:'Lainnya'},k0=h.kantong||{};
+  bukaLembar(`<button class="tutup" type="button" data-tutup aria-label="Tutup">✕</button><h2>${ubah?'✎ Ubah jumlah':'③ Pembagian daging'} — ${judulH(h)}</h2>
+    <p class="hint" style="margin:0 0 6px">Isi jumlah kantong per kelompok penerima. Upah jagal dibayar dari biaya operasional, <b>bukan</b> dari daging.</p>
+    ${Object.keys(K).map(k=>`<div class="hitung"><span>${esc(K[k].replace(/ \(.*\)/,''))}${/\(/.test(K[k])?`<small>${esc(K[k].match(/\((.*)\)/)[1])}</small>`:''}</span><button type="button" data-kurang="${k}" aria-label="Kurangi">−</button><input id="k-${k}" inputmode="numeric" value="${k0[k]||0}" aria-label="${esc(K[k])}"><button type="button" data-tambah="${k}" aria-label="Tambah">+</button></div>`).join('')}
+    <div class="total"><span>Total kantong</span><span id="k-tot">0</span></div>
+    <div id="g-b" class="galat"></div>
+    <button class="btn lebar hijau" type="button" id="b-ok" disabled>Simpan Pembagian</button>`);
+  const nilai=k=>Math.max(0,Math.min(3000,parseInt(String($('k-'+k).value).replace(/\D/g,''),10)||0));
+  const hit=()=>{const t=Object.keys(K).reduce((s,k)=>s+nilai(k),0);$('k-tot').textContent=t;$('b-ok').disabled=!t;};
+  $('lembar').onclick=(e=>{const a=e.target.closest('[data-tambah],[data-kurang]');if(!a)return;const k=a.dataset.tambah||a.dataset.kurang,i=$('k-'+k);i.value=Math.max(0,nilai(k)+(a.dataset.tambah?1:-1));hit();});
+  $('lembar').oninput=hit;hit();
+  if(ubah)$('b-ok').textContent='Simpan perubahan';
+  $('b-ok').onclick=async()=>{const kt={};Object.keys(K).forEach(k=>kt[k]=nilai(k));tutupLembar();if(ubah){await antre('qurban_lap_ubah',{kode_hewan:h.kode,kantong:kt});toast('Jumlah kantong diperbarui ✓');return;}await antre('qurban_lap_langkah',{kode_hewan:h.kode,langkah:'bagi',kantong:kt});toast('Pembagian '+(h.no_tag||h.kode)+' tercatat ✓');};
+}
+function lembarFoto(h){
+  const J=D.foto_jenis||{},n=h.foto.filter(f=>f.jenis!=='sembelih').length;let jenis=h.status==='selesai'?'bagi':h.status==='disembelih'?'proses':'sebelum',foto=null;
+  bukaLembar(`<button class="tutup" type="button" data-tutup aria-label="Tutup">✕</button><h2>📷 Foto pilihan — ${judulH(h)}</h2>
+    <p class="hint">${n}/${D.foto_opsi_maks} foto pilihan terpakai. Foto dapat dilihat pekurban lewat cek kode pendaftaran.</p>
+    <div class="pilihan" id="p-jenis">${Object.keys(J).filter(k=>k!=='sembelih').map(k=>`<button type="button" data-j="${k}" class="${k===jenis?'on':''}">${esc(J[k])}</button>`).join('')}</div>
+    <button class="btn lebar sek" type="button" id="b-foto">📷 Ambil Foto</button><img id="pv" class="pratinjau" alt="Pratinjau foto">
+    <button class="btn lebar" type="button" id="b-ok" disabled style="margin-top:12px">Simpan Foto</button>
+    ${navigator.onLine&&h.foto.some(f=>f.id)?`<button class="tautan" type="button" id="b-lihat">Lihat foto yang sudah terkirim (${h.foto.filter(f=>f.id).length})</button><div id="foto-isi" class="foto-grid"></div>`:''}`);
+  $('p-jenis').onclick=e=>{const b=e.target.closest('[data-j]');if(!b)return;jenis=b.dataset.j;[...$('p-jenis').children].forEach(x=>x.className=x===b?'on':'');};
+  $('b-foto').onclick=()=>ambilFoto(f=>{foto=f;const p=$('pv');p.src=f.url;p.style.display='block';$('b-ok').disabled=false;});
+  $('b-ok').onclick=async()=>{tutupLembar();await antre('qurban_lap_foto',{kode_hewan:h.kode,jenis,foto:{mime:foto.mime,base64:foto.base64}});toast('Foto disimpan ✓');};
+  const bl=$('b-lihat');if(bl)bl.onclick=async()=>{bl.disabled=true;const w=$('foto-isi');for(const f of h.foto.filter(x=>x.id)){const fg=document.createElement('figure');fg.innerHTML=`<img alt=""><figcaption>${esc(J[f.jenis]||f.jenis)} · ${jam(f.pada)}</figcaption>`;w.appendChild(fg);
+    try{const r=await api('qurban_lap_foto_lihat',{id:f.id});if(r.ok)fg.querySelector('img').src='data:'+r.mime+';base64,'+r.base64;}catch(e){}}};
+}
+// ── mulai ──
+(async function(){
+  sinyal();
+  if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw-qurban.js',{scope:'./qurban-lapangan.html'});}catch(e){}}
+  siapGoogle();
+  if(!token){tampil('v-masuk');return;}
+  const simpan=await kv('data');
+  if(simpan&&simpan.hewan){D=simpan;gambar();tampil('v-utama');}
+  if(navigator.onLine){await muat(true);if(!token)return;if(!$('v-lokasi').hidden)return;tampil(D?'v-utama':'v-masuk');kirimAntre();}
+  else if(!D)tampil('v-masuk');
+})();
+</script>
+</body>
+</html>
