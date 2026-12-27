@@ -17988,7 +17988,7 @@ function uamGambar() {
       ? `⚠️ Utang Dana Amil ke Dana Zakat &amp; Infak: <b>sisa ${uamRp(P.total)}</b>${P.bulan_lunas > 120 ? ` — dengan ${P.persen}% hak amil saat ini (≈ ${uamRp(P.cicilan_bulan)}/bulan) pelunasan <b>lebih dari 10 tahun</b>` : uamLunas(P) ? ` — perkiraan lunas <b>${uamBln(uamLunas(P))}</b> (${P.bulan_lunas} bulan) dengan ${P.persen}% hak amil ≈ ${uamRp(P.cicilan_bulan)}/bulan` : ' — belum ada hak amil 12 bulan terakhir untuk memperkirakan pelunasan'}. Belanja Dana Amil tahun berikutnya dibatasi agar cicilan berjalan.`
       : '✅ Tidak ada utang Dana Amil ke dana lain.'}</div>
     <div class="uam-grid">${kartu('Utang tercatat — Dana Zakat', P.tercatat.zakat)}${kartu('Utang tercatat — Dana Infak/Sedekah', P.tercatat.infak)}
-      ${kartu('Belum ditetapkan (perlu BA)', P.belum_ditetapkan.jumlah, `Zakat ${uamRp(P.belum_ditetapkan.zakat)} · Infak ${uamRp(P.belum_ditetapkan.infak)}`, P.belum_ditetapkan.jumlah > 0)}
+      ${kartu('Belum ditetapkan (perlu BA)', P.belum_ditetapkan.jumlah, `Zakat ${uamRp(P.belum_ditetapkan.zakat)} · Infak ${uamRp(P.belum_ditetapkan.infak)}${P.pengurang_surplus ? ` · sudah dikurangi kelebihan kas Zakat/Infak ${uamRp(P.pengurang_surplus)}` : ''}`, P.belum_ditetapkan.jumlah > 0)}
       ${kartu('Saldo Dana Amil', P.saldo_dana_amil, 'termasuk saldo awal', P.saldo_dana_amil < 0)}${kartu('Hak amil belum dipindah', P.hak_amil_belum_dipindah, 'masih di rekening Zakat/Infak')}
       ${kartu('Piutang talangan hibah APBD', P.piutang_talangan, 'menunggu hibah cair')}</div>
     <div class="hint" style="margin:6px 0 14px">Per ${uamTgl(P.sampai)}. Dasar: kas Dana Zakat/Infak yang terpakai Dana Amil (selisih per dana dari jurnal terposting). Penyusutan &amp; akrual tidak menambah utang karena tidak memakai kas dana lain.
@@ -18005,14 +18005,14 @@ function uamGambar() {
       <ol class="uam-lgk">
         <li><b>Sub-akun utang</b> — ${ak.length ? `belum ada: ${ak.join(', ')} <button class="btn btn-outline btn-sm" type="button" id="uam-akun" onclick="uamJalan('ua_siapkan_akun', {}, this)">Siapkan akun</button>` : '✅ 21040102 Utang Gaji &amp; Hak Keuangan, 21040103 Utang Hak UPZ, 11990103/21990903 talangan sudah ada.'}</li>
         <li><b>Reklas 21040101</b> — pembayaran gaji/hak keuangan tercatat ${uamRp(d.reklas_2104.gaji_debet)} (debet), utang Hak UPZ ${uamRp(d.reklas_2104.upz_saldo_kredit)}.
-          ${(d.reklas_2104.gaji_debet || d.reklas_2104.upz_saldo_kredit) && !ak.length ? `<button class="btn btn-outline btn-sm" type="button" id="uam-reklas" onclick="uamJalan('ua_reklas_usul', {}, this)">Buat usulan reklas</button>` : ''}</li>
+          ${(d.reklas_2104.gaji_debet || d.reklas_2104.upz_saldo_kredit) && Math.round(d.reklas_2104.gaji_debet - d.reklas_2104.upz_saldo_kredit) !== 0 && !ak.length ? `<button class="btn btn-outline btn-sm" type="button" id="uam-reklas" onclick="uamJalan('ua_reklas_usul', {}, this)">Buat usulan reklas</button>` : ''}</li>
         <li><b>Mutasi 2025 ringkas (sementara, menunggu LK 2025)</b> — kas, bank &amp; aset ikut Buku Bukti Kas 31-12-2025; utang antardana audit LK 2024 tetap.
           <div class="uam-baris"><input type="file" id="uam-bbk" accept=".xlsm,.xlsx"><button class="btn btn-outline btn-sm" type="button" id="uam-mut-baca" onclick="uamMutBaca(this)">Baca tabel Saldo Awal</button></div><div id="uam-mut"></div></li>
         <li><b>Impor Bukti Memorial Excel</b> — menu Buku Kas Keluar → 📥 Impor mutasi, kasbon &amp; memorial → posting.</li>
       </ol></div>
     ${P.total === 0 ? `<div class="uam-bag uam-lunas">✅ ${P.lunas_pada ? `Utang Dana Amil <b>lunas per ${uamTgl(P.lunas_pada)}</b>.` : 'Tidak ada utang Dana Amil.'} Bagian penetapan &amp; cicilan muncul lagi otomatis bila Dana Amil kembali memakai kas dana lain (di atas ${uamRp(P.toleransi)}).</div>` : `<div class="uam-bag"><h3>📌 Penetapan utang (Berita Acara)</h3>
       <div class="uam-baris"><label>Tanggal<input type="date" id="uam-tg" value="${uamHari()}" max="${uamHari()}"></label><label>Nomor Berita Acara<input id="uam-ba" placeholder="mis. BA/…/XII/2026"></label>
-        <button class="btn btn-primary btn-sm" type="button" id="uam-tetap" onclick="uamTetap(this)" ${P.belum_ditetapkan.jumlah > 0 ? '' : 'disabled'}>Buat usulan penetapan ${uamRp(P.belum_ditetapkan.jumlah)}</button></div>
+        <button class="btn btn-primary btn-sm" type="button" id="uam-tetap" onclick="uamTetap(this)" ${P.belum_ditetapkan.jumlah > 0 ? '' : 'disabled data-mati'}>Buat usulan penetapan ${uamRp(P.belum_ditetapkan.jumlah)}</button></div>
       <div class="hint">Dicatat Piutang Antardana (dana Zakat/Infak) ↔ Utang Dana Amil (21990901/02). Lakukan setelah semua transaksi Desember diinput.</div></div>
     <div class="uam-bag"><h3>💸 Cicilan pelunasan</h3>
       <div style="overflow-x:auto"><table class="pj-tbl"><thead><tr><th>Bulan</th><th style="text-align:right">Hak amil BAZNAS</th><th style="text-align:right">${P.persen}% cicilan</th></tr></thead><tbody>
@@ -18020,7 +18020,7 @@ function uamGambar() {
       <div class="uam-baris"><label>Hak amil bulan<input type="month" id="uam-cb" value="${(d.bulanan.slice(-2)[0] || {}).bulan || ''}"></label><label>Tanggal transfer<input type="date" id="uam-ct" value="${uamHari()}" max="${uamHari()}"></label>
         <label>Nilai (kosong = ${P.persen}%)<input id="uam-cn" inputmode="numeric" oninput="uamFmt(this)" placeholder="otomatis"></label>
         <label>Dari rek. Amil<input id="uam-ra" value="${uamE(d.rek_bawaan.amil)}" size="9"></label><label>Ke rek. Zakat<input id="uam-rz" value="${uamE(d.rek_bawaan.zakat)}" size="9"></label><label>Ke rek. Infak<input id="uam-ri" value="${uamE(d.rek_bawaan.infak)}" size="9"></label>
-        <button class="btn btn-primary btn-sm" type="button" id="uam-cicil" onclick="uamCicil(this)" ${P.tercatat.jumlah > 0 ? '' : 'disabled'}>Buat usulan cicilan</button></div>
+        <button class="btn btn-primary btn-sm" type="button" id="uam-cicil" onclick="uamCicil(this)" ${P.tercatat.jumlah > 0 ? '' : 'disabled data-mati'}>Buat usulan cicilan</button></div>
       <div class="hint">Usulan memuat transfer bank (rekening Amil → rekening Zakat/Infak). Setelah disetujui, lakukan transfer di bank pada tanggal yang sama.</div></div>`}` : ''}
     <div class="uam-bag" id="uam-hibah"></div>`;
   uamHibahGambar();
@@ -18038,30 +18038,36 @@ function uamHibahGambar() {
       || `<tr><td colspan="6" class="hint">Belum ada pagu RAB tahun ${uamE(h.tahun)}.</td></tr>`}</tbody></table></div>
     ${wk3 ? `<div class="uam-aksi"><button class="btn btn-outline btn-sm" type="button" onclick="uamRabTambah()">+ Pos</button><button class="btn btn-primary btn-sm" type="button" id="uam-rab-simpan" onclick="uamRabSimpan(this)">Simpan pagu</button></div>
     <div class="uam-baris"><label>Nomor bukti (BKK) yang ditalangi<input id="uam-tb" placeholder="mis. 498/BKK/BAZNAS-LLG/V/2027"></label><label>Pos RAB<select id="uam-tp">${h.rab.map(r => `<option value="${uamE(r.id)}">${uamE(r.pos)} (sisa ${uamRp(r.sisa)})</option>`).join('')}</select></label>
-      <label>Nilai (kosong = seluruh beban)<input id="uam-tn" inputmode="numeric" oninput="uamFmt(this)"></label><button class="btn btn-primary btn-sm" type="button" id="uam-tandai" onclick="uamTandai(this)" ${h.rab.length ? '' : 'disabled'}>Tandai talangan</button></div>` : ''}
+      <label>Nilai (kosong = seluruh beban)<input id="uam-tn" inputmode="numeric" oninput="uamFmt(this)"></label><button class="btn btn-primary btn-sm" type="button" id="uam-tandai" onclick="uamTandai(this)" ${h.rab.length ? '' : 'disabled data-mati'}>Tandai talangan</button></div>` : ''}
     ${h.talangan.length ? `<div style="overflow-x:auto;margin-top:8px"><table class="pj-tbl"><thead><tr><th>Talangan</th><th>Bukti</th><th>Pos</th><th style="text-align:right">Nilai</th><th>Jurnal</th><th>Status</th></tr></thead><tbody>
       ${h.talangan.map(t => `<tr><td>${uamE(t.id)}</td><td>${uamE(t.no_bukti)}<br><small>${uamTgl(t.tanggal)}</small></td><td>${uamE(t.uraian)}</td><td style="text-align:right">${uamRp(t.nilai)}</td><td>${uamE(t.ju_id)} <small>${uamE((uamST[t.ju.status] || [t.ju.status || ''])[0])}</small></td><td>${t.status === 'diganti' ? 'Diganti hibah (' + uamE(t.ju_ganti_id) + ')' : 'Menunggu hibah cair'}</td></tr>`).join('')}</tbody></table></div>` : ''}
     ${wk3 && h.talangan.some(t => t.status === 'diakui') ? `<div class="uam-baris"><b>Hibah sudah cair?</b><label>Rek. penerima hibah<input id="uam-gr" value="11010501" size="9"></label><label>Ke rek. Amil<input id="uam-gm" value="${uamE(uamD.rek_bawaan.amil)}" size="9"></label><label>Tanggal<input type="date" id="uam-gt" value="${uamHari()}" max="${uamHari()}"></label>
       <label class="uam-cb"><input type="checkbox" id="uam-gl" checked> sekaligus lunasi utang Dana Amil</label><button class="btn btn-primary btn-sm" type="button" id="uam-ganti" onclick="uamGanti(this)">Buat usulan penggantian</button></div>` : ''}`;
 }
+let uamSibuk = false;   // v244: satu proses sekaligus + tanda "Memproses…" agar tombol tidak terklik dua kali
+function uamTombol(btn, on) { if (!btn) return; if (on) { btn.dataset.teks = btn.innerHTML; btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.innerHTML = '<span class="uam-putar" aria-hidden="true"></span> Memproses…'; }
+  else { btn.disabled = false; btn.removeAttribute('aria-busy'); if (btn.dataset.teks != null) btn.innerHTML = btn.dataset.teks; } }
 async function uamJalan(aksi, data, btn) {
-  if (btn) btn.disabled = true; let r; try { r = await dbApi(aksi, data); } catch (e) { r = { ok: false, pesan: e.message }; }
-  if (btn) btn.disabled = false; toast(r.pesan || (r.ok ? 'Selesai.' : 'Gagal.'), !r.ok); if (r.ok) uamMuat(); return r;
+  if (uamSibuk) { toast('Masih memproses permintaan sebelumnya — tunggu sebentar.', true); return { ok: false }; }
+  uamSibuk = true; uamTombol(btn, true); document.querySelectorAll('#uam-isi button').forEach(b => { if (b !== btn) b.disabled = true; });
+  let r; try { r = await dbApi(aksi, data); } catch (e) { r = { ok: false, pesan: e.message }; }
+  uamSibuk = false; uamTombol(btn, false); document.querySelectorAll('#uam-isi button').forEach(b => { if (!b.hasAttribute('data-mati')) b.disabled = false; });
+  toast(r.pesan || (r.ok ? 'Selesai.' : 'Gagal.'), !r.ok); if (r.ok) uamMuat(); return r;
 }
 async function uamPersen(n) { const v = n || prompt('Porsi pelunasan utang dari hak amil BAZNAS (%):', uamD.posisi.persen); if (v == null || v === '') return;
   const ds = prompt('Dasar perubahan menjadi ' + v + '% (nomor SK / Nota Dinas):', ''); if (ds == null) return; if (ds.trim().length < 5) return toast('Isi dasar perubahan (nomor SK / Nota Dinas).', true);
   uamJalan('ua_atur', { persen: Number(v), dasar: ds.trim() }); }
 async function uamSetujui() {
   const ids = [...document.querySelectorAll('.uam-cek:checked')].map(c => c.value); if (!ids.length) return toast('Pilih usulan yang akan disetujui.', true);
-  if (!confirm('Setujui & posting ' + ids.length + ' usulan jurnal?')) return;
-  const b = document.getElementById('uam-setujui'); b.disabled = true; b.textContent = 'Memproses…';
-  const r = await dbApi('ju_setujui_banyak', { ids }).catch(e => ({ ok: false, pesan: e.message })); toast(r.pesan, !r.ok);
+  if (uamSibuk || !confirm('Setujui & posting ' + ids.length + ' usulan jurnal?')) return;
+  const b = document.getElementById('uam-setujui'); uamSibuk = true; uamTombol(b, true);
+  const r = await dbApi('ju_setujui_banyak', { ids }).catch(e => ({ ok: false, pesan: e.message })); uamSibuk = false; uamTombol(b, false); toast(r.pesan, !r.ok);
   const g = (r.hasil || []).filter(x => !x.ok); if (g.length) alert('Tidak disetujui:\n' + g.map(x => '• ' + x.id + ': ' + x.pesan).join('\n')); uamMuat();
 }
 async function uamMutBaca(btn) {
   const f = (document.getElementById('uam-bbk').files || [])[0]; if (!f) return toast('Pilih file Buku Bukti Kas.', true);
   if (typeof XLSX === 'undefined') return toast('Pustaka Excel belum termuat.', true);
-  btn.disabled = true; const out = document.getElementById('uam-mut'); out.innerHTML = '<div class="hint">Membaca…</div>';
+  if (uamSibuk) return; uamSibuk = true; uamTombol(btn, true); const out = document.getElementById('uam-mut'); out.innerHTML = '<div class="hint">Membaca…</div>';
   try {
     const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', sheets: ['PENGATURAN'] }), ws = wb.Sheets.PENGATURAN; if (!ws) throw new Error('Sheet PENGATURAN tidak ditemukan.');
     const a = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' }), mulai = a.findIndex(r => /SALDO AWAL/i.test(String(r[0])));
@@ -18075,7 +18081,7 @@ async function uamMutBaca(btn) {
       <div class="hint">Utang antardana audit tetap: Zakat ${uamRp(p.utang_audit.zakat)}, Infak ${uamRp(p.utang_audit.infak)}.${p.masalah.length ? ' <b style="color:#b91c1c">Perlu dibereskan: ' + uamE(p.masalah.join('; ')) + '</b>' : ''}</div>
       ${p.masalah.length ? '' : `<button class="btn btn-primary btn-sm" type="button" id="uam-mut-usul" onclick="uamJalan('ua_mut25_usul', { baris: uamMut }, this)">Buat usulan jurnal Mutasi 2025</button>`}`;
   } catch (e) { out.innerHTML = `<div class="hint" style="color:#b91c1c">${uamE(e.message)}</div>`; }
-  btn.disabled = false;
+  uamSibuk = false; uamTombol(btn, false);
 }
 function uamTetap(btn) { const ba = document.getElementById('uam-ba').value.trim(); if (ba.length < 3) return toast('Isi nomor Berita Acara.', true); uamJalan('ua_tetapkan_usul', { tanggal: document.getElementById('uam-tg').value, no_ba: ba }, btn); }
 function uamCicil(btn) { const n = uamAngka('uam-cn'); uamJalan('ua_cicilan_usul', { bulan: document.getElementById('uam-cb').value, tanggal: document.getElementById('uam-ct').value, nilai: n || '',
@@ -18114,18 +18120,19 @@ function dtaForm() {
     <div class="modal-ftr"><button class="btn btn-outline" type="button" onclick="document.getElementById('modal-dta').remove()">Batal</button><button class="btn btn-primary" type="button" id="dta-simpan" onclick="dtaSimpan(this)">Simpan</button></div></div>`;
   document.body.appendChild(m); openModal(id); document.getElementById('dta-j').focus();
 }
-async function dtaSimpan(btn) { btn.disabled = true; const v = i => document.getElementById(i).value.trim();
+async function dtaSimpan(btn) { if (btn.disabled) return; uamTombol(btn, true); const v = i => document.getElementById(i).value.trim();
   const r = await dbApi('antrean_simpan', { judul: v('dta-j'), rincian: v('dta-r'), nilai: uamAngka('dta-n'), tenggat: v('dta-t'), pic: v('dta-p'), pic_wa: v('dta-w') }).catch(e => ({ ok: false, pesan: e.message }));
-  btn.disabled = false; if (!r.ok) { document.getElementById('dta-g').textContent = r.pesan; return; } document.getElementById('modal-dta').remove(); toast(r.pesan); dtaMuatUlang(); }
+  uamTombol(btn, false); if (!r.ok) { document.getElementById('dta-g').textContent = r.pesan; return; } document.getElementById('modal-dta').remove(); toast(r.pesan); dtaMuatUlang(); }
 async function dtaTutup(id, aksi) { let al = ''; if (aksi === 'hapus') { al = prompt('Alasan menghapus butir ini:'); if (al == null) return; } else if (!confirm('Tandai selesai?')) return;
-  const r = await dbApi('antrean_tutup', { id, aksi, alasan: al }).catch(e => ({ ok: false, pesan: e.message })); toast(r.pesan, !r.ok); if (r.ok) dtaMuatUlang(); }
+  if (uamSibuk) return; uamSibuk = true; toast('Memproses…');
+  const r = await dbApi('antrean_tutup', { id, aksi, alasan: al }).catch(e => ({ ok: false, pesan: e.message })); uamSibuk = false; toast(r.pesan, !r.ok); if (r.ok) dtaMuatUlang(); }
 (function () { if (typeof document === 'undefined') return; const c = document.createElement('style');
   c.textContent = `.uam-pesan{padding:10px 12px;border-radius:8px;font-size:14px;line-height:1.5;margin-bottom:12px}.uam-p-merah{background:#fef2f2;color:#991b1b}.uam-p-hijau{background:#ecfdf5;color:#065f46}
 .uam-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}.uam-k{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:10px 12px}.uam-k small{display:block;font-size:12px;color:#6b7280}
 .uam-k b{display:block;font-size:19px;font-variant-numeric:tabular-nums;margin:2px 0}.uam-k span{font-size:12px;color:#6b7280}.uam-merah{color:#b91c1c}
 .uam-bag{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:12px 14px;margin-bottom:12px}.uam-bag h3{font-size:15px;margin:0 0 8px;display:flex;gap:8px;align-items:center}
 .uam-aksi,.uam-baris{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:8px 0}.uam-baris label{display:flex;flex-direction:column;font-size:12px;font-weight:600;gap:2px}.uam-baris input,.uam-baris select{font-weight:400}
-.uam-cb{flex-direction:row!important;align-items:center}.uam-pp{display:inline-flex;gap:4px;margin-left:4px}.uam-kecil{margin-top:6px;padding:6px 10px;background:#fffbeb;color:#92400e;border-radius:8px}.uam-lunas{background:#ecfdf5;color:#065f46;font-size:14px}.uam-lgk{padding-left:18px;line-height:1.6}.uam-lgk li{margin-bottom:8px}.uam-br{display:flex;justify-content:space-between;gap:10px;font-size:12px;border-top:1px dashed #eee;padding:2px 0}
+.uam-cb{flex-direction:row!important;align-items:center}.uam-putar{display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:uamPutar .7s linear infinite;vertical-align:-2px}@keyframes uamPutar{to{transform:rotate(360deg)}}button[aria-busy=true]{cursor:progress;opacity:.85}.uam-pp{display:inline-flex;gap:4px;margin-left:4px}.uam-kecil{margin-top:6px;padding:6px 10px;background:#fffbeb;color:#92400e;border-radius:8px}.uam-lunas{background:#ecfdf5;color:#065f46;font-size:14px}.uam-lgk{padding-left:18px;line-height:1.6}.uam-lgk li{margin-bottom:8px}.uam-br{display:flex;justify-content:space-between;gap:10px;font-size:12px;border-top:1px dashed #eee;padding:2px 0}
 .uam-st{font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px;white-space:nowrap}.uam-kuning{background:#fef3c7;color:#92400e}.uam-hijau{background:#dcfce7;color:#166534}.uam-merah.uam-st{background:#fee2e2}.uam-abu{background:#f3f4f6;color:#374151}
 #dsh-antrean{margin-bottom:var(--jarak,12px)}.dta{border-top:4px solid #2563eb}.dta .dsh-jdl{display:flex;align-items:center;gap:8px}.dta-badge{background:#dbeafe;color:#1e40af;border-radius:99px;font-size:12px;padding:1px 8px}.dta-b-merah{background:#fee2e2;color:#991b1b}
 .dta-i{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #eef2f7;padding:8px 2px 8px 8px;border-left:4px solid #f59e0b}.dta-merah{border-left-color:#dc2626}.dta-u small{display:block;font-size:12px;color:#64748b}.dta-r{color:#475569!important}
@@ -22850,7 +22857,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.27-1844';
+const APP_VERSI='2026.12.27-2053';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
