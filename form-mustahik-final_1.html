@@ -18361,7 +18361,7 @@ function piTerapkan(no) {
 // Beasiswa: "Lanjutan semester" dipisah dari pengajuan baru; konfirmasi jenjang sekali; susun usulan per semester.
 // Halaman lama (Pengajuan Masuk, Usulan, survei.html) tetap dipakai — tombol di sini hanya membuka tempat kerjanya.
 // ════════════════════════════════════════════
-let albData = null, albTab = 'saya', albHal = 0, albCari = '', albMemuat = false, albBea = null, albBeaPer = '';
+let albGrup = '', albData = null, albTab = 'saya', albHal = 0, albCari = '', albMemuat = false, albBea = null, albBeaPer = '';
 const ALB_PER = 10, ALB_NAMA = ['Berkas', 'Survei', 'Usulan', 'Serah', 'Dampak'];
 const albE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 (function () {
@@ -18382,6 +18382,11 @@ const albE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&
 .al-st{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .al-st .al-s{font-size:13.5px;font-weight:600;color:var(--teal-dark,#0b6b58);overflow-wrap:anywhere}.al-st .al-s.tunggu{color:var(--g600)}.al-st .al-s.telat{color:#b3261e}
 .al-st .btn{flex:0 0 auto;min-height:44px}.al-mng{font-size:12.5px;color:var(--g500);margin-top:3px}
+.al-grp{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 10px;padding-bottom:2px}.al-grp::-webkit-scrollbar{display:none}
+.al-grp button{flex:0 0 auto;min-height:40px;padding:6px 12px;border:1px solid var(--g200);border-radius:20px;background:#fff;font:inherit;font-size:13px;font-weight:600;color:var(--g700,#374151);cursor:pointer;white-space:nowrap}
+.al-grp button[aria-pressed=true]{background:var(--teal-dark,#0b6b58);border-color:var(--teal-dark,#0b6b58);color:#fff}
+.al-grp button b{margin-left:5px;font-size:12px}
+.al-gh{display:flex;justify-content:space-between;align-items:center;margin:14px 0 2px;padding:8px 10px;background:var(--g50,#f9fafb);border-left:4px solid #f6c945;border-radius:6px;font-weight:700;font-size:14px}.al-gh span{font-size:12.5px;font-weight:600;color:var(--g500)}
 .al-hal{display:flex;justify-content:space-between;align-items:center;padding:12px 0;font-size:13px;color:var(--g600)}.al-hal .btn{min-height:44px}
 .al-info{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:10px}
 .al-info .btn{margin:6px 6px 0 0;min-height:40px}
@@ -18438,7 +18443,7 @@ async function albMuat() {
   finally { albMemuat = false; }
 }
 function albBadge() { const b = document.getElementById('al-badge'); if (b && albData) { b.textContent = albData.saya; b.style.display = albData.saya ? 'inline-block' : 'none'; } }
-function albPilihTab(t) { albTab = t; albHal = 0; albGambar(); const el = document.querySelector('#al-tabs [aria-selected=true]'); if (el) el.scrollIntoView({ block: 'nearest', inline: 'center' }); }
+function albPilihTab(t) { albTab = t; albHal = 0; albGrup = ''; albGambar(); const el = document.querySelector('#al-tabs [aria-selected=true]'); if (el) el.scrollIntoView({ block: 'nearest', inline: 'center' }); }
 function albProg(k) { return `<div class="al-prog" aria-label="Tahap ${k.tahap} dari 5">${ALB_NAMA.map((n, i) => `<span class="${i + 1 < k.tahap ? 'ok' : i + 1 === k.tahap ? 'on' : ''}">${n}</span>`).join('')}</div>`; }
 function albGambar() {
   const box = document.getElementById('al-isi'), tb = document.getElementById('al-tabs'); if (!box || !albData) return;
@@ -18447,7 +18452,20 @@ function albGambar() {
     .map(([k, l, c]) => `<button type="button" role="tab" aria-selected="${k === albTab}" onclick="albPilihTab('${k}')">${albE(l)}${n(c)}</button>`).join('');
   if (albTab === 'bea') return albBeaGambar(box);
   const q = albCari.toLowerCase();
-  const L = r.data.filter(k => (albTab === 'saya' ? k.milik : String(k.tahap) === albTab) && (!q || (k.nama + ' ' + k.ref + ' ' + k.ket + ' ' + k.status).toLowerCase().includes(q)));
+  const gk = k => k.tahap + '|' + k.tombol;
+  let L = r.data.filter(k => (albTab === 'saya' ? k.milik : String(k.tahap) === albTab) && (!q || (k.nama + ' ' + k.ref + ' ' + k.ket + ' ' + k.status).toLowerCase().includes(q)));
+  let grp = '';
+  if (albTab === 'saya') {
+    // kelompok per jenis pekerjaan (Periksa Berkas, Tugaskan Surveyor, Cek Anggaran, Tugaskan Petugas, …), urut tahap
+    const G = {}; L.forEach(k => { const g = gk(k); (G[g] = G[g] || { t: k.tahap, l: k.tombol, n: 0 }).n++; });
+    const GL = Object.entries(G).sort((a, b) => a[1].t - b[1].t || a[1].l.localeCompare(b[1].l));
+    if (albGrup && !G[albGrup]) albGrup = '';
+    if (GL.length > 1) grp = `<div class="al-grp" role="group" aria-label="Kelompok pekerjaan"><button type="button" aria-pressed="${!albGrup}" onclick="albGrup='';albHal=0;albGambar()">Semua<b>${L.length}</b></button>` +
+      GL.map(([g, v]) => `<button type="button" aria-pressed="${albGrup === g}" onclick="albGrup='${albE(g).replace(/'/g, '&#39;')}';albHal=0;albGambar()">${albE(v.l)}<b>${v.n}</b></button>`).join('') + '</div>';
+    const urut = Object.fromEntries(GL.map(([g], i) => [g, i]));
+    L = L.filter(k => !albGrup || gk(k) === albGrup).sort((a, b) => urut[gk(a)] - urut[gk(b)]);
+    albData._G = G;
+  }
   const hal = Math.max(1, Math.ceil(L.length / ALB_PER)); albHal = Math.min(albHal, hal - 1);
   let atas = '';
   if (albTab === 'saya') atas = `<div class="pg-sub" style="margin:0 0 8px">Pekerjaan yang menunggu tindakan Anda (${albE(r.nama)}). Tahap lain tetap terlihat di tab masing-masing.</div>`;
@@ -18455,9 +18473,10 @@ function albGambar() {
   if (albTab === '3' && r.beasiswa && (r.beasiswa.siap || r.beasiswa.tertahan || r.beasiswa.konfirmasi)) atas = `<div class="al-info">🎓 <b>Lanjutan beasiswa ${albE(r.periode)}</b>: ${r.beasiswa.siap} siap diusulkan · ${r.beasiswa.tertahan} menunggu laporan nilai${r.beasiswa.konfirmasi ? ' · ' + r.beasiswa.konfirmasi + ' perlu konfirmasi kelas' : ''}.<br><button class="btn btn-outline btn-sm" type="button" onclick="albPilihTab('bea')">Lihat penerima lanjutan</button></div>`;
   if (albTab === '5') atas = `<div class="al-info">Kunjungan monitoring bulan ke-3/ke-6 diisi di halaman <b>Monitoring Pascabantuan</b>. Perbandingan sebelum–sesudah ada di <b>KDZ Sesudah</b>.<br><button class="btn btn-outline btn-sm" type="button" onclick="albHalaman('monitoring')">📈 Buka Monitoring Pascabantuan</button><button class="btn btn-outline btn-sm" type="button" onclick="albKdz()">📊 KDZ Sesudah</button></div>`;
   box.innerHTML = atas + `<div class="al-alat"><input type="search" id="al-cari" placeholder="Cari nama, nomor, kelurahan…" aria-label="Cari di alur" value="${albE(albCari)}"><button class="btn btn-outline btn-sm" type="button" onclick="albMuat()" style="min-height:44px">↻ Muat ulang</button></div>` +
-    (L.slice(albHal * ALB_PER, albHal * ALB_PER + ALB_PER).map(k => {
-      const i = r.data.indexOf(k);
-      return `<div class="al-kartu"><div><div class="al-nm">${albE(k.nama)}</div><div class="al-ket">${albE(k.ref)}${k.ket ? ' · ' + albE(k.ket) : ''}</div></div>
+    grp + (L.slice(albHal * ALB_PER, albHal * ALB_PER + ALB_PER).map((k, x, A) => {
+      const i = r.data.indexOf(k), g = gk(k);
+      const kepala = albTab === 'saya' && (x === 0 || gk(A[x - 1]) !== g) ? `<div class="al-gh">${albE(k.tombol)}<span>Tahap ${k.tahap} · ${albData._G[g].n} mustahik</span></div>` : '';
+      return kepala + `<div class="al-kartu"><div><div class="al-nm">${albE(k.nama)}</div><div class="al-ket">${albE(k.ref)}${k.ket ? ' · ' + albE(k.ket) : ''}</div></div>
         <div>${albProg(k)}<div class="al-st"><span class="al-s ${k.telat ? 'telat' : k.milik ? '' : 'tunggu'}">Tahap ${k.tahap}: ${albE(k.status)}${k.telat ? ' ⏰' : ''}</span>
         <button type="button" class="btn ${k.milik ? 'btn-primary' : 'btn-outline'} btn-sm" onclick="albAksi(${i})">${albE(k.milik ? k.tombol : 'Lihat')}</button></div>
         ${k.milik ? '' : `<div class="al-mng">${albE(k.menunggu)}</div>`}</div></div>`;
@@ -23169,7 +23188,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.29-0047';
+const APP_VERSI='2026.12.29-0133';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
