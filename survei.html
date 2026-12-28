@@ -15,6 +15,7 @@ header h1{font-size:16px;margin:0;flex:1}
 header small{display:block;font-weight:400;opacity:.85;font-size:11.5px}
 main{max-width:860px;margin:0 auto;padding:12px}
 .kartu{background:#fff;border:1px solid var(--g200);border-radius:12px;padding:12px;margin:0 0 10px}
+.kartu.sorot{outline:3px solid #f6c945;outline-offset:2px}
 .btn{font:inherit;font-weight:600;border:0;border-radius:9px;padding:10px 14px;min-height:42px;background:var(--teal);color:#fff;cursor:pointer}
 .btn[disabled]{opacity:.5}
 .btn.sek{background:#fff;color:var(--teal-d);border:1.5px solid var(--teal)}
@@ -447,9 +448,15 @@ async function mulai(){
   if(/monitoring/.test(location.hash))mode='monitoring';
   pasangMode();
   await muat();
+  alurBuka();   // v246: dibuka dari menu Alur Bantuan (Tugas saya) → langsung ke kunjungan yang dipilih
   muat(mode==='survei'?'monitoring':'survei',true);   // mode lain dimuat di latar agar tersedia saat tanpa sinyal
   kirimAntre();
 }
+/** v246: nomor kunjungan dari Alur Bantuan dititipkan di localStorage (bukan di URL), berlaku 2 menit, sekali pakai. */
+function alurBuka(){try{const j=JSON.parse(localStorage.getItem('alur_buka')||'null');if(!j||Date.now()-j.t>120000||j.mode!==mode)return;localStorage.removeItem('alur_buka');
+  const x=rs()&&rs().data.find(y=>y.id===j.id);if(!x){toast('Kunjungan '+j.id+' tidak ada di daftar Anda.',true);return;}
+  if(x.petugas===nama&&x.status!==M().selesai&&!antre[mode][x.id])return bukaForm(j.id);
+  const c=document.querySelector('[data-no="'+CSS.escape(j.id)+'"]');if(c){c.scrollIntoView({block:'center'});c.classList.add('sorot');setTimeout(()=>c.classList.remove('sorot'),4000);}}catch(e){}}
 function gantiMode(md){if(mode===md||draf)return;mode=md;pasangMode();if(rs())tampilDaftar();muat();}
 function pasangMode(){
   $('hd-judul').textContent=M().judul;document.title=M().judul+' — BAZNAS Kota Lubuklinggau';

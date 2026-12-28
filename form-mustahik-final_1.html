@@ -6143,6 +6143,8 @@ table.us-tbl.us-ed tr.us-baru td{animation:usSorot 2.4s ease-out}@keyframes usSo
 .us-laci .us-hasil>div{display:grid!important;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:9px 10px!important;border-bottom:1px solid var(--g100)}
 .us-laci .us-hasil>div:hover{background:var(--g50,#f7f8f8)}
 .us-hasil-nm{display:flex!important;gap:10px!important;align-items:flex-start!important;cursor:pointer;min-width:0}.us-hasil-nm input{margin-top:2px!important}
+.us-jenis{display:flex;gap:4px;overflow-x:auto;margin:8px 0 2px;scrollbar-width:none}.us-jenis button{flex:0 0 auto;border:1px solid var(--g200);background:#fff;border-radius:16px;padding:6px 10px;min-height:36px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.us-jenis button[aria-selected=true]{background:#0b7a5f;border-color:#0b7a5f;color:#fff}.us-jenis b{font-weight:700;margin-left:3px}
 .us-hasil-nm .tx{display:flex;flex-direction:column;min-width:0;line-height:1.35}.us-hasil-nm .tx b{font-size:13px}.us-hasil-nm .tx .mono{font-size:11px}
 .us-laci .us-hasil .btn{white-space:nowrap}
 .us-massal{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 10px;align-items:end;background:var(--g50,#f7f8f8);border:1px solid var(--g200);border-radius:10px;padding:10px 12px;margin-bottom:8px}
@@ -6459,6 +6461,7 @@ async function usEditor(id, koreksi) {
     <div class="field" style="margin-bottom:12px"><label>Catatan untuk pimpinan</label><textarea id="us-catatan" rows="2" placeholder="mis. hasil survei kelayakan usaha terlampir">${usE(b ? b.catatan : '')}</textarea></div>
     <div id="us-laci" class="us-laci" aria-hidden="true"><div class="us-laci-kepala"><b>Tambah mustahik</b><button type="button" class="btn btn-ghost btn-sm" id="us-laci-tutup" aria-label="Tutup panel">✕</button></div>
       <input id="us-cari" type="search" placeholder="Cari nama, ID Mustahik, kelurahan, jenis bantuan…">
+      <div class="us-jenis" role="tablist" aria-label="Jenis calon penerima">${[['baru', 'Pengajuan baru'], ['lanjutan', 'Lanjutan beasiswa'], ['lama', 'Pernah menerima'], ['', 'Semua']].map(([k, l], i) => `<button type="button" role="tab" data-us-jenis="${k}" aria-selected="${i === 0}">${l} <b data-us-jn="${k}">0</b></button>`).join('')}</div>
       <label class="hint" style="margin:8px 0 4px"><input type="checkbox" id="us-sv"> <span>hanya yang sudah disurvei</span></label>
       <div class="us-laci-alat"><label class="hint"><input type="checkbox" id="us-cek-semua"> <span>Pilih semua hasil (<span id="us-n-hasil">0</span>)</span></label><span class="hint" id="us-n-pilih"></span></div>
       <div class="us-hasil" id="us-hasil"><div class="hint">Memuat daftar mustahik…</div></div>
@@ -6498,14 +6501,19 @@ async function usEditor(id, koreksi) {
       biaya_transfer: trf ? usAngka(trf) : '', trf_manual: !!trf, biaya_ditanggung: g('us-rata-tg') || 'BAZNAS', rek: p.rekening, pernah: p.pernah, sumber_dana: g('us-rata-sd') || usSdAwal(p.asnaf), baru: true };
     usAutoTrf(it); usEdit.items.push(it); };
   let hasil = [];
-  const bisa = p => !usEdit.items.some(i => i.mustahikId === p.mustahikId) && !(p.sedang && p.sedang !== usEdit.id);
+  const beaTahan = p => !!(p.bea && !p.bea.siap && p.bea.alasan && !/^Sedang di usulan/.test(p.bea.alasan));   // v246: lanjutan beasiswa yang belum memenuhi syarat
+  const bisa = p => !usEdit.items.some(i => i.mustahikId === p.mustahikId) && !(p.sedang && p.sedang !== usEdit.id) && !beaTahan(p);
+  let jenis = window.usPrapilih && window.usPrapilih.length ? '' : 'baru';
+  document.querySelectorAll('[data-us-jenis]').forEach(b => { b.setAttribute('aria-selected', b.dataset.usJenis === jenis); b.onclick = () => { jenis = b.dataset.usJenis; document.querySelectorAll('[data-us-jenis]').forEach(x => x.setAttribute('aria-selected', x === b)); cari(); }; });
   const tombolPilih = () => { const b = document.getElementById('us-tambah-pilih'); b.disabled = !pilih.size; b.textContent = pilih.size ? 'Tambahkan ' + pilih.size + ' terpilih' : 'Tambahkan terpilih'; const np = document.getElementById('us-n-pilih'); if (np) np.textContent = pilih.size ? pilih.size + ' dicentang' : '';
     const sb = hasil.filter(bisa); document.getElementById('us-cek-semua').checked = sb.length > 0 && sb.every(p => pilih.has(p.mustahikId)); };
   const cari = () => { const q = document.getElementById('us-cari').value.toLowerCase().trim(), sv = document.getElementById('us-sv').checked, ada = new Set(usEdit.items.map(i => i.mustahikId));
-    hasil = usPool.filter(p => (!sv || p.survei) && (!q || (p.nama + ' ' + p.mustahikId + ' ' + p.kelurahan + ' ' + p.kecamatan + ' ' + p.kategori + ' ' + p.asnaf).toLowerCase().includes(q))).slice(0, 200);
+    const cocok = p => (!sv || p.survei) && (!q || (p.nama + ' ' + p.mustahikId + ' ' + p.kelurahan + ' ' + p.kecamatan + ' ' + p.kategori + ' ' + p.asnaf).toLowerCase().includes(q));
+    document.querySelectorAll('[data-us-jn]').forEach(b => { const k = b.dataset.usJn; b.textContent = usPool.filter(p => cocok(p) && (!k || p.jenis === k)).length; });
+    hasil = usPool.filter(p => cocok(p) && (!jenis || p.jenis === jenis)).slice(0, 200);
     [...pilih].forEach(id => { if (ada.has(id)) pilih.delete(id); });
     document.getElementById('us-n-hasil').textContent = hasil.filter(bisa).length;
-    document.getElementById('us-hasil').innerHTML = hasil.map(p => `<div><label class="us-hasil-nm">${bisa(p) ? `<input type="checkbox" data-us-cek="${usE(p.mustahikId)}"${pilih.has(p.mustahikId) ? ' checked' : ''} aria-label="Pilih ${usE(p.nama)}">` : '<span style="width:16px;flex:0 0 16px"></span>'}<span class="tx"><b>${usE(p.nama)}</b><span class="mono us-k">${usE(p.mustahikId)}</span><span class="us-k">${usE(p.kelurahan)} · ${usE(p.kategori || p.asnaf)}${p.survei ? ' · ✅ disurvei' : ''}${p.verifikasi !== 'terverifikasi' ? ' · ' + usE(p.verifikasi || 'belum verifikasi') : ''}${p.rekening && p.rekening.bank ? ' · 🏦 ' + usE(p.rekening.bank) : ''}</span>${usPeringatanHtml(usPernahSama(p.pernah, document.getElementById('us-prog').value, document.getElementById('us-th').value))}</span></label>
+    document.getElementById('us-hasil').innerHTML = hasil.map(p => `<div><label class="us-hasil-nm">${bisa(p) ? `<input type="checkbox" data-us-cek="${usE(p.mustahikId)}"${pilih.has(p.mustahikId) ? ' checked' : ''} aria-label="Pilih ${usE(p.nama)}">` : '<span style="width:16px;flex:0 0 16px"></span>'}<span class="tx"><b>${usE(p.nama)}</b><span class="mono us-k">${usE(p.mustahikId)}</span><span class="us-k">${usE(p.kelurahan)} · ${usE(p.kategori || p.asnaf)}${p.survei ? ' · ✅ disurvei' : ''}${p.verifikasi !== 'terverifikasi' ? ' · ' + usE(p.verifikasi || 'belum verifikasi') : ''}${p.rekening && p.rekening.bank ? ' · 🏦 ' + usE(p.rekening.bank) : ''}</span>${p.bea ? `<span class="us-k" style="color:${p.bea.siap ? '#166534' : '#9a3412'}">🎓 ${usE([p.bea.jenjang, p.bea.kelas, p.bea.sisa !== null && p.bea.sisa !== undefined ? p.bea.sisa + ' semester lagi' : ''].filter(Boolean).join(' · '))}${p.bea.siap ? ' · siap' : ' · ⛔ ' + usE(p.bea.alasan)}</span>` : ''}${usPeringatanHtml(usPernahSama(p.pernah, document.getElementById('us-prog').value, document.getElementById('us-th').value))}</span></label>
       ${ada.has(p.mustahikId) ? '<span class="us-k">✓ dipilih</span>' : p.sedang && p.sedang !== usEdit.id ? '<span class="us-k">di ' + usE(p.sedang) + '</span>' : `<button class="btn btn-outline btn-sm" type="button" data-us-tambah="${usE(p.mustahikId)}">+ Tambah</button>`}</div>`).join('') || '<div class="hint">Tidak ada yang cocok.</div>';
     document.querySelectorAll('[data-us-cek]').forEach(c => c.onchange = () => { c.checked ? pilih.add(c.dataset.usCek) : pilih.delete(c.dataset.usCek); tombolPilih(); });
     document.querySelectorAll('[data-us-tambah]').forEach(t => t.onclick = () => { baru(usPool.find(x => x.mustahikId === t.dataset.usTambah)); usGambarPilih(true); cari(); });
@@ -18238,6 +18246,309 @@ function krTampil(k) {
 }
 
 // ════════════════════════════════════════════
+// v246 — Lengkapi & Terima: data satu Kartu Keluarga memakai data INDUK (mustahik terdaftar dengan No. KK sama,
+// utamakan Kepala Keluarga). Isian rumah tangga (penghasilan keluarga, pengeluaran, anggota/tanggungan, rumah, aset)
+// dan susunan anggota KK diambil dari induk; isian pemohon/survei yang berbeda TIDAK menimpa — ditandai dan
+// diputuskan per isian oleh WK II/WK III ("pakai isian pemohon"). Keputusan dicatat di Catatan Survei saat disimpan.
+// Data induk tidak pernah ditampilkan di formulir publik (privasi).
+// ════════════════════════════════════════════
+const PI_KEYS = ['penghasilan', 'totalPengeluaran', 'jumlahAnggota', 'jumlahTanggungan', 'kondisiRumah', 'status_rumah', 'dinding', 'lantai', 'atap', 'luas_m2', 'listrik', 'air', 'mck',
+  'penghasilan_kk', 'penghasilan_lain', 'bansos', 'utang', 'anak_sekolah', 'lansia_sakit', 'motor', 'mobil', 'tanah_lain', 'ternak', 'emas_tabungan', 'elektronik'];
+let piBeda = [], piInduk = null, piAkPemohon = null, piAkPakai = 'induk';
+const piE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function piId(k) {
+  try { if (typeof KK_EKONOMI !== 'undefined') { const e = KK_EKONOMI.find(x => x[0] === k); if (e) return e[1]; } } catch (e) { }
+  try { if (typeof LS_PETA !== 'undefined' && LS_PETA[k]) return LS_PETA[k]; } catch (e) { }
+  try { if (typeof sfIsian === 'function') { const f = sfIsian(k); if (f && f.id) return f.id; } } catch (e) { }
+  return 'f-' + k;
+}
+function piLabel(k) { try { const f = typeof sfIsian === 'function' && sfIsian(k); if (f && f.l) return f.l; } catch (e) { } return k; }
+const piSama = (a, b) => { const x = String(a == null ? '' : a).trim(), y = String(b == null ? '' : b).trim(), n = /^[\d.\s]+$/; return n.test(x) && n.test(y) ? x.replace(/\D/g, '') === y.replace(/\D/g, '') : x.toLowerCase() === y.toLowerCase(); };
+function piCari(p) {
+  const kk = String(p.noKK || '').replace(/\D/g, ''); if (kk.length !== 16 || typeof dataList === 'undefined') return null;
+  const c = dataList.filter(x => String(x.noKK || '').replace(/\D/g, '') === kk && x.nik !== p.nik);
+  if (!c.length) return null;
+  return c.find(x => /kepala/i.test(x.statusKeluarga || '')) || c[0];
+}
+function piTandai(i) {
+  const b = piBeda[i], el = document.getElementById(b.id); if (!el) return;
+  el.classList.add('ls-beda'); const f = el.closest('.field') || el.parentNode; let n = f.querySelector('.pi-cat');
+  if (!n) { n = document.createElement('div'); n.className = 'ls-cat pi-cat'; f.appendChild(n); }
+  const boss = typeof lsBoss === 'function' && lsBoss();
+  n.innerHTML = b.pakai === 'induk'
+    ? `👨‍👩‍👧 Data KK induk (${piE(piInduk.nama)}): <b>${piE(b.induk)}</b> dipasang · isian pemohon/survei: <b>${piE(b.lain)}</b>. ${boss ? `<a href="#" onclick="piPakai(${i},'lain');return false">Pakai isian pemohon</a>` : 'Keputusan WK II/WK III.'}`
+    : `✓ Memakai isian pemohon/survei: <b>${piE(b.lain)}</b> (data KK induk: ${piE(b.induk)}). ${boss ? `<a href="#" onclick="piPakai(${i},'induk');return false">Pakai data KK induk</a>` : ''}`;
+}
+function piPakai(i, mana) {
+  const b = piBeda[i]; if (!b) return; b.pakai = mana;
+  if (typeof lsIsi === 'function') lsIsi(b.id, mana === 'induk' ? b.induk : b.lain); else { const el = document.getElementById(b.id); if (el) el.value = mana === 'induk' ? b.induk : b.lain; }
+  piTandai(i); piRingkas();
+}
+function piAkPakaiDaftar(mana) {
+  if (!piInduk) return; piAkPakai = mana;
+  if (typeof akFillAll === 'function') akFillAll(mana === 'induk' ? piInduk.anggotaKeluarga || [] : piAkPemohon || []);
+  piRingkas();
+}
+function piRingkas() {
+  const bn = document.getElementById('pj-banner'); if (!bn || !piInduk) return;
+  let d = document.getElementById('pi-ringkas'); if (!d) { d = document.createElement('div'); d.id = 'pi-ringkas'; bn.appendChild(d); }
+  const boss = typeof lsBoss === 'function' && lsBoss(), n = piBeda.filter(b => b.pakai === 'induk').length;
+  const akBeda = piAkPemohon && piAkPemohon.length && (piInduk.anggotaKeluarga || []).length && JSON.stringify((piInduk.anggotaKeluarga || []).map(a => String(a.nama).toLowerCase()).sort()) !== JSON.stringify(piAkPemohon.map(a => String(a.nama).toLowerCase()).sort());
+  d.style.cssText = 'margin-top:8px;padding:8px 10px;border-radius:8px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412';
+  d.innerHTML = `👨‍👩‍👧 <b>Satu KK dengan ${piE(piInduk.nama)}</b> (${piE(piInduk.mustahikId || '')}): isian rumah tangga memakai <b>data KK induk</b>. ${piBeda.length ? piBeda.length + ' isian pemohon/survei berbeda (ditandai oranye) — ' + n + ' memakai data induk.' : 'Tidak ada isian yang berbeda.'}` +
+    (akBeda ? `<br>Susunan anggota keluarga: memakai <b>${piAkPakai === 'induk' ? 'data KK induk (' + (piInduk.anggotaKeluarga || []).length + ' orang)' : 'isian pemohon (' + piAkPemohon.length + ' orang)'}</b>. ${boss ? `<a href="#" onclick="piAkPakaiDaftar('${piAkPakai === 'induk' ? 'pemohon' : 'induk'}');return false">Pakai ${piAkPakai === 'induk' ? 'isian pemohon' : 'data KK induk'}</a>` : 'Keputusan WK II/WK III.'}` : '');
+}
+function piTerapkan(no) {
+  piBeda = []; piInduk = null; piAkPemohon = null; piAkPakai = 'induk';
+  document.querySelectorAll('.pi-cat').forEach(e => e.remove()); const r0 = document.getElementById('pi-ringkas'); if (r0) r0.remove();
+  const p = (typeof pjList !== 'undefined' ? pjList : []).find(x => x.no_pengajuan === no); if (!p || pjAktif !== no) return;
+  const ind = piCari(p); if (!ind) return; piInduk = ind;
+  PI_KEYS.forEach(k => {
+    const v = ind[k]; if (v === undefined || v === null || String(v).trim() === '') return;
+    const id = piId(k), el = document.getElementById(id); if (!el) return;
+    const kini = el.value;
+    if (String(kini || '').trim() === '') { if (typeof lsIsi === 'function') lsIsi(id, v); else el.value = v; return; }
+    if (piSama(kini, v)) return;
+    piBeda.push({ k, id, induk: String(v), lain: String(kini), pakai: 'induk' });
+  });
+  piBeda.forEach((b, i) => { if (typeof lsIsi === 'function') lsIsi(b.id, b.induk); else document.getElementById(b.id).value = b.induk; piTandai(i); });
+  try { piAkPemohon = typeof akReadAll === 'function' ? akReadAll().filter(a => a.nama) : null; } catch (e) { piAkPemohon = null; }
+  if ((ind.anggotaKeluarga || []).length && typeof akFillAll === 'function') akFillAll(ind.anggotaKeluarga);
+  piRingkas();
+}
+(function () {
+  const asli = window.pjLengkapi; if (typeof asli !== 'function') return;
+  window.pjLengkapi = function (no) {
+    const h = asli.apply(this, arguments);
+    if (pjAktif === no) setTimeout(() => { if (pjAktif === no) piTerapkan(no); }, 1800);   // setelah hasil survei/draf (lengkapi-survei) diterapkan
+    return h;
+  };
+  const simpan = window.simpanData;
+  if (typeof simpan === 'function') window.simpanData = function () {
+    if (pjAktif && piInduk) {   // catat keputusan isian berbeda
+      const c = document.getElementById('f-catatanSurvey'), t = 'Data satu KK (induk ' + piInduk.nama + '): ' +
+        (piBeda.length ? piBeda.map(b => piLabel(b.k) + ' = ' + (b.pakai === 'induk' ? 'data induk' : 'isian pemohon')).join('; ') : 'tidak ada isian berbeda') +
+        '; anggota keluarga = ' + (piAkPakai === 'induk' ? 'data induk' : 'isian pemohon') + '.';
+      if (c && !c.value.includes('Data satu KK (induk')) c.value = (c.value ? c.value + '\n' : '') + t;
+    }
+    return simpan.apply(this, arguments);
+  };
+})();
+// v246: rincian RPD usulan pemohon di detail pengajuan (pembanding; RPD resmi dibuat sebagai Draf saat diterima)
+(function () {
+  const asli = window.pjDetail; if (typeof asli !== 'function') return;
+  window.pjDetail = function (no) {
+    const h = asli.apply(this, arguments);
+    const p = (typeof pjList !== 'undefined' ? pjList : []).find(x => x.no_pengajuan === no), body = document.getElementById('pj-modal-body');
+    let it = []; try { it = p && p.rpd_pemohon ? JSON.parse(p.rpd_pemohon) : []; } catch (e) { it = []; }
+    if (body && it.length && !document.getElementById('pj-rpd-pemohon')) {
+      const rp = n => 'Rp' + Math.round(+n || 0).toLocaleString('id-ID'), tot = it.reduce((s, b) => s + (+b.jumlah || 0), 0);
+      body.insertAdjacentHTML('beforeend', `<div id="pj-rpd-pemohon" style="margin-top:12px;border:1px solid var(--g200);border-radius:10px;padding:10px">
+        <div style="font-weight:700;margin-bottom:6px">📝 Rencana Penggunaan Dana — usulan pemohon</div>
+        <div class="tbl-scroll"><table class="pj-tbl"><thead><tr><th>Uraian</th><th style="text-align:right">Jumlah</th><th>Satuan</th><th style="text-align:right">Harga</th><th style="text-align:right">Subtotal</th></tr></thead><tbody>
+        ${it.map(b => `<tr><td>${piE(b.uraian)}</td><td style="text-align:right">${piE(b.volume)}</td><td>${piE(b.satuan)}</td><td style="text-align:right">${rp(b.harga)}</td><td style="text-align:right">${rp(b.jumlah)}</td></tr>`).join('')}
+        <tr><td colspan="4" style="text-align:right;font-weight:700">Total</td><td style="text-align:right;font-weight:700">${rp(tot)}</td></tr></tbody></table></div>
+        <div class="hint" style="margin-top:4px">Saat pengajuan diterima, rincian ini menjadi RPD <b>Draf</b> untuk disesuaikan bersama pemohon saat survei. Isian asli tetap tersimpan.</div></div>`);
+    }
+    return h;
+  };
+})();
+
+// ════════════════════════════════════════════
+// v246 — ALUR BANTUAN (Prompt 7 Tahap 1): menu Penyaluran disusun mengikuti urutan kerja.
+// "Tugas saya" + 5 tahap (Pengajuan & Berkas · Survei · Usulan & Persetujuan · Serah Terima · Monitoring & Dampak).
+// Tiap mustahik/pengajuan: garis progres 5 tahap, SATU status, SATU tombol utama (sesuai hak akses; bila bukan gilirannya → "Menunggu …").
+// Beasiswa: "Lanjutan semester" dipisah dari pengajuan baru; konfirmasi jenjang sekali; susun usulan per semester.
+// Halaman lama (Pengajuan Masuk, Usulan, survei.html) tetap dipakai — tombol di sini hanya membuka tempat kerjanya.
+// ════════════════════════════════════════════
+let albData = null, albTab = 'saya', albHal = 0, albCari = '', albMemuat = false, albBea = null, albBeaPer = '';
+const ALB_PER = 10, ALB_NAMA = ['Berkas', 'Survei', 'Usulan', 'Serah', 'Dampak'];
+const albE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+(function () {
+  const css = document.createElement('style');
+  css.textContent = `#t-alur .main{max-width:980px}
+.al-tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--g200);margin:8px 0 10px;scrollbar-width:none;position:sticky;top:0;background:var(--bg,#fff);z-index:3}
+.al-tabs::-webkit-scrollbar{display:none}
+.al-tabs button{flex:0 0 auto;border:0;background:none;padding:10px 12px;min-height:44px;font:inherit;font-size:13.5px;font-weight:600;color:var(--g600);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+.al-tabs button[aria-selected=true]{color:var(--teal-dark,#0b6b58);border-color:var(--teal-dark,#0b6b58)}
+.al-tabs b{display:inline-block;min-width:20px;margin-left:5px;padding:1px 6px;border-radius:10px;background:#f6c945;color:#2b2100;font-size:12px;text-align:center}
+.al-tabs b.nol{background:var(--g100);color:var(--g500)}
+.al-alat{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.al-alat input{flex:1;min-width:180px;min-height:44px;font-size:15px}
+.al-kartu{border-bottom:1px solid var(--g200);padding:12px 2px}
+.al-kartu .al-nm{font-weight:700;font-size:15.5px;overflow-wrap:anywhere}.al-kartu .al-ket{font-size:12.5px;color:var(--g500);overflow-wrap:anywhere}
+.al-prog{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin:8px 0 6px}
+.al-prog span{font-size:11px;color:var(--g500);border-top:5px solid var(--g200);padding-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.al-prog .ok{border-color:#0b7a5f}.al-prog .on{border-color:#f6c945;color:var(--g800,#1f2937);font-weight:700}
+.al-st{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.al-st .al-s{font-size:13.5px;font-weight:600;color:var(--teal-dark,#0b6b58);overflow-wrap:anywhere}.al-st .al-s.tunggu{color:var(--g600)}.al-st .al-s.telat{color:#b3261e}
+.al-st .btn{flex:0 0 auto;min-height:44px}.al-mng{font-size:12.5px;color:var(--g500);margin-top:3px}
+.al-hal{display:flex;justify-content:space-between;align-items:center;padding:12px 0;font-size:13px;color:var(--g600)}.al-hal .btn{min-height:44px}
+.al-info{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:10px}
+.al-info .btn{margin:6px 6px 0 0;min-height:40px}
+.al-bea-k{border-bottom:1px solid var(--g200);padding:10px 2px}.al-bea-k .al-sm{display:flex;gap:2px;margin:6px 0;height:8px}.al-bea-k .al-sm i{flex:1;background:var(--g200);border-radius:2px}
+.al-bea-k .al-sm i.d{background:#0b7a5f}.al-bea-k .al-sm i.c{background:#f6c945}
+.al-bea-al{font-size:12.5px;color:#9a3412}.al-bea-ok{font-size:12.5px;color:#166534;font-weight:600}
+.al-kf{display:grid;grid-template-columns:1fr;gap:8px}.al-kf select{min-height:44px;font-size:15px;width:100%}
+@media(min-width:720px){.al-kartu{display:grid;grid-template-columns:1fr 1.25fr;gap:4px 16px;align-items:start}.al-kartu .al-prog{margin-top:2px}}
+#t-pengajuan .al-sembunyi{display:none!important}
+.sb [onclick^="switchTab('t-form'"],#sb [onclick^="switchTab('t-form'"],.tab-bar [onclick^="switchTab('t-form'"]{display:none!important}`;
+  document.head.appendChild(css);
+  const pasang = () => {
+    const bar = document.querySelector('.tab-bar'); if (!bar || document.getElementById('tab-alur-btn')) return;
+    const mk = (id, html, tab) => { const b = document.createElement('button'); b.className = 'tab-btn'; b.id = id; b.type = 'button'; b.innerHTML = html;
+      b.onclick = function () { albBuka(tab, this); }; return b; };
+    const ref = document.getElementById('tab-pj-btn');
+    const b0 = mk('tab-alur-btn', '✅ Tugas saya <span class="badge b-red" id="al-badge" style="display:none">0</span>', 'saya');
+    ref && ref.parentNode === bar ? ref.before(b0) : bar.appendChild(b0);
+    bar.appendChild(mk('tab-serah-btn', '🤝 4 · Serah Terima', '4'));
+    const p = document.createElement('div'); p.id = 't-alur'; p.className = 'tab-pane';
+    p.innerHTML = `<div class="main"><div class="pg-title">Alur Bantuan</div>
+      <div class="pg-sub" id="al-sub">Satu status dan satu tombol untuk tiap mustahik, mengikuti urutan kerja: Berkas → Survei → Usulan → Serah Terima → Dampak.</div>
+      <div class="al-tabs" role="tablist" id="al-tabs"></div><div id="al-isi"><div class="hint">Memuat…</div></div></div>`;
+    const imp = document.getElementById('t-import'); (imp ? imp.parentNode : document.body).insertBefore(p, imp || null);
+    // Pengajuan Masuk: tombol Kunjungan Survei / Monitoring ganda disembunyikan (menu samping tetap; tautan lama tetap berfungsi)
+    document.querySelectorAll('#t-pengajuan a[href="survei.html"]').forEach(a => { const d = a.parentNode; if (d && d.querySelector('a[href="survei.html#monitoring"]')) d.classList.add('al-sembunyi'); });
+    // Daftar Mustahik: Input/Edit menjadi tombol (jalur khusus WK III), bukan langkah di menu
+    const dt = document.querySelector('#t-daftar .pg-title');
+    if (dt && !document.getElementById('al-input-btn')) dt.insertAdjacentHTML('beforeend', ' <button type="button" class="btn btn-outline btn-sm" id="al-input-btn" style="display:none;vertical-align:middle" onclick="albInput()">✏️ Input/Edit (WK III)</button>');
+  };
+  if (document.querySelector('.tab-bar')) pasang(); else document.addEventListener('DOMContentLoaded', pasang);
+  // label menu samping mengikuti urutan tahap (teks saja — tombol, badge & hak akses lama tetap)
+  const label = () => {
+    const ganti = (sel, teks) => document.querySelectorAll(sel).forEach(el => { const t = [...el.childNodes].find(n => n.nodeType === 3 && n.textContent.trim()); if (t) t.textContent = teks + ' '; });
+    ganti('#tab-pj-btn', '1 · Pengajuan & Berkas'); ganti('#tab-us-btn', '3 · Usulan & Persetujuan');
+    const ib = document.getElementById('al-input-btn'); if (ib) ib.style.display = typeof jabatanSaya === 'function' && jabatanSaya() === 'WK3' ? '' : 'none';
+  };
+  document.addEventListener('DOMContentLoaded', () => { setTimeout(label, 0); setTimeout(label, 1500); });
+  window.albLabel = label;
+})();
+function albInput() { const b = document.querySelector('[onclick^="switchTab(\'t-form\'"]'); if (b) b.click(); else if (typeof switchTab === 'function') switchTab('t-form'); }
+function albBuka(tab, btn) {
+  albTab = tab || 'saya'; albHal = 0;
+  switchTab('t-alur', btn || document.getElementById('tab-alur-btn'));
+  if (albData) albGambar(); albMuat();
+}
+async function albMuat() {
+  if (albMemuat || typeof getToken === 'function' && !getToken()) return; albMemuat = true;
+  try {
+    const r = await dbApi('alur_daftar', {});
+    if (!r.ok) { if (r.kode === 'AUTH' && typeof dbLogout === 'function') dbLogout(true); document.getElementById('al-isi').innerHTML = `<div class="hint" style="color:var(--red)">${albE(r.pesan || 'Tidak dapat memuat alur.')}</div>`; return; }
+    albData = r; albGambar(); albBadge();
+  } catch (e) { const el = document.getElementById('al-isi'); if (el && !albData) el.innerHTML = '<div class="hint">Offline — alur tidak dapat dimuat.</div>'; }
+  finally { albMemuat = false; }
+}
+function albBadge() { const b = document.getElementById('al-badge'); if (b && albData) { b.textContent = albData.saya; b.style.display = albData.saya ? 'inline-block' : 'none'; } }
+function albPilihTab(t) { albTab = t; albHal = 0; albGambar(); const el = document.querySelector('#al-tabs [aria-selected=true]'); if (el) el.scrollIntoView({ block: 'nearest', inline: 'center' }); }
+function albProg(k) { return `<div class="al-prog" aria-label="Tahap ${k.tahap} dari 5">${ALB_NAMA.map((n, i) => `<span class="${i + 1 < k.tahap ? 'ok' : i + 1 === k.tahap ? 'on' : ''}">${n}</span>`).join('')}</div>`; }
+function albGambar() {
+  const box = document.getElementById('al-isi'), tb = document.getElementById('al-tabs'); if (!box || !albData) return;
+  const r = albData, j = r.jumlah, n = x => `<b class="${x ? '' : 'nol'}">${x}</b>`;
+  tb.innerHTML = [['saya', 'Tugas saya', r.saya], ...r.tahap.map((t, i) => [String(i + 1), (i + 1) + ' ' + t, j[i]]), ['bea', 'Lanjutan Beasiswa', r.beasiswa ? r.beasiswa.siap : 0]]
+    .map(([k, l, c]) => `<button type="button" role="tab" aria-selected="${k === albTab}" onclick="albPilihTab('${k}')">${albE(l)}${n(c)}</button>`).join('');
+  if (albTab === 'bea') return albBeaGambar(box);
+  const q = albCari.toLowerCase();
+  const L = r.data.filter(k => (albTab === 'saya' ? k.milik : String(k.tahap) === albTab) && (!q || (k.nama + ' ' + k.ref + ' ' + k.ket + ' ' + k.status).toLowerCase().includes(q)));
+  const hal = Math.max(1, Math.ceil(L.length / ALB_PER)); albHal = Math.min(albHal, hal - 1);
+  let atas = '';
+  if (albTab === 'saya') atas = `<div class="pg-sub" style="margin:0 0 8px">Pekerjaan yang menunggu tindakan Anda (${albE(r.nama)}). Tahap lain tetap terlihat di tab masing-masing.</div>`;
+  if (albTab === '2') atas = `<div class="al-info">Formulir survei di HP (bisa tanpa sinyal) tetap di halaman <b>Kunjungan Survei</b>.<br><button class="btn btn-outline btn-sm" type="button" onclick="albHalaman('survei')">📋 Buka Kunjungan Survei</button></div>`;
+  if (albTab === '3' && r.beasiswa && (r.beasiswa.siap || r.beasiswa.tertahan || r.beasiswa.konfirmasi)) atas = `<div class="al-info">🎓 <b>Lanjutan beasiswa ${albE(r.periode)}</b>: ${r.beasiswa.siap} siap diusulkan · ${r.beasiswa.tertahan} menunggu laporan nilai${r.beasiswa.konfirmasi ? ' · ' + r.beasiswa.konfirmasi + ' perlu konfirmasi kelas' : ''}.<br><button class="btn btn-outline btn-sm" type="button" onclick="albPilihTab('bea')">Lihat penerima lanjutan</button></div>`;
+  if (albTab === '5') atas = `<div class="al-info">Kunjungan monitoring bulan ke-3/ke-6 diisi di halaman <b>Monitoring Pascabantuan</b>. Perbandingan sebelum–sesudah ada di <b>KDZ Sesudah</b>.<br><button class="btn btn-outline btn-sm" type="button" onclick="albHalaman('monitoring')">📈 Buka Monitoring Pascabantuan</button><button class="btn btn-outline btn-sm" type="button" onclick="albKdz()">📊 KDZ Sesudah</button></div>`;
+  box.innerHTML = atas + `<div class="al-alat"><input type="search" id="al-cari" placeholder="Cari nama, nomor, kelurahan…" aria-label="Cari di alur" value="${albE(albCari)}"><button class="btn btn-outline btn-sm" type="button" onclick="albMuat()" style="min-height:44px">↻ Muat ulang</button></div>` +
+    (L.slice(albHal * ALB_PER, albHal * ALB_PER + ALB_PER).map(k => {
+      const i = r.data.indexOf(k);
+      return `<div class="al-kartu"><div><div class="al-nm">${albE(k.nama)}</div><div class="al-ket">${albE(k.ref)}${k.ket ? ' · ' + albE(k.ket) : ''}</div></div>
+        <div>${albProg(k)}<div class="al-st"><span class="al-s ${k.telat ? 'telat' : k.milik ? '' : 'tunggu'}">Tahap ${k.tahap}: ${albE(k.status)}${k.telat ? ' ⏰' : ''}</span>
+        <button type="button" class="btn ${k.milik ? 'btn-primary' : 'btn-outline'} btn-sm" onclick="albAksi(${i})">${albE(k.milik ? k.tombol : 'Lihat')}</button></div>
+        ${k.milik ? '' : `<div class="al-mng">${albE(k.menunggu)}</div>`}</div></div>`;
+    }).join('') || `<div class="hint" style="padding:18px 0">${albTab === 'saya' ? 'Tidak ada pekerjaan yang menunggu Anda. Alhamdulillah.' : 'Tidak ada pekerjaan di tahap ini.'}</div>`) +
+    (hal > 1 ? `<div class="al-hal"><button class="btn btn-outline btn-sm" type="button" ${albHal ? '' : 'disabled'} onclick="albHal--;albGambar()">‹ Sebelumnya</button><span>${albHal + 1} dari ${hal}</span><button class="btn btn-outline btn-sm" type="button" ${albHal < hal - 1 ? '' : 'disabled'} onclick="albHal++;albGambar()">Berikutnya ›</button></div>` : '');
+  const ci = document.getElementById('al-cari'); ci.oninput = () => { albCari = ci.value; albHal = 0; const p = ci.selectionStart; albGambar(); const c2 = document.getElementById('al-cari'); c2.focus(); c2.setSelectionRange(p, p); };
+}
+function albHalaman(mode, id) {
+  try { if (id) localStorage.setItem('alur_buka', JSON.stringify({ mode, id, t: Date.now() })); } catch (e) { }
+  window.open(mode === 'monitoring' ? 'survei.html#monitoring' : 'survei.html', '_blank', 'noopener');
+}
+function albKdz() { const b = document.querySelector('[onclick^="switchTab(\'t-daftar\'"]'); if (b) b.click(); setTimeout(() => { if (typeof klMode === 'function') klMode('kdz'); }, 50); }
+async function albAksi(i) {
+  const k = albData && albData.data[i]; if (!k) return; const a = k.aksi || {};
+  if (a.jenis === 'pengajuan') { switchTab('t-pengajuan', document.getElementById('tab-pj-btn')); if (typeof pjMuat === 'function') await pjMuat(true); if (typeof pjDetail === 'function') pjDetail(a.no); return; }
+  if (a.jenis === 'survei') return albHalaman('survei', a.no);
+  if (a.jenis === 'dampak') return albHalaman('monitoring', a.id);
+  if (a.jenis === 'usulan') { switchTab('t-usulan', document.getElementById('tab-us-btn')); if (typeof usMuat === 'function') await usMuat(); if (typeof usDetail === 'function') usDetail(a.id); return; }
+  if (a.jenis === 'pool') { window.usPrapilih = [a.id]; switchTab('t-usulan', document.getElementById('tab-us-btn')); if (typeof usMuat === 'function') await usMuat(); if (typeof usEditor === 'function') usEditor(''); return; }
+  if (a.jenis === 'bea_susun') return albPilihTab('bea');
+  if (a.jenis === 'beasiswa') { const b = document.getElementById('tab-lb-btn'); if (b) b.click(); setTimeout(() => { const m = document.querySelector('.lb-mode[onclick*="pengingat"]'); if (m) m.click(); }, 300); }
+}
+// ── Lanjutan Beasiswa ──
+async function albBeaMuat(per) {
+  const box = document.getElementById('al-isi'); if (box) box.innerHTML = '<div class="hint">Memuat penerima lanjutan…</div>';
+  const r = await dbApi('bj_daftar', { periode: per || albBeaPer || '' }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' }));
+  if (!r.ok) { if (box) box.innerHTML = `<div class="hint" style="color:var(--red)">${albE(r.pesan)}</div>`; return; }
+  albBea = r; albBeaPer = r.target; if (albTab === 'bea') albBeaGambar(box);
+}
+function albBeaGambar(box) {
+  if (!albBea) { box.innerHTML = '<div class="hint">Memuat…</div>'; albBeaMuat(); return; }
+  const r = albBea, L = r.data.filter(o => o.lanjutan), siap = L.filter(o => o.siap), q = albCari.toLowerCase();
+  const urut = { siap: 0, lap: 1, lain: 2 }, kel = o => o.siap ? 'siap' : /^Laporan nilai/.test(o.alasan) ? 'lap' : 'lain';
+  const tampil = L.filter(o => !q || (o.nama + ' ' + o.mustahikId + ' ' + o.lembaga).toLowerCase().includes(q)).sort((a, b) => urut[kel(a)] - urut[kel(b)] || String(a.nama).localeCompare(String(b.nama)));
+  const hal = Math.max(1, Math.ceil(tampil.length / ALB_PER)); albHal = Math.min(albHal, hal - 1);
+  const sm = o => { if (!o.batas) return ''; let h = ''; for (let i = 1; i <= o.batas; i++) h += `<i class="${i < o.idx ? 'd' : i === o.idx ? 'c' : ''}"></i>`; return `<div class="al-sm" aria-hidden="true">${h}</div>`; };
+  box.innerHTML = `<div class="al-info">Penerima beasiswa yang <b>sudah pernah menerima</b> dan diusulkan lagi tiap semester — terpisah dari pengajuan baru.
+      Laporan nilai <b>${albE(r.wajib || '—')}</b> wajib terverifikasi sebelum pencairan <b>${albE(r.target)}</b>.
+      <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label>Semester usulan <select id="al-bea-per" style="min-height:40px">${r.pilihan.map(p => `<option${p === r.target ? ' selected' : ''}>${albE(p)}</option>`).join('')}</select></label>
+      ${r.boleh_susun ? `<button class="btn btn-primary btn-sm" type="button" id="al-bea-susun" ${siap.length ? '' : 'disabled'} onclick="albBeaSusun(this)">Susun usulan ${albE(r.target)} (${siap.length} siap)</button>` : ''}</div></div>
+    <div class="al-alat"><input type="search" id="al-cari" placeholder="Cari nama, ID, sekolah…" aria-label="Cari penerima" value="${albE(albCari)}"></div>` +
+    (tampil.slice(albHal * ALB_PER, albHal * ALB_PER + ALB_PER).map(o => `<div class="al-bea-k"><div class="al-nm" style="font-weight:700">${albE(o.nama)}</div>
+      <div class="al-ket" style="font-size:12.5px;color:var(--g500)">${albE(o.mustahikId)} · ${albE(o.jenjang || 'jenjang belum diisi')}${o.lembaga ? ' · ' + albE(o.lembaga) : ''}</div>
+      ${sm(o)}<div style="font-size:13px">${o.kelas_label ? albE(o.kelas_label) + ' (' + albE(r.target) + ')' : 'Kelas/semester belum diketahui'}${o.sisa !== null && o.sisa !== undefined ? ' · <b>' + o.sisa + ' semester lagi</b> termasuk ini' : ''}${o.terkonfirmasi ? ' · ✓ terkonfirmasi' : ''}</div>
+      <div class="${o.siap ? 'al-bea-ok' : 'al-bea-al'}">${o.siap ? '✓ Siap diusulkan' : '⛔ ' + albE(o.alasan)}</div>
+      ${o.terkonfirmasi ? '' : `<button class="btn btn-outline btn-sm" type="button" style="margin-top:6px;min-height:40px" onclick="albBeaKonfirmasi('${albE(o.mustahikId)}')">Konfirmasi kelas mulai</button>`}</div>`).join('')
+      || '<div class="hint" style="padding:18px 0">Belum ada penerima beasiswa lanjutan.</div>') +
+    (hal > 1 ? `<div class="al-hal"><button class="btn btn-outline btn-sm" type="button" ${albHal ? '' : 'disabled'} onclick="albHal--;albGambar()">‹ Sebelumnya</button><span>${albHal + 1} dari ${hal}</span><button class="btn btn-outline btn-sm" type="button" ${albHal < hal - 1 ? '' : 'disabled'} onclick="albHal++;albGambar()">Berikutnya ›</button></div>` : '');
+  document.getElementById('al-bea-per').onchange = e => { albHal = 0; albBeaMuat(e.target.value); };
+  const ci = document.getElementById('al-cari'); ci.oninput = () => { albCari = ci.value; albHal = 0; const p = ci.selectionStart; albGambar(); const c2 = document.getElementById('al-cari'); c2.focus(); c2.setSelectionRange(p, p); };
+}
+async function albBeaSusun(btn) {
+  if (!albBea) return; const n = albBea.data.filter(o => o.siap).length;
+  if (!confirm(`Susun draf usulan beasiswa ${albBea.target} untuk ${n} penerima yang siap? Nilai bantuan diambil dari penyaluran terakhir dan masih bisa diubah sebelum dikirim.`)) return;
+  btn.disabled = true; const t = btn.textContent; btn.textContent = 'Memproses…';
+  const r = await dbApi('usulan_beasiswa_susun', { periode: albBea.target }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' }));
+  btn.textContent = t; if (typeof toast === 'function') toast(r.pesan, !r.ok); else alert(r.pesan);
+  if (r.ok) { albBea = null; try { usPool = null; } catch (e) { } await albBeaMuat(); albMuat(); if (r.id && r.id.length === 1) { switchTab('t-usulan', document.getElementById('tab-us-btn')); if (typeof usMuat === 'function') await usMuat(); if (typeof usDetail === 'function') usDetail(r.id[0]); } } else btn.disabled = false;
+}
+const ALB_JEN = { 'SD/MI': [12, 1], 'SMP/MTs': [6, 7], 'SMA/MA/SMK': [6, 10], D3: [6, 0], S1: [8, 0], S2: [4, 0] };
+const ALB_ROM = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+function albIdxLabel(j, i) { const [, k0] = ALB_JEN[j] || [0, 0]; return k0 ? 'Kelas ' + ALB_ROM[k0 + Math.ceil(i / 2) - 2] + ' semester ' + (i % 2 ? 1 : 2) : 'Semester ' + i; }
+function albBeaKonfirmasi(mid) {
+  const o = albBea && albBea.data.find(x => x.mustahikId === mid); if (!o) return;
+  const jen = ALB_JEN[o.jenjang] ? o.jenjang : 'SD/MI', per = [];
+  for (let k = 0; k < 12; k++) { const p = albBea.pilihan[0].match(/^(Ganjil|Genap) (\d{4})\/(\d{4})$/); if (!p) break; let kode = +p[2] * 2 + (p[1] === 'Genap' ? 1 : 0) - k; const a = Math.floor(kode / 2); per.push((kode % 2 ? 'Genap ' : 'Ganjil ') + a + '/' + (a + 1)); }
+  const isiIdx = j => Array.from({ length: ALB_JEN[j][0] }, (_, i) => `<option value="${i + 1}"${i + 1 === o.mulai_idx && j === o.jenjang ? ' selected' : ''}>${albIdxLabel(j, i + 1)}</option>`).join('');
+  const html = `<div class="al-kf"><div style="font-size:13px"><b>${albE(o.nama)}</b> · ${albE(mid)}<br>Isi kelas/semester saat <b>pertama kali menerima</b> beasiswa. Sisa semester dihitung otomatis.</div>
+    <label>Jenjang<select id="al-kf-j">${Object.keys(ALB_JEN).map(j => `<option${j === jen ? ' selected' : ''}>${j}</option>`).join('')}</select></label>
+    <label>Mulai menerima di<select id="al-kf-i">${isiIdx(jen)}</select></label>
+    <label>Semester mulai menerima<select id="al-kf-p">${per.map(p => `<option${p === o.mulai_periode ? ' selected' : ''}>${p}</option>`).join('')}</select></label>
+    <div class="hint" id="al-kf-h"></div></div>`;
+  const m = document.getElementById('al-modal') || (() => { const d = document.createElement('div'); d.id = 'al-modal'; d.className = 'modal-overlay'; d.innerHTML = '<div class="modal" style="max-width:440px"><div class="modal-hdr"><h3 id="al-modal-t">Konfirmasi kelas mulai</h3><button class="x-btn" type="button" aria-label="Tutup" onclick="closeModal(\'al-modal\')">×</button></div><div class="modal-body" id="al-modal-b"></div><div class="modal-ftr" id="al-modal-f"></div></div>'; document.body.appendChild(d); return d; })();
+  document.getElementById('al-modal-b').innerHTML = html;
+  document.getElementById('al-modal-f').innerHTML = `<button class="btn btn-outline" type="button" onclick="closeModal('al-modal')">Batal</button><button class="btn btn-primary" type="button" id="al-kf-simpan">Simpan</button>`;
+  const hitung = () => { const j = document.getElementById('al-kf-j').value, i = +document.getElementById('al-kf-i').value, p = document.getElementById('al-kf-p').value, sel = per.indexOf(p);
+    const kini = i + sel; document.getElementById('al-kf-h').textContent = kini > ALB_JEN[j][0] ? 'Sudah melewati batas jenjang.' : 'Semester berjalan: ' + albIdxLabel(j, kini) + ' · sisa ' + (ALB_JEN[j][0] - kini + 1) + ' semester termasuk semester berjalan.'; };
+  document.getElementById('al-kf-j').onchange = e => { document.getElementById('al-kf-i').innerHTML = isiIdx(e.target.value); hitung(); };
+  document.getElementById('al-kf-i').onchange = hitung; document.getElementById('al-kf-p').onchange = hitung; hitung();
+  document.getElementById('al-kf-simpan').onclick = async function () {
+    this.disabled = true;
+    const r = await dbApi('bj_konfirmasi', { mustahikId: mid, jenjang: document.getElementById('al-kf-j').value, mulai_idx: +document.getElementById('al-kf-i').value, mulai_periode: document.getElementById('al-kf-p').value }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' }));
+    if (typeof toast === 'function') toast(r.pesan, !r.ok); if (!r.ok) { this.disabled = false; return; }
+    closeModal('al-modal'); albBeaMuat();
+  };
+  openModal('al-modal');
+}
+// muat diam-diam untuk lencana "Tugas saya" setelah login
+document.addEventListener('DOMContentLoaded', () => { setTimeout(() => { if (typeof getToken === 'function' && getToken()) albMuat(); }, 2500); });
+
+// ════════════════════════════════════════════
 // v39 — TATA LETAK: menu samping kiri per bidang (Pengumpulan · Pendistribusian & Pendayagunaan · Keuangan, Pelaporan & Akuntansi ·
 // Administrasi, SDM, Umum & Komunikasi). Tombol tab lama dipindah (bukan dibuat ulang) → onclick, badge, & aturan peran tetap.
 // Tabel Pengajuan Masuk diringkas: 5 kolom tanpa geser samping, judul kolom tetap terlihat saat digulir, di HP jadi kartu.
@@ -18245,7 +18556,8 @@ function krTampil(k) {
 (function(){
   const SB_GRUP=[
     {ik:'💰',nama:'Pengumpulan',pendek:'Pengumpulan',isi:['#tab-mz-btn','#tab-ol-btn','#tab-pg-btn','#tab-kt-btn','#tab-hl-btn','#tab-qb-btn','#tab-rp-btn','#tab-dam-btn']},
-    {ik:'🤲',nama:'Pendistribusian & Pendayagunaan',pendek:'Penyaluran',isi:['#tab-pj-btn','#tab-us-btn','@survei','@monitoring','[onclick^="switchTab(\'t-daftar\'"]','[onclick^="switchTab(\'t-form\'"]','#tab-lb-btn','#tab-lmb-btn','#tab-bcn-btn','#tab-io-btn','#tab-prb-btn']},
+    {ik:'🤲',nama:'Pendistribusian & Pendayagunaan',pendek:'Penyaluran',isi:['!Alur Bantuan','#tab-alur-btn','#tab-pj-btn','@survei','#tab-us-btn','#tab-serah-btn','@monitoring',   // v246: urutan kerja 5 tahap
+      '!Data','[onclick^="switchTab(\'t-daftar\'"]','#tab-lmb-btn','[onclick^="switchTab(\'t-form\'"]','!Program Khusus','#tab-lb-btn','#tab-bcn-btn','!Referensi','#tab-prb-btn','#tab-io-btn']},   // Input/Edit: tombol di Daftar Mustahik (WK III)
     {ik:'📊',nama:'Keuangan, Pelaporan & Akuntansi',pendek:'Keuangan',isi:['!Perencanaan','#tab-rkat-btn',   // v136: peta menu lengkap; '#tab-r-*' = menu rencana (segera)
       '!Transaksi','#tab-bkm-btn','#tab-r-terima-btn','#tab-kh-btn','#tab-r-kas-btn','#tab-bh-btn','#tab-r-bank-btn','#tab-pc-btn','#tab-r-kaskecil-btn','#tab-bkk-btn','#tab-mut-btn','#tab-r-mutasi-btn','#tab-ju-btn','#tab-r-jurnal-btn','#tab-rv-btn','#tab-r-reversal-btn',   // v151: menu jadi B5/B6 di tempatnya
       '!Proses','#tab-ham-btn','#tab-r-hakamil-btn','#tab-r-susut-btn','#tab-tp-btn','#tab-r-tutup-btn',
@@ -18392,8 +18704,8 @@ function krTampil(k) {
     const buat=sel=>{
       if(sel==='@survei'||sel==='@monitoring'){
         const a=document.createElement('a');a.className='tab-btn';a.target='_blank';a.rel='noopener noreferrer';
-        if(sel==='@survei'){a.href='survei.html';a.innerHTML='📋 Kunjungan Survei <span style="font-size:10px;opacity:.6">↗</span>';}
-        else{a.href='survei.html#monitoring';a.innerHTML='📈 Monitoring Pascabantuan <span id="sb-mn-count" class="badge b-red" style="display:none">0</span>';}
+        if(sel==='@survei'){a.href='survei.html';a.innerHTML='📋 2 · Survei <span style="font-size:10px;opacity:.6">↗</span>';}
+        else{a.href='survei.html#monitoring';a.innerHTML='📈 5 · Monitoring &amp; Dampak <span id="sb-mn-count" class="badge b-red" style="display:none">0</span>';}
         return a;}
       if(sel[0]==='!'){const d=document.createElement('div');d.className='sb-sub';d.textContent=sel.slice(1);return d;}   // v136 subjudul
       if(sel[0]==='~'){const b=document.createElement('div');b.className='tab-btn sb-segera';b.innerHTML=sel.slice(1)+'<small>segera</small>';return b;}
@@ -18449,7 +18761,7 @@ function krTampil(k) {
     if(uji){bar.classList.add('sb-tampil-segera');G().forEach(w=>bukaG(w,true));bar.querySelectorAll('.sb-s').forEach(s=>bukaS(s,true));}
     else{if(st.segera)bar.classList.add('sb-tampil-segera');
       const ak=bar.querySelector('.tab-btn.active'),wa=st.g!==undefined?G().find(w=>w.dataset.g===st.g):ak&&ak.closest('.sb-g');bukaG(wa,true);
-      bar.querySelectorAll('.sb-s').forEach(s=>bukaS(s,st.s?!!st.s[s.dataset.s]:true));}
+      bar.querySelectorAll('.sb-s').forEach(s=>bukaS(s,st.s&&st.s[s.dataset.s]!==undefined?!!st.s[s.dataset.s]:!/^(Data|Program Khusus|Referensi)$/.test(s.dataset.s)));}   // v246: Penyaluran — hanya Alur Bantuan terbuka bawaan
     bar.addEventListener('click',e=>{
       const h=e.target.closest('button.sb-grup');if(h){const w=h.parentNode;if(w.classList.contains('buka')){bukaG(w,false);st.g='';simpan();}else pilihG(w);return;}
       const hs=e.target.closest('button.sb-sub');if(hs){const sw=hs.parentNode,b=!sw.classList.contains('buka');bukaS(sw,b);st.s=st.s||{};st.s[sw.dataset.s]=b;simpan();return;}
@@ -21822,7 +22134,7 @@ async function pjBerkasIsi(no){
   const cfg=await pjBerkasCfg(),b=pjBerkasDaftar(cfg,p.kategoriBantuan,p);
   if(!document.getElementById('pj-berkas-box'))return;
   if(!b){box.innerHTML='Daftar berkas belum dapat dimuat (offline). Coba muat ulang saat online.';return;}
-  const ada=pjBerkasTerima(p),bisaUbah=p.status!==PJ_ST.tolak&&p.status!==PJ_ST.terima;
+  const ada=pjBerkasTerima(p),bisaUbah=p.status!==PJ_ST.tolak&&p.status!==PJ_ST.terima&&(['WK2','WK3','PETUGAS'].includes(jabatanSaya()));   // v246: penanda berkas — Staf di bawah WK II, WK II, WK III (dikunci server)
   const cek=(x,w)=>`<label style="display:flex;gap:6px;align-items:flex-start;font-weight:400;margin:2px 0;font-size:12.5px"><input type="checkbox" class="pj-bk" value="${pjEsc(x)}" style="width:auto;margin-top:2px" ${ada.includes(x)?'checked':''} ${bisaUbah?'':'disabled'}/> <span>${pjEsc(x)}${w?' <b style="color:#c0392b">*</b>':''}</span></label>`;
   const info=p.tgl_berkas?`<div style="font-size:11.5px;color:var(--g500);margin-top:2px">Terakhir diterima ${pjEsc(pjTgl(p.tgl_berkas))} oleh ${pjEsc(p.petugas_berkas)} · <span class="mono">${pjEsc(p.no_tanda_terima)}</span>${+p.berkas_ke>1?' (penyerahan ke-'+pjEsc(p.berkas_ke)+')':''}</div>`:'';
   const batas=p.berkas_status==='Belum diserahkan'&&p.batas_berkas&&p.status===PJ_ST.menunggu?` <span style="font-size:11.5px;color:#c0392b">· batas serah ${pjEsc(pjTglPanjang(p.batas_berkas))}</span>`:'';
@@ -22857,7 +23169,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.27-2053';
+const APP_VERSI='2026.12.29-0047';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
