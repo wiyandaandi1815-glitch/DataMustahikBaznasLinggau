@@ -10336,7 +10336,7 @@ function prRpdEdit(arr) {
   return `<div class="rk-wrap"><table class="rk-tbl" id="pr-rpd"><thead><tr><th>Uraian</th><th class="n">Volume</th><th class="n">Harga satuan</th><th class="n">Jumlah</th></tr></thead><tbody>
     ${arr.map(x => `<tr data-u="${lmE(x.uraian)}" data-s="${lmE(x.spesifikasi || '')}" data-t="${lmE(x.satuan)}"><td>${lmE(x.uraian)}<div class="lm-sub">${lmE(x.spesifikasi || '')} · ${lmE(x.satuan)}</div></td>
       <td class="n"><input class="pv" inputmode="decimal" style="width:80px" value="${lmE(String(x.volume).replace('.', ','))}" oninput="prRpdHitung()"></td>
-      <td class="n"><input class="ph" inputmode="numeric" style="width:120px" value="${Number(x.harga).toLocaleString('id-ID')}" oninput="this.value=(Number(this.value.replace(/\D/g,''))||'').toLocaleString('id-ID');prRpdHitung()"></td><td class="n pj">${lmRp(x.jumlah)}</td></tr>`).join('')}
+      <td class="n"><input class="ph" inputmode="numeric" style="width:120px" value="${Number(x.harga).toLocaleString('id-ID')}" oninput="this.value=(Number(this.value.replace(/\\D/g,''))||'').toLocaleString('id-ID');prRpdHitung()"></td><td class="n pj">${lmRp(x.jumlah)}</td></tr>`).join('')}
     <tr><td colspan="3" class="n"><b>Total disetujui</b></td><td class="n"><b id="pr-rpd-t">${lmRp(arr.reduce((a, x) => a + (x.jumlah || 0), 0))}</b></td></tr></tbody></table></div>`;
 }
 function prRpdHitung() {
@@ -17106,7 +17106,7 @@ function ptItem(i) {
         <button class="btn btn-outline btn-sm" type="button" title="Cari" onclick="ptiDaftar('')">🔍</button></div><input type="hidden" id="pti-akun" value="${nsE(b.akun)}"><div class="pti-daftar" id="pti-daftar" style="display:none"></div></div>
       <label>Item Reference</label><input id="pti-ref" maxlength="60" value="${nsE(b.ref || '')}" placeholder="no. nota / kwitansi / pegawai (opsional)">
       <label>Remark <span style="color:#b91c1c">*</span></label><input id="pti-ur" maxlength="200" value="${nsE(b.uraian || '')}">
-      <label>Amount <span style="color:#b91c1c">*</span></label><input id="pti-nil" inputmode="numeric" value="${b.nilai ? ptRp(b.nilai) : ''}" oninput="const v=this.value.replace(/\D/g,'');this.value=v?(+v).toLocaleString('id-ID'):'';ptiPos()">
+      <label>Amount <span style="color:#b91c1c">*</span></label><input id="pti-nil" inputmode="numeric" value="${b.nilai ? ptRp(b.nilai) : ''}" oninput="const v=this.value.replace(/\\D/g,'');this.value=v?(+v).toLocaleString('id-ID'):'';ptiPos()">
       <label>Bukti${keluar ? ' <span style="color:#b91c1c">*</span>' : ''}</label><div><input type="file" id="pti-file" accept="image/jpeg,image/png,application/pdf">${b.ada_berkas || b.berkas ? `<div class="pc-m">📎 bukti sudah ada${b.berkas ? ' (' + nsE(b.berkas.nama) + ')' : ''} — pilih berkas lain untuk mengganti</div>` : ''}</div>
       <label class="pti-pos-l" style="display:none">📊 Pos RKAT</label><div class="pti-pos-l" style="display:none"><select id="pti-pos" onchange="this.dataset.manual='1';ptiPos()"></select><div class="pt-sisa" id="pti-sisa"></div></div></div>`,
     `<button class="btn btn-primary" type="button" id="pti-simpan" data-i="${i}" onclick="ptiSimpan(${i})">${i >= 0 ? 'Update Item' : 'Add New Item'}</button>`);
@@ -18378,7 +18378,7 @@ const albE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&
 .al-kartu .al-nm{font-weight:700;font-size:15.5px;overflow-wrap:anywhere}.al-kartu .al-ket{font-size:12.5px;color:var(--g500);overflow-wrap:anywhere}
 .al-prog{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin:8px 0 6px}
 .al-prog span{font-size:11px;color:var(--g500);border-top:5px solid var(--g200);padding-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.al-prog .ok{border-color:#0b7a5f}.al-prog .on{border-color:#f6c945;color:var(--g800,#1f2937);font-weight:700}
+.al-prog .ok{border-color:#0b7a5f}.al-prog.al-is{grid-template-columns:1fr}.al-prog.al-is span{border-color:#fb923c}.al-prog .on{border-color:#f6c945;color:var(--g800,#1f2937);font-weight:700}
 .al-st{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .al-st .al-s{font-size:13.5px;font-weight:600;color:var(--teal-dark,#0b6b58);overflow-wrap:anywhere}.al-st .al-s.tunggu{color:var(--g600)}.al-st .al-s.telat{color:#b3261e}
 .al-st .btn{flex:0 0 auto;min-height:44px}.al-mng{font-size:12.5px;color:var(--g500);margin-top:3px}
@@ -18444,7 +18444,7 @@ async function albMuat() {
 }
 function albBadge() { const b = document.getElementById('al-badge'); if (b && albData) { b.textContent = albData.saya; b.style.display = albData.saya ? 'inline-block' : 'none'; } }
 function albPilihTab(t) { albTab = t; albHal = 0; albGrup = ''; albGambar(); const el = document.querySelector('#al-tabs [aria-selected=true]'); if (el) el.scrollIntoView({ block: 'nearest', inline: 'center' }); }
-function albProg(k) { return `<div class="al-prog" aria-label="Tahap ${k.tahap} dari 5">${ALB_NAMA.map((n, i) => `<span class="${i + 1 < k.tahap ? 'ok' : i + 1 === k.tahap ? 'on' : ''}">${n}</span>`).join('')}</div>`; }
+function albProg(k) { if (k.khusus === 'is') return `<div class="al-prog al-is"><span class="on">🧳 Ibnu Sabil · jalur cepat: Persetujuan → Bayar</span></div>`; return `<div class="al-prog" aria-label="Tahap ${k.tahap} dari 5">${ALB_NAMA.map((n, i) => `<span class="${i + 1 < k.tahap ? 'ok' : i + 1 === k.tahap ? 'on' : ''}">${n}</span>`).join('')}</div>`; }
 function albGambar() {
   const box = document.getElementById('al-isi'), tb = document.getElementById('al-tabs'); if (!box || !albData) return;
   const r = albData, j = r.jumlah, n = x => `<b class="${x ? '' : 'nol'}">${x}</b>`;
@@ -18475,9 +18475,9 @@ function albGambar() {
   box.innerHTML = atas + `<div class="al-alat"><input type="search" id="al-cari" placeholder="Cari nama, nomor, kelurahan…" aria-label="Cari di alur" value="${albE(albCari)}"><button class="btn btn-outline btn-sm" type="button" onclick="albMuat()" style="min-height:44px">↻ Muat ulang</button></div>` +
     grp + (L.slice(albHal * ALB_PER, albHal * ALB_PER + ALB_PER).map((k, x, A) => {
       const i = r.data.indexOf(k), g = gk(k);
-      const kepala = albTab === 'saya' && (x === 0 || gk(A[x - 1]) !== g) ? `<div class="al-gh">${albE(k.tombol)}<span>Tahap ${k.tahap} · ${albData._G[g].n} mustahik</span></div>` : '';
+      const kepala = albTab === 'saya' && (x === 0 || gk(A[x - 1]) !== g) ? `<div class="al-gh">${albE(k.tombol)}<span>${k.tahap ? 'Tahap ' + k.tahap : 'Ibnu Sabil · darurat'} · ${albData._G[g].n} ${k.tahap ? 'mustahik' : 'pengajuan'}</span></div>` : '';
       return kepala + `<div class="al-kartu"><div><div class="al-nm">${albE(k.nama)}</div><div class="al-ket">${albE(k.ref)}${k.ket ? ' · ' + albE(k.ket) : ''}</div></div>
-        <div>${albProg(k)}<div class="al-st"><span class="al-s ${k.telat ? 'telat' : k.milik ? '' : 'tunggu'}">Tahap ${k.tahap}: ${albE(k.status)}${k.telat ? ' ⏰' : ''}</span>
+        <div>${albProg(k)}<div class="al-st"><span class="al-s ${k.telat ? 'telat' : k.milik ? '' : 'tunggu'}">${k.tahap ? 'Tahap ' + k.tahap + ': ' : '🧳 '}${albE(k.status)}${k.telat ? ' ⏰' : ''}</span>
         <button type="button" class="btn ${k.milik ? 'btn-primary' : 'btn-outline'} btn-sm" onclick="albAksi(${i})">${albE(k.milik ? k.tombol : 'Lihat')}</button></div>
         ${k.milik ? '' : `<div class="al-mng">${albE(k.menunggu)}</div>`}</div></div>`;
     }).join('') || `<div class="hint" style="padding:18px 0">${albTab === 'saya' ? 'Tidak ada pekerjaan yang menunggu Anda. Alhamdulillah.' : 'Tidak ada pekerjaan di tahap ini.'}</div>`) +
@@ -18497,6 +18497,7 @@ async function albAksi(i) {
   if (a.jenis === 'usulan') { switchTab('t-usulan', document.getElementById('tab-us-btn')); if (typeof usMuat === 'function') await usMuat(); if (typeof usDetail === 'function') usDetail(a.id); return; }
   if (a.jenis === 'pool') { window.usPrapilih = [a.id]; switchTab('t-usulan', document.getElementById('tab-us-btn')); if (typeof usMuat === 'function') await usMuat(); if (typeof usEditor === 'function') usEditor(''); return; }
   if (a.jenis === 'bea_susun') return albPilihTab('bea');
+  if (a.jenis === 'is') { if (typeof isbBuka === 'function') return isbBuka(a.no); return; }   // v247 Ibnu Sabil
   if (a.jenis === 'beasiswa') { const b = document.getElementById('tab-lb-btn'); if (b) b.click(); setTimeout(() => { const m = document.querySelector('.lb-mode[onclick*="pengingat"]'); if (m) m.click(); }, 300); }
 }
 // ── Lanjutan Beasiswa ──
@@ -18567,6 +18568,287 @@ function albBeaKonfirmasi(mid) {
 // muat diam-diam untuk lencana "Tugas saya" setelah login
 document.addEventListener('DOMContentLoaded', () => { setTimeout(() => { if (typeof getToken === 'function' && getToken()) albMuat(); }, 2500); });
 
+// v247 — Blangko Ibnu Sabil (dipakai pengajuan.html & admin): Surat Permohonan (tanpa kop, kepada Ketua BAZNAS) & Surat Pernyataan.
+// o: {no, nama, nik, umur, jenis_kelamin, hp, alamat_asal, kota_tujuan, sebab, sebab_lain, lokasi, anggota:[], kebutuhan:{}, total, diisi_oleh, pengisi_nama, pengisi_instansi}
+const IS_KOMP_NAMA = { transport: 'Transportasi & tiket kepulangan', makan: 'Uang makan & kebutuhan dasar', penginapan: 'Penginapan sementara', darurat: 'Pakaian / kesehatan darurat' };
+function isBlE(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function isBlRp(n) { return 'Rp' + Math.round(+n || 0).toLocaleString('id-ID'); }
+function isBlTgl(d) { return (d ? new Date(String(d).slice(0, 10) + 'T00:00:00') : new Date()).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }); }
+function isBlangkoHtml(o, jenis) {
+  const ag = o.anggota || [], K = o.kebutuhan || {}, sebab = o.sebab === 'Lainnya' ? (o.sebab_lain || 'lainnya') : String(o.sebab || '').toLowerCase();
+  const id = `<table class="id">${[['Nama', o.nama], ['NIK', o.nik || '— (kartu identitas tidak ada / hilang)'], ['Umur', (o.umur || '') + ' tahun'], ['Jenis kelamin', o.jenis_kelamin],
+    ['Alamat asal', o.alamat_asal], ['No. HP', o.hp || '—']].map(([a, b]) => `<tr><td>${a}</td><td>:</td><td>${isBlE(b)}</td></tr>`).join('')}</table>`;
+  const rom = ag.length ? `<p>Bersama rombongan (${ag.length} orang):</p><table class="tb"><tr><th>No</th><th>Nama</th><th>Umur</th><th>L/P</th><th>Hubungan</th></tr>${ag.map((a, i) => `<tr><td>${i + 1}</td><td>${isBlE(a.nama)}</td><td>${isBlE(a.umur)}</td><td>${isBlE(a.lp)}</td><td>${isBlE(a.hub)}</td></tr>`).join('')}</table>` : '';
+  const keb = Object.keys(IS_KOMP_NAMA).filter(k => K[k]).map(k => { const v = K[k], x = k === 'penginapan' && v.malam ? ' (' + v.malam + ' malam)' : k === 'makan' && v.hari ? ' (' + v.hari + ' hari)' : v.ket ? ' — ' + v.ket : '';
+    return `<tr><td>${isBlE(IS_KOMP_NAMA[k] + x)}</td><td class="r">${isBlRp(v.nilai)}</td></tr>`; }).join('');
+  const ttd = (kiri, kanan) => `<table class="ttd"><tr><td>${kiri}</td><td>${kanan}</td></tr></table>`;
+  const kotak = (jdl, nm) => `${jdl}<div class="sp"></div><b><u>${isBlE(nm)}</u></b>`;
+  const pengisi = o.diisi_oleh && o.diisi_oleh !== 'Diri sendiri' ? kotak('Yang membantu / mengetahui,<br>' + isBlE(o.diisi_oleh + (o.pengisi_instansi ? ' — ' + o.pengisi_instansi : '')), o.pengisi_nama) : '';
+  let isi;
+  if (jenis === 'permohonan') isi = `<p class="kanan">Lubuklinggau, ${isBlTgl()}</p>
+    <p>Kepada Yth.<br>Ketua BAZNAS Kota Lubuklinggau<br>di Lubuklinggau</p>
+    <p>Perihal: <b>Permohonan Bantuan Ibnu Sabil</b>${o.no ? ' (No. ' + isBlE(o.no) + ')' : ''}</p>
+    <p>Dengan hormat,<br>Saya yang bertanda tangan di bawah ini:</p>${id}${rom}
+    <p>Dengan ini mengajukan permohonan bantuan Ibnu Sabil karena ${isBlE(sebab)} di ${isBlE(o.lokasi)}, sehingga tidak memiliki biaya untuk kembali ke <b>${isBlE(o.kota_tujuan)}</b>. Adapun kebutuhan yang saya mohonkan:</p>
+    <table class="tb">${keb}<tr><th style="text-align:left">Jumlah</th><th class="r">${isBlRp(o.total)}</th></tr></table>
+    <p>Demikian permohonan ini saya sampaikan. Atas perhatian dan bantuan Bapak/Ibu, saya ucapkan terima kasih.</p>
+    ${ttd(pengisi, kotak('Hormat saya,<br>Pemohon', o.nama))}`;
+  else isi = `<h3>SURAT PERNYATAAN</h3><p>Saya yang bertanda tangan di bawah ini:</p>${id}${rom}
+    <p>dengan ini menyatakan dengan sebenarnya bahwa:</p>
+    <ol><li>Data dan keterangan yang saya berikan kepada BAZNAS Kota Lubuklinggau adalah benar.</li>
+      <li>Saya sedang dalam perjalanan dan ${isBlE(sebab)}, sehingga tidak memiliki biaya untuk kembali ke ${isBlE(o.kota_tujuan)}.</li>
+      <li>Bantuan sebesar <b>${isBlRp(o.total)}</b> akan saya gunakan semata-mata untuk keperluan perjalanan pulang dan kebutuhan selama perjalanan.</li>
+      <li>Apabila di kemudian hari keterangan ini terbukti tidak benar, saya bersedia mengembalikan bantuan dan menerima konsekuensi sesuai ketentuan yang berlaku.</li></ol>
+    <p>Demikian surat pernyataan ini saya buat dengan sadar dan tanpa paksaan dari pihak mana pun.</p>
+    <p class="kanan">Lubuklinggau, ${isBlTgl()}</p>
+    ${ttd(pengisi, kotak('Yang menyatakan,', o.nama))}`;
+  return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>${jenis === 'permohonan' ? 'Surat Permohonan' : 'Surat Pernyataan'} Ibnu Sabil ${isBlE(o.no || '')}</title>
+<style>@page{size:A4;margin:20mm 20mm 18mm}body{font-family:'Times New Roman',serif;font-size:12pt;line-height:1.45;color:#000;max-width:170mm;margin:0 auto}
+h3{text-align:center;text-decoration:underline;margin:0 0 14px}.kanan{text-align:right}p{margin:8px 0}ol{margin:6px 0 6px 18px;padding:0}li{margin:3px 0}
+table.id td{padding:1px 6px 1px 0;vertical-align:top}table.id td:first-child{width:110px}
+table.tb{border-collapse:collapse;width:100%;margin:6px 0}table.tb td,table.tb th{border:1px solid #000;padding:3px 6px;font-size:11pt}.r{text-align:right;white-space:nowrap}
+table.ttd{width:100%;margin-top:22px}table.ttd td{width:50%;text-align:center;vertical-align:top}.sp{height:70px}
+.tombol{position:fixed;top:8px;right:8px}@media print{.tombol{display:none}}</style></head>
+<body><div class="tombol"><button onclick="print()">🖨 Cetak</button></div>${isi}<\/body><\/html>`;
+}
+function isBlangkoCetak(o, jenis) {
+  const w = window.open('', '_blank'); if (!w) { alert('Izinkan pop-up untuk mencetak blangko.'); return; }
+  w.document.open(); w.document.write(isBlangkoHtml(o, jenis)); w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 400);
+}
+
+// ═════════ v247 — 🧳 BANTUAN IBNU SABIL (Penyaluran › Program Khusus) — jalur cepat tanpa survei/usulan/monitoring ═════════
+// Pengajuan (publik pengajuan.html#ibnusabil / petugas) → persetujuan WK II DAN WK III (+ Ketua bila > Rp1 jt)
+// → draf Cash OUT Petty Cash Zakat (akun 51080201) → Bendahara bayar, unggah tanda terima, Submit (jurnal + Penyaluran otomatis).
+// Prefix isb*/ISB_*. Blangko surat dari is-blangko.js. Semua kiriman POST; NIK tidak masuk URL.
+let isbD = null, isbF = { st: 'aktif', cari: '' }, isbMuatJalan = false, isbAg = [], isbDok = {};
+const isbE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const isbRp = v => 'Rp' + Math.round(+v || 0).toLocaleString('id-ID');
+const ISB_ST = { 'Menunggu persetujuan': ['#fef3c7', '#92400e'], 'Disetujui · menunggu pembayaran': ['#dbeafe', '#1e40af'], 'Dibayar': ['#dcfce7', '#166534'], 'Ditolak': ['#fee2e2', '#991b1b'] };
+const ISB_JAB = { WK2: 'WK II', WK3: 'WK III', KETUA: 'Ketua' };
+(function () {
+  if (typeof document === 'undefined') return;
+  const css = document.createElement('style');
+  css.textContent = `#t-ibnusabil .main{max-width:1000px}
+#t-ibnusabil .isb-alur{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 12px}#t-ibnusabil .isb-alur span{background:#fff7ed;border:1px solid #fed7aa;border-radius:20px;padding:4px 12px;font-size:12px;color:#9a3412}
+.isb-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.isb-bar input{flex:1 1 220px;min-height:44px;font-size:15px}.isb-bar .btn{min-height:44px}
+.isb-tab{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:10px}.isb-tab::-webkit-scrollbar{display:none}
+.isb-tab button{flex:0 0 auto;min-height:40px;padding:6px 12px;border:1px solid var(--g200);border-radius:20px;background:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.isb-tab button[aria-pressed=true]{background:#c2410c;border-color:#c2410c;color:#fff}.isb-tab b{margin-left:5px}
+.isb-kartu{border:1px solid var(--g200);border-radius:12px;padding:12px 14px;background:#fff;margin-bottom:10px}
+.isb-kartu .isb-h{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.isb-nm{font-weight:700;font-size:15.5px;overflow-wrap:anywhere}.isb-m{font-size:12.5px;color:var(--g500);overflow-wrap:anywhere}
+.isb-chip{display:inline-block;border-radius:20px;padding:2px 10px;font-size:12px;font-weight:700}
+.isb-ok{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.isb-ok span{font-size:12px;border-radius:6px;padding:2px 8px;background:#f1f5f9;color:#64748b}.isb-ok span.y{background:#dcfce7;color:#166534}.isb-ok span.w{background:#fef3c7;color:#92400e}
+.isb-ak{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.isb-ak .btn{min-height:44px}
+.isb-ganda{background:#fff4d6;border:1px solid #f0d78c;border-radius:8px;padding:6px 10px;font-size:12.5px;margin-top:6px}
+.isb-saldo{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:8px 12px;font-size:13px;margin-bottom:10px}
+.isb-dl{display:grid;grid-template-columns:150px 1fr;gap:4px 10px;font-size:13.5px}.isb-dl dt{color:var(--g500)}.isb-dl dd{margin:0;overflow-wrap:anywhere}
+.isb-ls{border:1px solid var(--g200);border-radius:8px;margin:6px 0;font-size:13px}.isb-ls>div{display:flex;justify-content:space-between;gap:10px;padding:6px 10px;border-top:1px solid var(--g200)}.isb-ls>div:first-child{border-top:0}
+.isb-ls>div.t{font-weight:800;background:#f8fafc}.isb-ls b{white-space:nowrap}
+.isb-bk{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px dashed var(--g200);padding:6px 0;font-size:13.5px}.isb-bk .btn{min-height:36px}
+.isb-sek{margin:12px 0 6px;font-weight:800;font-size:13px;color:#9a3412}
+.isb-kb{border:1px solid var(--g200);border-radius:10px;padding:8px 10px;margin-bottom:6px}.isb-kb>label{display:flex;gap:8px;align-items:center;font-weight:600;margin:0}.isb-kb>label input{width:18px;height:18px}
+.isb-g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.isb-g2 .full{grid-column:1/-1}
+.isb-agr{display:grid;grid-template-columns:2fr 64px 70px 1fr 1.4fr 36px;gap:6px;margin-bottom:6px}.isb-agr input,.isb-agr select{min-height:40px}
+@media(max-width:640px){.isb-g2{grid-template-columns:1fr}.isb-dl{grid-template-columns:1fr}.isb-agr{grid-template-columns:1fr 1fr}.isb-kartu .isb-h{flex-direction:column}.isb-ak{justify-content:stretch}.isb-ak .btn{flex:1}}`;
+  document.head.appendChild(css);
+  const pasang = () => {
+    const bar = document.querySelector('.tab-bar'); if (!bar || document.getElementById('tab-is-btn')) return;
+    const b = document.createElement('button'); b.className = 'tab-btn'; b.id = 'tab-is-btn'; b.type = 'button'; b.innerHTML = '🧳 Ibnu Sabil <span class="badge b-red" id="isb-badge" style="display:none">0</span>';
+    b.onclick = function () { switchTab('t-ibnusabil', this); isbMuat(); };
+    const ref = document.getElementById('tab-bcn-btn'); ref && ref.parentNode === bar ? ref.after(b) : bar.appendChild(b);
+    const p = document.createElement('div'); p.id = 't-ibnusabil'; p.className = 'tab-pane';
+    p.innerHTML = `<div class="main"><div class="pg-title">🧳 Bantuan Ibnu Sabil</div>
+      <div class="pg-sub">Orang terlantar / musafir kehabisan bekal — jalur cepat tanpa survei, usulan, dan monitoring.</div>
+      <div class="isb-alur"><span>① Pengajuan (publik / petugas)</span><span>② Persetujuan WK II &amp; WK III (+ Ketua bila &gt; Rp1 jt)</span><span>③ Draf Cash OUT Petty Cash Zakat</span><span>④ Bendahara bayar &amp; unggah tanda terima → terjurnal</span></div>
+      <div id="isb-isi"><div class="hint">Memuat…</div></div></div>`;
+    const imp = document.getElementById('t-import'); (imp ? imp.parentNode : document.body).insertBefore(p, imp || null);
+  };
+  if (document.querySelector('.tab-bar')) pasang(); else document.addEventListener('DOMContentLoaded', pasang);
+  // hak: tampil bila punya salah satu menu Pengajuan / Usulan / Tanggap Bencana (server tetap memeriksa)
+  setInterval(() => { const b = document.getElementById('tab-is-btn'); if (!b || typeof HK === 'undefined' || !HK || !HK.menu) return;
+    const ok = ['pengajuan', 'usulan', 'bencana'].some(m => HK.menu.indexOf(m) >= 0) || (typeof jabatanSaya === 'function' && jabatanSaya() === 'WK3'); const d = ok ? '' : 'none'; if (b.style.display !== d) b.style.display = d; }, 1500);
+})();
+async function isbMuat() {
+  if (isbMuatJalan) return; isbMuatJalan = true; const el = document.getElementById('isb-isi');
+  try { const r = await dbApi('is_daftar', {}); if (!r.ok) { if (el) el.innerHTML = `<div class="hint" style="color:var(--red)">${isbE(r.pesan || 'Tidak dapat memuat.')}</div>`; return; } isbD = r; isbGambar(); isbBadge(); }
+  catch (e) { if (el && !isbD) el.innerHTML = '<div class="hint">Gagal terhubung ke server.</div>'; }
+  finally { isbMuatJalan = false; }
+}
+function isbBadge() { const b = document.getElementById('isb-badge'); if (!b || !isbD) return; const n = isbD.data.filter(o => o.boleh_putus || o.boleh_bayar).length; b.textContent = n; b.style.display = n ? 'inline-block' : 'none'; }
+function isbGambar() {
+  const el = document.getElementById('isb-isi'); if (!el || !isbD) return; const r = isbD, q = isbF.cari.toLowerCase();
+  const grup = { aktif: o => o.status === 'Menunggu persetujuan' || o.status === 'Disetujui · menunggu pembayaran', saya: o => o.boleh_putus || o.boleh_bayar, bayar: o => o.status === 'Dibayar', tolak: o => o.status === 'Ditolak', semua: () => true };
+  const lbl = { saya: 'Perlu tindakan saya', aktif: 'Sedang diproses', bayar: 'Dibayar', tolak: 'Ditolak', semua: 'Semua' };
+  const L = r.data.filter(grup[isbF.st]).filter(o => !q || (o.no + ' ' + o.nama + ' ' + o.kota_tujuan + ' ' + o.pengisi_nama).toLowerCase().includes(q));
+  const kas = r.kas ? `<div class="isb-saldo">💰 ${isbE(r.kas.nama)}: saldo <b>${r.kas.saldo == null ? '—' : isbRp(r.kas.saldo)}</b>${r.kas.plafon ? ' · plafon ' + isbRp(r.kas.plafon) : ''}. Bila saldo kurang, isi kembali lewat Nota Dinas → SPP.</div>` : '';
+  el.innerHTML = kas + `<div class="isb-bar"><input type="search" id="isb-cari" placeholder="Cari nama, nomor, kota tujuan…" value="${isbE(isbF.cari)}" aria-label="Cari Ibnu Sabil">
+      ${r.peran.ubah ? '<button class="btn btn-primary" type="button" onclick="isbForm()">+ Catat pengajuan</button>' : ''}
+      <a class="btn btn-outline" href="pengajuan.html#ibnusabil" target="_blank" rel="noopener noreferrer">🔗 Formulir publik</a><button class="btn btn-outline" type="button" onclick="isbMuat()">↻</button></div>
+    <div class="isb-tab" role="group" aria-label="Saring status">${['saya', 'aktif', 'bayar', 'tolak', 'semua'].map(k => `<button type="button" aria-pressed="${isbF.st === k}" onclick="isbF.st='${k}';isbGambar()">${lbl[k]}<b>${r.data.filter(grup[k]).length}</b></button>`).join('')}</div>` +
+    (L.map(isbKartu).join('') || '<div class="hint" style="padding:16px 0">Tidak ada pengajuan.</div>');
+  const ci = document.getElementById('isb-cari'); ci.oninput = () => { isbF.cari = ci.value; const p = ci.selectionStart; isbGambar(); const c2 = document.getElementById('isb-cari'); c2.focus(); c2.setSelectionRange(p, p); };
+}
+function isbChip(s) { const c = ISB_ST[s] || ['#f1f5f9', '#475569']; return `<span class="isb-chip" style="background:${c[0]};color:${c[1]}">${isbE(s)}</span>`; }
+function isbSetuju(o) {
+  const a = [['WK2', o.setuju_wk2], ['WK3', o.setuju_wk3]]; if (o.perlu_ketua) a.push(['KETUA', o.setuju_ketua]);
+  return `<div class="isb-ok">${a.map(([j, n]) => `<span class="${n ? 'y' : o.status === 'Menunggu persetujuan' ? 'w' : ''}">${n ? '✓' : '○'} ${ISB_JAB[j]}${n ? ' · ' + isbE(n) : ''}</span>`).join('')}</div>`;
+}
+function isbKartu(o) {
+  const ak = [];
+  if (o.boleh_putus) ak.push(`<button class="btn btn-primary" type="button" onclick="isbPutus('${o.no}','setuju',this)">✓ Setujui</button><button class="btn btn-outline" type="button" onclick="isbPutus('${o.no}','tolak',this)">Tolak</button>`);
+  if (o.boleh_bayar) ak.push(o.pt_id ? `<button class="btn btn-primary" type="button" onclick="isbBayar('${o.no}')">💵 Bayar (${isbE(o.no_bukti)})</button>` : `<button class="btn btn-primary" type="button" onclick="isbDraf('${o.no}',this)">Buat draf Cash OUT</button>`);
+  ak.push(`<button class="btn btn-outline" type="button" onclick="isbDetail('${o.no}')">Lihat</button>`);
+  return `<div class="isb-kartu"><div class="isb-h"><div><div class="isb-nm">${isbE(o.nama)}${o.jumlah_orang > 1 ? ` <span class="isb-m">(+${o.jumlah_orang - 1} anggota)</span>` : ''}</div>
+      <div class="isb-m">${isbE(o.no)} · ke ${isbE(o.kota_tujuan)} · ${isbE(o.sebab === 'Lainnya' ? o.sebab_lain : o.sebab)} · diisi ${isbE(o.diisi_oleh)}${o.pengisi_instansi ? ' (' + isbE(o.pengisi_instansi) + ')' : ''}</div></div>
+      <div style="text-align:right"><div style="font-weight:800;font-size:16px">${isbRp(o.total)}</div>${isbChip(o.status)}</div></div>
+    ${o.status === 'Ditolak' ? `<div class="isb-m" style="margin-top:6px">Ditolak ${isbE(o.tolak_oleh)}: ${isbE(o.alasan_tolak)}</div>` : isbSetuju(o)}
+    ${o.ganda ? `<div class="isb-ganda">⚠ Pernah tercatat: ${isbE(o.ganda)}</div>` : ''}
+    ${o.status === 'Dibayar' ? `<div class="isb-m">Dibayar ${isbE(o.no_bukti)} · jurnal ${isbE(o.no_jurnal)} · ${isbE(o.dibayar_oleh)}</div>` : ''}
+    <div class="isb-ak">${ak.join('')}</div></div>`;
+}
+async function isbPutus(no, putusan, btn) {
+  let alasan = ''; if (putusan === 'tolak') { alasan = prompt('Alasan penolakan ' + no + ' (min. 10 huruf):'); if (alasan === null) return; }
+  else if (!confirm('Setujui bantuan Ibnu Sabil ' + no + '?')) return;
+  const t = btn.textContent; btn.disabled = true; btn.textContent = 'Memproses…';
+  try { const r = await dbApi('is_putus', { no, putusan, alasan }); alert(r.pesan || (r.ok ? 'Tersimpan.' : 'Gagal.')); if (r.ok) { closeModalIf(); await isbMuat(); if (typeof albMuat === 'function') albMuat(); } }
+  catch (e) { alert('Gagal terhubung ke server.'); } finally { btn.disabled = false; btn.textContent = t; }
+}
+function closeModalIf() { const m = document.getElementById('modal-isb'); if (m && m.classList.contains('open') && typeof closeModal === 'function') closeModal('modal-isb'); }
+async function isbDraf(no, btn) {
+  btn.disabled = true; const t = btn.textContent; btn.textContent = 'Membuat…';
+  try { const r = await dbApi('is_draf', { no }); alert(r.pesan || 'Selesai.'); if (r.ok) isbMuat(); } catch (e) { alert('Gagal terhubung ke server.'); } finally { btn.disabled = false; btn.textContent = t; }
+}
+/** Bayar: buka draf Cash OUT di Kas Kecil (unggah foto tanda terima, lalu Submit). */
+async function isbBayar(no) {
+  const o = isbD && isbD.data.find(x => x.no === no); if (!o || !o.pt_id) return;
+  if (typeof pcBuka !== 'function') { alert('Buka menu Kas Kecil › Transaksi Petty Cash, lalu pilih draf ' + o.no_bukti + '.'); return; }
+  pcBuka('pt');
+  for (let i = 0; i < 60; i++) { await new Promise(r => setTimeout(r, 500)); if (typeof ptD !== 'undefined' && ptD && ptD.trx && ptD.trx.some(t => t.id === o.pt_id)) { ptBuka(o.pt_id); return; } }
+  alert('Draf ' + o.no_bukti + ' ada di Kas Kecil › Transaksi Petty Cash (status Draft). Ubah tanggal pencarian bila tidak terlihat.');
+}
+// ── detail ──
+function isbModal(judul, isi, tombol) {
+  let m = document.getElementById('modal-isb');
+  if (!m) { m = document.createElement('div'); m.className = 'modal-overlay'; m.id = 'modal-isb';
+    m.innerHTML = '<div class="modal" style="max-width:760px"><div class="modal-hdr"><h3 id="isb-m-j"></h3><button class="x-btn" type="button" onclick="closeModal(\'modal-isb\')">×</button></div><div class="modal-body" id="isb-m-i"></div><div class="modal-ftr" id="isb-m-f"></div></div>';
+    document.body.appendChild(m); }
+  document.getElementById('isb-m-j').textContent = judul; document.getElementById('isb-m-i').innerHTML = '<div id="isb-galat" class="hint" style="color:var(--red);display:none;margin-bottom:8px;background:#fee2e2;padding:8px 12px;border-radius:8px"></div>' + isi;
+  document.getElementById('isb-m-f').innerHTML = `<button class="btn btn-outline" type="button" onclick="closeModal('modal-isb')">Tutup</button>` + (tombol || ''); openModal('modal-isb');
+}
+function isbGalat(t) { const g = document.getElementById('isb-galat'); if (!g) return; g.textContent = t; g.style.display = t ? 'block' : 'none'; if (t) g.scrollIntoView({ block: 'nearest' }); }
+function isbDetail(no) {
+  const o = isbD.data.find(x => x.no === no); if (!o) return; const K = o.kebutuhan || {}, F = isbD.file;
+  const keb = isbD.komp.filter(k => K[k[0]]).map(k => { const v = K[k[0]]; return `<div><span>${isbE(k[1])}${v.malam ? ' (' + v.malam + ' malam)' : v.hari ? ' (' + v.hari + ' hari)' : ''}${v.ket ? ' — ' + isbE(v.ket) : ''}</span><b>${isbRp(v.nilai)}</b></div>`; }).join('');
+  const dl = [['Status', isbChip(o.status)], ['Penerima', isbE(o.nama) + ' · ' + isbE(o.umur) + ' th · ' + isbE(o.jenis_kelamin)], ['NIK', o.nik ? '••••••••••••' + isbE(o.nik.slice(-4)) : '— (tidak ada)'],
+    ['HP penerima', isbE(o.hp || '—')], ['Alamat asal', isbE(o.alamat_asal)], ['Tujuan', isbE(o.kota_tujuan)], ['Sebab', isbE(o.sebab === 'Lainnya' ? o.sebab_lain : o.sebab)], ['Lokasi ditemukan', isbE(o.lokasi)],
+    ['Kondisi', isbE(o.kondisi || '—')], ['Diisi oleh', isbE(o.diisi_oleh) + ' — ' + isbE(o.pengisi_nama) + (o.pengisi_instansi ? ' (' + isbE(o.pengisi_instansi) + ')' : '') + ' · ' + isbE(o.pengisi_hp)],
+    ['Masuk', isbE(String(o.waktu).slice(0, 16).replace('T', ' ')) + (o.petugas ? ' · dicatat ' + isbE(o.petugas) : '')]].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
+  const ag = o.anggota.length ? `<div class="isb-sek">Anggota rombongan (${o.anggota.length})</div><div class="isb-ls">${o.anggota.map((a, i) => `<div><span>${i + 1}. ${isbE(a.nama)} · ${isbE(a.umur)} th · ${isbE(a.lp)} · ${isbE(a.hub)}</span><span>${a.nik ? 'NIK ••••' + isbE(a.nik.slice(-4)) : ''}</span></div>`).join('')}</div>` : '';
+  const bk = Object.keys(F).map(j => `<div class="isb-bk"><span>${o.berkas[j] ? '✅' : '⬜'} ${isbE(F[j])}</span><span>${o.berkas[j] ? `<button class="btn btn-outline btn-sm" type="button" onclick="isbLihatFile('${o.no}','${j}')">Lihat</button>` : ''}
+      ${o.status !== 'Ditolak' && isbD.peran.ubah ? `<label class="btn btn-outline btn-sm" style="cursor:pointer">${o.berkas[j] ? 'Ganti' : 'Unggah'}<input type="file" accept="image/*,application/pdf" style="display:none" onchange="isbUnggah('${o.no}','${j}',this)"></label>` : ''}</span></div>`).join('');
+  const isi = `<dl class="isb-dl">${dl}</dl>${ag}<div class="isb-sek">Kebutuhan</div><div class="isb-ls">${keb}<div class="t"><span>Total</span><b>${isbRp(o.total)}</b></div></div>
+    ${o.perlu_ketua ? '<div class="isb-ganda">Di atas Rp1.000.000 — perlu persetujuan Ketua.</div>' : ''}${o.status === 'Ditolak' ? '' : isbSetuju(o)}${o.ganda ? `<div class="isb-ganda">⚠ Pernah tercatat: ${isbE(o.ganda)}</div>` : ''}
+    <div class="isb-sek">Berkas</div>${bk}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn btn-outline btn-sm" type="button" onclick="isbCetak('${o.no}','permohonan')">🖨 Blangko Surat Permohonan</button><button class="btn btn-outline btn-sm" type="button" onclick="isbCetak('${o.no}','pernyataan')">🖨 Blangko Surat Pernyataan</button></div>`;
+  const tb = (o.boleh_ubah ? `<button class="btn btn-outline" type="button" onclick="isbForm('${o.no}')">✏️ Ubah</button>` : '') +
+    (o.boleh_putus ? `<button class="btn btn-outline" type="button" onclick="isbPutus('${o.no}','tolak',this)">Tolak</button><button class="btn btn-primary" type="button" onclick="isbPutus('${o.no}','setuju',this)">✓ Setujui</button>` : '') +
+    (o.boleh_bayar && o.pt_id ? `<button class="btn btn-primary" type="button" onclick="closeModal('modal-isb');isbBayar('${o.no}')">💵 Bayar</button>` : '');
+  isbModal('Ibnu Sabil ' + o.no, isi, tb);
+}
+function isbCetak(no, jenis) { const o = isbD.data.find(x => x.no === no); if (o) isBlangkoCetak(o, jenis); }
+async function isbLihatFile(no, jenis) {
+  const w = window.open('', '_blank'); if (w) w.document.write('<p style="font-family:sans-serif">Memuat berkas…</p>');
+  try { const r = await dbApi('is_file', { no, jenis }); if (!r.ok) { if (w) w.close(); alert(r.pesan); return; }
+    const b = Uint8Array.from(atob(r.base64), c => c.charCodeAt(0)), u = URL.createObjectURL(new Blob([b], { type: r.mime })); if (w) w.location.href = u; else window.open(u, '_blank'); }
+  catch (e) { if (w) w.close(); alert('Gagal terhubung ke server.'); }
+}
+async function isbBacaFile(f) {
+  if (f.type === 'application/pdf') { if (f.size > 4 * 1024 * 1024) throw new Error('PDF maksimal 4 MB.'); const u = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(f); }); return { mime: 'application/pdf', base64: u.split(',')[1] }; }
+  if (!/^image\//.test(f.type)) throw new Error('Hanya foto (JPG/PNG) atau PDF.');
+  const url = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(f); });
+  const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Foto tidak terbaca.')); i.src = url; });
+  const sk = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * sk); c.height = Math.round(img.height * sk); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return { mime: 'image/jpeg', base64: c.toDataURL('image/jpeg', 0.8).split(',')[1] };
+}
+async function isbUnggah(no, jenis, inp) {
+  const f = inp.files[0]; if (!f) return; const lb = inp.parentNode, t = lb.firstChild.textContent; lb.firstChild.textContent = 'Mengunggah…';
+  try { const berkas = await isbBacaFile(f); const r = await dbApi('is_berkas', { no, jenis, berkas }); if (!r.ok) { isbGalat(r.pesan); return; } await isbMuat(); isbDetail(no); }
+  catch (e) { isbGalat(e.message || 'Gagal mengunggah.'); } finally { if (lb.firstChild) lb.firstChild.textContent = t; }
+}
+// ── formulir petugas (catat / ubah) ──
+function isbForm(no) {
+  const o = no ? isbD.data.find(x => x.no === no) : null, r = isbD, K = o ? o.kebutuhan : {}; isbDok = {};
+  const v = k => o && o[k] != null ? isbE(o[k]) : '', sel = (id, L, cur) => `<select id="${id}"><option value="">— Pilih —</option>${L.map(x => `<option${x === cur ? ' selected' : ''}>${isbE(x)}</option>`).join('')}</select>`;
+  const F = (l, inner, w, full) => `<div class="field${full ? ' full' : ''}"><label>${l}${w ? ' <span style="color:var(--red)">*</span>' : ''}</label>${inner}</div>`;
+  const kb = r.komp.map(([k, nm]) => { const x = K[k] || {}; return `<div class="isb-kb" data-k="${k}"><label><input type="checkbox"${x.nilai ? ' checked' : ''} onchange="isbHitung()"> ${isbE(nm)}</label>
+    <div class="isb-g2" style="margin-top:6px${x.nilai ? '' : ';display:none'}">${F('Biaya', `<input data-f="nilai" inputmode="numeric" value="${x.nilai ? (+x.nilai).toLocaleString('id-ID') : ''}" oninput="this.value=this.value.replace(/\\D/g,'')?(+this.value.replace(/\\D/g,'')).toLocaleString('id-ID'):'';isbHitung()">`, 1)}
+    ${k === 'penginapan' ? F('Jumlah malam (maks. ' + r.maks_malam + ')', `<input data-f="malam" inputmode="numeric" maxlength="1" value="${x.malam || ''}">`, 1) : k === 'makan' ? F('Untuk berapa hari', `<input data-f="hari" inputmode="numeric" maxlength="2" value="${x.hari || ''}">`) : F('Keterangan', `<input data-f="ket" maxlength="150" value="${isbE(x.ket || '')}">`)}</div></div>`; }).join('');
+  const bk = ['foto', 'dinsos', 'polisi', 'ktp'].map(j => F(r.file[j] + (o && o.berkas[j] ? ' ✅' : '') + (j === 'foto' ? ' *' : j === 'ktp' ? ' (bila ada)' : ' (salah satu wajib)'), `<input type="file" accept="image/*,application/pdf" onchange="isbPilihFile('${j}',this)"><div class="hint" id="isb-pv-${j}"></div>`)).join('');
+  isbAg = o ? o.anggota.map(a => Object.assign({}, a)) : [];
+  const isi = `<div class="isb-sek">A. Yang mengisi</div><div class="isb-g2">${F('Diisi oleh', sel('isb-diisi', r.pengisi, o ? o.diisi_oleh : 'Petugas BAZNAS'), 1)}${F('Nama pengisi', `<input id="isb-pnama" maxlength="120" value="${o ? v('pengisi_nama') : isbE(r.peran.nama)}">`, 1)}
+      ${F('Instansi / kesatuan', `<input id="isb-pinst" maxlength="120" value="${o ? v('pengisi_instansi') : 'BAZNAS Kota Lubuklinggau'}">`)}${F('No HP pengisi', `<input id="isb-php" type="tel" maxlength="16" value="${v('pengisi_hp')}">`, 1)}</div>
+    <div class="isb-sek">B. Penerima / penanggung jawab</div><div class="isb-g2">${F('Nama', `<input id="isb-nama" maxlength="120" value="${v('nama')}">`, 1, 1)}${F('NIK (boleh kosong)', `<input id="isb-nik" inputmode="numeric" maxlength="16" value="${v('nik')}">`)}
+      ${F('Umur', `<input id="isb-umur" inputmode="numeric" maxlength="3" value="${v('umur')}">`, 1)}${F('Jenis kelamin', sel('isb-jk', ['Laki-laki', 'Perempuan'], o ? o.jenis_kelamin : ''), 1)}${F('HP penerima', `<input id="isb-hp" type="tel" maxlength="16" value="${v('hp')}">`)}
+      <div class="full isb-sek" style="margin:6px 0 0">Alamat asal (pilih minimal sampai kecamatan)</div>
+      ${['prov', 'kota', 'kec', 'kel', 'kode'].map(k => `<input type="hidden" id="isb-a-${k}" value="${v({ prov: 'asal_provinsi', kota: 'asal_kota', kec: 'asal_kecamatan', kel: 'asal_kelurahan', kode: 'asal_kode' }[k])}">`).join('')}
+      ${F('Jalan / kampung / No. rumah', `<input id="isb-asal" maxlength="200" value="${o && !o.asal_provinsi ? v('alamat_asal') : v('asal_jalan')}">`, 0, 1)}
+      <div class="full isb-sek" style="margin:6px 0 0">Tujuan pulang</div>
+      ${F('Provinsi tujuan', `<select id="isb-t-prov"><option value="">— Memuat… —</option></select>`, 1)}${F('Kabupaten/kota tujuan', `<select id="isb-t-kab" disabled><option value="">— pilih provinsi dulu —</option></select>`, 1)}
+      ${F('Sebab terlantar', sel('isb-sebab', r.sebab, o ? o.sebab : ''), 1)}${F('Sebab lainnya', `<input id="isb-sebab-l" maxlength="200" value="${v('sebab_lain')}">`)}
+      ${F('Lokasi ditemukan', `<input id="isb-lokasi" maxlength="200" value="${v('lokasi')}">`, 1)}${F('Kondisi kesehatan', `<input id="isb-kondisi" maxlength="300" value="${v('kondisi')}">`, 0, 1)}</div>
+    <div class="isb-sek">Anggota rombongan</div><div id="isb-ag"></div><button class="btn btn-outline btn-sm" type="button" onclick="isbAgTambah()">+ Tambah anggota</button>
+    <div class="isb-sek">C. Kebutuhan</div>${kb}<div style="display:flex;justify-content:space-between;font-weight:800;font-size:15px;margin-top:6px"><span>Total</span><span id="isb-total">${isbRp(o ? o.total : 0)}</span></div>
+    <div id="isb-ketua" class="isb-ganda" style="display:none">Di atas Rp1.000.000 — perlu persetujuan Ketua juga.</div>
+    <div class="isb-sek">D. Berkas</div><div class="isb-g2">${bk}</div>
+    ${o && (o.setuju_wk2 || o.setuju_wk3 || o.setuju_ketua) ? '<div class="isb-ganda">Menyimpan perubahan akan membatalkan persetujuan yang sudah ada — perlu disetujui ulang.</div>' : ''}`;
+  isbModal(o ? 'Ubah ' + o.no : 'Catat pengajuan Ibnu Sabil', isi, `<button class="btn btn-primary" type="button" id="isb-simpan" onclick="isbSimpan('${no || ''}',this)">Simpan</button>`);
+  isbAgGambar(); isbHitung(); isbWilayah(o);
+}
+let isbWl = null;
+/** Alamat asal berjenjang (Wil) + tujuan provinsi → kab/kota. */
+async function isbWilayah(o) {
+  isbWl = window.Wil ? Wil.pasang({ prov: 'isb-a-prov', kota: 'isb-a-kota', kec: 'isb-a-kec', kel: 'isb-a-kel', jalan: 'isb-asal', kode: 'isb-a-kode', rt: 'isb-a-rt', rw: 'isb-a-rw', bawaan: '16.00' }) : null;
+  if (isbWl && o) isbWl.isi({ kodeWilayah: o.asal_kode || '', rt: o.asal_rt || '', rw: o.asal_rw || '' });
+  const pv = document.getElementById('isb-t-prov'), kb = document.getElementById('isb-t-kab'); if (!pv || !window.Wil) return;
+  const kab = async v => { const pk = pv.value; kb.innerHTML = '<option value="">— pilih kabupaten/kota —</option>'; kb.disabled = !pk; if (!pk) return;
+    try { const D = await Wil.muat(pk + '.json'); kb.innerHTML += D.map(x => `<option value="${pk}.${x[0]}">${isbE(x[1])}</option>`).join(''); kb.value = v || ''; } catch (e) { kb.innerHTML = '<option value="">⚠ gagal memuat</option>'; } };
+  let ubah = !!(o && o.tujuan_kode);
+  pv.onchange = () => { ubah = true; kab(''); }; kb.onchange = () => { ubah = true; };
+  try { const P = await Wil.muat('p.json'); pv.innerHTML = '<option value="">— pilih provinsi —</option>' + P.map(x => `<option value="${x[0]}">${isbE(x[1])}</option>`).join(''); } catch (e) { pv.innerHTML = '<option value="">⚠ gagal memuat</option>'; return; }
+  if (o && o.tujuan_kode) { pv.value = o.tujuan_kode.slice(0, 2); await kab(o.tujuan_kode); }
+  const t = setInterval(() => { if (!pv.isConnected) return clearInterval(t); if (ubah || !isbWl) return; const k = String(isbWl.el.s.kota.value || ''); if (!/^\d{2}\.\d{2}$/.test(k) || kb.value === k) return;
+    if (pv.value !== k.slice(0, 2)) { pv.value = k.slice(0, 2); kab(k); } else kb.value = k; }, 800);
+}
+function isbAgGambar() {
+  const w = document.getElementById('isb-ag'); if (!w) return;
+  w.innerHTML = isbAg.map((a, i) => `<div class="isb-agr"><input placeholder="Nama" value="${isbE(a.nama || '')}" oninput="isbAg[${i}].nama=this.value"><input placeholder="Umur" inputmode="numeric" value="${isbE(a.umur || '')}" oninput="isbAg[${i}].umur=this.value">
+    <select onchange="isbAg[${i}].lp=this.value"><option value="">L/P</option><option${a.lp === 'L' ? ' selected' : ''}>L</option><option${a.lp === 'P' ? ' selected' : ''}>P</option></select>
+    <input placeholder="Hubungan" value="${isbE(a.hub || '')}" oninput="isbAg[${i}].hub=this.value"><input placeholder="NIK (opsional)" inputmode="numeric" maxlength="16" value="${isbE(a.nik || '')}" oninput="isbAg[${i}].nik=this.value.replace(/\\D/g,'')">
+    <button class="btn btn-outline btn-sm" type="button" aria-label="Hapus" onclick="isbAg.splice(${i},1);isbAgGambar()">×</button></div>`).join('');
+}
+function isbAgTambah() { isbAg.push({}); isbAgGambar(); }
+function isbHitung() {
+  let t = 0; document.querySelectorAll('#isb-m-i .isb-kb').forEach(b => { const on = b.querySelector('label input').checked; b.querySelector('.isb-g2').style.display = on ? '' : 'none'; if (on) t += +(b.querySelector('[data-f=nilai]').value.replace(/\D/g, '')) || 0; });
+  const e = document.getElementById('isb-total'); if (e) e.textContent = isbRp(t); const k = document.getElementById('isb-ketua'); if (k) k.style.display = t > 1000000 ? '' : 'none'; return t;
+}
+async function isbPilihFile(j, inp) { const pv = document.getElementById('isb-pv-' + j); isbDok[j] = null; const f = inp.files[0]; if (!f) { pv.textContent = ''; return; } pv.textContent = 'Memproses…';
+  try { isbDok[j] = await isbBacaFile(f); pv.textContent = '✓ ' + f.name; } catch (e) { pv.textContent = e.message; inp.value = ''; } }
+async function isbSimpan(no, btn) {
+  const g = id => (document.getElementById(id) || {}).value || '', K = {};
+  document.querySelectorAll('#isb-m-i .isb-kb').forEach(b => { if (!b.querySelector('label input').checked) return; const o = {}; b.querySelectorAll('[data-f]').forEach(e => { o[e.dataset.f] = e.dataset.f === 'nilai' ? +(e.value.replace(/\D/g, '')) || 0 : e.value.trim(); }); K[b.dataset.k] = o; });
+  const d = { no: no || undefined, diisi_oleh: g('isb-diisi'), pengisi_nama: g('isb-pnama').trim(), pengisi_instansi: g('isb-pinst').trim(), pengisi_hp: g('isb-php').trim(), nama: g('isb-nama').trim(), nik: g('isb-nik').trim(),
+    umur: g('isb-umur').trim(), jenis_kelamin: g('isb-jk'), hp: g('isb-hp').trim(), asal_jalan: g('isb-asal').trim(), asal_provinsi: g('isb-a-prov'), asal_kota: g('isb-a-kota'), asal_kecamatan: g('isb-a-kec'), asal_kelurahan: g('isb-a-kel'), asal_kode: g('isb-a-kode'),
+    asal_rt: isbWl ? isbWl.nilai().rt : '', asal_rw: isbWl ? isbWl.nilai().rw : '', tujuan_kode: g('isb-t-kab'),
+    tujuan_provinsi: (s => s && s.value ? s.options[s.selectedIndex].text : '')(document.getElementById('isb-t-prov')), kota_tujuan: (s => s && s.value ? s.options[s.selectedIndex].text : '')(document.getElementById('isb-t-kab')), sebab: g('isb-sebab'), sebab_lain: g('isb-sebab-l').trim(),
+    lokasi: g('isb-lokasi').trim(), kondisi: g('isb-kondisi').trim(), anggota: isbAg.filter(a => a.nama && a.nama.trim()), kebutuhan: K, berkas: {} };
+  Object.keys(isbDok).forEach(j => { if (isbDok[j]) d.berkas[j] = isbDok[j]; });
+  btn.disabled = true; btn.textContent = 'Menyimpan…';
+  try { const r = await dbApi('is_simpan', d); if (!r.ok) { isbGalat(r.pesan || 'Gagal menyimpan.'); return; } closeModal('modal-isb'); alert(r.pesan); await isbMuat(); if (typeof albMuat === 'function') albMuat(); }
+  catch (e) { isbGalat('Gagal terhubung ke server.'); } finally { btn.disabled = false; btn.textContent = 'Simpan'; }
+}
+/** Dipanggil dari Tugas saya. */
+async function isbBuka(no) { const b = document.getElementById('tab-is-btn'); switchTab('t-ibnusabil', b); await isbMuat(); if (no && isbD && isbD.data.some(x => x.no === no)) isbDetail(no); }
+
 // ════════════════════════════════════════════
 // v39 — TATA LETAK: menu samping kiri per bidang (Pengumpulan · Pendistribusian & Pendayagunaan · Keuangan, Pelaporan & Akuntansi ·
 // Administrasi, SDM, Umum & Komunikasi). Tombol tab lama dipindah (bukan dibuat ulang) → onclick, badge, & aturan peran tetap.
@@ -18576,7 +18858,7 @@ document.addEventListener('DOMContentLoaded', () => { setTimeout(() => { if (typ
   const SB_GRUP=[
     {ik:'💰',nama:'Pengumpulan',pendek:'Pengumpulan',isi:['#tab-mz-btn','#tab-ol-btn','#tab-pg-btn','#tab-kt-btn','#tab-hl-btn','#tab-qb-btn','#tab-rp-btn','#tab-dam-btn']},
     {ik:'🤲',nama:'Pendistribusian & Pendayagunaan',pendek:'Penyaluran',isi:['!Alur Bantuan','#tab-alur-btn','#tab-pj-btn','@survei','#tab-us-btn','#tab-serah-btn','@monitoring',   // v246: urutan kerja 5 tahap
-      '!Data','[onclick^="switchTab(\'t-daftar\'"]','#tab-lmb-btn','[onclick^="switchTab(\'t-form\'"]','!Program Khusus','#tab-lb-btn','#tab-bcn-btn','!Referensi','#tab-prb-btn','#tab-io-btn']},   // Input/Edit: tombol di Daftar Mustahik (WK III)
+      '!Data','[onclick^="switchTab(\'t-daftar\'"]','#tab-lmb-btn','[onclick^="switchTab(\'t-form\'"]','!Program Khusus','#tab-lb-btn','#tab-bcn-btn','#tab-is-btn','!Referensi','#tab-prb-btn','#tab-io-btn']},   // Input/Edit: tombol di Daftar Mustahik (WK III)
     {ik:'📊',nama:'Keuangan, Pelaporan & Akuntansi',pendek:'Keuangan',isi:['!Perencanaan','#tab-rkat-btn',   // v136: peta menu lengkap; '#tab-r-*' = menu rencana (segera)
       '!Transaksi','#tab-bkm-btn','#tab-r-terima-btn','#tab-kh-btn','#tab-r-kas-btn','#tab-bh-btn','#tab-r-bank-btn','#tab-pc-btn','#tab-r-kaskecil-btn','#tab-bkk-btn','#tab-mut-btn','#tab-r-mutasi-btn','#tab-ju-btn','#tab-r-jurnal-btn','#tab-rv-btn','#tab-r-reversal-btn',   // v151: menu jadi B5/B6 di tempatnya
       '!Proses','#tab-ham-btn','#tab-r-hakamil-btn','#tab-r-susut-btn','#tab-tp-btn','#tab-r-tutup-btn',
@@ -23188,7 +23470,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.29-0133';
+const APP_VERSI='2026.12.29-0244';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){

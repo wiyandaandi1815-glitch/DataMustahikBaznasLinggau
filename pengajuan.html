@@ -109,7 +109,7 @@ footer{text-align:center;font-size:12px;color:var(--g500);padding:20px 16px 32px
 @media print{
   @page{size:A4;margin:12mm}
   body{background:#fff;font-size:12pt}
-  header,nav.tabs,footer,#form-wrap,.no-print,#sec-s,#sec-z,#sec-l{display:none!important}
+  header,nav.tabs,footer,#form-wrap,.no-print,#sec-s,#sec-z,#sec-l,#sec-i{display:none!important}
   main{max-width:none;padding:0}.card{box-shadow:none}
   .hasil{padding:0}.cetak-saja{display:block}
   .berkas,.kantor{break-inside:avoid}
@@ -126,6 +126,17 @@ footer{text-align:center;font-size:12px;color:var(--g500);padding:20px 16px 32px
 .tgl3-info.ok{color:var(--teal-dark);font-weight:700}
 .tgl3-info.salah{color:var(--red);font-weight:700}
 .tgl3.salah input{border-color:var(--red)}
+/* v247 Ibnu Sabil */
+.is-ajak{background:#fff7ed;border:1px solid #fed7aa;border-radius:var(--radius);padding:12px 14px;font-size:13.5px;margin-bottom:16px}.is-ajak a{color:#c2410c;font-weight:800}
+.is-kb{border:1.5px solid var(--g300);border-radius:10px;padding:10px 12px;margin-bottom:8px}.is-kb.on{border-color:var(--teal);background:#f6fbfa}
+.is-kb>label{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer;margin:0}.is-kb>label input{width:20px;height:20px;flex:none}
+.is-kb .grid{margin-top:8px}.is-tot{display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:800;border-top:2px solid var(--g200);padding-top:10px;margin-top:6px}
+.is-ketua{background:#fff4d6;border:1px solid #f0d78c;border-radius:8px;padding:8px 12px;font-size:13px;margin-top:8px}
+.is-ag{border:1px solid var(--g200);border-radius:8px;padding:10px;margin-bottom:8px;display:grid;grid-template-columns:2fr 70px 80px 1.2fr 1.4fr 34px;gap:6px;align-items:end}
+.is-ag label{font-size:11.5px;margin-bottom:2px}.is-ag input,.is-ag select{padding:8px;font-size:14px}.is-ag .x{border:0;background:#fee2e2;color:#991b1b;border-radius:8px;height:40px;cursor:pointer;font-size:16px}
+@media(max-width:640px){.is-ag{grid-template-columns:1fr 1fr}.is-ag>div:first-child,.is-ag>div:nth-child(5){grid-column:1/-1}}
+.btn.oren{background:#c2410c}
+.is-sub{font-weight:800;font-size:13px;color:#9a3412;border-top:1px dashed var(--g200);padding-top:10px;margin-top:2px}.is-sub .hint{font-weight:400}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
@@ -208,6 +219,7 @@ footer{text-align:center;font-size:12px;color:var(--g500);padding:20px 16px 32px
 </header>
 <nav class="tabs">
   <button id="tab-f" class="on" onclick="tab('f')">📝 Ajukan Bantuan</button>
+  <button id="tab-i" onclick="tab('i')">🧳 Ibnu Sabil</button>
   <button id="tab-s" onclick="tab('s')">🔎 Cek Status</button>
   <button id="tab-l" onclick="tab('l')">🎓 Laporan Beasiswa</button>
   <button id="tab-z" onclick="tab('z')">💚 Cek Setoran</button>
@@ -227,6 +239,7 @@ footer{text-align:center;font-size:12px;color:var(--g500);padding:20px 16px 32px
     <div style="margin-top:6px">Pengajuan akan <strong>diverifikasi oleh petugas BAZNAS</strong> (termasuk kunjungan ke rumah). Mengisi formulir <strong>tidak dipungut biaya</strong> dan belum berarti pasti menerima bantuan.</div>
   </div>
 
+  <div class="is-ajak">🧳 <b>Musafir / orang terlantar kehabisan bekal di Lubuklinggau?</b> Gunakan <a href="#ibnusabil" onclick="tab('i');return false">formulir Bantuan Ibnu Sabil</a> — bisa diisi petugas BAZNAS, TKSK, PSM, Kepolisian, TNI, atau warga yang menemukan.</div>
   <div id="kel-isi" class="kel-isi hidden"><span id="kel-isi-teks"></span><button type="button" onclick="batalKeluarga()">Kosongkan &amp; isi baru</button></div>
   <form id="fpj" autocomplete="off" novalidate>
     <div class="hp" aria-hidden="true"><label>Website<input id="website" tabindex="-1" autocomplete="off"></label></div>
@@ -359,6 +372,86 @@ footer{text-align:center;font-size:12px;color:var(--g500);padding:20px 16px 32px
     <button class="btn ghost" onclick="batalKeluarga()">Isi Pengajuan Lain</button>
   </div>
 </div></div>
+</section>
+
+<!-- ═════════ v247 IBNU SABIL ═════════ -->
+<section id="sec-i" class="hidden">
+<div id="is-wrap">
+  <div class="intro" style="background:#fff7ed;border-color:#fed7aa">
+    <strong>🧳 Bantuan Ibnu Sabil — Orang Terlantar / Musafir Kehabisan Bekal</strong>
+    <div style="margin-top:6px">Untuk orang yang sedang dalam perjalanan dan kehabisan bekal di Kota Lubuklinggau (kecurian, korban TPPO, PMI bermasalah, dll.) agar dapat <b>pulang ke daerah asal dengan aman</b>. Bantuan berupa biaya transportasi, uang makan, penginapan sementara (maks. 3 malam), dan pakaian/kesehatan darurat.</div>
+    <div style="margin-top:6px">Formulir boleh diisi <b>sendiri</b> atau oleh <b>petugas BAZNAS, TKSK, PSM, Kepolisian, TNI</b>, atau <b>warga</b> yang menemukan. Satu formulir untuk satu orang atau satu rombongan.</div>
+  </div>
+  <form id="fis" autocomplete="off" novalidate>
+    <div class="hp" aria-hidden="true"><label>Website<input id="is-website" tabindex="-1" autocomplete="off"></label></div>
+    <div class="card"><h2>A. YANG MENGISI FORMULIR</h2><div class="body grid">
+      <div><label>Diisi oleh <span class="req">*</span></label><select id="is-diisi"><option value="">— Pilih —</option><option>Diri sendiri</option><option>Petugas BAZNAS</option><option value="TKSK">TKSK (Tenaga Kesejahteraan Sosial Kecamatan)</option><option value="PSM">PSM (Pekerja Sosial Masyarakat)</option><option>Kepolisian</option><option>TNI</option><option>Masyarakat lain</option></select></div>
+      <div><label>Nama pengisi <span class="req">*</span></label><input id="is-pnama" maxlength="120"></div>
+      <div><label>Instansi / kesatuan <span class="req" id="is-pinst-req">*</span></label><input id="is-pinst" maxlength="120" placeholder="mis. Polsek Lubuklinggau Timur"></div>
+      <div><label>No HP pengisi <span class="req">*</span></label><input id="is-php" type="tel" inputmode="tel" maxlength="16"><div class="hint" style="font-size:12px">Dipakai untuk cek status & dihubungi petugas.</div></div>
+    </div></div>
+    <div class="card"><h2>B. PENERIMA / PENANGGUNG JAWAB ROMBONGAN</h2><div class="body grid">
+      <div class="full"><label>Nama lengkap <span class="req">*</span></label><input id="is-nama" maxlength="120"></div>
+      <div><label>NIK <span class="hint">(boleh kosong bila KTP hilang/dicuri)</span></label><input id="is-nik" inputmode="numeric" maxlength="16"></div>
+      <div><label>Umur (tahun) <span class="req">*</span></label><input id="is-umur" inputmode="numeric" maxlength="3"></div>
+      <div><label>Jenis kelamin <span class="req">*</span></label><select id="is-jk"><option value="">— Pilih —</option><option>Laki-laki</option><option>Perempuan</option></select></div>
+      <div><label>No HP penerima <span class="hint">(bila ada)</span></label><input id="is-hp" type="tel" inputmode="tel" maxlength="16"></div>
+      <div class="full is-sub">Alamat asal <span class="req">*</span> <span class="hint">(sesuai KTP / kampung halaman — pilih minimal sampai kecamatan)</span></div>
+      <input type="hidden" id="is-a-prov"><input type="hidden" id="is-a-kota"><input type="hidden" id="is-a-kec"><input type="hidden" id="is-a-kel"><input type="hidden" id="is-a-kode">
+      <div class="full"><label>Jalan / kampung / No. rumah</label><input id="is-asal" maxlength="200" placeholder="mis. Kp. Sukamaju No. 12"></div>
+      <div class="full is-sub">Tujuan pulang <span class="req">*</span></div>
+      <div><label for="is-t-prov">Provinsi tujuan</label><select id="is-t-prov"><option value="">— Memuat… —</option></select></div>
+      <div><label for="is-t-kab">Kabupaten/kota tujuan</label><select id="is-t-kab" disabled><option value="">— pilih provinsi dulu —</option></select></div>
+    </div></div>
+    <div class="card"><h2>C. KEADAAN</h2><div class="body grid">
+      <div><label>Sebab terlantar <span class="req">*</span></label><select id="is-sebab"><option value="">— Pilih —</option><option>Kehabisan bekal</option><option>Kecurian/kehilangan</option><option>Korban TPPO</option><option>PMI bermasalah</option><option>Lainnya</option></select></div>
+      <div id="is-sebab-l-w" class="hidden"><label>Sebab lainnya <span class="req">*</span></label><input id="is-sebab-l" maxlength="200"></div>
+      <div class="full"><label>Lokasi ditemukan <span class="req">*</span></label><input id="is-lokasi" maxlength="200" placeholder="mis. Terminal Simpang Periuk, Masjid Agung"></div>
+      <div class="full"><label>Kondisi kesehatan</label><input id="is-kondisi" maxlength="300" placeholder="mis. sehat, lelah; atau sakit/luka (sebutkan)"></div>
+      <div class="full"><label>Anggota rombongan <span class="hint">(kosongkan bila sendiri)</span></label><div id="is-ag"></div>
+        <button type="button" class="btn ghost" style="padding:9px;font-size:14px" onclick="isAgTambah()">+ Tambah anggota rombongan</button></div>
+    </div></div>
+    <div class="card"><h2>D. KEBUTUHAN BANTUAN</h2><div class="body">
+      <div class="hint" style="font-size:12.5px;margin-bottom:8px">Centang kebutuhan dan isi perkiraan biayanya untuk seluruh rombongan.</div>
+      <div class="is-kb" data-k="transport"><label><input type="checkbox"> 🚌 Transportasi &amp; tiket kepulangan</label><div class="grid hidden"><div><label>Biaya <span class="req">*</span></label><input class="rp" data-f="nilai" inputmode="numeric"></div><div><label>Keterangan</label><input data-f="ket" maxlength="150" placeholder="mis. bus ke Tasikmalaya"></div></div></div>
+      <div class="is-kb" data-k="makan"><label><input type="checkbox"> 🍚 Uang makan &amp; kebutuhan dasar</label><div class="grid hidden"><div><label>Biaya <span class="req">*</span></label><input class="rp" data-f="nilai" inputmode="numeric"></div><div><label>Untuk berapa hari</label><input data-f="hari" inputmode="numeric" maxlength="2"></div></div></div>
+      <div class="is-kb" data-k="penginapan"><label><input type="checkbox"> 🛏️ Penginapan sementara <span class="hint">(maks. 3 malam)</span></label><div class="grid hidden"><div><label>Biaya <span class="req">*</span></label><input class="rp" data-f="nilai" inputmode="numeric"></div><div><label>Jumlah malam <span class="req">*</span></label><select data-f="malam"><option value="">—</option><option>1</option><option>2</option><option>3</option></select></div></div></div>
+      <div class="is-kb" data-k="darurat"><label><input type="checkbox"> 🩹 Pakaian / kesehatan darurat</label><div class="grid hidden"><div><label>Biaya <span class="req">*</span></label><input class="rp" data-f="nilai" inputmode="numeric"></div><div><label>Keterangan</label><input data-f="ket" maxlength="150"></div></div></div>
+      <div class="is-tot"><span>Total bantuan</span><span id="is-total">Rp0</span></div>
+      <div id="is-ketua" class="is-ketua hidden">Di atas Rp1.000.000 — selain Wakil Ketua II &amp; III, perlu persetujuan <b>Ketua BAZNAS</b>.</div>
+    </div></div>
+    <div class="card"><h2>E. BERKAS</h2><div class="body grid">
+      <div><label>Foto kondisi penerima saat ini <span class="req">*</span></label><div class="upl"><input type="file" id="is-f-foto" accept="image/*" capture="environment"><div id="is-pv-foto"></div></div></div>
+      <div><label>Surat keterangan Dinas Sosial <span class="req">*</span><span class="hint"> (atau Kepolisian)</span></label><div class="upl"><input type="file" id="is-f-dinsos" accept="image/*,application/pdf"><div id="is-pv-dinsos"></div></div></div>
+      <div><label>Surat keterangan Kepolisian <span class="req">*</span><span class="hint"> (atau Dinsos)</span></label><div class="upl"><input type="file" id="is-f-polisi" accept="image/*,application/pdf"><div id="is-pv-polisi"></div></div></div>
+      <div><label>KTP / kartu identitas <span class="hint">(bila ada)</span></label><div class="upl"><input type="file" id="is-f-ktp" accept="image/*,application/pdf"><div id="is-pv-ktp"></div></div></div>
+      <div class="full hint" style="font-size:12.5px">Cukup <b>salah satu</b> surat keterangan (Dinas Sosial atau Kepolisian). Surat permohonan &amp; surat pernyataan dicetak setelah formulir terkirim, lalu ditandatangani di kantor BAZNAS. Bawa juga KTP &amp; KK asli (bila ada) untuk dicocokkan petugas.</div>
+    </div></div>
+    <div class="card"><div class="body"><label class="consent"><input type="checkbox" id="is-setuju"><span>Data yang diisi <strong>benar</strong>, dan saya <strong>menyetujui</strong> BAZNAS Kota Lubuklinggau menyimpan dan memverifikasi data ini semata-mata untuk penyaluran bantuan Ibnu Sabil.</span></label></div></div>
+    <div id="is-err" class="err"></div>
+    <button type="submit" id="is-kirim" class="btn oren">Kirim Pengajuan Ibnu Sabil</button>
+  </form>
+</div>
+<div id="is-hasil" class="card hidden"><div class="hasil">
+  <div style="font-size:44px">✅</div>
+  <h3 style="font-size:19px;color:var(--teal-dark)">Pengajuan Ibnu Sabil terkirim</h3>
+  <p style="margin-top:6px">Simpan / foto layar <strong>Nomor Pengajuan</strong>:</p>
+  <div class="no" id="is-no"></div>
+  <div id="is-hasil-info" class="info" style="max-width:460px;margin:0 auto;font-size:14px"></div>
+  <div style="background:#fff4d6;border:1px solid #f0d78c;border-radius:8px;padding:12px 14px;margin-top:14px;text-align:left;font-size:14px">
+    <strong>Langkah berikutnya:</strong> datang ke kantor BAZNAS Kota Lubuklinggau bersama penerima. Pengajuan disetujui <b>Wakil Ketua II &amp; Wakil Ketua III</b><span id="is-hasil-ketua"></span>, lalu bantuan dibayarkan tunai oleh Bendahara. Tanda tangani surat permohonan &amp; pernyataan di kantor (blangko bisa dicetak di bawah).</div>
+  <div style="display:grid;gap:10px;margin-top:16px">
+    <button class="btn" style="background:#0f766e" onclick="isBlangkoCetak(IS_KIRIM,'permohonan')">🖨️ Cetak Surat Permohonan</button>
+    <button class="btn" style="background:#0f766e" onclick="isBlangkoCetak(IS_KIRIM,'pernyataan')">🖨️ Cetak Surat Pernyataan</button>
+    <button class="btn ghost" onclick="document.getElementById('is-s-no').value=document.getElementById('is-no').textContent;document.getElementById('is-s-hp').value=(IS_KIRIM||{}).pengisi_hp||'';document.getElementById('is-s-no').scrollIntoView({behavior:'smooth'})">Cek Status</button>
+    <button class="btn ghost" onclick="isBaru()">Isi Pengajuan Ibnu Sabil Lain</button>
+  </div>
+</div></div>
+  <div class="card" style="margin-top:16px"><h2>CEK STATUS IBNU SABIL</h2><div class="body grid">
+    <div><label>Nomor pengajuan</label><input id="is-s-no" placeholder="IS-2612-0001" maxlength="20"></div>
+    <div><label>No HP pengisi</label><input id="is-s-hp" type="tel" inputmode="tel" maxlength="16"></div>
+    <div class="full"><button type="button" class="btn ghost" id="is-s-btn" onclick="isCekStatus()">Cek Status</button><div id="is-s-hasil" style="margin-top:10px"></div></div>
+  </div></div>
 </section>
 
 <!-- ═════════ CEK STATUS ═════════ -->
@@ -800,7 +893,7 @@ window.PJ_WL=Wil.pasang({prov:'provinsi',kota:'kota',kec:'kecamatan',kel:'kelura
 const dok={ktp:null,kk:null,bukti:null,kia:null,rapor:null};
 
 function tab(t){
-  ['f','s','l','z','p'].forEach(x=>{document.getElementById('sec-'+x).classList.toggle('hidden',t!==x);document.getElementById('tab-'+x).classList.toggle('on',t===x);});
+  ['f','i','s','l','z','p'].forEach(x=>{document.getElementById('sec-'+x).classList.toggle('hidden',t!==x);document.getElementById('tab-'+x).classList.toggle('on',t===x);});
   window.scrollTo({top:0});
   if(t==='z')muatBeasiswaPublik();
 }
@@ -816,7 +909,7 @@ document.querySelectorAll('input.rp').forEach(el=>el.addEventListener('input',()
 let BERKAS=null,KANTOR=null,CAT_BERKAS='',HARI_BATAS=14,PROGRAM=[];   // v179: program bantuan (dari Program Bantuan › syarat per program)
 async function muatBerkas(){
   if(BERKAS)return BERKAS;
-  try{const r=await api('daftar_berkas');if(r.ok){BERKAS=r.berkas;KANTOR=r.kantor;CAT_BERKAS=r.catatan_berkas;HARI_BATAS=r.hari_batas||14;PROGRAM=r.program||[];}}catch(e){}
+  try{const r=await api('daftar_berkas');if(r.ok){BERKAS=r.berkas;KANTOR=r.kantor;CAT_BERKAS=r.catatan_berkas;HARI_BATAS=r.hari_batas||14;PROGRAM=(r.program||[]).filter(p=>!/ibnu\s*sabil|musafir|terlantar/i.test((p.nama||'')+' '+(p.kategori||'')));}}catch(e){}   // v247: Ibnu Sabil lewat formulir khusus
   return BERKAS;
 }
 function htmlBerkas(b,judul,rinci){
@@ -1210,7 +1303,8 @@ async function verifBsz(){
 }
 (function(){
   const h=decodeURIComponent(location.hash||'');
-  if(h==='#setoran'){tab('z');}
+  if(h==='#ibnusabil'){tab('i');}
+  else if(h==='#setoran'){tab('z');}
   else if(h==='#laporan'){tab('l');}
   else if(['#lembaga','#status-lembaga','#berkas-lembaga','#lpj'].includes(h)){tab('p');}
   else if(h.startsWith('#cek=')){tab('s');const n=document.getElementById('s-no');if(n)n.value=h.slice(5).toUpperCase();}
@@ -1431,7 +1525,7 @@ async function muatBeasiswaPublik(){
     box.classList.remove('hidden');
   }catch(e){}
 }
-window.addEventListener('hashchange',()=>{const h=location.hash;if(h==='#laporan')tab('l');else if(h==='#setoran')tab('z');else if(['#lembaga','#status-lembaga','#berkas-lembaga','#lpj'].includes(h)){tab('p');prlMode({'#status-lembaga':'s','#berkas-lembaga':'b','#lpj':'l'}[h]||'a');}});
+window.addEventListener('hashchange',()=>{const h=location.hash;if(h==='#ibnusabil')tab('i');else if(h==='#laporan')tab('l');else if(h==='#setoran')tab('z');else if(['#lembaga','#status-lembaga','#berkas-lembaga','#lpj'].includes(h)){tab('p');prlMode({'#status-lembaga':'s','#berkas-lembaga':'b','#lpj':'l'}[h]||'a');}});
 // ═════════ v115/v116: Proposal lembaga (RPD + berkas per jenis) · Cek Status · Lengkapi Berkas · Kirim LPJ (tiket + HP, POST) ═════════
 const prlDok={},lpjDok={};let prlMasuk=null,prlSt=null,prlModeNow='a';
 const PRL_UMUM=[['surat','Surat permohonan resmi (kop, ttd Ketua & Sekretaris, stempel)',1,'01'],['sptjm','SPTJM bermaterai Rp10.000',1,'02'],['sk_pengurus','SK kepengurusan yang masih berlaku',1],['ktp_ketua','KTP Ketua',1],
@@ -1621,6 +1715,125 @@ function tplHref(n){return PRL_TPL_DIR+n+'.docx';}
 
 aturKelas();isiKeluarga();
 laporPesan('tampilErr');laporPesan('lbErr');drafPasang('fpj');
+
+// ═════════ v247: Bantuan Ibnu Sabil (formulir khusus; POST is_ajukan / is_status) ═════════
+// v247 — Blangko Ibnu Sabil (dipakai pengajuan.html & admin): Surat Permohonan (tanpa kop, kepada Ketua BAZNAS) & Surat Pernyataan.
+// o: {no, nama, nik, umur, jenis_kelamin, hp, alamat_asal, kota_tujuan, sebab, sebab_lain, lokasi, anggota:[], kebutuhan:{}, total, diisi_oleh, pengisi_nama, pengisi_instansi}
+const IS_KOMP_NAMA = { transport: 'Transportasi & tiket kepulangan', makan: 'Uang makan & kebutuhan dasar', penginapan: 'Penginapan sementara', darurat: 'Pakaian / kesehatan darurat' };
+function isBlE(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function isBlRp(n) { return 'Rp' + Math.round(+n || 0).toLocaleString('id-ID'); }
+function isBlTgl(d) { return (d ? new Date(String(d).slice(0, 10) + 'T00:00:00') : new Date()).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }); }
+function isBlangkoHtml(o, jenis) {
+  const ag = o.anggota || [], K = o.kebutuhan || {}, sebab = o.sebab === 'Lainnya' ? (o.sebab_lain || 'lainnya') : String(o.sebab || '').toLowerCase();
+  const id = `<table class="id">${[['Nama', o.nama], ['NIK', o.nik || '— (kartu identitas tidak ada / hilang)'], ['Umur', (o.umur || '') + ' tahun'], ['Jenis kelamin', o.jenis_kelamin],
+    ['Alamat asal', o.alamat_asal], ['No. HP', o.hp || '—']].map(([a, b]) => `<tr><td>${a}</td><td>:</td><td>${isBlE(b)}</td></tr>`).join('')}</table>`;
+  const rom = ag.length ? `<p>Bersama rombongan (${ag.length} orang):</p><table class="tb"><tr><th>No</th><th>Nama</th><th>Umur</th><th>L/P</th><th>Hubungan</th></tr>${ag.map((a, i) => `<tr><td>${i + 1}</td><td>${isBlE(a.nama)}</td><td>${isBlE(a.umur)}</td><td>${isBlE(a.lp)}</td><td>${isBlE(a.hub)}</td></tr>`).join('')}</table>` : '';
+  const keb = Object.keys(IS_KOMP_NAMA).filter(k => K[k]).map(k => { const v = K[k], x = k === 'penginapan' && v.malam ? ' (' + v.malam + ' malam)' : k === 'makan' && v.hari ? ' (' + v.hari + ' hari)' : v.ket ? ' — ' + v.ket : '';
+    return `<tr><td>${isBlE(IS_KOMP_NAMA[k] + x)}</td><td class="r">${isBlRp(v.nilai)}</td></tr>`; }).join('');
+  const ttd = (kiri, kanan) => `<table class="ttd"><tr><td>${kiri}</td><td>${kanan}</td></tr></table>`;
+  const kotak = (jdl, nm) => `${jdl}<div class="sp"></div><b><u>${isBlE(nm)}</u></b>`;
+  const pengisi = o.diisi_oleh && o.diisi_oleh !== 'Diri sendiri' ? kotak('Yang membantu / mengetahui,<br>' + isBlE(o.diisi_oleh + (o.pengisi_instansi ? ' — ' + o.pengisi_instansi : '')), o.pengisi_nama) : '';
+  let isi;
+  if (jenis === 'permohonan') isi = `<p class="kanan">Lubuklinggau, ${isBlTgl()}</p>
+    <p>Kepada Yth.<br>Ketua BAZNAS Kota Lubuklinggau<br>di Lubuklinggau</p>
+    <p>Perihal: <b>Permohonan Bantuan Ibnu Sabil</b>${o.no ? ' (No. ' + isBlE(o.no) + ')' : ''}</p>
+    <p>Dengan hormat,<br>Saya yang bertanda tangan di bawah ini:</p>${id}${rom}
+    <p>Dengan ini mengajukan permohonan bantuan Ibnu Sabil karena ${isBlE(sebab)} di ${isBlE(o.lokasi)}, sehingga tidak memiliki biaya untuk kembali ke <b>${isBlE(o.kota_tujuan)}</b>. Adapun kebutuhan yang saya mohonkan:</p>
+    <table class="tb">${keb}<tr><th style="text-align:left">Jumlah</th><th class="r">${isBlRp(o.total)}</th></tr></table>
+    <p>Demikian permohonan ini saya sampaikan. Atas perhatian dan bantuan Bapak/Ibu, saya ucapkan terima kasih.</p>
+    ${ttd(pengisi, kotak('Hormat saya,<br>Pemohon', o.nama))}`;
+  else isi = `<h3>SURAT PERNYATAAN</h3><p>Saya yang bertanda tangan di bawah ini:</p>${id}${rom}
+    <p>dengan ini menyatakan dengan sebenarnya bahwa:</p>
+    <ol><li>Data dan keterangan yang saya berikan kepada BAZNAS Kota Lubuklinggau adalah benar.</li>
+      <li>Saya sedang dalam perjalanan dan ${isBlE(sebab)}, sehingga tidak memiliki biaya untuk kembali ke ${isBlE(o.kota_tujuan)}.</li>
+      <li>Bantuan sebesar <b>${isBlRp(o.total)}</b> akan saya gunakan semata-mata untuk keperluan perjalanan pulang dan kebutuhan selama perjalanan.</li>
+      <li>Apabila di kemudian hari keterangan ini terbukti tidak benar, saya bersedia mengembalikan bantuan dan menerima konsekuensi sesuai ketentuan yang berlaku.</li></ol>
+    <p>Demikian surat pernyataan ini saya buat dengan sadar dan tanpa paksaan dari pihak mana pun.</p>
+    <p class="kanan">Lubuklinggau, ${isBlTgl()}</p>
+    ${ttd(pengisi, kotak('Yang menyatakan,', o.nama))}`;
+  return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>${jenis === 'permohonan' ? 'Surat Permohonan' : 'Surat Pernyataan'} Ibnu Sabil ${isBlE(o.no || '')}</title>
+<style>@page{size:A4;margin:20mm 20mm 18mm}body{font-family:'Times New Roman',serif;font-size:12pt;line-height:1.45;color:#000;max-width:170mm;margin:0 auto}
+h3{text-align:center;text-decoration:underline;margin:0 0 14px}.kanan{text-align:right}p{margin:8px 0}ol{margin:6px 0 6px 18px;padding:0}li{margin:3px 0}
+table.id td{padding:1px 6px 1px 0;vertical-align:top}table.id td:first-child{width:110px}
+table.tb{border-collapse:collapse;width:100%;margin:6px 0}table.tb td,table.tb th{border:1px solid #000;padding:3px 6px;font-size:11pt}.r{text-align:right;white-space:nowrap}
+table.ttd{width:100%;margin-top:22px}table.ttd td{width:50%;text-align:center;vertical-align:top}.sp{height:70px}
+.tombol{position:fixed;top:8px;right:8px}@media print{.tombol{display:none}}</style></head>
+<body><div class="tombol"><button onclick="print()">🖨 Cetak</button></div>${isi}<\/body><\/html>`;
+}
+function isBlangkoCetak(o, jenis) {
+  const w = window.open('', '_blank'); if (!w) { alert('Izinkan pop-up untuk mencetak blangko.'); return; }
+  w.document.open(); w.document.write(isBlangkoHtml(o, jenis)); w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 400);
+}
+const isDok={};let IS_KIRIM=null;
+// alamat asal berjenjang (Kepmendagri 2025, folder wilayah) + tujuan provinsi → kab/kota
+window.IS_WL=Wil.pasang({prov:'is-a-prov',kota:'is-a-kota',kec:'is-a-kec',kel:'is-a-kel',jalan:'is-asal',kode:'is-a-kode',rt:'is-a-rt',rw:'is-a-rw',bawaan:'16.00'});
+const isTj={prov:document.getElementById('is-t-prov'),kab:document.getElementById('is-t-kab'),ubah:false};
+async function isTjKab(v){const pk=isTj.prov.value;isTj.kab.innerHTML='<option value="">— pilih kabupaten/kota —</option>';isTj.kab.disabled=!pk;if(!pk)return;
+  try{const D=await Wil.muat(pk+'.json');isTj.kab.innerHTML+=D.map(x=>'<option value="'+pk+'.'+x[0]+'">'+esc(x[1])+'</option>').join('');isTj.kab.value=v||'';}catch(e){isTj.kab.innerHTML='<option value="">⚠️ gagal memuat — periksa internet</option>';}}
+(async()=>{try{const P=await Wil.muat('p.json');isTj.prov.innerHTML='<option value="">— pilih provinsi —</option>'+P.map(x=>'<option value="'+x[0]+'">'+esc(x[1])+'</option>').join('');}catch(e){isTj.prov.innerHTML='<option value="">⚠️ gagal memuat daftar</option>';}})();
+isTj.prov.addEventListener('change',()=>{isTj.ubah=true;isTjKab('');});isTj.kab.addEventListener('change',()=>{isTj.ubah=true;});
+// tujuan bawaan = kabupaten/kota asal (bisa diganti)
+setInterval(()=>{if(isTj.ubah||!window.IS_WL)return;const k=String(IS_WL.el.s.kota.value||'');if(!/^\d{2}\.\d{2}$/.test(k)||isTj.kab.value===k)return;
+  if(isTj.prov.value!==k.slice(0,2)&&isTj.prov.querySelector('option[value="'+k.slice(0,2)+'"]')){isTj.prov.value=k.slice(0,2);isTjKab(k);}else if(isTj.prov.value===k.slice(0,2))isTj.kab.value=k;},800);
+const isNamaOpsi=sel=>sel&&sel.value?sel.options[sel.selectedIndex].text:'';
+const isRpAngka=el=>Number(String(el&&el.value||'').replace(/\D/g,''))||0;
+function isAgTambah(o){o=o||{};const w=document.getElementById('is-ag'),d=document.createElement('div');d.className='is-ag';
+  d.innerHTML='<div><label>Nama</label><input data-a="nama" maxlength="120"></div><div><label>Umur</label><input data-a="umur" inputmode="numeric" maxlength="3"></div><div><label>L/P</label><select data-a="lp"><option value="">—</option><option>L</option><option>P</option></select></div><div><label>Hubungan</label><input data-a="hub" maxlength="40" placeholder="Istri/Anak/Teman"></div><div><label>NIK <span class="hint">(opsional)</span></label><input data-a="nik" inputmode="numeric" maxlength="16"></div><button type="button" class="x" title="Hapus" aria-label="Hapus anggota">×</button>';
+  d.querySelector('.x').onclick=()=>d.remove();Object.keys(o).forEach(k=>{const e=d.querySelector('[data-a="'+k+'"]');if(e)e.value=o[k];});
+  d.querySelector('[data-a=nik]').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,16);});w.appendChild(d);d.querySelector('input').focus();}
+function isHitung(){let t=0;document.querySelectorAll('#fis .is-kb').forEach(b=>{const on=b.querySelector('label input').checked;b.classList.toggle('on',on);b.querySelector('.grid').classList.toggle('hidden',!on);if(on)t+=isRpAngka(b.querySelector('[data-f=nilai]'));});
+  document.getElementById('is-total').textContent='Rp'+t.toLocaleString('id-ID');document.getElementById('is-ketua').classList.toggle('hidden',t<=1000000);return t;}
+document.querySelectorAll('#fis .is-kb').forEach(b=>b.addEventListener('input',isHitung));document.querySelectorAll('#fis .is-kb').forEach(b=>b.addEventListener('change',isHitung));
+function isPengisi(){const d=v('is-diisi'),bebas=['Diri sendiri','Masyarakat lain'].includes(d);document.getElementById('is-pinst-req').style.display=bebas?'none':'';}
+document.getElementById('is-diisi').addEventListener('change',isPengisi);
+document.getElementById('is-sebab').addEventListener('change',()=>document.getElementById('is-sebab-l-w').classList.toggle('hidden',v('is-sebab')!=='Lainnya'));
+document.getElementById('is-nik').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,16);});
+['foto','dinsos','polisi','ktp'].forEach(j=>document.getElementById('is-f-'+j).addEventListener('change',async e=>{
+  const pv=document.getElementById('is-pv-'+j);isDok[j]=null;pv.innerHTML='';const f=e.target.files[0];if(!f)return;pv.textContent='Memproses…';
+  try{isDok[j]=await kompres(f);pv.innerHTML='<div class="ok">✓ '+esc(f.name)+'</div>'+(isDok[j].preview?'<img src="'+isDok[j].preview+'" alt="pratinjau">':'');}
+  catch(err){pv.innerHTML='<span style="color:var(--red)">'+esc(err.message)+'</span>';e.target.value='';}}));
+function isErr(m){const e=document.getElementById('is-err');e.innerHTML=m;e.style.display=m?'block':'none';if(m)e.scrollIntoView({behavior:'smooth',block:'center'});}
+function isData(){
+  const K={};document.querySelectorAll('#fis .is-kb').forEach(b=>{if(!b.querySelector('label input').checked)return;const o={};b.querySelectorAll('[data-f]').forEach(e=>{o[e.dataset.f]=e.dataset.f==='nilai'?isRpAngka(e):e.value.trim();});K[b.dataset.k]=o;});
+  const ag=[...document.querySelectorAll('#is-ag .is-ag')].map(d=>{const o={};d.querySelectorAll('[data-a]').forEach(e=>{o[e.dataset.a]=e.value.trim();});return o;}).filter(o=>o.nama);
+  const B={};Object.keys(isDok).forEach(j=>{if(isDok[j])B[j]={mime:isDok[j].mime,base64:isDok[j].base64};});
+  return{website:v('is-website'),persetujuan:document.getElementById('is-setuju').checked,diisi_oleh:v('is-diisi'),pengisi_nama:v('is-pnama'),pengisi_instansi:v('is-pinst'),pengisi_hp:v('is-php'),
+    nama:v('is-nama'),nik:v('is-nik'),umur:v('is-umur'),jenis_kelamin:v('is-jk'),hp:v('is-hp'),
+    asal_jalan:v('is-asal'),asal_provinsi:v('is-a-prov'),asal_kota:v('is-a-kota'),asal_kecamatan:v('is-a-kec'),asal_kelurahan:v('is-a-kel'),asal_kode:v('is-a-kode'),
+    asal_rt:(IS_WL?IS_WL.nilai().rt:''),asal_rw:(IS_WL?IS_WL.nilai().rw:''),
+    tujuan_provinsi:isNamaOpsi(isTj.prov),tujuan_kode:isTj.kab.value,kota_tujuan:isNamaOpsi(isTj.kab),sebab:v('is-sebab'),sebab_lain:v('is-sebab-l'),
+    lokasi:v('is-lokasi'),kondisi:v('is-kondisi'),anggota:ag,kebutuhan:K,berkas:B};
+}
+document.getElementById('fis').addEventListener('submit',async ev=>{
+  ev.preventDefault();isErr('');const d=isData(),t=isHitung(),e=[];
+  if(!d.diisi_oleh)e.push('Pilih siapa yang mengisi');if(d.pengisi_nama.length<3)e.push('Isi nama pengisi');
+  if(!['Diri sendiri','Masyarakat lain'].includes(d.diisi_oleh)&&d.diisi_oleh&&d.pengisi_instansi.length<2)e.push('Isi instansi/kesatuan pengisi');
+  if(!/^(\+?62|0)8\d{7,12}$/.test(d.pengisi_hp.replace(/[\s-]/g,'')))e.push('Nomor HP pengisi tidak valid');
+  if(d.nama.length<3)e.push('Isi nama penerima');if(d.nik&&d.nik.length!==16)e.push('NIK harus 16 digit (atau kosongkan)');if(d.umur==='')e.push('Isi umur');if(!d.jenis_kelamin)e.push('Pilih jenis kelamin');
+  if(!d.asal_provinsi||!d.asal_kota||!d.asal_kecamatan)e.push('Pilih alamat asal: provinsi, kabupaten/kota, dan kecamatan');if(!d.tujuan_kode)e.push('Pilih provinsi dan kabupaten/kota tujuan');if(!d.sebab)e.push('Pilih sebab terlantar');if(d.lokasi.length<3)e.push('Isi lokasi ditemukan');
+  if(!t)e.push('Centang minimal satu kebutuhan dan isi biayanya');if(d.kebutuhan.penginapan&&!d.kebutuhan.penginapan.malam)e.push('Pilih jumlah malam penginapan');
+  if(!isDok.foto)e.push('Unggah foto kondisi penerima');if(!isDok.dinsos&&!isDok.polisi)e.push('Unggah surat keterangan Dinas Sosial atau Kepolisian');
+  if(!d.persetujuan)e.push('Centang persetujuan');
+  if(e.length)return isErr(e.join('<br>'));
+  const btn=document.getElementById('is-kirim');btn.disabled=true;btn.textContent='Mengirim… mohon tunggu';
+  try{const r=await kirimApi('is_ajukan',d,120);
+    if(!r.ok)return isErr(esc(r.pesan||'Gagal mengirim.'));
+    IS_KIRIM=Object.assign({},d,{no:r.no,total:r.total||t});delete IS_KIRIM.berkas;
+    IS_KIRIM.alamat_asal=[d.asal_jalan,d.asal_rt||d.asal_rw?'RT '+(d.asal_rt||'-')+'/RW '+(d.asal_rw||'-'):'',d.asal_kelurahan,d.asal_kecamatan?'Kec. '+d.asal_kecamatan:'',d.asal_kota,d.asal_provinsi].filter(Boolean).join(', ');
+    IS_KIRIM.kota_tujuan=d.kota_tujuan+(d.tujuan_provinsi?', '+d.tujuan_provinsi:'');
+    document.getElementById('is-no').textContent=r.no;document.getElementById('is-hasil-info').textContent=r.pesan||'';
+    document.getElementById('is-hasil-ketua').textContent=r.perlu_ketua?' serta Ketua BAZNAS (di atas Rp1.000.000)':'';
+    document.getElementById('is-wrap').classList.add('hidden');document.getElementById('is-hasil').classList.remove('hidden');window.scrollTo({top:0});}
+  catch(err){isErr('Gagal terhubung ke server. Periksa sinyal lalu coba lagi.');}
+  finally{btn.disabled=false;btn.textContent='Kirim Pengajuan Ibnu Sabil';}
+});
+function isBaru(){document.getElementById('fis').reset();isTj.ubah=false;if(window.IS_WL)IS_WL.kosongkan();isTjKab('');document.getElementById('is-ag').innerHTML='';Object.keys(isDok).forEach(k=>{isDok[k]=null;const p=document.getElementById('is-pv-'+k);if(p)p.innerHTML='';});isHitung();
+  document.getElementById('is-hasil').classList.add('hidden');document.getElementById('is-wrap').classList.remove('hidden');window.scrollTo({top:0});}
+async function isCekStatus(){const b=document.getElementById('is-s-btn'),h=document.getElementById('is-s-hasil');b.disabled=true;b.textContent='Memeriksa…';
+  try{const r=await kirimApi('is_status',{no:v('is-s-no').toUpperCase(),hp:v('is-s-hp')},45);
+    h.innerHTML=r.ok?'<div class="info" style="text-align:left"><b>'+esc(r.no)+'</b> — '+esc(r.nama)+' → '+esc(r.kota_tujuan)+'<br>Status: <b>'+esc(r.status)+'</b>'+(r.alasan_tolak?'<br>Alasan: '+esc(r.alasan_tolak):'')+'</div>':'<div class="err" style="display:block">'+esc(r.pesan)+'</div>';}
+  catch(e){h.innerHTML='<div class="err" style="display:block">Gagal terhubung ke server.</div>';}
+  finally{b.disabled=false;b.textContent='Cek Status';}}
 </script>
 <script src="situs.js" defer></script>
 </body>
