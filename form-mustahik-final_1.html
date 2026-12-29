@@ -18378,7 +18378,7 @@ const albE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&
 .al-kartu .al-nm{font-weight:700;font-size:15.5px;overflow-wrap:anywhere}.al-kartu .al-ket{font-size:12.5px;color:var(--g500);overflow-wrap:anywhere}
 .al-prog{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin:8px 0 6px}
 .al-prog span{font-size:11px;color:var(--g500);border-top:5px solid var(--g200);padding-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.al-prog .ok{border-color:#0b7a5f}.al-prog.al-is{grid-template-columns:1fr}.al-prog.al-is span{border-color:#fb923c}.al-prog .on{border-color:#f6c945;color:var(--g800,#1f2937);font-weight:700}
+.al-prog .ok{border-color:#0b7a5f}.al-pil2{display:flex;gap:8px;flex-wrap:wrap}.al-pil2 label{flex:1 1 140px;border:1.5px solid var(--g200);border-radius:10px;padding:10px;display:flex;gap:6px;align-items:center;font-weight:600;cursor:pointer}.al-bea-ak{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.al-bea-ak .btn{min-height:40px}.al-prog.al-is{grid-template-columns:1fr}.al-prog.al-is span{border-color:#fb923c}.al-prog .on{border-color:#f6c945;color:var(--g800,#1f2937);font-weight:700}
 .al-st{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .al-st .al-s{font-size:13.5px;font-weight:600;color:var(--teal-dark,#0b6b58);overflow-wrap:anywhere}.al-st .al-s.tunggu{color:var(--g600)}.al-st .al-s.telat{color:#b3261e}
 .al-st .btn{flex:0 0 auto;min-height:44px}.al-mng{font-size:12.5px;color:var(--g500);margin-top:3px}
@@ -18444,7 +18444,8 @@ async function albMuat() {
 }
 function albBadge() { const b = document.getElementById('al-badge'); if (b && albData) { b.textContent = albData.saya; b.style.display = albData.saya ? 'inline-block' : 'none'; } }
 function albPilihTab(t) { albTab = t; albHal = 0; albGrup = ''; albGambar(); const el = document.querySelector('#al-tabs [aria-selected=true]'); if (el) el.scrollIntoView({ block: 'nearest', inline: 'center' }); }
-function albProg(k) { if (k.khusus === 'is') return `<div class="al-prog al-is"><span class="on">🧳 Ibnu Sabil · jalur cepat: Persetujuan → Bayar</span></div>`; return `<div class="al-prog" aria-label="Tahap ${k.tahap} dari 5">${ALB_NAMA.map((n, i) => `<span class="${i + 1 < k.tahap ? 'ok' : i + 1 === k.tahap ? 'on' : ''}">${n}</span>`).join('')}</div>`; }
+const ALB_KHUSUS = { is: ['🧳', 'Ibnu Sabil · darurat', 'pengajuan', 'Ibnu Sabil · jalur cepat: Persetujuan → Bayar'], bea: ['🎓', 'Beasiswa berjenjang', 'penerima', 'Beasiswa berjenjang · keputusan & kelanjutan jenjang'] };
+function albProg(k) { if (ALB_KHUSUS[k.khusus]) return `<div class="al-prog al-is"><span class="on">${ALB_KHUSUS[k.khusus][0]} ${ALB_KHUSUS[k.khusus][3]}</span></div>`; return `<div class="al-prog" aria-label="Tahap ${k.tahap} dari 5">${ALB_NAMA.map((n, i) => `<span class="${i + 1 < k.tahap ? 'ok' : i + 1 === k.tahap ? 'on' : ''}">${n}</span>`).join('')}</div>`; }
 function albGambar() {
   const box = document.getElementById('al-isi'), tb = document.getElementById('al-tabs'); if (!box || !albData) return;
   const r = albData, j = r.jumlah, n = x => `<b class="${x ? '' : 'nol'}">${x}</b>`;
@@ -18475,9 +18476,9 @@ function albGambar() {
   box.innerHTML = atas + `<div class="al-alat"><input type="search" id="al-cari" placeholder="Cari nama, nomor, kelurahan…" aria-label="Cari di alur" value="${albE(albCari)}"><button class="btn btn-outline btn-sm" type="button" onclick="albMuat()" style="min-height:44px">↻ Muat ulang</button></div>` +
     grp + (L.slice(albHal * ALB_PER, albHal * ALB_PER + ALB_PER).map((k, x, A) => {
       const i = r.data.indexOf(k), g = gk(k);
-      const kepala = albTab === 'saya' && (x === 0 || gk(A[x - 1]) !== g) ? `<div class="al-gh">${albE(k.tombol)}<span>${k.tahap ? 'Tahap ' + k.tahap : 'Ibnu Sabil · darurat'} · ${albData._G[g].n} ${k.tahap ? 'mustahik' : 'pengajuan'}</span></div>` : '';
+      const kepala = albTab === 'saya' && (x === 0 || gk(A[x - 1]) !== g) ? `<div class="al-gh">${albE(k.tombol)}<span>${k.tahap ? 'Tahap ' + k.tahap : (ALB_KHUSUS[k.khusus] || ALB_KHUSUS.is)[1]} · ${albData._G[g].n} ${k.tahap ? 'mustahik' : (ALB_KHUSUS[k.khusus] || ALB_KHUSUS.is)[2]}</span></div>` : '';
       return kepala + `<div class="al-kartu"><div><div class="al-nm">${albE(k.nama)}</div><div class="al-ket">${albE(k.ref)}${k.ket ? ' · ' + albE(k.ket) : ''}</div></div>
-        <div>${albProg(k)}<div class="al-st"><span class="al-s ${k.telat ? 'telat' : k.milik ? '' : 'tunggu'}">${k.tahap ? 'Tahap ' + k.tahap + ': ' : '🧳 '}${albE(k.status)}${k.telat ? ' ⏰' : ''}</span>
+        <div>${albProg(k)}<div class="al-st"><span class="al-s ${k.telat ? 'telat' : k.milik ? '' : 'tunggu'}">${k.tahap ? 'Tahap ' + k.tahap + ': ' : (ALB_KHUSUS[k.khusus] || ALB_KHUSUS.is)[0] + ' '}${albE(k.status)}${k.telat ? ' ⏰' : ''}</span>
         <button type="button" class="btn ${k.milik ? 'btn-primary' : 'btn-outline'} btn-sm" onclick="albAksi(${i})">${albE(k.milik ? k.tombol : 'Lihat')}</button></div>
         ${k.milik ? '' : `<div class="al-mng">${albE(k.menunggu)}</div>`}</div></div>`;
     }).join('') || `<div class="hint" style="padding:18px 0">${albTab === 'saya' ? 'Tidak ada pekerjaan yang menunggu Anda. Alhamdulillah.' : 'Tidak ada pekerjaan di tahap ini.'}</div>`) +
@@ -18497,6 +18498,9 @@ async function albAksi(i) {
   if (a.jenis === 'usulan') { switchTab('t-usulan', document.getElementById('tab-us-btn')); if (typeof usMuat === 'function') await usMuat(); if (typeof usDetail === 'function') usDetail(a.id); return; }
   if (a.jenis === 'pool') { window.usPrapilih = [a.id]; switchTab('t-usulan', document.getElementById('tab-us-btn')); if (typeof usMuat === 'function') await usMuat(); if (typeof usEditor === 'function') usEditor(''); return; }
   if (a.jenis === 'bea_susun') return albPilihTab('bea');
+  if (a.jenis === 'sv_tl') return albSvTl(a);   // v248
+  if (a.jenis === 'bea_tunda' || a.jenis === 'bea_jenjang') { albPilihTab('bea'); for (let i = 0; i < 40 && !(albBea && albBea.data); i++) await new Promise(r => setTimeout(r, 250));   // v248
+    return a.jenis === 'bea_tunda' ? albBeaPutus(a.id) : albBeaJenjang(a.id); }
   if (a.jenis === 'is') { if (typeof isbBuka === 'function') return isbBuka(a.no); return; }   // v247 Ibnu Sabil
   if (a.jenis === 'beasiswa') { const b = document.getElementById('tab-lb-btn'); if (b) b.click(); setTimeout(() => { const m = document.querySelector('.lb-mode[onclick*="pengingat"]'); if (m) m.click(); }, 300); }
 }
@@ -18510,7 +18514,7 @@ async function albBeaMuat(per) {
 function albBeaGambar(box) {
   if (!albBea) { box.innerHTML = '<div class="hint">Memuat…</div>'; albBeaMuat(); return; }
   const r = albBea, L = r.data.filter(o => o.lanjutan), siap = L.filter(o => o.siap), q = albCari.toLowerCase();
-  const urut = { siap: 0, lap: 1, lain: 2 }, kel = o => o.siap ? 'siap' : /^Laporan nilai/.test(o.alasan) ? 'lap' : 'lain';
+  const urut = { tunda: 0, siap: 1, jenjang: 2, lap: 3, lain: 4 }, kel = o => o.tunda && !o.tunda.keputusan ? 'tunda' : o.siap ? 'siap' : o.lanjut_ke ? 'jenjang' : /^Laporan nilai/.test(o.alasan) ? 'lap' : 'lain';
   const tampil = L.filter(o => !q || (o.nama + ' ' + o.mustahikId + ' ' + o.lembaga).toLowerCase().includes(q)).sort((a, b) => urut[kel(a)] - urut[kel(b)] || String(a.nama).localeCompare(String(b.nama)));
   const hal = Math.max(1, Math.ceil(tampil.length / ALB_PER)); albHal = Math.min(albHal, hal - 1);
   const sm = o => { if (!o.batas) return ''; let h = ''; for (let i = 1; i <= o.batas; i++) h += `<i class="${i < o.idx ? 'd' : i === o.idx ? 'c' : ''}"></i>`; return `<div class="al-sm" aria-hidden="true">${h}</div>`; };
@@ -18523,7 +18527,10 @@ function albBeaGambar(box) {
       <div class="al-ket" style="font-size:12.5px;color:var(--g500)">${albE(o.mustahikId)} · ${albE(o.jenjang || 'jenjang belum diisi')}${o.lembaga ? ' · ' + albE(o.lembaga) : ''}</div>
       ${sm(o)}<div style="font-size:13px">${o.kelas_label ? albE(o.kelas_label) + ' (' + albE(r.target) + ')' : 'Kelas/semester belum diketahui'}${o.sisa !== null && o.sisa !== undefined ? ' · <b>' + o.sisa + ' semester lagi</b> termasuk ini' : ''}${o.terkonfirmasi ? ' · ✓ terkonfirmasi' : ''}</div>
       <div class="${o.siap ? 'al-bea-ok' : 'al-bea-al'}">${o.siap ? '✓ Siap diusulkan' : '⛔ ' + albE(o.alasan)}</div>
-      ${o.terkonfirmasi ? '' : `<button class="btn btn-outline btn-sm" type="button" style="margin-top:6px;min-height:40px" onclick="albBeaKonfirmasi('${albE(o.mustahikId)}')">Konfirmasi kelas mulai</button>`}</div>`).join('')
+      ${o.tunda && o.tunda.keputusan ? `<div style="font-size:12.5px;color:var(--g500)">Pernah ditunda (${albE(o.tunda.sebab)}, ${albE(o.tunda.periode)}) — WK II: ${albE(o.tunda.keputusan)}</div>` : ''}
+      <div class="al-bea-ak">${o.tunda && !o.tunda.keputusan && r.jabatan === 'WK2' ? `<button class="btn btn-primary btn-sm" type="button" onclick="albBeaPutus('${albE(o.mustahikId)}')">Putuskan: lanjut / berhenti</button>` : ''}
+      ${o.lanjut_ke ? `<button class="btn btn-primary btn-sm" type="button" onclick="albBeaJenjang('${albE(o.mustahikId)}')">🎓 Ajukan jenjang berikutnya (${albE(o.lanjut_ke)})</button>` : ''}
+      ${o.terkonfirmasi ? '' : `<button class="btn btn-outline btn-sm" type="button" onclick="albBeaKonfirmasi('${albE(o.mustahikId)}')">Konfirmasi kelas mulai</button>`}</div></div>`).join('')
       || '<div class="hint" style="padding:18px 0">Belum ada penerima beasiswa lanjutan.</div>') +
     (hal > 1 ? `<div class="al-hal"><button class="btn btn-outline btn-sm" type="button" ${albHal ? '' : 'disabled'} onclick="albHal--;albGambar()">‹ Sebelumnya</button><span>${albHal + 1} dari ${hal}</span><button class="btn btn-outline btn-sm" type="button" ${albHal < hal - 1 ? '' : 'disabled'} onclick="albHal++;albGambar()">Berikutnya ›</button></div>` : '');
   document.getElementById('al-bea-per').onchange = e => { albHal = 0; albBeaMuat(e.target.value); };
@@ -18565,8 +18572,143 @@ function albBeaKonfirmasi(mid) {
   };
   openModal('al-modal');
 }
+// ── v248: beasiswa ditunda (keputusan WK II) & ajukan jenjang berikutnya ──
+function albModal2(judul, isi, tombol) {
+  let m = document.getElementById('al-modal2');
+  if (!m) { m = document.createElement('div'); m.id = 'al-modal2'; m.className = 'modal-overlay';
+    m.innerHTML = '<div class="modal" style="max-width:460px"><div class="modal-hdr"><h3 id="al-m2-t"></h3><button class="x-btn" type="button" aria-label="Tutup" onclick="closeModal(\'al-modal2\')">×</button></div><div class="modal-body" id="al-m2-b"></div><div class="modal-ftr" id="al-m2-f"></div></div>';
+    document.body.appendChild(m); }
+  document.getElementById('al-m2-t').textContent = judul; document.getElementById('al-m2-b').innerHTML = isi;
+  document.getElementById('al-m2-f').innerHTML = `<button class="btn btn-outline" type="button" onclick="closeModal('al-modal2')">Batal</button>` + tombol; openModal('al-modal2');
+}
+function albBeaPutus(mid) {
+  const o = albBea && albBea.data.find(x => x.mustahikId === mid); if (!o || !o.tunda) return;
+  albModal2('Beasiswa ditunda', `<div style="font-size:13.5px"><b>${albE(o.nama)}</b> · ${albE(mid)}<br>${albE(o.jenjang)} · ${albE(o.kelas_label || '')}</div>
+    <div class="al-bea-al" style="margin:8px 0">Sebab: <b>${albE(o.tunda.sebab)}</b> (laporan ${albE(o.tunda.periode)})</div>
+    <div style="font-size:12.5px;color:var(--g500);margin-bottom:8px">Lanjut: jatah semester <b>tidak bertambah</b> (tetap ${o.sisa === null || o.sisa === undefined ? '—' : o.sisa} semester lagi). Berhenti: status beasiswa menjadi Berhenti.</div>
+    <label style="display:block;font-size:13px">Alasan keputusan (min. 10 huruf)<textarea id="al-tp-cat" maxlength="300" style="width:100%;min-height:70px"></textarea></label><div class="hint" id="al-tp-err" style="color:var(--red)"></div>`,
+    `<button class="btn btn-outline" type="button" onclick="albBeaPutusKirim('${albE(mid)}','Berhenti',this)">Berhenti</button><button class="btn btn-primary" type="button" onclick="albBeaPutusKirim('${albE(mid)}','Lanjut',this)">✓ Lanjut</button>`);
+}
+async function albBeaPutusKirim(mid, keputusan, btn) {
+  const cat = document.getElementById('al-tp-cat').value.trim(), er = document.getElementById('al-tp-err');
+  if (cat.length < 10) { er.textContent = 'Tulis alasan keputusan (min. 10 huruf).'; return; }
+  if (keputusan === 'Berhenti' && !confirm('Hentikan beasiswa ' + mid + '?')) return;
+  btn.disabled = true; const t = btn.textContent; btn.textContent = 'Menyimpan…';
+  const r = await dbApi('bj_tunda_putus', { mustahikId: mid, keputusan, catatan: cat }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' }));
+  btn.disabled = false; btn.textContent = t; if (!r.ok) { er.textContent = r.pesan; return; }
+  if (typeof toast === 'function') toast(r.pesan); closeModal('al-modal2'); albBea = null; await albBeaMuat(); albMuat();
+}
+/** v248: survei "Tidak layak" — WK II: setujui penolakan atau survei ulang (alasan wajib). */
+function albSvTl(a) {
+  const k = albData && albData.data.find(x => x.aksi && x.aksi.no === a.no) || {}, sv = (albData && albData.surveyor) || [], bsk = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+  albModal2('Survei tidak layak — ' + a.no, `<div style="font-size:13.5px"><b>${albE(k.nama || '')}</b> · ${albE(k.ket || '')}</div>
+    <div class="al-bea-al" style="margin:8px 0">Rekomendasi surveyor <b>${albE(a.surveyor || '')}</b>${a.waktu ? ' (' + albE(a.waktu) + ')' : ''}: <b>Tidak layak</b>${a.catatan ? '<br>“' + albE(a.catatan) + '”' : ''}</div>
+    <div class="al-pil2" role="radiogroup"><label><input type="radio" name="al-tl" value="tolak" checked> Setujui penolakan</label><label><input type="radio" name="al-tl" value="ulang"> Survei ulang</label></div>
+    <div id="al-tl-ulang" style="display:none;margin-top:6px"><label style="display:block;font-size:13px">Surveyor<select id="al-tl-sv" style="width:100%;min-height:40px">${sv.map(n => `<option${n === a.surveyor ? '' : ''}>${albE(n)}</option>`).join('')}</select></label>
+      <label style="display:block;font-size:13px;margin-top:6px">Jadwal kunjungan<input type="date" id="al-tl-jd" value="${bsk}" style="width:100%;min-height:40px"></label></div>
+    <label style="display:block;font-size:13px;margin-top:8px">Alasan keputusan (min. 10 huruf)<textarea id="al-tl-al" maxlength="400" style="width:100%;min-height:70px"></textarea></label>
+    <div class="hint" style="font-size:12px">Setujui penolakan: pengajuan menjadi "Tidak memenuhi syarat" dan alasan terlihat di Cek Status. Survei ulang: hasil lama diarsipkan, bukan dihapus.</div>
+    <div class="hint" id="al-tl-err" style="color:var(--red)"></div>`,
+    `<button class="btn btn-primary" type="button" id="al-tl-ok" onclick="albSvTlKirim('${albE(a.no)}',this)">Simpan keputusan</button>`);
+  document.querySelectorAll('input[name=al-tl]').forEach(r => r.onchange = () => { document.getElementById('al-tl-ulang').style.display = document.querySelector('input[name=al-tl]:checked').value === 'ulang' ? '' : 'none'; });
+}
+async function albSvTlKirim(no, btn) {
+  const kp = document.querySelector('input[name=al-tl]:checked').value, al = document.getElementById('al-tl-al').value.trim(), er = document.getElementById('al-tl-err');
+  if (al.length < 10) { er.textContent = 'Tulis alasan keputusan (min. 10 huruf).'; return; }
+  if (kp === 'tolak' && !confirm('Tolak pengajuan ' + no + '? Keputusan ini tidak bisa dibatalkan.')) return;
+  btn.disabled = true; btn.textContent = 'Menyimpan…';
+  const r = await dbApi('survei_tl_putus', { no, keputusan: kp, alasan: al, surveyor: kp === 'ulang' ? document.getElementById('al-tl-sv').value : '', jadwal: kp === 'ulang' ? document.getElementById('al-tl-jd').value : '' }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' }));
+  btn.disabled = false; btn.textContent = 'Simpan keputusan'; if (!r.ok) { er.textContent = r.pesan; return; }
+  if (typeof toast === 'function') toast(r.pesan); closeModal('al-modal2'); albMuat();
+}
+/** Ajukan jenjang berikutnya: buka Bantu Isi Pengajuan; ID mustahik dititipkan di localStorage (bukan URL), sekali pakai, 2 menit. */
+function albBeaJenjang(mid) {
+  const o = albBea && albBea.data.find(x => x.mustahikId === mid); if (!o || !o.lanjut_ke) return;
+  if (!confirm(`Buat pengajuan jenjang berikutnya untuk ${o.nama}: ${o.jenjang} → ${o.lanjut_ke}?\n\nFormulir Bantu Isi Pengajuan terbuka dengan data diri terisi. Berkas jenjang baru tetap dilengkapi ulang.`)) return;
+  try { localStorage.setItem('bj_lanjut', JSON.stringify({ mid, t: Date.now() })); } catch (e) { }
+  window.open('pengajuan.html?bantu=1', '_blank');
+}
 // muat diam-diam untuk lencana "Tugas saya" setelah login
 document.addEventListener('DOMContentLoaded', () => { setTimeout(() => { if (typeof getToken === 'function' && getToken()) albMuat(); }, 2500); });
+
+// ═════════ v248 — Prompt 7 Tahap 2: formulir Input/Edit & "Lengkapi & Terima" per tab (admin) ═════════
+// Kartu formulir dikelompokkan jadi tab; tombol Kembali/Lanjut menetap di bawah; tab bertanda merah bila isian wajib (*) kosong setelah mencoba Simpan.
+// Bawaan: per tab di HP/tablet (< 1024 px), "Semua" di layar lebar. Tidak mengubah isian, hanya menampilkan/menyembunyikan kartu (kelas ft-sembunyi).
+const FT_GRUP = [['Identitas & KK', /IDENTITAS|ANGGOTA KELUARGA/], ['Alamat & Kontak', /ALAMAT|KONTAK|PERBANKAN|REKENING/], ['Klasifikasi & Bantuan', /KLASIFIKASI|BANTUAN|PROGRAM|PENDIDIKAN|BEASISWA|PENGAJUAN/],
+  ['Ekonomi & Kesehatan', /EKONOMI|KESEHATAN|DESIL|ASET|KDZ|SROI|REKOMENDASI|KESEJAHTERAAN|DAMPAK/], ['Survei & Catatan', /SURVEY|SURVEI|CATATAN|FOTO|DOKUMEN|BERKAS/]];
+let ftT = [], ftI = 0, ftSemua = null, ftCoba = false;
+(function () {
+  if (typeof document === 'undefined') return;
+  const css = document.createElement('style');
+  css.textContent = `.ft-sembunyi{display:none!important}
+#ft-tabs{position:sticky;top:0;z-index:20;background:var(--g50,#f8fafc);display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:6px 0 8px;margin:0 0 8px}#ft-tabs::-webkit-scrollbar{display:none}
+#ft-tabs button{flex:0 0 auto;min-height:40px;padding:6px 11px;border:1.5px solid var(--g200);border-radius:20px;background:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;position:relative}
+#ft-tabs button[aria-selected=true]{background:var(--teal-dark,#0b6b58);border-color:var(--teal-dark,#0b6b58);color:#fff}
+#ft-tabs button.kurang{border-color:#dc2626}#ft-tabs button.kurang::after{content:'';position:absolute;top:3px;right:3px;width:9px;height:9px;border-radius:50%;background:#dc2626}
+#ft-bawah{position:sticky;bottom:0;z-index:20;background:var(--g50,#f8fafc);display:flex;gap:8px;padding:10px 0}#ft-bawah .btn{flex:1;min-height:46px;justify-content:center}
+.ft-sorot{outline:3px solid #dc2626;outline-offset:2px;border-radius:6px}`;
+  document.head.appendChild(css);
+  const amati = () => {
+    const p = document.getElementById('t-form'); if (!p) return;
+    let aktif = p.classList.contains('active');
+    new MutationObserver(() => { const a = p.classList.contains('active'); if (a && !aktif) setTimeout(ftPasang, 60); aktif = a; }).observe(p, { attributes: true, attributeFilter: ['class'] });
+    if (aktif) setTimeout(ftPasang, 60);
+    const asli = window.simpanData;   // tandai tab yang kurang setelah mencoba Simpan
+    if (typeof asli === 'function' && !asli._ft) { window.simpanData = function () { ftCoba = true; const r = asli.apply(this, arguments); setTimeout(() => ftTandai(true), 50); return r; }; window.simpanData._ft = 1; }
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(amati, 0)); else setTimeout(amati, 0);
+})();
+function ftKartu() { const m = document.querySelector('#t-form .main'); return m ? [...m.children].filter(c => c.classList.contains('card') && c.querySelector('.card-header h2')) : []; }
+function ftPasang() {
+  const m = document.querySelector('#t-form .main'); if (!m) return;
+  const K = ftKartu(); ftT = FT_GRUP.map(([n]) => ({ n, kartu: [] })); const lain = { n: 'Lainnya', kartu: [] };
+  K.forEach(c => { const t = c.querySelector('.card-header h2').textContent.toUpperCase(); if (/EXCEL|ROLLBACK/.test(t)) { lain.kartu.push(c); return; }
+    const i = FT_GRUP.findIndex(g => g[1].test(t)); (i >= 0 ? ftT[i] : lain).kartu.push(c); });
+  ftT = ftT.filter(t => t.kartu.length); if (lain.kartu.length) ftT.push(lain);
+  let bar = document.getElementById('ft-tabs');
+  if (!bar) { bar = document.createElement('div'); bar.id = 'ft-tabs'; bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', 'Bagian formulir');
+    const ab = m.querySelector('.action-bar'); (ab || m.firstChild).after(bar); }
+  // tombol Kembali/Lanjut ikut di bilah Simpan yang menempel di bawah (fb-bar); tanpa fb-bar → bilah sendiri
+  if (!document.getElementById('ft-kembali')) {
+    const fb = document.getElementById('fb-bar'), kb = '<button class="btn btn-outline" type="button" id="ft-kembali" onclick="ftGeser(-1)">‹ Kembali</button>', ln = '<button class="btn btn-outline" type="button" id="ft-lanjut" onclick="ftGeser(1)">Lanjut ›</button>';
+    if (fb) { const sp = document.getElementById('fb-simpan'); sp.insertAdjacentHTML('beforebegin', kb + ln); }
+    else { const bw = document.createElement('div'); bw.id = 'ft-bawah'; bw.innerHTML = kb + ln + '<button class="btn btn-primary" type="button" onclick="simpanData()">💾 Simpan</button>'; m.appendChild(bw); } }
+  // bilah tab menempel tepat di bawah kepala aplikasi
+  const kp = [...document.body.querySelectorAll('header,.topbar,.app-header,#topbar')].find(e => /fixed|sticky/.test(getComputedStyle(e).position));
+  bar.style.top = kp ? Math.max(0, Math.round(kp.getBoundingClientRect().height)) + 'px' : '0';
+  bar.innerHTML = ftT.map((t, i) => `<button type="button" role="tab" data-i="${i}" onclick="ftTab(${i})">${i + 1}. ${t.n}</button>`).join('') + '<button type="button" role="tab" data-i="semua" onclick="ftTab(\'semua\')">☰ Semua</button>';
+  ftCoba = false;
+  if (ftSemua === null) ftSemua = window.innerWidth >= 1024;
+  ftTab(ftSemua ? 'semua' : 0, true);
+}
+function ftTab(i, awal) {
+  const semua = i === 'semua'; ftSemua = semua; if (!semua) i = Math.max(0, Math.min(ftT.length - 1, +i || 0)); ftI = i;
+  ftT.forEach((t, j) => t.kartu.forEach(c => c.classList.toggle('ft-sembunyi', !semua && j !== i)));
+  document.querySelectorAll('#ft-tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.i === String(i))));
+  const akhir = !semua && i === ftT.length - 1, ln = document.getElementById('ft-lanjut'), kb = document.getElementById('ft-kembali'), bw = document.getElementById('ft-bawah');
+  if (bw) bw.style.display = semua ? 'none' : ''; if (ln) ln.style.display = semua || akhir ? 'none' : ''; if (kb) { kb.style.display = semua ? 'none' : ''; kb.disabled = !semua && i === 0; }
+  document.querySelectorAll('#fb-bar .btn-ghost').forEach(b => { if (/Ke atas/.test(b.textContent)) b.style.display = semua ? '' : 'none'; });
+  const fk = document.getElementById('fb-ket'); if (fk) fk.style.display = semua ? '' : 'none';
+  ftTandai(false);
+  if (!awal) { const b = document.getElementById('ft-tabs'); if (b) b.scrollIntoView({ block: 'start' }); }
+}
+function ftGeser(n) { if (ftI === 'semua') return; ftTab(ftI + n); }
+/** Isian wajib (label bertanda *) yang kosong per tab. */
+function ftKurang() {
+  return ftT.map(t => { const L = []; t.kartu.forEach(c => c.querySelectorAll('.field').forEach(f => {
+    const lb = f.querySelector('label'); if (!lb || !lb.querySelector('.req')) return;
+    const el = f.querySelector('input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,textarea'); if (!el || el.disabled) return;
+    if (f.offsetParent === null && !c.classList.contains('ft-sembunyi')) return;   // isian yang memang disembunyikan formulir
+    if (!String(el.value || '').trim()) L.push(el); })); return L; });
+}
+function ftTandai(lompat) {
+  if (!ftT.length) return; const K = ftKurang();
+  document.querySelectorAll('.ft-sorot').forEach(e => e.classList.remove('ft-sorot'));
+  document.querySelectorAll('#ft-tabs button[data-i]').forEach(b => { if (b.dataset.i === 'semua') return; const n = (K[+b.dataset.i] || []).length; b.classList.toggle('kurang', ftCoba && n > 0); b.title = n ? n + ' isian wajib kosong' : ''; });
+  if (!ftCoba) return;
+  if (lompat && ftI !== 'semua') { const j = K.findIndex(x => x.length); if (j >= 0 && j !== ftI) { ftTab(j); return; } }
+  K.forEach((x, j) => { if (ftI === 'semua' || j === ftI) x.forEach(e => e.classList.add('ft-sorot')); });
+}
 
 // v247 — Blangko Ibnu Sabil (dipakai pengajuan.html & admin): Surat Permohonan (tanpa kop, kepada Ketua BAZNAS) & Surat Pernyataan.
 // o: {no, nama, nik, umur, jenis_kelamin, hp, alamat_asal, kota_tujuan, sebab, sebab_lain, lokasi, anggota:[], kebutuhan:{}, total, diisi_oleh, pengisi_nama, pengisi_instansi}
@@ -22996,6 +23138,7 @@ function lbFormLaporan(mid){
       <div class="field"><label>Kelas / semester</label><input id="lb-i-kelas" value="${v12E(p.kelas||(p.semester?'Semester '+p.semester:''))}" maxlength="30"/></div>
       <div class="field"><label>Rata-rata nilai (0–100)</label><input id="lb-i-nilai" inputmode="decimal" maxlength="6"/></div>
       <div class="field"><label>Kehadiran (%)</label><input id="lb-i-hadir" inputmode="decimal" maxlength="5"/></div>
+      <div class="field"><label>Hasil semester *</label><select id="lb-i-skel"><option value="">— pilih —</option><option>Naik kelas</option><option>Tinggal kelas</option><option>Cuti</option></select></div>
       <div class="field" style="grid-column:1/-1"><label>Prestasi</label><input id="lb-i-prestasi" maxlength="300"/></div>
       <div class="field" style="grid-column:1/-1"><label>Foto/scan rapor <span class="hint">(opsional bila petugas)</span></label><input type="file" accept="image/*,application/pdf" onchange="lbBacaRapor(this)"/></div>
       <label style="grid-column:1/-1;display:flex;gap:6px;font-weight:400;font-size:12.5px"><input type="checkbox" id="lb-i-izin" style="width:auto"/> Penerima/wali mengizinkan cerita singkat (nama samaran)</label>
@@ -23003,7 +23146,8 @@ function lbFormLaporan(mid){
     `<button class="btn btn-outline" onclick="closeModal('modal-lb')">Batal</button><button class="btn btn-primary" onclick="lbSimpanLaporan('${v12E(mid)}')">Simpan Laporan</button>`);
 }
 async function lbSimpanLaporan(mid){
-  const d={mustahikId:mid,periode:gv('lb-i-per'),kelas:gv('lb-i-kelas').trim(),rata_nilai:gv('lb-i-nilai').replace(',','.'),kehadiran:gv('lb-i-hadir').replace(',','.'),prestasi:gv('lb-i-prestasi').trim(),izin_cerita:document.getElementById('lb-i-izin').checked};
+  const d={mustahikId:mid,periode:gv('lb-i-per'),kelas:gv('lb-i-kelas').trim(),rata_nilai:gv('lb-i-nilai').replace(',','.'),kehadiran:gv('lb-i-hadir').replace(',','.'),prestasi:gv('lb-i-prestasi').trim(),izin_cerita:document.getElementById('lb-i-izin').checked,status_kelas:gv('lb-i-skel')};
+  if(!d.status_kelas){toast('Pilih hasil semester: naik kelas / tinggal kelas / cuti.',true);return;}   // v248
   if(_lbRapor)d.rapor=_lbRapor;
   try{const r=await dbApi('lb_simpan',d);if(!r.ok){toast(r.pesan||'Gagal.',true);return;}toast('✓ '+r.pesan);closeModal('modal-lb');lbMuat(true);}
   catch(e){toast('Gagal terhubung ke server — laporan perlu koneksi internet.',true);}
@@ -23014,13 +23158,13 @@ function lbBuka(id){
   const row=(a,b)=>`<div class="pj-dl"><div>${a}</div><div>${b||'—'}</div></div>`;
   const final=l.status_verifikasi==='Diterima';
   lbModal('Laporan '+id,`<div style="font-size:13px">${row('Penerima',v12E(p.nama)+' · <span class="mono">'+v12E(l.mustahikId)+'</span>')}${row('Jenjang / lembaga',v12E([l.jenjang,l.lembaga].filter(Boolean).join(' · ')))}
-      ${row('Semester',v12E(l.semester))}${row('Kelas',v12E(l.kelas))}${row('Rata-rata nilai',v12E(l.rata_nilai))}${row('Kehadiran',v12E(l.kehadiran)+'%')}${row('Prestasi',v12E(l.prestasi))}
+      ${row('Semester',v12E(l.semester))}${row('Kelas',v12E(l.kelas))}${row('Rata-rata nilai',v12E(l.rata_nilai))}${row('Kehadiran',v12E(l.kehadiran)+'%')}${row('Hasil semester',v12E(l.status_kelas||(l.naik_kelas==='Ya'?'Naik kelas':l.naik_kelas==='Tidak'?'Tinggal kelas':'')))}${row('Prestasi',v12E(l.prestasi))}
       ${row('Dikirim',v12E(l.tanggal_laporan)+' · '+v12E(l.sumber_input))}${row('Status',lbBadge(l.status_verifikasi)+(l.diverifikasi_oleh?' oleh '+v12E(l.diverifikasi_oleh)+' '+v12E(l.tanggal_verifikasi):''))}
       ${l.izin_cerita==='TRUE'?row('Izin cerita','Ya'+(l.cerita_singkat?' — “'+v12E(l.cerita_singkat)+'”':'')):''}</div>
     <div id="lb-rapor" style="margin-top:10px;text-align:center">${l.ada_rapor?`<button class="btn btn-outline btn-sm" onclick="lbRapor('${v12E(id)}')">Tampilkan rapor</button>`:'<span style="font-size:12px;color:var(--g500)">Rapor belum diunggah.</span>'}</div>
     ${final?'':`<div style="background:#f8fafb;border:1px solid var(--g200);border-radius:8px;padding:10px;margin-top:12px">
       <div style="font-weight:700;font-size:12.5px;margin-bottom:6px">Verifikasi</div>
-      <div class="grid g2"><div class="field"><label>Naik kelas / lulus semester?</label><select id="lb-v-naik"><option value="">—</option><option>Ya</option><option>Tidak</option></select></div>
+      <div class="grid g2"><div class="field"><label>Hasil semester (dicek dari rapor)</label><select id="lb-v-skel">${['','Naik kelas','Tinggal kelas','Cuti'].map(o=>`<option value="${o}"${o===(l.status_kelas||'')?' selected':''}>${o||'—'}</option>`).join('')}</select><div class="hint" style="font-size:11.5px">Tinggal kelas, cuti, rata-rata &lt; 70, atau nilai turun &gt; 10 poin → beasiswa ditunda sampai WK II memutuskan.</div></div>
       <div class="field"><label>Catatan petugas</label><input id="lb-v-cat" maxlength="400" value="${v12E(l.catatan_petugas)}"/></div></div></div>`}`,
     final?`<button class="btn btn-outline" onclick="closeModal('modal-lb')">Tutup</button>`
     :`<button class="btn btn-outline" onclick="closeModal('modal-lb')">Tutup</button><button class="btn btn-danger" onclick="lbVerif('${v12E(id)}','Perlu dilengkapi')">Perlu dilengkapi</button><button class="btn btn-primary" onclick="lbVerif('${v12E(id)}','Diterima')">✓ Diterima</button>`);
@@ -23036,7 +23180,7 @@ async function lbRapor(id){
 async function lbVerif(id,st){
   const cat=gv('lb-v-cat').trim();
   if(st==='Perlu dilengkapi'&&cat.length<5){toast('Isi catatan apa yang perlu dilengkapi.',true);document.getElementById('lb-v-cat').focus();return;}
-  try{const r=await dbApi('lb_verifikasi',{id_laporan:id,status:st,catatan:cat,naik_kelas:gv('lb-v-naik')});
+  try{const r=await dbApi('lb_verifikasi',{id_laporan:id,status:st,catatan:cat,status_kelas:gv('lb-v-skel')});
     if(!r.ok){toast(r.pesan||'Gagal.',true);return;}toast('✓ '+r.pesan);closeModal('modal-lb');lbMuat(true);}
   catch(e){toast('Gagal terhubung ke server.',true);}
 }
@@ -23470,7 +23614,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.29-0244';
+const APP_VERSI='2026.12.29-1316';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){

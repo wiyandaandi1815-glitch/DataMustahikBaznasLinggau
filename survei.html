@@ -64,7 +64,17 @@ h2{font-size:15px;margin:16px 0 4px;color:var(--teal-d);border-bottom:2px solid 
 .foto-item select{min-height:34px;padding:4px;font-size:12.5px;margin-top:4px}
 canvas.ttd{width:100%;height:170px;border:1.5px dashed #94a3b8;border-radius:9px;background:#fff;touch-action:none;display:block}
 .galat{background:#fef2f2;border:1.5px solid #fca5a5;color:#7f1d1d;border-radius:9px;padding:9px 11px;font-size:13.5px;margin:8px 0}
-.lekat{position:sticky;bottom:0;background:#f6f8f8;padding:10px 0;display:flex;gap:8px}
+.lekat{position:sticky;bottom:0;background:#f6f8f8;padding:10px 0;display:flex;gap:8px;z-index:5}
+/* v248: formulir per tab */
+.sv-tabs{position:sticky;top:0;z-index:6;background:#f6f8f8;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:6px 0 8px;margin:0 0 6px}.sv-tabs::-webkit-scrollbar{display:none}
+.sv-tabs button{flex:0 0 auto;min-height:40px;padding:6px 11px;border:1.5px solid var(--g200);border-radius:20px;background:#fff;font:inherit;font-size:13px;font-weight:700;color:#334155;cursor:pointer;white-space:nowrap;position:relative}
+.sv-tabs button[aria-selected=true]{background:#0b6b58;border-color:#0b6b58;color:#fff}
+.sv-tabs button.kurang{border-color:#dc2626}.sv-tabs button.kurang::after{content:'';position:absolute;top:3px;right:3px;width:9px;height:9px;border-radius:50%;background:#dc2626}
+.sv-tabs button.ok::before{content:'✓ ';color:#16a34a}.sv-tabs button[aria-selected=true].ok::before{color:#bbf7d0}
+.sv-sorot{outline:3px solid #dc2626!important;outline-offset:2px;border-radius:8px}
+#sv-draf-info{font-size:12px;color:#0b6b58;margin-top:4px}
+.sv-dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}.sv-dlg>div{background:#fff;border-radius:12px;padding:16px;max-width:420px;width:100%;max-height:90vh;overflow:auto}
+.sv-dlg .btn{width:100%;margin-top:8px}
 .lekat .btn{flex:1}
 #cetak{display:none}
 @media print{
@@ -151,6 +161,7 @@ canvas.ttd{width:100%;height:170px;border:1.5px dashed #94a3b8;border-radius:9px
     <div class="tabs"><button id="tab-survei" class="on" onclick="gantiMode('survei')">Survei</button><button id="tab-monitoring" onclick="gantiMode('monitoring')">Monitoring</button></div>
     <div id="ringkas" class="chips"></div>
     <div id="peran-info"></div>
+    <div id="mn-rekap-bar" style="display:none;margin:0 0 8px"><button class="btn kecil sek" onclick="mnRekap()">📊 Rekap dampak per program</button></div>
     <div class="kartu">
       <div class="baris">
         <select id="f-status" onchange="tampilDaftar()" style="flex:1;min-width:150px"></select>
@@ -166,6 +177,7 @@ canvas.ttd{width:100%;height:170px;border:1.5px dashed #94a3b8;border-radius:9px
 
   <section id="v-form" style="display:none">
     <div class="kartu" id="form-kepala"></div>
+    <div class="sv-tabs" id="sv-tabs" role="tablist" aria-label="Bagian formulir"></div>
     <div id="form-galat" class="galat" style="display:none"></div>
     <div class="kartu" id="form-isi"></div>
     <div class="kartu" id="kartu-nota" style="display:none">
@@ -173,26 +185,26 @@ canvas.ttd{width:100%;height:170px;border:1.5px dashed #94a3b8;border-radius:9px
       <div class="kecil">Cocokkan nota/kuitansi belanja dengan tiap baris Rencana Penggunaan Dana.</div>
       <div id="nota-isi"></div>
     </div>
-    <div class="kartu">
+    <div class="kartu" id="kartu-foto">
       <h2 style="margin-top:0">Foto (minimal <span id="min-foto">3</span>)</h2>
       <div class="kecil" id="foto-petunjuk">Contoh: tampak depan, ruang dalam, dapur/WC. Foto diperkecil otomatis.</div>
       <div class="foto-grid" id="foto-grid" style="margin:8px 0"></div>
       <input id="in-foto" type="file" accept="image/*" capture="environment" multiple style="display:none" onchange="tambahFoto(this)">
       <button class="btn sek" id="btn-foto" onclick="document.getElementById('in-foto').click()">+ Ambil foto</button>
     </div>
-    <div class="kartu">
+    <div class="kartu" id="kartu-gps">
       <h2 style="margin-top:0">Lokasi GPS</h2>
       <div id="gps-info" class="kecil">Mencari lokasi…</div>
       <div class="baris" style="margin-top:6px"><button class="btn kecil sek" onclick="ambilGps(true)">Ambil ulang lokasi</button></div>
       <div id="gps-alasan-wrap" style="display:none"><label for="in-alasan-gps">Alasan lokasi tidak terbaca <span class="w">*</span></label><input id="in-alasan-gps" type="text" maxlength="160" oninput="simpanDraf()"></div>
     </div>
-    <div class="kartu">
+    <div class="kartu" id="kartu-rek">
       <h2 style="margin-top:0" id="lbl-kes">Rekomendasi surveyor</h2>
       <div class="pil" id="pil-rek"></div>
       <label for="in-catatan" id="lbl-catatan">Catatan surveyor</label>
       <textarea id="in-catatan" maxlength="600" oninput="simpanDraf()"></textarea>
     </div>
-    <div class="kartu">
+    <div class="kartu" id="kartu-ttd">
       <h2 style="margin-top:0">Tanda tangan</h2>
       <label for="in-nama-ttd">Nama calon mustahik / keluarga yang menandatangani <span class="w">*</span></label>
       <input id="in-nama-ttd" type="text" maxlength="80" oninput="simpanDraf()">
@@ -203,7 +215,7 @@ canvas.ttd{width:100%;height:170px;border:1.5px dashed #94a3b8;border-radius:9px
       <canvas class="ttd" id="ttd-surveyor" width="700" height="260"></canvas>
       <button class="btn kecil bahaya" style="margin-top:6px" onclick="ttdHapus('surveyor')">Hapus tanda tangan</button>
     </div>
-    <div class="lekat"><button class="btn sek" onclick="tutupForm()">Kembali</button><button class="btn" id="btn-kirim" onclick="kirimSurvei()">Kirim hasil survei</button></div>
+    <div class="lekat"><button class="btn sek" id="btn-kembali" onclick="svKembali()">Kembali</button><button class="btn" id="btn-lanjut" onclick="svLanjut()">Lanjut ›</button><button class="btn" id="btn-kirim" onclick="kirimSurvei()">Kirim hasil survei</button></div>
   </section>
 </main>
 <div id="cetak"></div>
@@ -434,8 +446,15 @@ async function masuk(){
   finally{$('btn-masuk').disabled=false;}
 }
 async function keluar(){
-  const n=jmlAntre();
-  if(!confirm(n?'Masih ada '+n+' hasil kunjungan yang belum terkirim. Data itu tetap disimpan di HP ini dan terkirim saat Anda masuk lagi. Keluar?':'Keluar dari aplikasi?'))return;
+  const n=jmlAntre(),dr=await svDrafSaya();
+  if(dr.length){   // v248: draf berisi NIK & foto — pilih kirim dulu atau hapus saat keluar (HP bisa dipakai bergantian)
+    const p=await svDialog('Ada '+dr.length+' draf belum dikirim','Draf berisi data pribadi dan foto. Bila HP ini dipakai orang lain, hapus draf sebelum keluar.'+(n?'<br>'+n+' hasil yang sudah dikirim tetapi menunggu sinyal tetap disimpan.':''),
+      [['Kirim dulu (buka daftar)','kirim',''],['Hapus draf & keluar','hapus','bahaya'],['Batal','batal','sek']]);
+    if(p==='batal')return;
+    if(p==='kirim'){if(draf)await tutupForm();else{tampil('v-daftar');tampilDaftar();}toast('Buka kunjungan bertanda draf, lengkapi, lalu kirim.');return;}
+    for(const x of dr){try{await kv.del(x.k);}catch(e){}}
+  }else if(!confirm(n?'Masih ada '+n+' hasil kunjungan yang belum terkirim. Data itu tetap disimpan di HP ini dan terkirim saat Anda masuk lagi. Keluar?':'Keluar dari aplikasi?'))return;
+  draf=null;aktif=null;
   for(const md of ['survei','monitoring']){try{await kv.del(kunci(md,'daftar'));}catch(e){}R[md]=null;antre[md]={};}
   ['baznas_token','baznas_surveyor','baznas_jabatan'].forEach(ss.del);
   token=nama=jabatan='';$('btn-keluar').style.display='none';$('hd-sub').textContent='BAZNAS Kota Lubuklinggau';pita();tampil('v-masuk');
@@ -445,6 +464,7 @@ async function mulai(){
   $('btn-keluar').style.display='';
   tampil('v-daftar');
   await bacaAntre();
+  svDrafBersih();   // v248
   if(/monitoring/.test(location.hash))mode='monitoring';
   pasangMode();
   await muat();
@@ -517,6 +537,7 @@ function tampilDaftar(){
     :[['Jatuh tempo',jml('Jatuh tempo'),'c-siap'],['Ditugaskan',jml('Ditugaskan'),'c-tugas'],['Selesai',jml('Selesai'),'c-selesai']];
   $('ringkas').innerHTML=rk.map(k=>'<div class="'+k[2]+'" data-ringkas="'+esc(k[0])+'"><b>'+k[1]+'</b>'+esc(k[0])+'</div>').join('');
   const jab={PETUGAS:'Petugas',WK1:'Wakil Ketua I',WK2:'Wakil Ketua II',WK3:'Wakil Ketua III',WK4:'Wakil Ketua IV',KETUA:'Ketua'}[r.jabatan||jabatan]||jabatan;
+  $('mn-rekap-bar').style.display=mode==='monitoring'&&r.boleh_tugaskan?'':'none';
   $('peran-info').innerHTML=r.boleh_tugaskan?'':'<div class="info-peran">Anda masuk sebagai <b>'+esc(jab)+'</b> — hanya kunjungan yang <b>ditugaskan kepada Anda</b> yang tampil. Penugasan dilakukan oleh Wakil Ketua II, Wakil Ketua III, atau Ketua.</div>';
   const lu=mode==='survei'&&r.lengkap_tidak_masuk;
   $('luar-info').textContent=lu&&(lu.diterima+lu.ditolak+lu.lainnya)?'Berkas Lengkap yang tidak masuk daftar: '+[lu.diterima?lu.diterima+' sudah Diterima (masuk Daftar Mustahik)':'',lu.ditolak?lu.ditolak+' ditolak':'',lu.lainnya?lu.lainnya+' status lain':''].filter(Boolean).join(' · ')+'.':'';
@@ -540,7 +561,9 @@ function tampilDaftar(){
     h+='<div class="kartu" data-no="'+id+'"><div class="baris" style="justify-content:space-between"><b>'+esc(x.nama)+'</b>'+lencana(x)+'</div>'+
       (mode==='survei'?'<div class="kecil">'+(x.jenis==='ulang'?'<b style="color:#7c3aed">🔁 Survei ulang</b> · ID '+esc(x.mustahikId)+' · ':id+' · ')+esc(x.jenis_bantuan)+' · NIK ••••'+esc(x.nik_akhir)+'</div>'+(x.kelayakan?'<div class="kecil" style="color:#9a3412">⚠ Kriteria program: '+esc(x.kelayakan)+'</div>':'')
         :'<div class="kecil"><b>Bulan ke-'+esc(x.tahap)+'</b> · '+esc(x.jenis_bantuan)+' · ID '+esc(x.mustahikId)+' · NIK ••••'+esc(x.nik_akhir)+'</div>'+
-         '<div class="kecil">Disalurkan '+tglTeks(x.tgl_salur)+' · jatuh tempo <b>'+tglTeks(x.jatuh_tempo)+'</b>'+(x.rpd||x.idRpd?' · ada RPD':' · tanpa RPD')+'</div>')+
+         '<div class="kecil">Disalurkan '+tglTeks(x.tgl_salur)+' · jatuh tempo <b>'+tglTeks(x.jatuh_tempo)+'</b>'+(x.rpd||x.idRpd?' · ada RPD':' · tanpa RPD')+'</div>'+
+         (x.pola_nama?'<div class="kecil">🗓 Jadwal: '+esc(x.pola_nama)+(x.pola_alasan?' · <i>diubah: '+esc(x.pola_alasan)+'</i>':'')+(r.boleh_tugaskan&&x.jadwal_baru?' <button class="btn kecil sek" style="padding:2px 8px;min-height:28px" onclick="mnUbahPola(\''+esc(x.mustahikId)+'\',\''+esc(x.pola)+'\')">Ubah jadwal</button>':'')+'</div>':'')+
+         (x.dampak?'<div class="kecil">Penghasilan: '+rp(x.dampak.awal)+' → <b>'+rp(x.dampak.kini)+'</b> · '+mnDampakTeks(x.dampak)+'</div>':''))+
       '<div>'+esc(x.alamat)+', '+esc(x.kelurahan)+'</div>'+
       (x.jadwal?'<div>📅 '+tglTeks(x.jadwal)+(x.petugas?' · '+esc(x.petugas):'')+'</div>':'')+
       (galatDraf[mode][x.id]?'<div class="galat">Kiriman ditolak server: '+esc(galatDraf[mode][x.id])+'</div>':'')+
@@ -572,7 +595,7 @@ async function tugaskan(id,btn){
 
 // ── Form (survei / monitoring) ──
 const cfgTipe=x=>mode==='survei'?null:(rs().tipe[x.tipe]||rs().tipe.lain);
-const formDef=x=>mode==='survei'?svDef(x):cfgTipe(x).form;
+const formDef=x=>mode==='survei'?svDef(x):cfgTipe(x).form.map(b=>({...b,isi:b.isi.map(f=>f.k==='penghasilan'&&x.jadwal_baru?{...f,w:1}:f)}));   // v248: penghasilan wajib utk penyaluran 2027+
 // v101: data awal KDZ (bagian J–K) — survei ulang: opsional, disembunyikan bila data awal sudah terkunci
 function svDef(x){const f=rs().form||[];if(!x||x.jenis!=='ulang')return f;
   return f.filter(b=>!(b.kdz&&x.kdz_kunci)).map(b=>b.kdz?Object.assign({},b,{isi:b.isi.map(i=>Object.assign({},i,{w:0,wu:0}))}):b);}
@@ -629,13 +652,13 @@ async function bukaForm(id){
   if(!d&&mode==='survei'&&x.awal)draf.isian=Object.assign({},x.awal);   // v26: prefill dari pengajuan (tanpa NIK/KK)
   $('form-kepala').innerHTML='<b>'+esc(x.nama)+'</b><div class="kecil">'+(mode==='survei'?(x.jenis==='ulang'?'🔁 Survei ulang mustahik terdaftar · ID '+esc(x.mustahikId):esc(id)):'Monitoring bulan ke-'+esc(x.tahap)+' · ID '+esc(x.mustahikId))+' · '+esc(x.jenis_bantuan)+'</div><div>'+esc(x.alamat)+', '+esc(x.kelurahan)+', Kec. '+esc(x.kecamatan)+'</div>'+(d?'<div class="kecil" style="color:#92400e">📝 Isian sebelumnya dipulihkan.</div>':'');
   const def=formDef(x);
-  $('form-isi').innerHTML=(mode==='survei'?'<h2>Cek NIK &amp; No. KK</h2><div class="kecil">Cocokkan dengan KTP &amp; KK asli. NIK/KK lengkap tidak disimpan di HP ini.</div>'+
+  $('form-isi').innerHTML=(mode==='survei'?'<div class="sv-bag" data-bag="NIK"><h2>Cek NIK &amp; No. KK</h2><div class="kecil">Cocokkan dengan KTP &amp; KK asli. NIK/KK lengkap tidak disimpan di HP ini.</div>'+
     '<div style="margin:6px 0">NIK <b>••••••••••••'+esc(x.nik_akhir)+'</b> · No. KK <b>••••••••••••'+esc(x.kk_akhir||'')+'</b></div>'+
     '<label style="font-weight:600;display:flex;gap:8px;align-items:center"><input type="checkbox" id="in-nik-cocok" onchange="nikUbah()" style="width:22px;height:22px"> NIK &amp; KK cocok dengan KTP/KK asli <span class="w">*</span></label>'+
     '<div id="nik-benar-wrap" style="display:none"><div class="kecil" style="color:#92400e">Tidak cocok? Tulis NIK dan No. KK yang benar (16 digit). Dikirim langsung ke server, tidak disimpan setelah terkirim.</div>'+
     '<label for="in-nik-benar">NIK yang benar</label><input id="in-nik-benar" type="text" inputmode="numeric" maxlength="16" autocomplete="off">'+
-    '<label for="in-kk-benar">No. KK yang benar</label><input id="in-kk-benar" type="text" inputmode="numeric" maxlength="16" autocomplete="off"></div>':'')
-    +def.map(b=>'<h2>'+esc(b.bagian)+'</h2>'+b.isi.map(medan).join('')+(mode==='survei'&&/^D\. Kondisi/.test(b.bagian)?'<div class="auto" id="auto-rumah"></div>':'')+(mode==='survei'&&/^E\. Ekonomi/.test(b.bagian)?'<div class="auto" id="auto-hasil"></div>':'')).join('');
+    '<label for="in-kk-benar">No. KK yang benar</label><input id="in-kk-benar" type="text" inputmode="numeric" maxlength="16" autocomplete="off"></div></div>':'')
+    +def.map(b=>'<div class="sv-bag" data-bag="'+esc(b.bagian)+'"><h2>'+esc(b.bagian)+'</h2>'+b.isi.map(medan).join('')+(mode==='survei'&&/^D\. Kondisi/.test(b.bagian)?'<div class="auto" id="auto-rumah"></div>':'')+(mode==='survei'&&/^E\. Ekonomi/.test(b.bagian)?'<div class="auto" id="auto-hasil"></div>':'')+'</div>').join('');
   if(mode==='survei'){$('in-nik-cocok').checked=draf.nik_cocok===true;$('in-nik-benar').value=draf.nik_benar||'';$('in-kk-benar').value=draf.kk_benar||'';$('nik-benar-wrap').style.display=draf.nik_cocok===true?'none':'block';
     ['in-nik-benar','in-kk-benar'].forEach(i=>$(i).addEventListener('input',()=>{$(i).value=$(i).value.replace(/\D/g,'').slice(0,16);}));}
   // kecocokan nota dengan RPD (monitoring, bila ada RPD Final)
@@ -664,6 +687,7 @@ async function bukaForm(id){
   tampil('v-form');
   tampilFoto();ttdPasang('mustahik');ttdPasang('surveyor');
   if(draf.gps)tampilGps();else ambilGps(false);
+  svTabPasang(def,rpd);svDrafInfo();   // v248: formulir per tab, kembali ke tab terakhir
 }
 // v34: tabel anggota keluarga (kolom sama dengan form "Tambah Mustahik Baru")
 const akDef=()=>{for(const b of formDef(aktif))for(const f of b.isi)if(f.t==='tabel')return f;return null;};
@@ -726,11 +750,107 @@ function simpanDraf(segera){
     draf.catatan=$('in-catatan').value;
     if(md==='survei'&&$('in-nik-cocok')){draf.nik_cocok=$('in-nik-cocok').checked;draf.nik_benar=draf.nik_cocok?'':$('in-nik-benar').value;draf.kk_benar=draf.nik_cocok?'':$('in-kk-benar').value;}
     turunan();draf.nama_ttd=$('in-nama-ttd').value;draf.alasan_gps=$('in-alasan-gps').value;
-    try{await kv.set(kunci(md,'draf',draf.id),draf);}catch(e){}};
+    draf.disimpan=Date.now();try{await kv.set(kunci(md,'draf',draf.id),draf);svDrafInfo();}catch(e){}svTandai();};
   if(segera===true)return kerja();
   _tDraf=setTimeout(kerja,350);
 }
 async function tutupForm(){await simpanDraf(true);draf=null;aktif=null;tampil('v-daftar');tampilDaftar();}
+// ═════════ v248 (Prompt 7 Tahap 2): formulir per tab, tanda isian kurang, draf bertanda waktu ═════════
+let SVT=[],svTabI=0;
+const SV_TAB_SURVEI=[['Identitas & KK',/^(NIK|[ABC]\.)/],['Ekonomi',/^[EFG]\./],['Rumah',/^D\./],['Kebutuhan & RPD',/^H\./]];
+function svTabPasang(def,rpd){
+  const bag=[...document.querySelectorAll('#form-isi .sv-bag')];SVT=[];
+  if(mode==='survei'){SV_TAB_SURVEI.forEach(([n,re])=>{const b=bag.filter(e=>re.test(e.dataset.bag));if(b.length)SVT.push({n,bag:b,kartu:[]});});
+    const sisa=bag.filter(e=>!SVT.some(t=>t.bag.includes(e)));if(sisa.length)(SVT[SVT.length-1]||(SVT[0]={n:'Data',bag:[],kartu:[]})).bag.push(...sisa);}
+  else{if(bag.length)SVT.push({n:bag.length===1?bag[0].dataset.bag:'Kondisi',bag,kartu:[]});if(rpd)SVT.push({n:'Nota & RPD',bag:[],kartu:['kartu-nota']});}
+  SVT.push({n:'Foto & GPS',bag:[],kartu:['kartu-foto','kartu-gps']});
+  SVT.push({n:mode==='survei'?'Rekomendasi & TTD':'Kesimpulan & TTD',bag:[],kartu:['kartu-rek','kartu-ttd']});
+  $('sv-tabs').innerHTML=SVT.map((t,i)=>'<button type="button" role="tab" data-i="'+i+'" onclick="svTab('+i+')">'+(i+1)+'. '+esc(t.n)+'</button>').join('')+'<button type="button" role="tab" data-i="semua" onclick="svTab(\'semua\')" title="Tampilkan semua bagian dalam satu halaman">☰ Semua</button>';
+  svTab(typeof draf.tab==='number'&&draf.tab<SVT.length?draf.tab:0,true);
+}
+function svTab(i,awal){
+  const semua=i==='semua';if(!semua)i=Math.max(0,Math.min(SVT.length-1,+i||0));svTabI=i;
+  const tampilBag=new Set(),tampilK=new Set();SVT.forEach((t,j)=>{if(semua||j===i){t.bag.forEach(b=>tampilBag.add(b));t.kartu.forEach(k=>tampilK.add(k));}});
+  document.querySelectorAll('#form-isi .sv-bag').forEach(b=>b.style.display=tampilBag.has(b)?'':'none');
+  $('form-isi').style.display=tampilBag.size?'':'none';
+  ['kartu-nota','kartu-foto','kartu-gps','kartu-rek','kartu-ttd'].forEach(k=>{const e=$(k);if(!e)return;if(k==='kartu-nota'&&!(mode==='monitoring'&&aktif&&aktif.rpd&&aktif.rpd.item.length)){e.style.display='none';return;}e.style.display=tampilK.has(k)?'':'none';});
+  document.querySelectorAll('#sv-tabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.i===String(i))));
+  const akhir=semua||i===SVT.length-1;$('btn-lanjut').style.display=akhir?'none':'';$('btn-kirim').style.display=akhir?'':'none';
+  $('btn-kembali').textContent=!semua&&i===0?'Daftar':'‹ Kembali';
+  if(draf&&!semua){draf.tab=i;if(!awal)simpanDraf();}
+  svTandai();if(!awal)window.scrollTo(0,0);
+  const tb=document.querySelector('#sv-tabs button[aria-selected=true]');if(tb&&tb.scrollIntoView)tb.scrollIntoView({block:'nearest',inline:'center'});
+  if(tampilK.has('kartu-ttd')){setTimeout(()=>{ttdPasang('mustahik');ttdPasang('surveyor');},0);}
+}
+function svLanjut(){if(svTabI==='semua')return;svTab(svTabI+1);}
+function svKembali(){if(svTabI==='semua'||svTabI>0)return svTab(svTabI==='semua'?0:svTabI-1);tutupForm();}
+/** Tab tempat sebuah isian berada (berdasarkan bagian formulir). */
+function svTabDari(k){const el=k&&($('q-'+k)||document.querySelector('[name="q-'+k+'"]'));const b=el&&el.closest('.sv-bag');const i=SVT.findIndex(t=>b?t.bag.includes(b):false);return i;}
+/** Daftar isian kurang: {t: indeks tab, l: label, el: elemen untuk ditandai}. Sama dengan pemeriksaan sebelum kirim. */
+function svKurang(){
+  const e=[],d=draf,x=aktif,md=mode;if(!d||!x)return e;
+  const iTab=k=>SVT.findIndex(t=>t.kartu.includes(k)),add=(t,l,el)=>e.push({t:t<0?0:t,l,el});
+  formDef(x).forEach(b=>b.isi.forEach(f=>{if(f.w&&(d.isian[f.k]===undefined||d.isian[f.k]===''))add(svTabDari(f.k),f.l,$('q-'+f.k)||(document.querySelector('[name="q-'+f.k+'"]')||{}).closest&&document.querySelector('[name="q-'+f.k+'"]').closest('.pil'));}));
+  if(md==='survei'&&svWl&&svWl.el.s.kec.options.length>1&&!svWl.valid())add(svTabDari('kelurahan'),'Desa/Kelurahan (pilih dari daftar wilayah)',svWl.el.s.kel);   // v102
+  if(md==='survei'&&kdzUsahaWajib(d.isian,x))formDef(x).forEach(b=>b.isi.forEach(f=>{if(f.wu&&(d.isian[f.k]===undefined||d.isian[f.k]===''))add(svTabDari(f.k),f.l+' (punya usaha / bantuan produktif)',$('q-'+f.k));}));   // v101
+  if(md==='monitoring'&&x.rpd)x.rpd.item.forEach((it,i)=>{const n=d.nota[i]||{};
+    if(!n.hasil)add(iTab('kartu-nota'),'kecocokan nota baris '+(i+1),$('n-nilai-'+i));else if(n.hasil!=='Tidak ada nota'&&!n.nilai)add(iTab('kartu-nota'),'nilai nota baris '+(i+1),$('n-nilai-'+i));});
+  if(d.foto.length<minFoto(x))add(iTab('kartu-foto'),'minimal '+minFoto(x)+' foto',$('btn-foto'));
+  if(md==='survei')fotoKurang(x,d.foto).forEach(k=>add(iTab('kartu-foto'),k,$('foto-grid')));   // v28
+  if(!d.gps&&String(d.alasan_gps||'').trim().length<5)add(iTab('kartu-gps'),'lokasi GPS (atau alasan tidak terbaca)',$('kartu-gps'));
+  if(md==='survei'&&!d.nik_cocok&&!(/^\d{16}$/.test(d.nik_benar||'')&&/^\d{16}$/.test(d.kk_benar||'')))add(0,'centang "NIK & KK cocok" atau isi NIK dan No. KK yang benar (16 digit)',$('in-nik-cocok')&&$('in-nik-cocok').closest('label'));
+  if(md==='survei'&&d.isian.telepon&&!/^(\+?62|0)8\d{7,12}$/.test(String(d.isian.telepon).replace(/[\s-]/g,'')))add(svTabDari('telepon'),'No. HP/WA tidak valid',$('q-telepon'));
+  if(!d.rekomendasi)add(iTab('kartu-rek'),M().lblKes.toLowerCase(),$('pil-rek'));
+  if(String(d.nama_ttd||'').trim().length<3)add(iTab('kartu-ttd'),'nama penanda tangan',$('in-nama-ttd'));
+  if(!d.ttd.mustahik)add(iTab('kartu-ttd'),'tanda tangan '+(md==='survei'?'calon mustahik':'mustahik'),$('ttd-mustahik'));
+  if(!d.ttd.surveyor)add(iTab('kartu-ttd'),M().lblTtd.toLowerCase(),$('ttd-surveyor'));
+  return e;
+}
+/** Tanda merah di tab yang isiannya kurang (setelah dicoba kirim), centang di tab yang lengkap; isian kurang di tab aktif disorot. */
+function svTandai(){
+  if(!draf||!SVT.length)return;const e=svKurang(),coba=!!draf._coba;
+  document.querySelectorAll('.sv-sorot').forEach(x=>x.classList.remove('sv-sorot'));
+  document.querySelectorAll('#sv-tabs button[data-i]').forEach(b=>{if(b.dataset.i==='semua')return;const i=+b.dataset.i,n=e.filter(x=>x.t===i).length;
+    b.classList.toggle('kurang',coba&&n>0);b.classList.toggle('ok',n===0&&(coba||(draf.dilihat||[]).includes(i)));b.title=n?n+' isian belum lengkap':'Lengkap';});
+  if(coba)e.filter(x=>svTabI==='semua'||x.t===svTabI).forEach(x=>{if(x.el&&x.el.classList)x.el.classList.add('sv-sorot');});
+  if(draf&&typeof svTabI==='number'){draf.dilihat=draf.dilihat||[];if(!draf.dilihat.includes(svTabI))draf.dilihat.push(svTabI);}
+}
+function svDrafInfo(){
+  let el=$('sv-draf-info');if(!el){el=document.createElement('div');el.id='sv-draf-info';$('form-kepala').appendChild(el);}
+  el.textContent=draf&&draf.disimpan?'💾 Draf tersimpan pukul '+new Date(draf.disimpan).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+' — aman bila aplikasi tertutup atau sinyal hilang.':'';
+}
+const SV_DRAF_HARI=14;
+/** Draf milik pengguna ini (survei & monitoring), tidak termasuk yang sudah di antrean kirim. */
+async function svDrafSaya(){const L=[];try{for(const k of await kv.keys()){const s=String(k),md=s.indexOf('draf:'+nama+':')===0?'survei':s.indexOf('mon-draf:'+nama+':')===0?'monitoring':'';
+  if(!md)continue;const id=s.slice(s.indexOf(':',s.indexOf(nama)+nama.length)+1);if(antre[md][id])continue;L.push({k,md,id});}}catch(e){}return L;}
+/** Hapus draf yang tidak disentuh lebih dari 14 hari (foto & NIK tidak tertinggal lama di HP). */
+async function svDrafBersih(){const batas=Date.now()-SV_DRAF_HARI*864e5;let n=0;
+  for(const x of await svDrafSaya()){try{const v=await kv.get(x.k);if(!v||!(v.disimpan>batas)){await kv.del(x.k);n++;}}catch(e){}}
+  if(n)toast(n+' draf lama (lebih dari '+SV_DRAF_HARI+' hari) dihapus dari HP ini.');}
+// ── v248 Tahap 3: jadwal survei dampak per mustahik + rekap dampak penghasilan ──
+function mnDampakTeks(d){return (d.persen===null?'':(d.persen>0?'naik ':d.persen<0?'turun ':'')+Math.abs(d.persen)+'% · ')+'<b style="color:'+(d.status==='Meningkat'?'#047857':d.status==='Menurun'?'#b91c1c':'#475569')+'">'+esc(d.status)+'</b>';}
+async function mnUbahPola(mid,kini){
+  const r=rs()||{},P=(r.pola||[]);
+  const isi='<label class="kecil">Pola jadwal</label><select id="mn-pola" style="width:100%">'+P.map(p=>'<option value="'+esc(p.kode)+'"'+(p.kode===kini?' selected':'')+'>'+esc(p.nama)+'</option>').join('')+'</select>'+
+    '<label class="kecil" style="display:block;margin-top:8px">Alasan perubahan (wajib)</label><textarea id="mn-pola-al" rows="3" style="width:100%" placeholder="mis. usaha baru perlu pendampingan lebih rapat"></textarea>';
+  const t=await svDialog('Ubah jadwal survei dampak',isi,[['Simpan jadwal','simpan'],['Batal','batal','sek']]);
+  if(t!=='simpan')return;
+  const pola=svDialog.nilai['mn-pola'],al=svDialog.nilai['mn-pola-al']||'';
+  try{const x=await api('monitoring_jadwal',{mustahikId:mid,pola,alasan:al});toast(x.pesan||(x.ok?'Tersimpan':'Gagal'),!x.ok);if(x.ok)muat();}catch(e){toast('Gagal terhubung ke server.',true);}
+}
+async function mnRekap(){
+  let x;try{x=await api('monitoring_rekap',{});}catch(e){toast('Gagal terhubung ke server.',true);return;}
+  if(!x.ok){toast(x.pesan||'Gagal',true);return;}
+  const isi=x.data.length?'<div class="kecil" style="margin-bottom:6px">Kunjungan terakhir tiap mustahik dibanding penghasilan saat survei awal (±'+x.ambang+'% = Tetap).</div>'+
+    x.data.map(g=>'<div class="kartu" style="margin:6px 0;padding:10px"><b>'+esc(g.program)+'</b> · '+g.jumlah+' mustahik<div class="kecil">🟢 Meningkat '+g.Meningkat+' · ⚪ Tetap '+g.Tetap+' · 🔴 Menurun '+g.Menurun+'</div>'+
+      '<div class="kecil">Total penghasilan: '+rp(g.total_awal)+' → <b>'+rp(g.total_kini)+'</b>'+(g.rata_persen===null?'':' · rata-rata '+(g.rata_persen>0?'+':'')+g.rata_persen+'%')+'</div></div>').join('')
+    :'<div class="kecil">Belum ada lembar monitoring yang memuat isian penghasilan.</div>';
+  await svDialog('Rekap dampak per program',isi,[['Tutup','tutup']]);
+}
+function svDialog(judul,isi,tombol){return new Promise(res=>{const w=document.createElement('div');w.className='sv-dlg';w.setAttribute('role','dialog');
+  w.innerHTML='<div><b style="font-size:16px">'+esc(judul)+'</b><div class="kecil" style="margin-top:6px">'+isi+'</div>'+tombol.map((t,i)=>'<button class="btn'+(t[2]?' '+t[2]:'')+'" data-i="'+i+'">'+esc(t[0])+'</button>').join('')+'</div>';
+  w.addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;svDialog.nilai={};w.querySelectorAll('[id]').forEach(el=>{if('value' in el)svDialog.nilai[el.id]=el.value;});w.remove();res(tombol[+b.dataset.i][1]);});document.body.appendChild(w);});}
+
 
 // Foto: diperkecil ke sisi terpanjang 1280 px, JPEG ±70%
 function kecilkan(file){
@@ -803,23 +923,10 @@ function ttdHapus(siapa){const c=$('ttd-'+siapa),x=c.getContext('2d');x.fillStyl
 const gbr=u=>({mime:u.slice(5,u.indexOf(';')),base64:u.slice(u.indexOf(',')+1)});
 async function kirimSurvei(){
   await simpanDraf(true);
-  const e=[],d=draf,x=aktif,md=mode;
-  formDef(x).forEach(b=>b.isi.forEach(f=>{if(f.w&&(d.isian[f.k]===undefined||d.isian[f.k]===''))e.push(f.l);}));
-  if(md==='survei'&&svWl&&svWl.el.s.kec.options.length>1&&!svWl.valid())e.push('Desa/Kelurahan (pilih dari daftar wilayah)');   // v102
-  if(md==='survei'&&kdzUsahaWajib(d.isian,x))formDef(x).forEach(b=>b.isi.forEach(f=>{if(f.wu&&(d.isian[f.k]===undefined||d.isian[f.k]===''))e.push(f.l+' (punya usaha / bantuan produktif)');}));   // v101
-  if(md==='monitoring'&&x.rpd)x.rpd.item.forEach((it,i)=>{const n=d.nota[i]||{};
-    if(!n.hasil)e.push('kecocokan nota baris '+(i+1));else if(n.hasil!=='Tidak ada nota'&&!n.nilai)e.push('nilai nota baris '+(i+1));});
-  if(d.foto.length<minFoto(x))e.push('minimal '+minFoto(x)+' foto');
-  if(md==='survei')fotoKurang(x,d.foto).forEach(k=>e.push(k));   // v28
-  if(!d.gps&&String(d.alasan_gps||'').trim().length<5)e.push('lokasi GPS (atau alasan tidak terbaca)');
-  if(md==='survei'&&!d.nik_cocok&&!(/^\d{16}$/.test(d.nik_benar||'')&&/^\d{16}$/.test(d.kk_benar||'')))e.push('centang "NIK & KK cocok" atau isi NIK dan No. KK yang benar (16 digit)');
-  if(md==='survei'&&d.isian.telepon&&!/^(\+?62|0)8\d{7,12}$/.test(String(d.isian.telepon).replace(/[\s-]/g,'')))e.push('No. HP/WA tidak valid');
-  if(!d.rekomendasi)e.push(M().lblKes.toLowerCase());
-  if(String(d.nama_ttd||'').trim().length<3)e.push('nama penanda tangan');
-  if(!d.ttd.mustahik)e.push('tanda tangan '+(md==='survei'?'calon mustahik':'mustahik'));
-  if(!d.ttd.surveyor)e.push(M().lblTtd.toLowerCase());
+  const d=draf,x=aktif,md=mode,ek=svKurang().map((z,i)=>Object.assign(z,{i})).sort((a,b)=>a.t-b.t||a.i-b.i),e=ek.map(z=>z.l);d._coba=true;   // v248: pemeriksaan sama dengan tanda tab
   const g=$('form-galat');
-  if(e.length){g.innerHTML='<b>Mohon lengkapi:</b> '+e.map(esc).join('; ')+'.';g.style.display='block';window.scrollTo(0,0);return;}
+  if(e.length){g.innerHTML='<b>Mohon lengkapi:</b> '+e.map(esc).join('; ')+'.';g.style.display='block';if(svTabI!=='semua')svTab(ek[0].t);else svTandai();window.scrollTo(0,0);
+    const el=document.querySelector('.sv-sorot');if(el&&el.scrollIntoView)setTimeout(()=>el.scrollIntoView({block:'center'}),50);return;}
   g.style.display='none';
   const umum={kunci:d.kunci,isian:d.isian,catatan:d.catatan,nama_ttd_mustahik:d.nama_ttd.trim(),lat:d.gps?d.gps.lat:'',lng:d.gps?d.gps.lng:'',akurasi_m:d.gps?d.gps.akurasi:'',
     alasan_tanpa_gps:d.gps?'':d.alasan_gps,foto:d.foto.map(f=>Object.assign(gbr(f.url),{ket:f.ket})),ttd_mustahik:gbr(d.ttd.mustahik)},kini=new Date().toISOString();
@@ -894,10 +1001,12 @@ async function cetakForm(id){
   const wk=sv?x.waktu_survei:x.waktu_kunjungan,w=new Date(wk),tgl=isNaN(w)?esc(wk):w.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' pukul '+w.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+' WIB';
   const brs=(a,b)=>'<tr><td style="width:30%">'+a+'</td><td>: '+b+'</td></tr>';
   let banding='';
-  if(!sv&&x.tahap==='6'&&x.omzet_b3!==undefined&&x.isian.omzet!==undefined){
-    const a=Number(x.omzet_b3),b=Number(x.isian.omzet),p=a?Math.round((b-a)/a*100):null;
-    banding='<table><tr><th>Perbandingan omzet per bulan</th><td>Bulan ke-3: '+rp(a)+' → bulan ke-6: <b>'+rp(b)+'</b>'+(p===null?'':' ('+(p>0?'naik '+p+'%':p<0?'turun '+(-p)+'%':'tetap')+')')+'</td></tr></table>';
+  const oSeb=x.omzet_sebelum!==undefined?x.omzet_sebelum:x.omzet_b3,tSeb=x.tahap_sebelum||'3';
+  if(!sv&&oSeb!==undefined&&x.isian.omzet!==undefined){
+    const a=Number(oSeb),b=Number(x.isian.omzet),p=a?Math.round((b-a)/a*100):null;
+    banding='<table><tr><th>Perbandingan omzet per bulan</th><td>Bulan ke-'+esc(tSeb)+': '+rp(a)+' → bulan ke-'+esc(x.tahap)+': <b>'+rp(b)+'</b>'+(p===null?'':' ('+(p>0?'naik '+p+'%':p<0?'turun '+(-p)+'%':'tetap')+')')+'</td></tr></table>';
   }
+  if(!sv&&x.dampak)banding+='<table><tr><th>Penghasilan keluarga per bulan</th><td>Survei awal: '+rp(x.dampak.awal)+' → bulan ke-'+esc(x.tahap)+': <b>'+rp(x.dampak.kini)+'</b> · '+mnDampakTeks(x.dampak)+'</td></tr></table>';
   let nota='';
   if(!sv&&x.nota&&x.nota.length){
     nota='<div class="bag">Kecocokan nota dengan RPD ('+esc(x.idRpd)+')</div><table class="nota"><tr><th>No</th><th>Uraian</th><th>Rencana RPD</th><th>Nota</th><th>Selisih</th><th>Hasil</th><th>Keterangan</th></tr>'+
