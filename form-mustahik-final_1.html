@@ -18802,7 +18802,7 @@ async function albAksi(i) {
   if (a.jenis === 'bea_tunda' || a.jenis === 'bea_jenjang') { albPilihTab('bea'); for (let i = 0; i < 40 && !(albBea && albBea.data); i++) await new Promise(r => setTimeout(r, 250));   // v248
     return a.jenis === 'bea_tunda' ? albBeaPutus(a.id) : albBeaJenjang(a.id); }
   if (a.jenis === 'is') { if (typeof isbBuka === 'function') return isbBuka(a.no); return; }   // v247 Ibnu Sabil
-  if (a.jenis === 'blj') { albPilihTab('blj'); for (let i = 0; i < 40 && !albBlj; i++) await new Promise(r => setTimeout(r, 250)); return albBljPeriksa(a.id); }   // v252
+  if (a.jenis === 'blj') { albPilihTab('blj'); for (let i = 0; i < 40 && !albBlj; i++) await new Promise(r => setTimeout(r, 250)); const lx = albBlj && albBlj.laporan.find(q => q.id === a.id); return lx && lx.jenis_lapor === 'LPJ' ? albLpjBuka(a.id) : albBljPeriksa(a.id); }   // v252
   if (a.jenis === 'blj_ingat') { if (!albBlj) await albBljMuat(true); return albBljWa(a.batch_id, a.mustahikId); }
   if (a.jenis === 'bcn') { if (typeof bcBuka === 'function') return bcBuka(a.kode, a.paket); return; }   // v249 Tanggap Bencana
   if (a.jenis === 'beasiswa') { const b = document.getElementById('tab-lb-btn'); if (b) b.click(); setTimeout(() => { const m = document.querySelector('.lb-mode[onclick*="pengingat"]'); if (m) m.click(); }, 300); }
@@ -18935,8 +18935,8 @@ function albBeaJenjang(mid) {
 document.addEventListener('DOMContentLoaded', () => { setTimeout(() => { if (typeof getToken === 'function' && getToken()) albMuat(); }, 2500); });
 
 // ── v252 Lapor Belanja (admin): periksa nota, kewajiban 14 hari, blokir KK, aturan per program ──
-let albBlj = null, albBljF = 'menunggu';
-const BLJ_LBL = { menunggu: ['Menunggu diperiksa', '#b45309'], sesuai: ['Sesuai', '#15803d'], perbaikan: ['Perlu perbaikan', '#c2410c'], tidak_sesuai: ['Tidak sesuai', '#b91c1c'] };
+let albBlj = null, albBljF = 'menunggu', albBljQ = '';   // v253: kata cari Lapor Belanja
+const BLJ_LBL = { menunggu: ['Menunggu diperiksa', '#b45309'], sesuai: ['Sesuai', '#15803d'], perbaikan: ['Perlu perbaikan', '#c2410c'], tidak_sesuai: ['Tidak sesuai', '#b91c1c'], sebagian: ['Sebagian diakui', '#a16207'] };
 const BLJ_KW = { berjalan: ['Berjalan', '#b45309'], tepat: ['Sudah lapor (belum diperiksa)', '#0f766e'], lunas: ['Sesuai', '#15803d'], lewat: ['Lewat batas · KK diblokir', '#b91c1c'], dikecualikan: ['Dibuka WK II', '#475569'] };
 const albRp = n => 'Rp' + Math.round(+n || 0).toLocaleString('id-ID'), albTg = t => t ? String(t).slice(0, 10).split('-').reverse().join('/') : '';
 async function albBljMuat(diam) {
@@ -18946,26 +18946,150 @@ async function albBljMuat(diam) {
   albBlj = r; if (albTab === 'blj' && box) albBljGambar(box);
 }
 function albBljGambar(box) {
-  const r = albBlj, K = r.kewajiban, L = r.laporan, hit = st => K.filter(k => k.status === st).length;
-  const F = { menunggu: ['Menunggu diperiksa', L.filter(x => x.status === 'menunggu').length], lewat: ['Lewat batas / blokir', hit('lewat')], berjalan: ['Berjalan', hit('berjalan') + hit('tepat')], semua: ['Semua laporan', L.length], aturan: ['Aturan program', r.program.length] };
+  const r = albBlj, K = r.kewajiban, L = r.laporan, hit = st => K.filter(k => k.status === st).length, lama = x => x.status === 'menunggu' && (Date.now() - new Date(x.tanggal_kirim + 'T00:00:00').getTime()) > 3 * 864e5;
+  const F = { menunggu: ['Menunggu diperiksa', L.filter(x => x.status === 'menunggu').length], perbaikan: ['Perlu perbaikan', L.filter(x => x.status === 'perbaikan').length], lewat: ['Lewat batas / ditahan', hit('lewat')],
+    ingat: ['Pengingat (H-7 s.d. lewat)', K.filter(k => ['berjalan', 'lewat'].includes(k.status) && k.sisa_hari <= 7).length], berjalan: ['Berjalan', hit('berjalan') + hit('tepat')], semua: ['Semua laporan', L.length], aturan: ['Aturan & rekening', ''], rekap: ['Rekap', ''] };
   let isi = '';
-  if (albBljF === 'menunggu' || albBljF === 'semua') { const A = albBljF === 'semua' ? L : L.filter(x => x.status === 'menunggu');
+  if (['menunggu', 'perbaikan', 'semua'].includes(albBljF)) { const A = albBljF === 'semua' ? L : L.filter(x => x.status === albBljF);
     isi = A.map(x => { const s = BLJ_LBL[x.status] || [x.status, '#334155'];
-      return `<div class="al-k" style="cursor:pointer" onclick="albBljPeriksa('${albE(x.id)}')"><div><b>${albE(x.nama || x.mustahikId)}</b> <span class="mono">${albE(x.id)}</span>${x.curiga ? ' <span style="color:#b91c1c">⚠ dugaan bot</span>' : ''}
-        <div class="hint">${albE(x.judul)} · ${albTg(x.tanggal_belanja)} · ${albE(x.toko)} · <b>${albRp(x.nilai)}</b> dari ${albRp(x.diterima)} · ${x.n_foto} nota${x.n_barang ? ' + ' + x.n_barang + ' foto barang' : ''}</div>
-        <div class="hint">${albE(x.barang)}${x.rpd_item ? ' · RPD: ' + albE(x.rpd_item) : ''}</div></div><span style="color:${s[1]};font-weight:600;white-space:nowrap">${s[0]}</span></div>`; }).join('') || '<div class="hint" style="padding:14px 0">Tidak ada laporan.</div>'; }
-  else if (albBljF === 'aturan') {
-    isi = `<div class="al-info">Wajib lapor bawaan: bantuan modal usaha/barang (UMKM, Z-Chicken, alat usaha, rumah layak huni, ber-RPD). Tidak wajib: santunan, BPJS, beasiswa. ${r.boleh_atur ? 'Ubah per program bila perlu.' : ''}</div>` +
-      r.program.map(p => `<div class="al-k"><div><b>${albE(p.program)}</b><div class="hint">${p.diatur ? 'Diatur manual' : 'Bawaan'}</div></div>${r.boleh_atur ? `<select onchange="albBljAtur(this.dataset.p,this.value)" data-p="${albE(p.program)}">
-        <option value=""${p.diatur ? '' : ' selected'}>Bawaan (${p.wajib && !p.diatur ? 'wajib' : !p.diatur ? 'tidak wajib' : '—'})</option><option value="1"${p.diatur && p.wajib ? ' selected' : ''}>Wajib lapor</option><option value="0"${p.diatur && !p.wajib ? ' selected' : ''}>Tidak wajib</option></select>` : `<b>${p.wajib ? 'Wajib' : 'Tidak wajib'}</b>`}</div>`).join(''); }
-  else { const A = K.filter(k => albBljF === 'lewat' ? k.status === 'lewat' : ['berjalan', 'tepat'].includes(k.status)).sort((a, b) => a.batas < b.batas ? -1 : 1);
-    isi = A.map(k => { const s = BLJ_KW[k.status];
-      return `<div class="al-k"><div><b>${albE(k.nama)}</b> <span class="mono">${albE(k.mustahikId)}</span><div class="hint">${albE(k.judul)} · dibayar ${albTg(k.tgl_bayar)} · batas <b>${albTg(k.batas)}</b>${k.status === 'berjalan' ? ' (' + (k.sisa_hari > 0 ? k.sisa_hari + ' hari lagi' : 'hari ini') + ')' : ''}</div>
-        <div class="hint">Terlapor ${albRp(k.terlapor)} dari ${albRp(k.diterima)} · ${k.jumlah_laporan} laporan · <b style="color:${s[1]}">${s[0]}</b></div></div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn btn-outline btn-sm" type="button" onclick="albBljWa('${albE(k.batch_id)}','${albE(k.mustahikId)}')">📲 Ingatkan via WA</button>${k.status === 'lewat' && r.boleh_buka ? `<button class="btn btn-outline btn-sm" type="button" onclick="albBljBuka('${albE(k.no_kk)}','${albE(k.nama)}')">🔓 Buka blokir</button>` : ''}</div></div>`; }).join('') || '<div class="hint" style="padding:14px 0">Tidak ada.</div>'; }
-  box.innerHTML = `<div class="pg-sub" style="margin:0 0 8px">Mustahik mengirim nota lewat <b>pengajuan.html#lapor-belanja</b> (ID Mustahik/Nomor Pengajuan + tanggal lahir). Batas ${r.hari} hari sejak dibayar (dihitung mulai ${albTg(r.mulai)}). Lewat batas → seluruh No. KK tidak bisa mengajukan / diusulkan sampai laporan Sesuai atau dibuka WK II.</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${Object.keys(F).map(k => `<button type="button" class="us-chip${k === albBljF ? ' on' : ''}" onclick="albBljF='${k}';albBljGambar(document.getElementById('al-isi'))">${F[k][0]} (${F[k][1]})</button>`).join('')}
-    <button class="btn btn-outline btn-sm" type="button" onclick="albBlj=null;albBljMuat()">↻</button></div>${isi}`;
+      return `<div class="al-k" data-cari="${albE([x.nama, x.mustahikId, x.id, x.judul, x.toko, x.barang].join(' ').toLowerCase())}" style="cursor:pointer" onclick="${x.jenis_lapor === 'LPJ' ? `albLpjBuka('${albE(x.id)}')` : `albBljPeriksa('${albE(x.id)}')`}"><div><b>${albE(x.nama || x.mustahikId)}</b> <span class="mono">${albE(x.id)}${x.versi > 1 ? ' v' + x.versi : ''}</span> ${x.jenis_lapor === 'LPJ' ? '<span class="badge b-green">LPJ' + (x.tahap > 1 ? ' tahap ' + x.tahap : '') + '</span>' : '<span class="badge b-gray">Nota</span>'}${x.cara === 'pendamping' ? ' <span class="badge b-gold">diisi ' + albE(x.diisi_oleh) + '</span>' : ''}${x.curiga ? ' <span style="color:#b91c1c">⚠ dugaan bot</span>' : ''}${lama(x) ? ' <span style="color:#b91c1c">⏰ > 3 hari</span>' : ''}
+        <div class="hint">${albE(x.judul)} · kirim ${albTg(x.tanggal_kirim)} · ${albE(x.toko)} · <b>${albRp(x.nilai)}</b> dari ${albRp(x.diterima)}${x.sisa_dana ? ' · sisa ' + albRp(x.sisa_dana) + ' (' + (x.sisa_pilihan === 'kembali' ? 'dikembalikan' : 'dipakai lain') + (x.sisa_putus ? ', ' + x.sisa_putus : ', menunggu WK II') + ')' : ''}</div>
+        <div class="hint">${albE(x.barang)}</div></div><span style="color:${s[1]};font-weight:600;white-space:nowrap">${s[0]}</span></div>`; }).join('') || '<div class="hint" style="padding:14px 0">Tidak ada laporan.</div>'; }
+  else if (albBljF === 'aturan') isi = '<div id="blj-aturan" class="hint">Memuat aturan…</div>';
+  else if (albBljF === 'rekap') isi = `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:end;margin-bottom:8px"><label class="hint">Dari<br><input type="date" id="blj-rk-d"></label><label class="hint">Sampai<br><input type="date" id="blj-rk-s"></label><button class="btn btn-outline btn-sm" type="button" onclick="albBljRekap()">Tampilkan</button><button class="btn btn-outline btn-sm" type="button" onclick="albBljRekapCsv()">⬇ CSV</button></div><div id="blj-rekap" class="hint">Memuat rekap…</div>`;
+  else { const A = K.filter(k => albBljF === 'lewat' ? k.status === 'lewat' : albBljF === 'ingat' ? ['berjalan', 'lewat'].includes(k.status) && k.sisa_hari <= 7 : ['berjalan', 'tepat'].includes(k.status)).sort((a, b) => a.batas < b.batas ? -1 : 1);
+    const kini = new Date().toISOString().slice(0, 10), blm = A.filter(k => !(k.ingat && String(k.ingat.waktu).slice(0, 10) === kini));
+    isi = (albBljF === 'ingat' || albBljF === 'lewat') && A.length ? `<div class="al-info">Kirim pengingat yang sopan lewat WA/email (tanggal terakhir dicatat). ${blm.length} belum diingatkan hari ini.
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${blm.length ? `<button class="btn btn-outline btn-sm" type="button" onclick="albBljIngat('${albE(blm[0].batch_id)}','${albE(blm[0].mustahikId)}','wa',1)">📲 WA berikutnya (${albE(blm[0].nama)})</button>` : ''}<button class="btn btn-outline btn-sm" type="button" onclick="albBljEmailSemua()">✉️ Email semua yang punya email (${blm.filter(k => k.email).length})</button></div></div>` : '';
+    isi += A.map(k => { const s = BLJ_KW[k.status];
+      return `<div class="al-k" data-cari="${albE([k.nama, k.mustahikId, k.judul, k.program, k.no_kk].join(' ').toLowerCase())}"><div><b>${albE(k.nama)}</b> <span class="mono">${albE(k.mustahikId)}</span><div class="hint">${albE(k.judul)} · dibayar ${albTg(k.tgl_bayar)} · batas <b>${albTg(k.batas)}</b>${k.status !== 'lewat' ? ' (' + (k.sisa_hari > 0 ? 'H-' + k.sisa_hari : 'hari ini') + ')' : ''}${k.perpanjang ? ' · diperpanjang ' + k.perpanjang + ' hari' : ''}${k.bertahap ? ' · tahap ' + k.tahap_kini + '/' + k.tahap.length : ''}</div>
+        <div class="hint">Terlapor ${albRp(k.terlapor)} dari ${albRp(k.diterima)} · ${k.jumlah_laporan} laporan · <b style="color:${s[1]}">${s[0]}</b>${k.ingat ? ' · 🔔 diingatkan ' + albTg(k.ingat.waktu) + ' (' + albE(k.ingat.ket) + ')' : ''}</div></div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:46%"><button class="btn btn-outline btn-sm" type="button" onclick="albBljIngat('${albE(k.batch_id)}','${albE(k.mustahikId)}','wa')">📲 WA</button>${k.email ? `<button class="btn btn-outline btn-sm" type="button" onclick="albBljIngat('${albE(k.batch_id)}','${albE(k.mustahikId)}','email')">✉️ Email</button>` : ''}
+        ${r.boleh_pendamping ? `<button class="btn btn-outline btn-sm" type="button" onclick="albBljPendamping('${albE(k.batch_id)}','${albE(k.mustahikId)}')" title="Isi LPJ atas nama penerima saat kunjungan">👤 Isi sebagai pendamping</button>` : ''}
+        ${r.boleh_buka ? `<button class="btn btn-outline btn-sm" type="button" onclick="albBljPerpanjang('${albE(k.batch_id)}','${albE(k.mustahikId)}','${albE(k.nama)}')">⏩ Perpanjang</button>` : ''}${k.status === 'lewat' && r.boleh_buka ? `<button class="btn btn-outline btn-sm" type="button" onclick="albBljBuka('${albE(k.no_kk)}','${albE(k.nama)}','${albE(k.batch_id)}','${albE(k.mustahikId)}')">🔓 Buka</button>` : ''}</div></div>`; }).join('') || '<div class="hint" style="padding:14px 0">Tidak ada.</div>'; }
+  box.innerHTML = `<div class="pg-sub" style="margin:0 0 8px">Penerima mengirim LPJ lewat <b>pengajuan.html#lapor-belanja</b> (tautan WA bertoken / ID + tanggal lahir). Batas per jenis bantuan (dihitung mulai ${albTg(r.mulai)}). Lewat batas → No. KK dan NIK terikat ditahan sampai laporan Sesuai, diperpanjang, atau dibuka WK II.</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${Object.keys(F).map(k => `<button type="button" class="us-chip${k === albBljF ? ' on' : ''}" onclick="albBljF='${k}';albBljGambar(document.getElementById('al-isi'))">${F[k][0]}${F[k][1] !== '' ? ' (' + F[k][1] + ')' : ''}</button>`).join('')}
+    <button class="btn btn-outline btn-sm" type="button" onclick="albBlj=null;albBljMuat()">↻</button></div>
+    ${['aturan', 'rekap'].includes(albBljF) ? '' : `<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><input id="blj-cari" type="search" value="${albE(albBljQ)}" oninput="albBljQ=this.value;albBljSaring()" placeholder="🔎 Cari nama, ID mustahik, No. KK, nomor laporan, bantuan…" style="flex:1;padding:9px 12px;border:1px solid var(--g300,#cbd5e1);border-radius:8px;font-size:14px"><span id="blj-cari-n" class="hint"></span></div>`}${isi}`;
+  if (albBljF === 'aturan') albBljAturanMuat(); if (albBljF === 'rekap') albBljRekap(); albBljSaring();
+}
+function albBljSaring() {   // cari tanpa memuat ulang daftar (fokus ketik tidak hilang)
+  const q = albBljQ.toLowerCase().trim().split(/\s+/).filter(Boolean), K = [...document.querySelectorAll('#al-isi .al-k[data-cari]')]; let n = 0;
+  K.forEach(el => { const ok = q.every(w => el.dataset.cari.includes(w)); el.style.display = ok ? '' : 'none'; if (ok) n++; });
+  const c = document.getElementById('blj-cari-n'); if (c) c.textContent = q.length ? n + ' dari ' + K.length : '';
+}
+// ── verifikasi LPJ per barang (layar lebar dua kolom) ──
+let albLpj = null;
+async function albLpjBuka(id, versi) {
+  let m = document.getElementById('al-lpj');
+  if (!m) { m = document.createElement('div'); m.id = 'al-lpj'; m.className = 'modal-overlay'; m.innerHTML = '<div class="modal" style="max-width:1100px;width:96vw"><div class="modal-hdr"><h3 id="al-lpj-t"></h3><button class="x-btn" type="button" aria-label="Tutup" onclick="closeModal(\'al-lpj\')">×</button></div><div class="modal-body" id="al-lpj-b" style="max-height:74vh;overflow:auto"></div><div class="modal-ftr" id="al-lpj-f"></div></div>'; document.body.appendChild(m); }
+  document.getElementById('al-lpj-t').textContent = 'LPJ ' + id; document.getElementById('al-lpj-b').innerHTML = '<div class="hint">Memuat…</div>'; document.getElementById('al-lpj-f').innerHTML = ''; openModal('al-lpj');
+  const r = await dbApi('blj_lpj_admin', { id, versi }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' })); if (!r.ok) { document.getElementById('al-lpj-b').innerHTML = `<div class="hint" style="color:var(--red)">${albE(r.pesan)}</div>`; return; }
+  albLpj = r; const o = r.lpj, k = o.kewajiban || {}, vn = {}; o.verif.forEach(v => { if (v.objek === 'item') vn[v.no] = v; });
+  const bisa = r.boleh_verif && o.status === 'menunggu' && o.versi_lihat === o.versi_kini, foto = [];
+  const ft = (fid, lbl) => { if (fid) foto.push([fid, lbl]); };
+  o.items.forEach(i => i.foto.forEach(f => ft(f, 'Barang: ' + i.barang))); o.bukti.forEach(b => { ft(b.file, (b.jenis === 'nota' ? 'Nota: ' : b.jenis === 'kuitansi' ? 'Kuitansi: ' : b.jenis === 'penerima' ? 'Penerima bersama barang' : 'Progres: ') + (b.nama_barang || '')); ft(b.ttd_penerima, 'TTD penerima (kuitansi)'); ft(b.ttd_saksi, 'TTD saksi ' + (b.saksi_nama || '')); });
+  ft(o.sisa_bukti, 'Bukti sisa dana'); ft(o.pernyataan_ttd, 'TTD pernyataan penerima');
+  const rpd = {}; (k.rpd || []).forEach(q => rpd[q.uraian] = q);
+  document.getElementById('al-lpj-b').innerHTML = `<div class="hint" style="margin-bottom:6px"><b>${albE(k.nama || o.mustahikId)}</b> · ${albE(k.judul || o.batch_id)} · diterima ${albRp(k.diterima)} · ${o.cara === 'pendamping' ? 'diisi pendamping <b>' + albE(o.diisi_oleh) + '</b>' : 'diisi penerima'} · status <b>${albE((BLJ_LBL[o.status] || [o.status])[0])}</b>
+      ${o.versi_ada.length > 1 ? ' · versi ' + o.versi_ada.map(v => v === o.versi_lihat ? '<b>v' + v + '</b>' : `<a href="#" onclick="albLpjBuka('${albE(id)}',${v});return false">v${v}</a>`).join(' ') : ''}</div>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:14px">
+      <div>${foto.map(([f, l], i) => `<figure style="margin:0 0 10px"><div class="al-lpjf" data-fid="${albE(f)}" style="min-height:80px;background:#f1f5f9;border-radius:6px">Memuat…</div><figcaption class="hint">${albE(l)} <a href="#" onclick="albLpjPutar(${i});return false">⟳ putar</a> · <a href="#" onclick="albLpjBesar(${i});return false">⤢ perbesar</a></figcaption></figure>`).join('') || '<div class="hint">Tanpa foto.</div>'}</div>
+      <div><table class="us-tbl" style="font-size:12.5px"><thead><tr><th>Barang</th><th class="n">Rencana</th><th class="n">Realisasi</th><th>Penilaian</th></tr></thead><tbody>
+      ${o.items.map(i => { const rn = i.jml_rencana * i.harga_rencana, v = vn[i.no], sl = i.total - rn;
+        return `<tr><td><b>${albE(i.barang)}</b>${i.sumber === 'LUAR' ? ' <span class="hint">(luar RPD: ' + albE(i.alasan) + ')</span>' : ''}<div class="hint">${i.dibeli ? i.jml + ' ' + albE(i.satuan) + ' × ' + albRp(i.harga) + ' · ' + albE(i.toko) + ' · ' + albTg(i.tgl_beli) : 'Tidak dibeli: ' + albE(i.alasan) + (i.pengganti ? ' → ' + albE(i.pengganti) : '')}</div></td>
+          <td class="n">${rn ? albRp(rn) : '-'}</td><td class="n">${i.dibeli ? albRp(i.total) : '-'}${rn && i.dibeli ? `<div style="color:${sl > 0 ? '#b91c1c' : '#0f766e'};font-size:11.5px">${sl > 0 ? '+' : ''}${albRp(sl)}</div>` : ''}</td>
+          <td>${bisa ? `<div style="display:flex;gap:4px;flex-wrap:wrap">${[['sesuai', '✓'], ['perbaikan', '✎'], ['tidak', '✗']].map(([n, t]) => `<label style="font-size:12px"><input type="radio" name="lv-${i.no}" value="${n}"${n === 'sesuai' ? ' checked' : ''}> ${t} ${n === 'sesuai' ? 'Sesuai' : n === 'perbaikan' ? 'Perbaiki' : 'Tidak diakui'}</label>`).join('')}</div><input id="lc-${i.no}" placeholder="catatan (wajib bila tidak sesuai)" style="width:100%;font-size:12px;margin-top:3px">`
+            : v ? `<b>${albE({ sesuai: '✓ Sesuai', perbaikan: '✎ Perlu perbaikan', tidak: '✗ Tidak diakui' }[v.nilai])}</b><div class="hint">${albE(v.catatan)}</div>` : '<span class="hint">—</span>'}</td></tr>`; }).join('')}
+      <tr><th>Total</th><td></td><th class="n">${albRp(o.items.reduce((s, i) => s + i.total, 0))}</th><td>${o.nilai_diakui ? 'Diakui <b>' + albRp(o.nilai_diakui) + '</b>' : ''}</td></tr></tbody></table>
+      <div class="hint" style="margin-top:6px">${o.bukti.filter(b => b.jenis === 'kuitansi').map(b => `✍️ Kuitansi: ${albE(b.penjual)} ${albRp(b.nilai)} · saksi ${albE(b.saksi_nama)} (${albE(b.saksi_hub)}) · barang: ${albE(b.nama_barang)}`).join('<br>')}</div>
+      ${o.sisa_pilihan && o.sisa_pilihan !== 'lanjut' ? `<div class="al-info" style="margin-top:8px"><b>Sisa dana ${albRp(o.sisa_dana)}</b> — ${o.sisa_pilihan === 'kembali' ? 'dikembalikan ke BAZNAS' : 'dipakai untuk usaha lain: ' + albE(o.sisa_alasan)}<br>Keputusan WK II: <b>${albE(o.sisa_putus || 'belum')}</b>${o.sisa_putus_oleh ? ' · ' + albE(o.sisa_putus_oleh) : ''}${o.sisa_bkm ? '<br>No. BKM pengembalian: <b>' + albE(o.sisa_bkm) + '</b>' : ''}
+        ${r.boleh_sisa && !o.sisa_putus ? `<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><input id="ls-cat" placeholder="catatan (wajib bila ditolak)" style="flex:1;min-width:160px"><button class="btn btn-primary btn-sm" type="button" onclick="albLpjSisa('setuju')">Setujui</button><button class="btn btn-outline btn-sm" type="button" onclick="albLpjSisa('tolak')">Tolak</button></div>` : ''}
+        ${r.boleh_bkm && o.sisa_putus === 'setuju' && o.sisa_pilihan === 'kembali' && !o.sisa_bkm ? `<div style="display:flex;gap:6px;margin-top:6px"><input id="ls-bkm" placeholder="No. BKM pengembalian dana penyaluran" style="flex:1"><button class="btn btn-outline btn-sm" type="button" onclick="albLpjBkm()">Simpan</button></div><div class="hint">Catat lewat Penerimaan/BKM sebagai pengembalian dana penyaluran (tidak mengubah jurnal lama).</div>` : ''}</div>` : ''}
+      </div></div>`;
+  document.getElementById('al-lpj-f').innerHTML = `<button class="btn btn-outline" type="button" onclick="closeModal('al-lpj')">Tutup</button><button class="btn btn-outline" type="button" onclick="albLpjCetak('lpj')">🖨 LPJ</button><button class="btn btn-outline" type="button" onclick="albLpjCetak('sptj')">🖨 Surat Pernyataan</button>${bisa ? '<button class="btn btn-primary" type="button" onclick="albLpjSimpan()">Simpan verifikasi</button>' : r.boleh_verif === false && o.diisi_oleh ? '<span class="hint">Isian Anda sebagai pendamping diverifikasi petugas lain.</span>' : ''}`;
+  for (const el of document.querySelectorAll('#al-lpj-b .al-lpjf')) { const q = await dbApi('blj_foto_fid', { id, versi: o.versi_lihat, fid: el.dataset.fid }).catch(() => ({ ok: false }));
+    el.innerHTML = q.ok ? (q.mime === 'application/pdf' ? `<a href="data:application/pdf;base64,${q.base64}" download="${albE(id)}.pdf">📄 PDF</a>` : `<img src="data:${q.mime};base64,${q.base64}" alt="foto" style="max-width:100%;border-radius:6px;transition:transform .2s">`) : '<span class="hint">Foto tidak dapat dimuat.</span>'; }
+}
+function albLpjPutar(i) { const im = document.querySelectorAll('#al-lpj-b .al-lpjf')[i].querySelector('img'); if (!im) return; im.dataset.r = ((+im.dataset.r || 0) + 90) % 360; im.style.transform = 'rotate(' + im.dataset.r + 'deg)'; }
+function albLpjBesar(i) { const im = document.querySelectorAll('#al-lpj-b .al-lpjf')[i].querySelector('img'); if (!im) return; const w = window.open('', '_blank'); if (w) { w.document.write('<title>Foto LPJ</title><body style="margin:0;background:#111"><img src="' + im.src + '" style="max-width:100%;display:block;margin:auto;transform:rotate(' + (+im.dataset.r || 0) + 'deg)">'); w.document.close(); } }
+async function albLpjSimpan() {
+  const o = albLpj.lpj, items = o.items.map(i => ({ no: i.no, nilai: (document.querySelector(`input[name=lv-${i.no}]:checked`) || {}).value, catatan: (document.getElementById('lc-' + i.no) || {}).value || '' }));
+  const r = await dbApi('blj_verif', { id: o.id, items }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' })); if (typeof toast === 'function') toast(r.pesan); if (!r.ok) return;
+  closeModal('al-lpj'); albBlj = null; await albBljMuat(); albMuat();
+}
+async function albLpjSisa(p) { const r = await dbApi('blj_verif', { id: albLpj.lpj.id, sisa_putus: p, sisa_catatan: document.getElementById('ls-cat').value }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' })); if (typeof toast === 'function') toast(r.pesan); if (r.ok) { albBlj = null; albLpjBuka(albLpj.lpj.id); albBljMuat(true); } }
+async function albLpjBkm() { const r = await dbApi('blj_verif', { id: albLpj.lpj.id, sisa_bkm: document.getElementById('ls-bkm').value }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' })); if (typeof toast === 'function') toast(r.pesan); if (r.ok) albLpjBuka(albLpj.lpj.id); }
+// ── pengingat WA/email, pendamping, perpanjang ──
+async function albBljIngat(batch, mid, saluran, lanjut) {
+  const w = saluran === 'wa' ? window.open('', '_blank') : null;
+  const r = await dbApi('blj_ingat', { batch_id: batch, mustahikId: mid, saluran }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' }));
+  if (!r.ok) { if (w) w.close(); if (typeof toast === 'function') toast(r.pesan); return; }
+  if (w) w.location.href = 'https://wa.me/' + (r.telepon && r.telepon.length > 8 ? r.telepon : '') + '?text=' + encodeURIComponent(r.pesan);
+  else if (typeof toast === 'function') toast('Email terkirim ke ' + r.terkirim);
+  albBlj = null; await albBljMuat();
+}
+async function albBljEmailSemua() {
+  const kini = new Date().toISOString().slice(0, 10), A = albBlj.kewajiban.filter(k => ['berjalan', 'lewat'].includes(k.status) && (albBljF === 'lewat' ? k.status === 'lewat' : k.sisa_hari <= 7) && k.email && !(k.ingat && String(k.ingat.waktu).slice(0, 10) === kini));
+  if (!A.length) return typeof toast === 'function' && toast('Tidak ada penerima ber-email yang perlu diingatkan.'); if (!confirm('Kirim email pengingat ke ' + A.length + ' penerima?')) return;
+  let ok = 0; for (const k of A) { const r = await dbApi('blj_ingat', { batch_id: k.batch_id, mustahikId: k.mustahikId, saluran: 'email' }).catch(() => ({ ok: false })); if (r.ok) ok++; }
+  if (typeof toast === 'function') toast(ok + ' email pengingat terkirim.'); albBlj = null; await albBljMuat();
+}
+async function albBljPendamping(batch, mid) {
+  const w = window.open('', '_blank'), r = await dbApi('blj_pendamping', { batch_id: batch, mustahikId: mid }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' }));
+  if (!r.ok) { if (w) w.close(); if (typeof toast === 'function') toast(r.pesan); return; }
+  if (w) w.location.href = r.url.replace(/^https?:\/\/[^/]+/, location.origin); if (typeof toast === 'function') toast(r.pesan);
+}
+function albBljPerpanjang(batch, mid, nama) {
+  albModal2('Perpanjang batas laporan', `<div style="font-size:13.5px"><b>${albE(nama)}</b> — alasan dicatat di log.</div><label class="hint">Tambah hari<input id="blj-pj-h" type="number" min="1" max="90" value="7" style="width:100%"></label><textarea id="blj-pj-a" rows="2" maxlength="300" placeholder="Alasan (min. 10 huruf)" style="width:100%;margin-top:6px"></textarea>`,
+    `<button class="btn btn-primary" type="button" onclick="albBljPerpanjangKirim('${albE(batch)}','${albE(mid)}')">Perpanjang</button>`);
+}
+async function albBljPerpanjangKirim(batch, mid) {
+  const r = await dbApi('blj_aturan', { aksi: 'perpanjang', batch_id: batch, mustahikId: mid, tambah_hari: +document.getElementById('blj-pj-h').value, alasan: document.getElementById('blj-pj-a').value }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' }));
+  if (typeof toast === 'function') toast(r.pesan); if (!r.ok) return; closeModal('al-modal2'); albBlj = null; await albBljMuat(); albMuat();
+}
+// ── aturan batas per jenis, rekening penampung, wajib lapor per program ──
+async function albBljAturanMuat() {
+  const el = document.getElementById('blj-aturan'); if (!el) return; const r = await dbApi('blj_aturan', { aksi: 'lihat' }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' })); if (!r.ok) { el.textContent = r.pesan; return; }
+  const P = albBlj.program, rk = r.rekening || {};
+  el.innerHTML = `<div class="al-info"><b>Batas waktu per jenis bantuan</b> (kata kunci dicocokkan dengan nama program). Jenis tanpa aturan: 14 hari.</div>
+    ${r.aturan.map(a => `<div class="al-k"><div><b>${albE(a.nama)}</b> <span class="mono">${albE(a.kunci)}</span>${a.bawaan ? ' <span class="hint">(bawaan)</span>' : ''}<div class="hint">${a.tahap.map((t, i) => 'Tahap ' + (i + 1) + ': ' + albE(t.nama) + ' — hari ke-' + t.hari).join(' · ')}${a.pola ? ' · kata kunci: ' + albE(a.pola) : ''}</div></div>${r.boleh_aturan ? `<button class="btn btn-outline btn-sm" type="button" onclick='albBljAturanUbah(${JSON.stringify(a).replace(/'/g, '&#39;')})'>Ubah</button>` : ''}</div>`).join('')}
+    ${r.boleh_aturan ? `<button class="btn btn-outline btn-sm" type="button" onclick="albBljAturanUbah({kunci:'',nama:'',pola:'',tahap:[{nama:'Laporan belanja',hari:14}]})">+ Jenis bantuan</button>` : ''}
+    <div class="al-info" style="margin-top:12px"><b>Rekening penampung sisa dana</b>: ${rk.no ? albE(rk.bank) + ' ' + albE(rk.no) + ' a.n. ' + albE(rk.nama) : '<i>belum diatur</i>'} · WA petugas: ${albE(r.wa)}
+      ${r.boleh_rekening ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><input id="blj-rk-b" placeholder="Bank" value="${albE(rk.bank || '')}" style="width:90px"><input id="blj-rk-n" placeholder="Nomor rekening" value="${albE(rk.no || '')}"><input id="blj-rk-a" placeholder="Atas nama" value="${albE(rk.nama || '')}"><input id="blj-rk-w" placeholder="WA petugas" value="${albE(r.wa)}" style="width:130px"><button class="btn btn-outline btn-sm" type="button" onclick="albBljRekSimpan()">Simpan</button></div>` : ''}</div>
+    <div class="al-info" style="margin-top:12px"><b>Wajib lapor per program</b> — bawaan: modal usaha/barang wajib; santunan, BPJS, beasiswa tidak.</div>` +
+    P.map(p => `<div class="al-k"><div><b>${albE(p.program)}</b><div class="hint">${p.diatur ? 'Diatur manual' : 'Bawaan'}</div></div>${albBlj.boleh_atur ? `<select onchange="albBljAtur(this.dataset.p,this.value)" data-p="${albE(p.program)}">
+      <option value=""${p.diatur ? '' : ' selected'}>Bawaan (${p.wajib && !p.diatur ? 'wajib' : !p.diatur ? 'tidak wajib' : '—'})</option><option value="1"${p.diatur && p.wajib ? ' selected' : ''}>Wajib lapor</option><option value="0"${p.diatur && !p.wajib ? ' selected' : ''}>Tidak wajib</option></select>` : `<b>${p.wajib ? 'Wajib' : 'Tidak wajib'}</b>`}</div>`).join('');
+}
+function albBljAturanUbah(a) {
+  albModal2('Aturan batas — ' + (a.nama || 'jenis baru'), `<label class="hint">Kode<input id="ba-k" value="${albE(a.kunci)}" ${a.kunci ? 'readonly' : ''} style="width:100%" placeholder="mis. RLH"></label><label class="hint">Nama jenis / nama program persis<input id="ba-n" value="${albE(a.nama)}" style="width:100%"></label>
+    <label class="hint">Kata kunci program (pisahkan dengan |)<input id="ba-p" value="${albE(a.pola || '')}" style="width:100%" placeholder="mis. rumah layak|rlh"></label><div class="hint" style="margin-top:6px">Tahap (hari ke-, makin besar; 1 baris = tidak bertahap):</div>
+    <div id="ba-t">${a.tahap.map(t => `<div style="display:flex;gap:6px;margin-top:4px"><input class="ba-tn" value="${albE(t.nama)}" style="flex:1"><input class="ba-th" type="number" value="${t.hari}" style="width:80px"></div>`).join('')}</div>
+    <button class="btn btn-outline btn-sm" type="button" style="margin-top:6px" onclick="document.getElementById('ba-t').insertAdjacentHTML('beforeend','<div style=&quot;display:flex;gap:6px;margin-top:4px&quot;><input class=&quot;ba-tn&quot; value=&quot;Tahap&quot; style=&quot;flex:1&quot;><input class=&quot;ba-th&quot; type=&quot;number&quot; value=&quot;60&quot; style=&quot;width:80px&quot;></div>')">+ Tahap</button>`,
+    `<button class="btn btn-primary" type="button" onclick="albBljAturanSimpan()">Simpan</button>`);
+}
+async function albBljAturanSimpan() {
+  const tn = [...document.querySelectorAll('.ba-tn')].map(e => e.value), th = [...document.querySelectorAll('.ba-th')].map(e => +e.value);
+  const r = await dbApi('blj_aturan', { aksi: 'simpan', kunci: document.getElementById('ba-k').value, nama: document.getElementById('ba-n').value, pola: document.getElementById('ba-p').value, tahap: tn.map((n, i) => ({ nama: n, hari: th[i] })) }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' }));
+  if (typeof toast === 'function') toast(r.ok ? 'Aturan disimpan.' : r.pesan); if (!r.ok) return; closeModal('al-modal2'); albBlj = null; await albBljMuat();
+}
+async function albBljRekSimpan() {
+  const g = x => document.getElementById(x).value, r = await dbApi('blj_aturan', { aksi: 'rekening', bank: g('blj-rk-b'), no: g('blj-rk-n'), nama: g('blj-rk-a'), wa: g('blj-rk-w') }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' }));
+  if (typeof toast === 'function') toast(r.ok ? 'Rekening penampung disimpan.' : r.pesan); if (r.ok) albBljAturanMuat();
+}
+// ── rekap pimpinan ──
+let albBljRk = null;
+async function albBljRekap() {
+  const el = document.getElementById('blj-rekap'); if (!el) return; const d = (document.getElementById('blj-rk-d') || {}).value || '', s = (document.getElementById('blj-rk-s') || {}).value || '';
+  const r = await dbApi('blj_rekap', { dari: d, sampai: s }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' })); if (!r.ok) { el.textContent = r.pesan; return; } albBljRk = r;
+  const T = r.data.reduce((a, p) => { Object.keys(p).forEach(k => { if (typeof p[k] === 'number') a[k] = (a[k] || 0) + p[k]; }); return a; }, { program: 'JUMLAH' });
+  el.innerHTML = `<div class="us-wrap"><table class="us-tbl" style="font-size:12.5px"><thead><tr><th>Jenis bantuan</th><th class="n">Wajib lapor</th><th class="n">Sudah lapor</th><th class="n">Sesuai</th><th class="n">Lewat batas</th><th class="n">Disalurkan</th><th class="n">Terlapor</th><th class="n">Diakui</th><th class="n">Sisa dikembalikan</th></tr></thead><tbody>
+    ${r.data.concat(r.data.length > 1 ? [T] : []).map(p => `<tr${p === T ? ' style="font-weight:700"' : ''}><td>${albE(p.program)}</td><td class="n">${p.wajib}</td><td class="n">${p.sudah_lapor}</td><td class="n">${p.sesuai}</td><td class="n">${p.lewat}</td><td class="n">${albRp(p.disalurkan)}</td><td class="n">${albRp(p.terlapor)}</td><td class="n">${albRp(p.diakui)}</td><td class="n">${albRp(p.dikembalikan)}</td></tr>`).join('') || '<tr><td colspan="9" class="hint">Belum ada data.</td></tr>'}</tbody></table></div>`;
+}
+function albBljRekapCsv() {
+  if (!albBljRk) return; const H = ['program', 'wajib', 'sudah_lapor', 'sesuai', 'lewat', 'disalurkan', 'terlapor', 'diakui', 'dikembalikan'];
+  const csv = [H.join(';')].concat(albBljRk.data.map(p => H.map(k => String(p[k]).replace(/;/g, ',')).join(';'))).join('\n'), a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' })); a.download = 'Rekap-Lapor-Belanja' + (albBljRk.dari ? '-' + albBljRk.dari + '_' + albBljRk.sampai : '') + '.csv'; a.click();
 }
 async function albBljPeriksa(id) {
   const x = albBlj && albBlj.laporan.find(q => q.id === id); if (!x) return;
@@ -18986,23 +19110,58 @@ async function albBljSimpan(id) {
   const r = await dbApi('blj_periksa', { id, status: st, catatan: cat }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' }));
   if (typeof toast === 'function') toast(r.pesan); if (!r.ok) return; closeModal('al-modal2'); albBlj = null; await albBljMuat(); albMuat();
 }
-function albBljWa(batch, mid) {
-  const k = albBlj && albBlj.kewajiban.find(q => q.batch_id === batch && q.mustahikId === mid); if (!k) return;
-  const hp = String(k.telepon || '').replace(/\D/g, '').replace(/^0/, '62'), url = location.origin + '/pengajuan.html#lapor-belanja';
-  const t = `Assalamu'alaikum Bapak/Ibu ${k.nama},\nMohon kirim foto nota/kwitansi pembelian bantuan "${k.judul}" (${albRp(k.diterima)}) paling lambat ${albTg(k.batas)} melalui:\n${url}\nMasuk dengan ID Mustahik ${k.mustahikId} dan tanggal lahir Anda.\nBila terlambat, Kartu Keluarga tidak dapat mengajukan bantuan baru sampai laporan diterima.\nTerima kasih — BAZNAS Kota Lubuklinggau`;
-  window.open('https://wa.me/' + (hp.length > 8 ? hp : '') + '?text=' + encodeURIComponent(t), '_blank', 'noopener');
-}
-function albBljBuka(kk, nama) {
+function albBljWa(batch, mid) { return albBljIngat(batch, mid, 'wa'); }   // v253: pesan dari server (tautan bertoken)
+function albBljBuka(kk, nama, batch, mid) {
   albModal2('Buka blokir Kartu Keluarga', `<div style="font-size:13.5px">KK <b>••••${albE(String(kk).slice(-4))}</b> (${albE(nama)}). Alasan dicatat di Log.</div><textarea id="blj-al" rows="3" maxlength="300" placeholder="Alasan (min. 10 huruf), mis. mustahik sakit / meninggal / bencana" style="width:100%;margin-top:6px"></textarea>`,
-    `<button class="btn btn-primary" type="button" onclick="albBljBukaKirim('${albE(kk)}')">Buka blokir</button>`);
+    `<button class="btn btn-primary" type="button" onclick="albBljBukaKirim('${albE(kk)}','${albE(batch || '')}','${albE(mid || '')}')">Buka blokir</button>`);
 }
-async function albBljBukaKirim(kk) {
-  const r = await dbApi('blj_buka', { no_kk: kk, alasan: document.getElementById('blj-al').value }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' }));
+async function albBljBukaKirim(kk, batch, mid) {
+  const r = await dbApi('blj_buka', { no_kk: kk, batch_id: batch || undefined, mustahikId: mid || undefined, alasan: document.getElementById('blj-al').value }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' }));
   if (typeof toast === 'function') toast(r.pesan); if (!r.ok) return; closeModal('al-modal2'); albBlj = null; await albBljMuat(); albMuat();
 }
 async function albBljAtur(p, v) {
   const r = await dbApi('blj_atur', { program: p, wajib: v === '' ? null : v === '1' }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' }));
   if (typeof toast === 'function') toast(r.ok ? 'Aturan disimpan.' : r.pesan); albBlj = null; await albBljMuat();
+}
+// ── v253 tahap 3: cetak LPJ Penerima & Surat Pernyataan (A4, kop, foto 4 per halaman, QR nomor laporan, cap BELUM DIVERIFIKASI) ──
+function albLpjNoDok(o) { const t = String(o.tanggal_kirim || '').slice(0, 10).split('-'), rom = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][+t[1] || 0]; return o.id.replace(/^LBJ-/, '') + '/LPJ/BAZNAS-LLG/' + rom + '/' + t[0]; }
+async function albLpjCetak(jenis) {
+  if (!albLpj) return; const o = albLpj.lpj, k = o.kewajiban || {}, w = window.open('', '_blank'); if (!w) return alert('Izinkan jendela baru (pop-up) untuk mencetak.');
+  w.document.write('<p style="font-family:sans-serif">Menyiapkan dokumen…</p>');
+  const ada = typeof mzMuatQr === 'function' ? await mzMuatQr() : false, noDok = albLpjNoDok(o), qr = ada && typeof mzQrSvg === 'function' ? mzQrSvg('BAZNAS KOTA LUBUKLINGGAU | ' + (jenis === 'lpj' ? 'LPJ' : 'SURAT PERNYATAAN') + ' ' + o.id + ' v' + o.versi_lihat + ' | ' + noDok + ' | status ' + o.status, 2) : '';
+  const img = {}; document.querySelectorAll('#al-lpj-b .al-lpjf').forEach(el => { const g = el.querySelector('img'); if (g) img[el.dataset.fid] = g.src; });
+  const blm = ['menunggu', 'perbaikan'].includes(o.status), cap = blm ? '<div style="position:fixed;top:40%;left:0;right:0;text-align:center;transform:rotate(-24deg);font-size:46pt;font-weight:900;color:rgba(185,28,28,.18);pointer-events:none">BELUM DIVERIFIKASI</div>' : '';
+  const qrBox = `<div style="float:right;text-align:center;font-size:7.5pt;margin-left:6mm">${qr}<div>${dE(noDok)}</div></div>`, tg = dTgl(String(o.tanggal_kirim).slice(0, 10)), vn = {}; o.verif.forEach(v => { if (v.objek === 'item') vn[v.no] = v; });
+  const ttdPen = img[o.pernyataan_ttd] || '', rp = albRp, nmV = { sesuai: 'Sesuai', perbaikan: 'Perlu perbaikan', tidak: 'Tidak diakui' };
+  const id = `<table class="data"><tr><td style="width:42mm">Nomor laporan</td><td>: <b>${dE(o.id)}</b> (versi ${o.versi_lihat})</td></tr><tr><td>ID Mustahik / Nama</td><td>: ${dE(o.mustahikId)} / <b>${dE(k.nama || '')}</b></td></tr>
+    <tr><td>Bantuan</td><td>: ${dE(k.judul || o.batch_id)} (${dE(k.program || '')})</td></tr><tr><td>Dana diterima</td><td>: ${rp(k.diterima)} pada ${dE(dTgl(k.tgl_bayar))}</td></tr>
+    <tr><td>Tanggal laporan</td><td>: ${dE(tg)} · ${o.cara === 'pendamping' ? 'diisi pendamping ' + dE(o.diisi_oleh) : 'diisi penerima'}</td></tr><tr><td>Status verifikasi</td><td>: <b>${dE((BLJ_LBL[o.status] || [o.status])[0])}</b>${o.diperiksa_oleh ? ' oleh ' + dE(o.diperiksa_oleh) + ' (' + dE(dTgl(String(o.diperiksa_pada).slice(0, 10))) + ')' : ''}</td></tr></table>`;
+  let hal = '';
+  if (jenis === 'lpj') {
+    const tot = o.items.reduce((s, i) => s + i.total, 0), rn = o.items.reduce((s, i) => s + i.jml_rencana * i.harga_rencana, 0);
+    hal = `<div class="hal">${dKop()}${qrBox}<div style="text-align:center;font-weight:bold;font-size:12pt;margin:3mm 0 1mm">LAPORAN PERTANGGUNGJAWABAN (LPJ)<br>PENGGUNAAN DANA BANTUAN</div><div style="text-align:center;font-size:9.5pt">Nomor: ${dE(noDok)}</div>${id}
+      <table class="tbl"><tr><th>No</th><th>Barang</th><th>Rencana (RPD)</th><th>Realisasi</th><th>Toko · tanggal</th><th>Selisih</th><th>Verifikasi</th></tr>
+      ${o.items.map((i, n) => { const r = i.jml_rencana * i.harga_rencana; return `<tr><td>${n + 1}</td><td>${dE(i.barang)}${i.sumber === 'LUAR' ? '<br><i>di luar rencana: ' + dE(i.alasan) + '</i>' : ''}${i.dibeli ? '' : '<br><i>tidak dibeli: ' + dE(i.alasan) + (i.pengganti ? ' → ' + dE(i.pengganti) : '') + '</i>'}</td>
+        <td style="text-align:right">${r ? i.jml_rencana + ' ' + dE(i.satuan) + ' × ' + rp(i.harga_rencana) + '<br>' + rp(r) : '-'}</td><td style="text-align:right">${i.dibeli ? i.jml + ' ' + dE(i.satuan) + ' × ' + rp(i.harga) + '<br><b>' + rp(i.total) + '</b>' : '-'}</td>
+        <td>${i.dibeli ? dE(i.toko) + '<br>' + dE(dTgl(i.tgl_beli)) : ''}</td><td style="text-align:right">${r && i.dibeli ? rp(i.total - r) : '-'}</td><td>${vn[i.no] ? dE(nmV[vn[i.no].nilai]) + (vn[i.no].catatan ? '<br><i>' + dE(vn[i.no].catatan) + '</i>' : '') : '-'}</td></tr>`; }).join('')}
+      <tr><td colspan="2"><b>Jumlah</b></td><td style="text-align:right"><b>${rp(rn)}</b></td><td style="text-align:right"><b>${rp(tot)}</b></td><td></td><td style="text-align:right">${rp(tot - rn)}</td><td>${o.nilai_diakui ? 'Diakui ' + rp(o.nilai_diakui) : ''}</td></tr></table>
+      <table class="data"><tr><td style="width:42mm">Sisa dana</td><td>: ${o.sisa_pilihan && o.sisa_pilihan !== 'lanjut' ? rp(o.sisa_dana) + ' — ' + (o.sisa_pilihan === 'kembali' ? 'dikembalikan ke BAZNAS' : 'dipakai untuk usaha lain: ' + dE(o.sisa_alasan)) + ' · keputusan WK II: <b>' + dE(o.sisa_putus || 'belum') + '</b>' + (o.sisa_bkm ? ' · BKM ' + dE(o.sisa_bkm) : '') : o.sisa_pilihan === 'lanjut' ? 'masih akan dibelanjakan (laporan berikutnya)' : 'tidak ada'}</td></tr>
+      <tr><td>Bukti</td><td>: ${o.bukti.filter(b => b.jenis === 'nota').length} nota toko, ${o.bukti.filter(b => b.jenis === 'kuitansi').length} kuitansi pernyataan${o.bukti.filter(b => b.jenis === 'kuitansi').map(b => ' (' + dE(b.penjual) + ' ' + rp(b.nilai) + ', saksi ' + dE(b.saksi_nama) + ' — ' + dE(b.saksi_hub) + ')').join('')}</td></tr></table>
+      ${dTtd([{ atas: 'Penerima bantuan,', jabatan: '', nama: k.nama || '', img: ttdPen }, o.cara === 'pendamping' ? { atas: 'Pendamping,', jabatan: '', nama: o.diisi_oleh } : { spacer: true }, { atas: 'Lubuklinggau, ' + dE(dTgl(String(o.diperiksa_pada || '').slice(0, 10)) || '..................'), jabatan: 'Petugas verifikasi,', nama: o.diperiksa_oleh || '' }])}
+      ${dTtd([{ spacer: true }, { atas: 'Mengetahui,', jabatan: typeof DOK_PIMPINAN !== 'undefined' ? DOK_PIMPINAN.waka2.jabatan : 'Wakil Ketua II', nama: typeof DOK_PIMPINAN !== 'undefined' ? DOK_PIMPINAN.waka2.nama : '' }, { spacer: true }])}${cap}</div>`;
+    const F = [];
+    o.items.forEach(i => i.foto.forEach(f => F.push([f, 'Foto barang: ' + i.barang]))); o.bukti.forEach(b => { if (b.file) F.push([b.file, (b.jenis === 'nota' ? 'Nota: ' : b.jenis === 'kuitansi' ? 'Kuitansi: ' : b.jenis === 'penerima' ? 'Penerima bersama barang' : 'Progres: ') + (b.nama_barang || '')]); });
+    if (o.sisa_bukti) F.push([o.sisa_bukti, 'Bukti sisa dana']);
+    for (let i = 0; i < F.length; i += 4) hal += `<div class="hal">${dKop()}<div style="font-weight:bold;margin:2mm 0">Lampiran foto LPJ ${dE(o.id)} (${i / 4 + 1}/${Math.ceil(F.length / 4)})</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:4mm">${F.slice(i, i + 4).map(([f, l]) => `<figure style="margin:0;text-align:center">${img[f] ? `<img src="${img[f]}" style="max-width:100%;max-height:105mm;object-fit:contain;border:1px solid #999">` : '<div style="height:60mm;border:1px dashed #999;display:flex;align-items:center;justify-content:center">foto belum dimuat</div>'}<figcaption style="font-size:8.5pt">${dE(l)}</figcaption></figure>`).join('')}</div>${cap}</div>`;
+  } else {
+    hal = `<div class="hal">${dKop()}${qrBox}<div style="text-align:center;font-weight:bold;font-size:12pt;margin:3mm 0 1mm">SURAT PERNYATAAN TANGGUNG JAWAB<br>PENGGUNAAN DANA BANTUAN</div><div style="text-align:center;font-size:9.5pt">Nomor: ${dE(noDok.replace('/LPJ/', '/SPTJ/'))}</div>
+      <p>Yang bertanda tangan di bawah ini:</p><table class="data"><tr><td style="width:42mm">Nama</td><td>: <b>${dE(k.nama || '')}</b></td></tr><tr><td>ID Mustahik</td><td>: ${dE(o.mustahikId)}</td></tr><tr><td>Penerima bantuan</td><td>: ${dE(k.judul || '')} sebesar ${albRp(k.diterima)}</td></tr></table>
+      <p style="text-align:justify">dengan ini menyatakan bahwa bantuan tersebut saya gunakan sesuai peruntukannya, bukti yang saya kirim dalam laporan nomor <b>${dE(o.id)}</b> adalah benar, dan saya bersedia mengembalikan dana bila terbukti tidak digunakan sebagaimana mestinya.</p>
+      <p style="text-align:justify">Demikian pernyataan ini saya buat dengan sebenarnya, dalam keadaan sadar dan tanpa paksaan dari pihak mana pun.</p>
+      ${dTtd([{ spacer: true }, { spacer: true }, { atas: 'Lubuklinggau, ' + dE(tg), jabatan: 'Yang menyatakan,', nama: k.nama || '', img: ttdPen }])}${o.cara === 'pendamping' ? `<p style="font-size:9pt">Disaksikan dan diisi bersama pendamping: <b>${dE(o.diisi_oleh)}</b></p>` : ''}${cap}</div>`;
+  }
+  w.document.open(); w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>${jenis === 'lpj' ? 'LPJ' : 'Surat Pernyataan'} ${dE(o.id)} — BAZNAS Kota Lubuklinggau</title><style>${typeof DOK_CSS !== 'undefined' ? DOK_CSS : ''}</style></head><body>${hal}</body></html>`); w.document.close();
+  setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 600);
 }
 
 // ═════════ v248 — Prompt 7 Tahap 2: formulir Input/Edit & "Lengkapi & Terima" per tab (admin) ═════════
@@ -23988,7 +24147,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.30-2335';
+const APP_VERSI='2026.12.31-0108';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){

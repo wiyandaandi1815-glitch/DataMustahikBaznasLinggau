@@ -139,6 +139,27 @@ footer{text-align:center;font-size:12px;color:var(--g500);padding:20px 16px 32px
 @media(max-width:640px){.is-ag{grid-template-columns:1fr 1fr}.is-ag>div:first-child,.is-ag>div:nth-child(5){grid-column:1/-1}}
 .btn.oren{background:#c2410c}
 .is-sub{font-weight:800;font-size:13px;color:#9a3412;border-top:1px dashed var(--g200);padding-top:10px;margin-top:2px}.is-sub .hint{font-weight:400}
+/* v253 LPJ penerima */
+.lp-pita{background:#fef3c7;border:1px solid #f59e0b;color:#7c2d12;border-radius:8px;padding:10px 12px;font-size:13.5px;margin-bottom:12px}
+.lp-kw{border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:10px}
+.lp-hm{font-size:26px;font-weight:800;line-height:1.1}.lp-hm.merah{color:#b91c1c}.lp-hm.hijau{color:#15803d}
+.lp-bar{height:10px;background:#e2e8f0;border-radius:5px;margin:8px 0}.lp-bar i{display:block;height:10px;border-radius:5px;background:var(--teal)}
+.lp-langkah{display:flex;gap:4px;margin-bottom:10px}.lp-langkah span{flex:1;text-align:center;font-size:11.5px;padding:6px 2px;border-radius:6px;background:#e2e8f0;color:#475569;font-weight:700}
+.lp-langkah span.on{background:var(--teal);color:#fff}.lp-langkah span.ok{background:#ccfbf1;color:#0f766e}
+.lp-nav{display:flex;gap:8px}.lp-nav .btn{flex:1}
+.lp-brg{border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:10px}.lp-brg.tidak{background:#f8fafc}.lp-brg h3{font-size:15px;margin-bottom:4px}
+.lp-brg .grid{gap:8px}.lp-sel{font-size:13px;margin-top:6px}.lp-sel b.plus{color:#b91c1c}.lp-sel b.minus{color:#0f766e}
+.lp-tg{display:flex;gap:6px;margin:6px 0}.lp-tg button{flex:1;padding:9px 4px;border:1.5px solid var(--teal);background:#fff;color:var(--teal);border-radius:8px;font-weight:700;font-size:13px}
+.lp-tg button.on{background:var(--teal);color:#fff}
+.lp-foto{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.lp-foto div{position:relative}.lp-foto img{height:70px;border-radius:6px;display:block}
+.lp-foto button.x{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:#b91c1c;color:#fff;font-size:13px;line-height:22px;padding:0}
+.lp-ambil{display:inline-flex;align-items:center;gap:6px;padding:10px 14px;border:1.5px dashed var(--teal);border-radius:8px;color:var(--teal);font-weight:700;font-size:13.5px;background:#fff;cursor:pointer}
+.lp-ambil input{display:none}
+.lp-g{color:var(--red);font-size:12.5px;margin-top:4px}
+.lp-cek label{display:flex;gap:8px;align-items:center;font-size:14px;padding:4px 0}
+.lp-ttd{border:1.5px solid #94a3b8;border-radius:8px;background:#fff;touch-action:none;width:100%;height:150px;display:block}
+.lp-tbl{width:100%;border-collapse:collapse;font-size:12.5px}.lp-tbl td,.lp-tbl th{border-bottom:1px solid #e2e8f0;padding:5px 3px;text-align:left}.lp-tbl .n{text-align:right;white-space:nowrap}
+.lp-pern{background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;padding:10px;font-size:13.5px;margin:10px 0}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
@@ -474,33 +495,33 @@ footer{text-align:center;font-size:12px;color:var(--g500);padding:20px 16px 32px
 </section>
 
 <!-- ═════════ LAPORAN BEASISWA (v12) ═════════ -->
-<!-- ═════════ v252 LAPOR BELANJA BANTUAN ═════════ -->
+<!-- ═════════ v252/v253 LAPOR BELANJA BANTUAN (LPJ penerima) ═════════ -->
 <section id="sec-b" class="hidden">
-  <div class="intro"><strong>Lapor belanja bantuan</strong> — penerima bantuan modal usaha / barang (UMKM, Z-Chicken, alat usaha, rumah layak huni) wajib mengirim foto nota/kwitansi pembelian
-    paling lambat <strong>14 hari</strong> sejak bantuan diterima. Boleh dikirim berkali-kali (satu nota per kiriman). Bila terlambat, seluruh anggota Kartu Keluarga tidak dapat mengajukan bantuan baru sampai laporan dinyatakan sesuai.</div>
+  <div class="intro"><strong>Laporan belanja bantuan</strong> — bantuan ini adalah titipan dana umat. Laporan belanja adalah bentuk amanah kita bersama.
+    Penerima bantuan modal usaha / barang (UMKM, Z-Chicken, alat usaha, rumah layak huni) mengirim rincian barang yang dibeli, foto nota/kuitansi, dan foto barang
+    sesuai batas waktu. Bila terlambat, pengajuan bantuan baru untuk keluarga ditahan sampai laporan diterima.</div>
   <div class="card" id="bl-login"><h2>MASUK</h2><div class="body grid">
-    <div><label>ID Mustahik atau Nomor Pengajuan <span class="hint">contoh 1674-2611-00041 / PJ-2612-0001</span></label><input id="bl-id" placeholder="1674-2611-00041" maxlength="15" autocomplete="off"></div>
-    <div><label>Tanggal lahir <span class="hint">pemilik ID di samping</span></label><input id="bl-tgl" type="date"></div>
+    <div id="bl-id-wrap"><label>ID Mustahik atau Nomor Pengajuan <span class="hint">contoh 1674-2611-00041 / PJ-2612-0001</span></label><input id="bl-id" placeholder="1674-2611-00041" maxlength="15" autocomplete="off"></div>
+    <div id="bl-tok-info" class="full hidden" style="font-size:13.5px;color:var(--teal)">🔗 Anda membuka tautan dari BAZNAS. Cukup isi tanggal lahir.</div>
+    <div><label>Tanggal lahir <span class="hint">pemilik ID</span></label><input id="bl-tgl" type="date"></div>
     <div class="full"><button class="btn" id="btn-bl" onclick="blMasuk()">Masuk</button></div>
     <div id="bl-err" class="full err"></div>
   </div></div>
   <div id="bl-isi" class="hidden">
-    <div class="card"><h2>BANTUAN YANG WAJIB DILAPORKAN</h2><div class="body" id="bl-daftar"></div></div>
-    <div class="card" id="bl-form-card"><h2>KIRIM BUKTI BELANJA</h2><div class="body grid">
+    <div id="bl-pita" class="lp-pita hidden"></div>
+    <div id="bl-utama">
+      <div class="card"><h2>BANTUAN YANG WAJIB DILAPORKAN</h2><div class="body" id="bl-daftar"></div></div>
+      <div class="card"><h2>LAPORAN YANG SUDAH DIKIRIM</h2><div class="body" id="bl-riwayat"></div></div>
+      <button class="btn ghost" onclick="blKeluar()">Keluar</button>
+    </div>
+    <div id="bl-wiz" class="hidden">
+      <div class="lp-langkah" id="lp-langkah"></div>
+      <div class="card"><h2 id="lp-judul"></h2><div class="body" id="lp-isi"></div></div>
+      <div id="lp-err" class="err"></div>
+      <div class="lp-nav"><button class="btn ghost" id="lp-kembali" onclick="lpLangkah(-1)">← Kembali</button><button class="btn" id="lp-lanjut" onclick="lpLangkah(1)">Lanjut →</button></div>
+      <button class="btn ghost" style="margin-top:8px" onclick="lpTutup()">Simpan draf &amp; tutup</button>
       <div class="hp" aria-hidden="true"><label>Kosongkan kotak ini<input id="bl-website" name="kz_bl_website" type="text" tabindex="-1" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore data-form-type="other"></label></div>
-      <div class="full"><label>Bantuan yang dilaporkan</label><select id="bl-pilih" onchange="blRpd()"></select></div>
-      <div><label>Tanggal belanja</label><input id="bl-tb" type="date"></div>
-      <div><label>Nilai belanja (sesuai nota)</label><input id="bl-nilai" class="rp" inputmode="numeric" placeholder="Rp 0"></div>
-      <div class="full"><label>Nama toko / penjual</label><input id="bl-toko" maxlength="80" placeholder="mis. Toko Sumber Rejeki"></div>
-      <div class="full" id="bl-rpd-wrap" style="display:none"><label>Barang sesuai rencana (RPD)</label><select id="bl-rpd"></select></div>
-      <div class="full"><label>Barang yang dibeli</label><textarea id="bl-barang" rows="2" maxlength="300" placeholder="mis. etalase kaca 1 buah, kompor gas 2 tungku"></textarea></div>
-      <div class="full"><label>Foto nota / kwitansi <span class="hint">1–5 foto, otomatis diperkecil</span></label><input id="bl-foto" type="file" accept="image/*,application/pdf" multiple><div id="bl-pv" class="hint"></div></div>
-      <div class="full"><label>Foto barang <span class="hint">tidak wajib, maks. 3</span></label><input id="bl-fb" type="file" accept="image/*" multiple><div id="bl-pvb" class="hint"></div></div>
-      <div class="full"><button class="btn" id="btn-bl-kirim" onclick="blKirim()">Kirim Laporan</button></div>
-      <div id="bl-err2" class="full err"></div><div id="bl-ok" class="full"></div>
-    </div></div>
-    <div class="card"><h2>LAPORAN YANG SUDAH DIKIRIM</h2><div class="body" id="bl-riwayat"></div></div>
-    <button class="btn ghost" onclick="blKeluar()">Keluar</button>
+    </div>
   </div>
 </section>
 
@@ -1370,7 +1391,7 @@ async function verifBsz(){
   if(h==='#ibnusabil'){tab('i');}
   else if(h==='#setoran'){tab('z');}
   else if(h==='#laporan'){tab('l');}
-  else if(h==='#lapor-belanja'){tab('b');}
+  else if(h==='#lapor-belanja'||h.startsWith('#lapor-belanja=')){tab('b');}
   else if(['#lembaga','#status-lembaga','#berkas-lembaga','#lpj'].includes(h)){tab('p');}
   else if(h.startsWith('#cek=')){tab('s');const n=document.getElementById('s-no');if(n)n.value=h.slice(5).toUpperCase();}
   else if(h.startsWith('#bsz=')){tab('z');document.getElementById('b-no').value=h.slice(5);setTimeout(verifBsz,50);}
@@ -1590,7 +1611,7 @@ async function muatBeasiswaPublik(){
     box.classList.remove('hidden');
   }catch(e){}
 }
-window.addEventListener('hashchange',()=>{const h=location.hash;if(h==='#lapor-belanja')tab('b');else if(h==='#ibnusabil')tab('i');else if(h==='#laporan')tab('l');else if(h==='#setoran')tab('z');else if(['#lembaga','#status-lembaga','#berkas-lembaga','#lpj'].includes(h)){tab('p');prlMode({'#status-lembaga':'s','#berkas-lembaga':'b','#lpj':'l'}[h]||'a');}});
+window.addEventListener('hashchange',()=>{const h=location.hash;if(h==='#lapor-belanja'||h.startsWith('#lapor-belanja='))tab('b');else if(h==='#ibnusabil')tab('i');else if(h==='#laporan')tab('l');else if(h==='#setoran')tab('z');else if(['#lembaga','#status-lembaga','#berkas-lembaga','#lpj'].includes(h)){tab('p');prlMode({'#status-lembaga':'s','#berkas-lembaga':'b','#lpj':'l'}[h]||'a');}});
 // ═════════ v115/v116: Proposal lembaga (RPD + berkas per jenis) · Cek Status · Lengkapi Berkas · Kirim LPJ (tiket + HP, POST) ═════════
 const prlDok={},lpjDok={};let prlMasuk=null,prlSt=null,prlModeNow='a';
 const PRL_UMUM=[['surat','Surat permohonan resmi (kop, ttd Ketua & Sekretaris, stempel)',1,'01'],['sptjm','SPTJM bermaterai Rp10.000',1,'02'],['sk_pengurus','SK kepengurusan yang masih berlaku',1],['ktp_ketua','KTP Ketua',1],
@@ -1900,58 +1921,253 @@ async function isCekStatus(){const b=document.getElementById('is-s-btn'),h=docum
   catch(e){h.innerHTML='<div class="err" style="display:block">Gagal terhubung ke server.</div>';}
   finally{b.disabled=false;b.textContent='Cek Status';}}
 
-// ── v252 LAPOR BELANJA BANTUAN (publik) ──
-const BL={id:'',tgl:'',data:null,foto:[],fb:[]};
+// ── v252/v253 LAPOR BELANJA BANTUAN — LPJ penerima (wizard 4 langkah, draf di HP, unggah per foto) ──
+const BL={id:'',tgl:'',token:'',data:null,sesi:''};
 const BL_ST={berjalan:['⏳ Belum lengkap','#b45309'],tepat:['✓ Sudah dilaporkan','#0f766e'],lunas:['✓ Sesuai','#15803d'],lewat:['⛔ Lewat batas','#b91c1c'],dikecualikan:['ℹ Dibuka WK II','#475569']};
+const LP_ALASAN=['Harga naik','Barang tidak tersedia','Diganti barang lain','Belum dibeli (tahap berikutnya)','Lainnya'];
+let LP=null,LPk=0;   // draf aktif & langkah (0..3)
 function blTgl(t){return t?String(t).slice(0,10).split('-').reverse().join('/'):'';}
+function blHari(){return new Date().toISOString().slice(0,10);}
+// ── penyimpanan di HP (IndexedDB; gagal → memori) ──
+const LPDB={db:null,mem:{},async buka(){if(this.db!==null)return this.db;try{this.db=await new Promise((ok,no)=>{const r=indexedDB.open('baznas-lpj',1);r.onupgradeneeded=()=>r.result.createObjectStore('draf');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});}catch(e){this.db=false;}return this.db;},
+  async ambil(k){const d=await this.buka();if(!d)return this.mem[k]||null;try{return await new Promise(ok=>{const r=d.transaction('draf').objectStore('draf').get(k);r.onsuccess=()=>ok(r.result||null);r.onerror=()=>ok(null);});}catch(e){return this.mem[k]||null;}},
+  async simpan(k,v){this.mem[k]=v;const d=await this.buka();if(!d)return;try{d.transaction('draf','readwrite').objectStore('draf').put(v,k);}catch(e){}},
+  async hapus(k){delete this.mem[k];const d=await this.buka();if(!d)return;try{d.transaction('draf','readwrite').objectStore('draf').delete(k);}catch(e){}},
+  async semua(){const d=await this.buka();if(!d)return Object.values(this.mem);try{return await new Promise(ok=>{const r=d.transaction('draf').objectStore('draf').getAll();r.onsuccess=()=>ok(r.result||[]);r.onerror=()=>ok([]);});}catch(e){return [];}}};
+let lpSimpanT=null;function lpSimpan(){if(!LP)return;LP.diubah=Date.now();clearTimeout(lpSimpanT);lpSimpanT=setTimeout(()=>LPDB.simpan(LP.kunci,LP),300);}
+// ── masuk ──
 async function blMasuk(ulang){
   const id=ulang?BL.id:v('bl-id').toUpperCase(),tgl=ulang?BL.tgl:v('bl-tgl');lbErr('bl-err','');
-  if(!id||!tgl)return lbErr('bl-err','Isi ID Mustahik / Nomor Pengajuan dan tanggal lahir.');
+  if(!BL.ptoken&&((!id&&!BL.token)||!tgl))return lbErr('bl-err',BL.token?'Isi tanggal lahir.':'Isi ID Mustahik / Nomor Pengajuan dan tanggal lahir.');
   const b=document.getElementById('btn-bl');b.disabled=true;
-  let r;try{r=await api('blj_cek',{id,tanggalLahir:tgl});}catch(e){r={ok:false,pesan:'Gagal terhubung. Coba lagi.'};}
-  b.disabled=false;if(!r.ok)return lbErr('bl-err',esc(r.pesan||'Gagal.'));
-  Object.assign(BL,{id,tgl,data:r});document.getElementById('bl-login').classList.add('hidden');document.getElementById('bl-isi').classList.remove('hidden');blTampil();
+  let r;try{r=await api('blj_cek',BL.ptoken?{ptoken:BL.ptoken}:BL.token?{token:BL.token,tanggalLahir:tgl}:{id,tanggalLahir:tgl});}catch(e){r={ok:false,pesan:'Gagal terhubung. Coba lagi.'};}
+  b.disabled=false;if(!r.ok){if(r.kode==='TOKEN'){BL.token='';document.getElementById('bl-id-wrap').classList.remove('hidden');document.getElementById('bl-tok-info').classList.add('hidden');}return lbErr('bl-err',esc(r.pesan||'Gagal.'));}
+  Object.assign(BL,{id,tgl,data:r,sesi:r.sesi,pendamping:r.pendamping||''});await blTampil();   // isi dulu, baru ditampilkan
+  document.getElementById('bl-login').classList.add('hidden');document.getElementById('bl-isi').classList.remove('hidden');lpAntreKirim();
 }
-function blKeluar(){Object.assign(BL,{id:'',tgl:'',data:null});document.getElementById('bl-isi').classList.add('hidden');document.getElementById('bl-login').classList.remove('hidden');document.getElementById('bl-tgl').value='';}
-function blTampil(){
-  const r=BL.data,K=r.kewajiban||[];
-  document.getElementById('bl-daftar').innerHTML=(r.blokir?'<div class="err" style="display:block">⛔ Kartu Keluarga ini sedang <b>diblokir</b> dari pengajuan bantuan baru karena laporan belanja melewati batas. Kirim laporan di bawah; blokir terbuka setelah petugas menyatakan <b>Sesuai</b>.</div>':'')+
-    (K.length?K.map(k=>{const s=BL_ST[k.status]||[k.status,'#334155'],pct=Math.min(100,Math.round(k.terlapor/(k.diterima||1)*100));
-      return`<div style="border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;margin-bottom:8px"><b>${esc(k.judul)}</b> · ${esc(k.nama)}<div class="hint">Diterima ${blTgl(k.tgl_bayar)} · ${rp(k.diterima)} · batas lapor <b>${blTgl(k.batas)}</b>${k.status==='berjalan'?' ('+(k.sisa_hari>0?k.sisa_hari+' hari lagi':'hari ini')+')':''}</div>
-      <div style="height:8px;background:#e2e8f0;border-radius:4px;margin:6px 0"><div style="height:8px;width:${pct}%;background:${s[1]};border-radius:4px"></div></div>
-      <div style="font-size:13px">Terlapor ${rp(k.terlapor)} (${pct}%) · <b style="color:${s[1]}">${s[0]}</b></div></div>`;}).join(''):'<div class="hint">Tidak ada bantuan yang wajib dilaporkan untuk Kartu Keluarga ini.</div>');
-  const sel=document.getElementById('bl-pilih');sel.innerHTML=K.filter(k=>k.status!=='lunas').map((k,i)=>`<option value="${i}">${esc(k.judul)} — ${esc(k.nama)}</option>`).join('');
-  document.getElementById('bl-form-card').classList.toggle('hidden',!sel.options.length);
-  blRpd();
+function blKeluar(){Object.assign(BL,{id:'',tgl:'',data:null,sesi:''});LP=null;document.getElementById('bl-isi').classList.add('hidden');document.getElementById('bl-login').classList.remove('hidden');document.getElementById('bl-tgl').value='';}
+async function blTampil(){
+  const r=BL.data,K=r.kewajiban||[],D={};for(const d of await LPDB.semua())D[d.kunci]=d;
+  document.getElementById('bl-utama').classList.remove('hidden');document.getElementById('bl-wiz').classList.add('hidden');
+  const antre=Object.values(D).filter(d=>d.antre&&K.some(k=>k.batch_id+'|'+k.mustahikId===d.kunci.replace(/\|perb$/,'')));
+  const pita=document.getElementById('bl-pita');pita.classList.toggle('hidden',!antre.length);pita.innerHTML=antre.length?'📱 Tersimpan di HP — belum terkirim. Laporan akan dikirim otomatis saat sinyal kembali. <button class="btn" style="width:auto;padding:6px 12px;margin-top:6px" onclick="lpAntreKirim(true)">Kirim sekarang</button>':'';
+  document.getElementById('bl-daftar').innerHTML=(BL.pendamping?'<div class="lp-pita">👤 Diisi oleh pendamping <b>'+esc(BL.pendamping)+'</b> atas nama penerima. Wajib foto penerima bersama barang.</div>':'')+(r.blokir?'<div class="err" style="display:block">⛔ Pengajuan baru untuk keluarga Anda <b>ditahan</b> karena laporan belanja melewati batas. Kirim laporan di bawah; penahanan dibuka setelah petugas menyatakan <b>Sesuai</b>. Bantuan petugas: WA '+esc(r.wa||'')+'.</div>':'')+
+    (K.length?K.map((k,i)=>{const s=BL_ST[k.status]||[k.status,'#334155'],pct=Math.min(100,Math.round(k.terlapor/(k.diterima||1)*100)),d=D[k.batch_id+'|'+k.mustahikId],selesai=['lunas','tepat'].includes(k.status)&&!k.bertahap||k.status==='lunas';
+      const hm=k.status==='lunas'?'<div class="lp-hm hijau">✓ Selesai</div>':k.sisa_hari<0?`<div class="lp-hm merah">Lewat ${-k.sisa_hari} hari</div>`:`<div class="lp-hm${k.sisa_hari<=3?' merah':''}">${k.sisa_hari?'Sisa '+k.sisa_hari+' hari':'Hari ini batasnya'}</div>`;
+      const tahap=k.bertahap?'<div class="hint">'+k.tahap.map(t=>(t.selesai?'✓ ':t.no===k.tahap_kini?'▶ ':'○ ')+'Tahap '+t.no+' '+esc(t.nama)+' (s.d. '+blTgl(t.batas)+')').join('<br>')+'</div>':'';
+      const perb=(r.laporan||[]).find(l=>l.batch_id===k.batch_id&&l.mustahikId===k.mustahikId&&l.status==='perbaikan');
+      const tombol=perb?`<button class="btn oren" style="margin-top:8px" onclick="lpPerbaiki('${esc(perb.id)}',${i})">✎ Perbaiki laporan ${esc(perb.id)}</button><div class="hint">${esc(perb.catatan||'')}</div>`:selesai?'':d&&d.antre?'<div class="hint">📱 Menunggu dikirim dari HP</div>':`<button class="btn" style="margin-top:8px" onclick="lpMulai(${i})">${d?'Lanjutkan Draf':k.bertahap&&k.tahap_kini>1?'Lapor Tahap '+k.tahap_kini:'Mulai Lapor'}</button>`;
+      return`<div class="lp-kw"><b>${esc(k.judul)}</b><div class="hint">${esc(k.nama)} · diterima ${blTgl(k.tgl_bayar)} · <b>${rp(k.diterima)}</b> · batas ${blTgl(k.batas)}</div>${k.status==='lunas'||k.status==='tepat'&&!k.bertahap?'':hm}
+      <div class="lp-bar"><i style="width:${pct}%;background:${s[1]}"></i></div><div style="font-size:13px">Terlapor ${rp(k.terlapor)} dari ${rp(k.diterima)} (${pct}%) · <b style="color:${s[1]}">${s[0]}</b>${k.menunggu?' · '+k.menunggu+' menunggu diperiksa':''}</div>${tahap}${tombol}</div>`;}).join(''):'<div class="hint">Tidak ada bantuan yang wajib dilaporkan untuk Kartu Keluarga ini.</div>');
   const L=r.laporan||[];
-  document.getElementById('bl-riwayat').innerHTML=L.length?L.map(x=>`<div style="border-bottom:1px solid #eef2f7;padding:8px 0;font-size:13.5px"><b>${esc(x.id)}</b> · ${blTgl(x.tanggal_belanja)} · ${esc(x.toko)} · ${rp(x.nilai)} · ${x.jml_foto} foto
-    <div><b style="color:${x.status==='sesuai'?'#15803d':x.status==='menunggu'?'#b45309':'#b91c1c'}">${esc(x.status_label)}</b>${x.catatan?' — '+esc(x.catatan):''}</div></div>`).join(''):'<div class="hint">Belum ada laporan.</div>';
+  document.getElementById('bl-riwayat').innerHTML=L.length?L.map(x=>`<div style="border-bottom:1px solid #eef2f7;padding:8px 0;font-size:13.5px"><b>${esc(x.id)}</b> · ${x.jenis_lapor==='LPJ'?'LPJ'+(x.tahap>1?' tahap '+x.tahap:''):'Nota'} · ${blTgl(x.tanggal_kirim||x.tanggal_belanja)} · ${rp(x.nilai)}${x.sisa_dana?' + sisa '+rp(x.sisa_dana)+' ('+(x.sisa_pilihan==='kembali'?'dikembalikan':'dipakai usaha lain')+')':''}
+    <div><b style="color:${x.status==='sesuai'?'#15803d':x.status==='menunggu'?'#b45309':'#b91c1c'}">${esc(x.status_label||'')}</b>${x.catatan?' — '+esc(x.catatan):''}</div></div>`).join(''):'<div class="hint">Belum ada laporan.</div>';
 }
-function blPilihan(){const K=(BL.data.kewajiban||[]).filter(k=>k.status!=='lunas');return K[+document.getElementById('bl-pilih').value||0];}
-function blRpd(){const k=BL.data&&blPilihan(),w=document.getElementById('bl-rpd-wrap');if(!k||!(k.rpd||[]).length){w.style.display='none';return;}
-  w.style.display='';document.getElementById('bl-rpd').innerHTML='<option value="">— pilih barang dari rencana (boleh kosong) —</option>'+k.rpd.map(x=>`<option>${esc(x)}</option>`).join('');}
-async function blBacaFoto(inp,maks,pv,ke){
-  const F=[...inp.files].slice(0,maks+1);BL[ke]=[];const el=document.getElementById(pv);
-  if(inp.files.length>maks){el.innerHTML='<span style="color:var(--red)">Maksimal '+maks+' foto.</span>';inp.value='';return;}
-  el.textContent='Memproses…';
-  try{for(const f of F)BL[ke].push(await kompres(f));el.innerHTML=BL[ke].map(d=>d.preview?`<img src="${d.preview}" alt="pratinjau" style="height:64px;margin:4px 4px 0 0;border-radius:4px">`:'📄 PDF').join('')+'<div class="ok">✓ '+BL[ke].length+' file siap</div>';}
-  catch(e){el.innerHTML='<span style="color:var(--red)">'+esc(e.message)+'</span>';inp.value='';BL[ke]=[];}
+// ── wizard ──
+async function lpMulai(i){
+  const k=BL.data.kewajiban[i],kunci=k.batch_id+'|'+k.mustahikId;LP=await LPDB.ambil(kunci);
+  if(!LP){const rin=k.tahap_kini>1?[]:(k.rpd_rinci||[]).map(q=>({sumber:'RPD',barang:q.uraian,satuan:q.satuan||'',jml_rencana:q.volume||0,harga_rencana:q.harga||0,dibeli:true,jml:q.volume||'',harga:'',toko:'',tgl_beli:'',foto:[],alasan:'',pengganti:''}));
+    LP={kunci,batch_id:k.batch_id,penerima:k.mustahikId,tahap:k.tahap_kini,items:rin.length||k.tahap_kini>1?rin:[lpBarangBaru('RPD')],bukti:[],progres:[],sisa:{pilihan:'',alasan:'',bukti:null},pernyataan:false,ttd:null,kunci_klien:'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),dibuat:Date.now()};}
+  LP.kw=k;LPk=0;document.getElementById('bl-utama').classList.add('hidden');document.getElementById('bl-wiz').classList.remove('hidden');lpGambar();lpSimpan();
 }
-document.getElementById('bl-foto').addEventListener('change',e=>blBacaFoto(e.target,5,'bl-pv','foto'));
-document.getElementById('bl-fb').addEventListener('change',e=>blBacaFoto(e.target,3,'bl-pvb','fb'));
-async function blKirim(){
-  lbErr('bl-err2','');document.getElementById('bl-ok').innerHTML='';const k=blPilihan();if(!k)return;
-  const d={id:BL.id,tanggalLahir:BL.tgl,batch_id:k.batch_id,penerima:k.mustahikId,website:v('bl-website'),tanggal_belanja:v('bl-tb'),toko:v('bl-toko'),nilai:v('bl-nilai'),
-    barang:v('bl-barang'),rpd_item:document.getElementById('bl-rpd-wrap').style.display==='none'?'':v('bl-rpd'),foto:BL.foto.map(f=>({mime:f.mime,base64:f.base64})),foto_barang:BL.fb.map(f=>({mime:f.mime,base64:f.base64}))};
-  const s=[];if(!d.tanggal_belanja)s.push('tanggal belanja');if(!d.nilai)s.push('nilai');if(!d.toko)s.push('nama toko');if(!d.barang&&!d.rpd_item)s.push('barang');if(!d.foto.length)s.push('foto nota');
-  if(s.length)return lbErr('bl-err2','Lengkapi: '+s.join(', ')+'.');
-  const b=document.getElementById('btn-bl-kirim');b.disabled=true;b.textContent='Mengirim…';
-  let r;try{r=await kirimApi('blj_kirim',Object.assign(d,{_t:Date.now()-PJ_T0}),120);}catch(e){r={ok:false,pesan:'Gagal terhubung. Coba lagi.'};}
-  b.disabled=false;b.textContent='Kirim Laporan';if(!r.ok)return lbErr('bl-err2',esc(r.pesan||'Gagal.'));
-  document.getElementById('bl-ok').innerHTML='<div class="ok" style="padding:10px 0">✓ '+esc(r.pesan)+'</div>';
-  ['bl-tb','bl-nilai','bl-toko','bl-barang','bl-foto','bl-fb'].forEach(x=>document.getElementById(x).value='');BL.foto=[];BL.fb=[];document.getElementById('bl-pv').innerHTML='';document.getElementById('bl-pvb').innerHTML='';
-  await blMasuk(true);document.getElementById('bl-ok').innerHTML='<div class="ok" style="padding:10px 0">✓ '+esc(r.pesan)+'</div>';
+async function lpPerbaiki(lid,i){
+  const k=BL.data.kewajiban[i],kunci=k.batch_id+'|'+k.mustahikId+'|perb';LP=await LPDB.ambil(kunci);
+  if(!LP||LP.id!==lid){const r=await api('blj_lpj',{sesi:BL.sesi,id:lid}).catch(()=>({ok:false,pesan:'Gagal terhubung.'}));if(!r.ok)return alert(r.pesan);
+    const o=r.lpj,tanda={};o.verif.forEach(v=>{if(v.objek==='item'&&v.nilai==='perbaikan')tanda[v.no]=v.catatan;});
+    LP={mode:'perbaiki',id:lid,kunci,batch_id:k.batch_id,penerima:k.mustahikId,tahap:Number(o.tahap)||1,
+      items:o.items.map(it=>Object.assign({},it,{harga:String(it.harga),jml:String(it.jml),foto:it.foto.map(f=>({data:'',fid:f,label:it.barang,jenis:'barang'})),kunci:!(it.no in tanda),catatan_petugas:tanda[it.no]||''})),
+      bukti:[],bukti_lama:o.bukti.filter(b=>b.jenis==='nota'||b.jenis==='kuitansi'),progres:[],sisa:{},pernyataan:true,ttd:null,kunci_klien:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)};}
+  LP.kw=k;LPk=0;document.getElementById('bl-utama').classList.add('hidden');document.getElementById('bl-wiz').classList.remove('hidden');lpGambar();lpSimpan();
 }
+function lpBarangBaru(src){return{sumber:src,barang:'',satuan:'',jml_rencana:0,harga_rencana:0,dibeli:true,jml:'',harga:'',toko:'',tgl_beli:'',foto:[],alasan:'',pengganti:'',baru:true};}
+function lpTutup(){lpSimpan();LP=null;blTampil();window.scrollTo({top:0});}
+const LP_LANGKAH=['Barang','Bukti','Sisa dana','Kirim'];
+function lpPerluSisa(){if(!LP||LP.tahap>1||LP.mode==='perbaiki')return false;return lpSisaMaks()>0;}
+function lpTotal(){return LP.items.filter(o=>o.dibeli).reduce((s,o)=>s+Math.round((+o.jml||0)*(+String(o.harga).replace(/\D/g,'')||0)),0);}
+function lpSisaMaks(){return Math.max(0,LP.kw.diterima-LP.kw.terlapor-lpTotal());}
+function lpGambar(){
+  document.getElementById('lp-langkah').innerHTML=LP_LANGKAH.map((n,i)=>`<span class="${i===LPk?'on':i<LPk?'ok':''}">${i+1}/4 ${n}</span>`).join('');
+  document.getElementById('lp-judul').textContent=(LPk+1)+'/4 · '+(LP.tahap>1&&LPk===0?'Foto progres tahap '+LP.tahap:['Barang yang dibeli','Nota / kuitansi','Sisa dana','Ringkasan & pernyataan'][LPk]);
+  lbErr('lp-err','');document.getElementById('lp-kembali').style.visibility=LPk?'visible':'hidden';
+  const L=document.getElementById('lp-lanjut');L.textContent=LPk===3?'Kirim Laporan':'Lanjut →';L.disabled=false;
+  document.getElementById('lp-isi').innerHTML=[lpL1,lpL2,lpL3,lpL4][LPk]();lpPasangTtd();window.scrollTo({top:document.getElementById('bl-wiz').offsetTop-80});
+}
+function lpFotoHtml(arr,path){return`<div class="lp-foto">${(arr||[]).map((f,j)=>`<div>${f.data?`<img src="${f.data}" alt="foto">`:'<span class="lp-ambil" style="border-style:solid">📎 foto tersimpan</span>'}<button type="button" class="x" aria-label="Hapus foto" onclick="lpFotoHapus('${path}',${j})">×</button></div>`).join('')}</div>`;}
+function lpAmbil(path,label,jenis,teks){return`<label class="lp-ambil">📷 ${teks}<input type="file" accept="image/*" capture="environment" onchange="lpFotoAmbil(this,'${path}','${jenis}')" data-label="${esc(label)}"></label>`;}
+function lpL1(){
+  const k=LP.kw,rinci=(k.rpd_rinci||[]).length>0,dib=LP.items;
+  let h=LP.tahap>1?`<div class="hint">Unggah foto keadaan terbaru (progres pembangunan / hasil). Foto otomatis diberi keterangan.</div>${lpFotoHtml(LP.progres,'progres')}${lpAmbil('progres','Progres tahap '+LP.tahap,'progres','Ambil foto progres')}<div id="g-progres" class="lp-g"></div><hr style="margin:12px 0;border:0;border-top:1px solid #e2e8f0"><div class="hint">Bila ada pembelian tambahan, tambahkan di bawah (boleh kosong).</div>`
+    :`<div class="hint">${rinci?'Daftar barang diambil dari rencana (RPD) Anda. Isi jumlah dan harga yang benar-benar dibeli.':'Tulis setiap barang yang dibeli dari bantuan ini.'}</div>`;
+  if(LP.mode==='perbaiki')h=`<div class="lp-pita">✎ Perbaikan laporan <b>${esc(LP.id)}</b>: hanya barang bertanda yang bisa diubah. Barang lain terkunci.</div>`;
+  h+=dib.map((o,i)=>{if(o.kunci)return`<div class="lp-brg tidak"><h3>${i+1}. ${esc(o.barang)} <span style="color:#15803d;font-size:12.5px">✓ terkunci</span></h3><div class="hint">${o.dibeli?o.jml+' '+esc(o.satuan)+' × '+rp(o.harga)+' · '+esc(o.toko):'Tidak dibeli: '+esc(o.alasan)}</div></div>`;
+    const nm=o.barang||'Barang baru',rn=Math.round((+o.jml_rencana||0)*(+o.harga_rencana||0)),rl=Math.round((+o.jml||0)*(+String(o.harga).replace(/\D/g,'')||0)),sl=rl-rn;
+    return`<div class="lp-brg${o.dibeli?'':' tidak'}"><h3>${i+1}. ${esc(nm)}${o.sumber==='LUAR'?' <span class="hint">(di luar rencana)</span>':''}</h3>${o.catatan_petugas?'<div class="lp-g">✎ Catatan petugas: '+esc(o.catatan_petugas)+'</div>':''}
+    ${o.sumber==='RPD'&&o.jml_rencana?`<div class="hint">Rencana: ${o.jml_rencana} ${esc(o.satuan)} × ${rp(o.harga_rencana)} = <b>${rp(rn)}</b></div>`:''}
+    ${o.baru||o.sumber==='LUAR'?`<label>Nama barang</label><input value="${esc(o.barang)}" maxlength="80" oninput="lpUbah(${i},'barang',this.value,1)" placeholder="mis. Etalase kaca">`:''}
+    ${o.sumber==='RPD'&&!o.baru?`<div class="lp-tg"><button type="button" class="${o.dibeli?'on':''}" onclick="lpUbah(${i},'dibeli',true)">✓ Dibeli</button><button type="button" class="${o.dibeli?'':'on'}" onclick="lpUbah(${i},'dibeli',false)">✗ Tidak dibeli</button></div>`:''}
+    ${o.dibeli?`<div class="grid"><div><label>Jumlah dibeli</label><input inputmode="decimal" value="${esc(o.jml)}" oninput="lpUbah(${i},'jml',this.value.replace(',','.'),1)"></div><div><label>Satuan</label><input value="${esc(o.satuan)}" maxlength="20" oninput="lpUbah(${i},'satuan',this.value,1)" placeholder="unit/kg/paket"></div>
+      <div><label>Harga satuan</label><input class="rp" inputmode="numeric" value="${o.harga?fmtRp(o.harga):''}" oninput="this.value=fmtRp(this.value);lpUbah(${i},'harga',this.value.replace(/\\D/g,''),1)" placeholder="Rp 0"></div><div><label>Tanggal beli</label><input type="date" max="${blHari()}" value="${esc(o.tgl_beli)}" onchange="lpUbah(${i},'tgl_beli',this.value,1)"></div>
+      <div class="full"><label>Nama toko / penjual</label><input value="${esc(o.toko)}" maxlength="80" oninput="lpUbah(${i},'toko',this.value,1)" placeholder="mis. Toko Sumber Rejeki"></div></div>
+      <div class="lp-sel" id="sel-${i}">${rl?'Realisasi <b>'+rp(rl)+'</b>'+(o.sumber==='RPD'&&rn?' · selisih <b class="'+(sl>0?'plus':'minus')+'">'+(sl>0?'+':'')+rp(sl).replace('Rp ','Rp')+'</b>':''):''}</div>
+      ${o.sumber==='LUAR'?`<label>Alasan membeli di luar rencana</label><input value="${esc(o.alasan)}" maxlength="200" oninput="lpUbah(${i},'alasan',this.value,1)">`:''}
+      <label style="margin-top:6px">Foto barang <span class="hint">wajib, otomatis diberi nama barang</span></label>${lpFotoHtml(o.foto,'items.'+i+'.foto')}${lpAmbil('items.'+i+'.foto',nm,'barang','Foto barang')}`
+    :`<label>Alasan tidak dibeli</label><select onchange="lpUbah(${i},'alasan',this.value)"><option value="">— pilih —</option>${LP_ALASAN.map(a=>`<option${o.alasan===a?' selected':''}>${a}</option>`).join('')}</select>
+      ${o.alasan==='Diganti barang lain'?`<label>Barang pengganti</label><select onchange="lpUbah(${i},'pengganti',this.value)"><option value="">— pilih / tambah barang di luar rencana —</option>${dib.filter(z=>z.sumber==='LUAR'&&z.barang).map(z=>`<option${o.pengganti===z.barang?' selected':''}>${esc(z.barang)}</option>`).join('')}</select>`:''}`}
+    ${o.baru||o.sumber==='LUAR'?`<button type="button" class="btn ghost" style="margin-top:8px;padding:8px" onclick="lpHapusBarang(${i})">Hapus barang ini</button>`:''}<div id="g-i${i}" class="lp-g"></div></div>`;}).join('');
+  if(LP.mode!=='perbaiki')h+=`<button type="button" class="btn ghost" onclick="lpTambahBarang()">+ ${(k.rpd_rinci||[]).length?'Barang di luar rencana':'Tambah barang'}</button>`;
+  return h;
+}
+function lpL2(){
+  const dib=LP.items.map((o,i)=>({o,i})).filter(z=>z.o.dibeli);
+  const lama=LP.bukti_lama||[],blm=dib.filter(z=>!z.o.kunci&&!LP.bukti.some(b=>b.barang.includes(z.i+1))&&!lama.some(b=>b.barang.includes(z.i+1)&&!z.o.ganti_bukti));
+  let h=(lama.length?`<div class="hint" style="margin-bottom:6px">Bukti yang sudah dikirim: ${lama.map(b=>(b.jenis==='nota'?'🧾 ':'✍️ ')+esc(b.nama_barang)).join(' · ')}. Tambahkan bukti baru bila diminta petugas.</div>`:'')+`<div class="hint">Satu nota boleh untuk beberapa barang. Belanja di pasar tanpa nota → pakai <b>kuitansi pernyataan</b> dengan saksi.</div>`;
+  if(!dib.length)return h+'<div class="hint" style="padding:10px 0">Tidak ada barang dibeli pada laporan ini.</div>';
+  h+=LP.bukti.map((b,j)=>`<div class="lp-brg"><h3>${b.jenis==='nota'?'🧾 Nota toko':'✍️ Kuitansi pernyataan'} ${j+1}</h3><label>Barang yang tercakup</label><div class="lp-cek">${dib.filter(z=>!z.o.kunci).map(z=>`<label><input type="checkbox" ${b.barang.includes(z.i+1)?'checked':''} onchange="lpBuktiBarang(${j},${z.i+1},this.checked)"> ${esc(z.o.barang||'Barang '+(z.i+1))}</label>`).join('')}</div>
+    ${b.jenis==='nota'?`${lpFotoHtml(b.file?[b.file]:[],'bukti.'+j+'.file')}${b.barang.length?lpAmbil('bukti.'+j+'.file',lpNamaBarang(b),'nota',b.file?'Ganti foto nota':'Foto nota'):'<div class="hint">Pilih barang dulu, lalu foto nota.</div>'}`
+    :`<div class="grid"><div class="full"><label>Nama penjual</label><input value="${esc(b.penjual)}" maxlength="80" oninput="lpBuktiUbah(${j},'penjual',this.value)"></div><div><label>Nilai</label><input class="rp" inputmode="numeric" value="${b.nilai?fmtRp(b.nilai):''}" oninput="this.value=fmtRp(this.value);lpBuktiUbah(${j},'nilai',this.value.replace(/\\D/g,''))"></div><div><label>Tanggal</label><input type="date" max="${blHari()}" value="${esc(b.tgl)}" onchange="lpBuktiUbah(${j},'tgl',this.value)"></div>
+      <div><label>Nama saksi</label><input value="${esc(b.saksi_nama)}" maxlength="80" oninput="lpBuktiUbah(${j},'saksi_nama',this.value)"></div><div><label>Hubungan saksi</label><select onchange="lpBuktiUbah(${j},'saksi_hub',this.value)"><option value="">— pilih —</option>${['Ketua RT','Pendamping','Keluarga','Tetangga','Lainnya'].map(x=>`<option${b.saksi_hub===x?' selected':''}>${x}</option>`).join('')}</select></div></div>
+      <label style="margin-top:6px">Tanda tangan penerima</label>${lpTtdHtml('bukti.'+j+'.ttd_penerima',b.ttd_penerima)}<label style="margin-top:6px">Tanda tangan saksi</label>${lpTtdHtml('bukti.'+j+'.ttd_saksi',b.ttd_saksi)}`}
+    <button type="button" class="btn ghost" style="margin-top:8px;padding:8px" onclick="lpBuktiHapus(${j})">Hapus bukti ini</button><div id="g-b${j}" class="lp-g"></div></div>`).join('');
+  h+=`<div class="lp-nav"><button type="button" class="btn ghost" onclick="lpBuktiTambah('nota')">+ Nota toko</button><button type="button" class="btn ghost" onclick="lpBuktiTambah('kuitansi')">+ Kuitansi tanpa nota</button></div>`;
+  if(blm.length)h+=`<div class="lp-g" style="margin-top:8px">Belum ada bukti untuk: ${blm.map(z=>esc(z.o.barang||'Barang '+(z.i+1))).join(', ')}</div>`;
+  return h;
+}
+function lpL3(){
+  if(!lpPerluSisa())return'<div class="hint" style="padding:6px 0">✓ Tidak ada sisa dana. Silakan lanjut.</div>';
+  const s=LP.sisa,rk=BL.data.rekening;
+  return`<div style="font-size:14px">Dana diterima <b>${rp(LP.kw.diterima)}</b>, sudah dilaporkan <b>${rp(LP.kw.terlapor+lpTotal())}</b>. Sisa dana <b>${rp(lpSisaMaks())}</b>.</div>
+  <div class="lp-cek" style="margin-top:8px">${[['kembali','Kembalikan ke BAZNAS'],['pakai','Dipakai untuk kebutuhan usaha lain'],['lanjut','Masih akan belanja lagi (dilaporkan berikutnya)']].map(([k,t])=>`<label><input type="radio" name="lp-sisa" ${s.pilihan===k?'checked':''} onchange="LP.sisa.pilihan='${k}';lpSimpan();lpGambar()"> ${t}</label>`).join('')}</div>
+  ${s.pilihan==='kembali'?`<div class="lp-pern">Transfer / setor ke: <b>${rk?esc(rk.bank)+' '+esc(rk.no)+' a.n. '+esc(rk.nama):'rekening BAZNAS (tanyakan petugas)'}</b></div>${lpFotoHtml(s.bukti?[s.bukti]:[],'sisa.bukti')}${lpAmbil('sisa.bukti','Bukti pengembalian sisa dana','setor',s.bukti?'Ganti foto bukti':'Foto bukti transfer/setor')}`:''}
+  ${s.pilihan==='pakai'?`<label>Dipakai untuk apa?</label><textarea rows="2" maxlength="300" oninput="LP.sisa.alasan=this.value;lpSimpan()">${esc(s.alasan)}</textarea>${lpFotoHtml(s.bukti?[s.bukti]:[],'sisa.bukti')}${lpAmbil('sisa.bukti','Bukti pemakaian sisa dana','barang',s.bukti?'Ganti foto':'Foto nota/barang')}<div class="hint">Keputusan akhir oleh Wakil Ketua II saat pemeriksaan.</div>`:''}
+  <div id="g-sisa" class="lp-g"></div>`;
+}
+function lpL4(){
+  const dib=LP.items;
+  return`<table class="lp-tbl"><tr><th>Barang</th><th class="n">Rencana</th><th class="n">Realisasi</th></tr>${dib.map(o=>{const rn=Math.round((+o.jml_rencana||0)*(+o.harga_rencana||0)),rl=o.dibeli?Math.round((+o.jml||0)*(+String(o.harga).replace(/\D/g,'')||0)):0;
+    return`<tr><td>${esc(o.barang)}${o.dibeli?'':' <span class="hint">('+esc(o.alasan)+')</span>'}</td><td class="n">${rn?rp(rn):'-'}</td><td class="n">${rl?rp(rl):'-'}</td></tr>`;}).join('')}
+    <tr><th>Total belanja</th><th></th><th class="n">${rp(lpTotal())}</th></tr>${LP.sisa.pilihan&&LP.sisa.pilihan!=='lanjut'&&lpPerluSisa()?`<tr><td>Sisa dana (${LP.sisa.pilihan==='kembali'?'dikembalikan':'dipakai usaha lain'})</td><td></td><td class="n">${rp(lpSisaMaks())}</td></tr>`:''}</table>
+    <div class="hint" style="margin-top:6px">${LP.bukti.length} bukti · ${LP.items.reduce((s,o)=>s+(o.foto||[]).length,0)+LP.progres.length} foto barang/progres</div>
+    ${BL.pendamping&&LP.mode!=='perbaiki'?`<label style="margin-top:8px">Foto penerima bersama barang <span class="hint">wajib (diisi pendamping)</span></label>${lpFotoHtml(LP.foto_penerima||[],'foto_penerima')}${lpAmbil('foto_penerima','Penerima bersama barang','progres','Foto penerima')}<div id="g-pen" class="lp-g"></div>`:''}
+    ${LP.mode==='perbaiki'?'<div class="lp-pern">Pernyataan dan tanda tangan dari laporan sebelumnya tetap berlaku. Tekan <b>Kirim Laporan</b> untuk mengirim perbaikan (versi baru); versi lama tetap tersimpan.</div><div id="g-kirim" class="lp-g"></div><div id="lp-progres" class="hint"></div>':`<div class="lp-pern"><b>Surat Pernyataan Tanggung Jawab</b><br>Saya menyatakan bantuan ini saya gunakan sesuai peruntukannya, bukti yang saya kirim benar, dan saya bersedia mengembalikan dana bila terbukti tidak digunakan sebagaimana mestinya.
+    <label style="display:flex;gap:8px;margin-top:8px;font-weight:700"><input type="checkbox" ${LP.pernyataan?'checked':''} onchange="LP.pernyataan=this.checked;lpSimpan()"> Saya setuju dengan pernyataan di atas</label></div>
+    <label>Tanda tangan penerima</label>${lpTtdHtml('ttd',LP.ttd)}<div id="g-kirim" class="lp-g"></div><div id="lp-progres" class="hint"></div>`}`;
+}
+// ── ubah data ──
+function lpUbah(i,k,v,diam){LP.items[i][k]=v;if(k==='dibeli'&&!v&&!LP.items[i].alasan)LP.items[i].alasan='';lpSimpan();if(!diam)return lpGambar();
+  if(k==='jml'||k==='harga'){const o=LP.items[i],rn=Math.round((+o.jml_rencana||0)*(+o.harga_rencana||0)),rl=Math.round((+o.jml||0)*(+String(o.harga).replace(/\D/g,'')||0)),sl=rl-rn,el=document.getElementById('sel-'+i);
+    if(el)el.innerHTML=rl?'Realisasi <b>'+rp(rl)+'</b>'+(o.sumber==='RPD'&&rn?' · selisih <b class="'+(sl>0?'plus':'minus')+'">'+(sl>0?'+':'')+rp(sl).replace('Rp ','Rp')+'</b>':''):'';}}
+function lpTambahBarang(){LP.items.push(lpBarangBaru((LP.kw.rpd_rinci||[]).length?'LUAR':'RPD'));lpSimpan();lpGambar();}
+function lpHapusBarang(i){if(!confirm('Hapus barang ini?'))return;LP.items.splice(i,1);LP.bukti.forEach(b=>b.barang=b.barang.filter(n=>n!==i+1).map(n=>n>i+1?n-1:n));lpSimpan();lpGambar();}
+function lpNamaBarang(b){return b.barang.map(n=>(LP.items[n-1]||{}).barang||'Barang '+n).join(', ');}
+function lpBuktiTambah(j){LP.bukti.push(j==='nota'?{jenis:'nota',barang:[],file:null}:{jenis:'kuitansi',barang:[],penjual:'',nilai:'',tgl:'',saksi_nama:'',saksi_hub:'',ttd_penerima:null,ttd_saksi:null});lpSimpan();lpGambar();}
+function lpBuktiHapus(j){if(!confirm('Hapus bukti ini?'))return;LP.bukti.splice(j,1);lpSimpan();lpGambar();}
+function lpBuktiBarang(j,n,on){const b=LP.bukti[j];b.barang=on?[...new Set(b.barang.concat(n))].sort((a,c)=>a-c):b.barang.filter(x=>x!==n);if(b.file)b.file.ulang=true;lpSimpan();lpGambar();}
+function lpBuktiUbah(j,k,v){LP.bukti[j][k]=v;lpSimpan();}
+function lpJalan(path){const p=path.split('.');let o=LP;for(let i=0;i<p.length-1;i++)o=o[p[i]];return[o,p[p.length-1]];}
+function lpFotoHapus(path,j){const[o,k]=lpJalan(path);if(Array.isArray(o[k]))o[k].splice(j,1);else o[k]=null;lpSimpan();lpGambar();}
+// foto: kompres 1280 px ±300 KB + cap keterangan (nama barang · tanggal · ID)
+async function lpFotoAmbil(inp,path,jenis){
+  const f=inp.files[0];if(!f)return;const mi=/^items\.(\d+)\.foto$/.exec(path),mb=/^bukti\.(\d+)\.file$/.exec(path);
+  const label=mi?(LP.items[+mi[1]].barang||'Barang '+(+mi[1]+1)):mb?lpNamaBarang(LP.bukti[+mb[1]]):(inp.dataset.label||'');   // nama barang terkini
+  try{const data=await lpCap(f,label);const[o,k]=lpJalan(path),foto={data,label,jenis,fid:''};if(Array.isArray(o[k])){if(o[k].length>=4)return alert('Maksimal 4 foto.');o[k].push(foto);}else o[k]=foto;lpSimpan();lpGambar();}
+  catch(e){alert(e.message||'Foto tidak bisa dibaca.');}
+}
+async function lpCap(file,label){
+  if(!/^image\//.test(file.type))throw new Error('Hanya foto (JPG/PNG).');
+  const url=await bacaFile(file),img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('Foto tidak bisa dibaca. Coba foto ulang.'));i.src=url;});
+  const sk=Math.min(1,1280/Math.max(img.width,img.height)),w=Math.round(img.width*sk),h=Math.round(img.height*sk),pita=Math.max(28,Math.round(w/26));
+  const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.drawImage(img,0,0,w,h);
+  const teks=(label?label+' · ':'')+new Date().toLocaleDateString('id-ID')+' · '+(LP?LP.penerima:'');g.fillStyle='rgba(0,0,0,.6)';g.fillRect(0,h-pita,w,pita);
+  g.fillStyle='#fff';g.font='bold '+Math.round(pita*.55)+'px sans-serif';g.textBaseline='middle';let t=teks;while(g.measureText(t).width>w-16&&t.length>8)t=t.slice(0,-2);if(t!==teks)t=t.slice(0,-1)+'…';g.fillText(t,8,h-pita/2);
+  let q=.7,out=c.toDataURL('image/jpeg',q);while(out.length>410000&&q>.4){q-=.1;out=c.toDataURL('image/jpeg',q);}
+  return out;
+}
+// ── tanda tangan di layar ──
+function lpTtdHtml(path,val){return`<canvas class="lp-ttd" data-path="${path}" width="600" height="220"></canvas><div style="display:flex;gap:6px;margin-top:4px"><button type="button" class="btn ghost" style="padding:6px" onclick="lpTtdHapus('${path}')">Ulangi tanda tangan</button></div>${val?'<div class="hint">✓ tersimpan</div>':''}`;}
+function lpPasangTtd(){document.querySelectorAll('#lp-isi canvas.lp-ttd').forEach(cv=>{const path=cv.dataset.path,[o,k]=lpJalan(path),g=cv.getContext('2d');g.lineWidth=3;g.lineCap='round';g.strokeStyle='#0f172a';
+  if(o[k]&&o[k].data){const im=new Image();im.onload=()=>g.drawImage(im,0,0,cv.width,cv.height);im.src=o[k].data;}
+  let on=false,ada=false;const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height];};
+  cv.onpointerdown=e=>{on=true;ada=true;cv.setPointerCapture(e.pointerId);const[x,y]=pos(e);g.beginPath();g.moveTo(x,y);};
+  cv.onpointermove=e=>{if(!on)return;const[x,y]=pos(e);g.lineTo(x,y);g.stroke();};
+  cv.onpointerup=()=>{if(!on)return;on=false;if(ada){const[o2,k2]=lpJalan(path);o2[k2]={data:cv.toDataURL('image/png'),label:'Tanda tangan',jenis:'ttd',fid:''};lpSimpan();}};});}
+function lpTtdHapus(path){const[o,k]=lpJalan(path);o[k]=null;lpSimpan();lpGambar();}
+// ── periksa per langkah ──
+function lpPeriksa(n){
+  const g=[];const tulis=(id,m)=>{const el=document.getElementById(id);if(el)el.textContent=m;if(m)g.push(m);};
+  if(n===0){if(LP.tahap>1)tulis('g-progres',LP.progres.length?'':'Ambil minimal satu foto progres.');
+    LP.items.forEach((o,i)=>{if(o.kunci)return;const e=[];if(!o.barang)e.push('nama barang');if(o.dibeli){if(!(+o.jml>0))e.push('jumlah');if(!(+o.harga>0))e.push('harga satuan');if(!o.tgl_beli)e.push('tanggal beli');if(String(o.toko).trim().length<2)e.push('toko');if(!(o.foto||[]).length)e.push('foto barang');if(o.sumber==='LUAR'&&String(o.alasan).trim().length<5)e.push('alasan di luar rencana');}
+      else{if(!o.alasan)e.push('alasan tidak dibeli');if(o.alasan==='Diganti barang lain'&&!o.pengganti)e.push('barang pengganti');}tulis('g-i'+i,e.length?'Lengkapi: '+e.join(', '):'');});
+    if(LP.tahap===1&&!LP.items.some(o=>o.dibeli))g.push('Belum ada barang yang dibeli.');}
+  if(n===1){LP.bukti.forEach((b,j)=>{const e=[];if(!b.barang.length)e.push('barang yang tercakup');if(b.jenis==='nota'&&!b.file)e.push('foto nota');if(b.jenis==='kuitansi'){if(String(b.penjual).trim().length<2)e.push('penjual');if(!(+b.nilai>0))e.push('nilai');if(String(b.saksi_nama).trim().length<3)e.push('nama saksi');if(!b.saksi_hub)e.push('hubungan saksi');if(!b.ttd_penerima)e.push('tanda tangan penerima');if(!b.ttd_saksi)e.push('tanda tangan saksi');}tulis('g-b'+j,e.length?'Lengkapi: '+e.join(', '):'');});
+    LP.items.forEach((o,i)=>{if(o.dibeli&&!o.kunci&&!LP.bukti.some(b=>b.barang.includes(i+1))&&!(LP.bukti_lama||[]).some(b=>b.barang.includes(i+1)))g.push((o.barang||'Barang '+(i+1))+' belum ada nota/kuitansi.');});}
+  if(n===2&&lpPerluSisa()){const s=LP.sisa;tulis('g-sisa',!s.pilihan?'Pilih rencana sisa dana.':s.pilihan==='kembali'&&!s.bukti?'Foto bukti transfer/setor wajib.':s.pilihan==='pakai'&&(String(s.alasan).trim().length<10||!s.bukti)?'Tulis untuk apa (min. 10 huruf) dan foto buktinya.':'');}
+  if(n===3&&BL.pendamping&&LP.mode!=='perbaiki')tulis('g-pen',(LP.foto_penerima||[]).length?'':'Foto penerima bersama barang wajib.');
+  if(n===3&&LP.mode!=='perbaiki')tulis('g-kirim',!LP.pernyataan?'Centang pernyataan tanggung jawab.':!LP.ttd?'Tanda tangan wajib.':'');
+  return g;
+}
+async function lpLangkah(d){
+  if(d<0){LPk=Math.max(0,LPk-1);return lpGambar();}
+  const g=lpPeriksa(LPk);if(g.length)return lbErr('lp-err','Mohon lengkapi: '+esc(g.slice(0,3).join(' · ')));
+  if(LPk<3){LPk++;if(LPk===2&&!lpPerluSisa()&&d>0)LPk=3;return lpGambar();}
+  LP.antre=true;LP.dikirim=Date.now();await LPDB.simpan(LP.kunci,LP);await lpKirim(LP,true);
+}
+// ── kirim: unggah per foto lalu LPJ; gagal → antre di HP ──
+function lpSemuaFoto(d){const L=[];d.items.forEach(o=>(o.foto||[]).forEach(f=>L.push(f)));d.bukti.forEach(b=>['file','ttd_penerima','ttd_saksi'].forEach(k=>b[k]&&L.push(b[k])));(d.progres||[]).forEach(f=>L.push(f));(d.foto_penerima||[]).forEach(f=>L.push(f));if(d.sisa&&d.sisa.bukti)L.push(d.sisa.bukti);if(d.ttd)L.push(d.ttd);return L;}
+async function lpKirim(d,tampil){
+  const prog=t=>{const el=document.getElementById('lp-progres');if(tampil&&el)el.textContent=t;},btn=document.getElementById('lp-lanjut');if(tampil&&btn)btn.disabled=true;
+  try{
+    if(!BL.sesi)throw{kode:'SESI'};
+    const F=lpSemuaFoto(d),sisa=F.filter(f=>!f.fid);let k=0;
+    for(const f of sisa){k++;prog('Mengunggah foto '+k+'/'+sisa.length+'…');const r=await kirimApi('blj_unggah',{sesi:BL.sesi,batch_id:d.batch_id,penerima:d.penerima,jenis:f.jenis,label:f.label,foto:{mime:f.data.slice(5,f.data.indexOf(';')),base64:f.data.split(',')[1]}},60);
+      if(!r.ok)throw r;f.fid=r.file_id;await LPDB.simpan(d.kunci,d);}
+    prog('Mengirim laporan…');const id=f=>f?f.fid:'';
+    const r=d.mode==='perbaiki'?await kirimApi('blj_perbaiki',{sesi:BL.sesi,id:d.id,kunci_klien:d.kunci_klien,
+      items:d.items.map((o,i)=>({o,i})).filter(z=>!z.o.kunci).map(({o,i})=>({no:i+1,barang:o.barang,satuan:o.satuan,dibeli:o.dibeli,jml:o.jml,harga:o.harga,toko:o.toko,tgl_beli:o.tgl_beli,alasan:o.alasan,pengganti:o.pengganti,foto:(o.foto||[]).map(id)})),
+      bukti:d.bukti.map(b=>({jenis:b.jenis,file:id(b.file),barang:b.barang,penjual:b.penjual,nilai:b.nilai,tgl:b.tgl,saksi_nama:b.saksi_nama,saksi_hub:b.saksi_hub,ttd_penerima:id(b.ttd_penerima),ttd_saksi:id(b.ttd_saksi)}))},120):await kirimApi('blj_kirim_v2',{sesi:BL.sesi,batch_id:d.batch_id,penerima:d.penerima,kunci_klien:d.kunci_klien,tahap:d.tahap,website:v('bl-website'),_t:Date.now()-PJ_T0,
+      items:d.items.map(o=>({sumber:o.sumber,barang:o.barang,satuan:o.satuan,jml_rencana:o.jml_rencana,harga_rencana:o.harga_rencana,dibeli:o.dibeli,jml:o.jml,harga:o.harga,toko:o.toko,tgl_beli:o.tgl_beli,alasan:o.alasan,pengganti:o.pengganti,foto:(o.foto||[]).map(id)})),
+      bukti:d.bukti.map(b=>({jenis:b.jenis,file:id(b.file),barang:b.barang,penjual:b.penjual,nilai:b.nilai,tgl:b.tgl,saksi_nama:b.saksi_nama,saksi_hub:b.saksi_hub,ttd_penerima:id(b.ttd_penerima),ttd_saksi:id(b.ttd_saksi)})),
+      progres:(d.progres||[]).map(id),foto_penerima:(d.foto_penerima||[]).map(id),sisa:lpPerluSisaD(d)?{pilihan:d.sisa.pilihan,alasan:d.sisa.alasan,bukti:id(d.sisa.bukti)}:{},pernyataan:d.pernyataan===true,ttd:id(d.ttd)},120);
+    if(!r.ok){if(r.galat||r.kode!=='SIBUK'){d.antre=false;await LPDB.simpan(d.kunci,d);}throw r;}
+    window.__lpjAkhir={d:JSON.parse(JSON.stringify(d)),id:r.id,versi:r.versi||1};await LPDB.hapus(d.kunci);if(LP&&LP.kunci===d.kunci)LP=null;
+    if(tampil){document.getElementById('lp-isi').innerHTML=`<div style="text-align:center;padding:10px 0"><div style="font-size:44px">✅</div><h3 style="color:var(--teal)">Laporan terkirim</h3><div class="mono" style="font-size:22px;font-weight:800;margin:8px 0">${esc(r.id||'')}</div><div class="hint">Status: menunggu diperiksa petugas BAZNAS. Terima kasih telah menjaga amanah dana umat.</div><button class="btn ghost" style="margin-top:10px" onclick="lpCetak()">🖨 Unduh / cetak LPJ (belum diverifikasi)</button></div>`;
+      document.getElementById('lp-langkah').innerHTML='';document.querySelector('#bl-wiz .lp-nav').innerHTML='<button class="btn" onclick="blMasuk(true)">Selesai</button>';}
+    return true;
+  }catch(e){
+    const pesan=e&&e.kode==='SESI'?'Sesi berakhir — masuk lagi dengan tanggal lahir untuk mengirim. Isian tetap tersimpan di HP.':e&&e.pesan&&!/terhubung|jaringan|timeout|fetch/i.test(e.pesan)?e.pesan:'📱 Sinyal terputus. Laporan tersimpan di HP dan akan dikirim otomatis saat sinyal kembali.';
+    if(tampil){if(btn)btn.disabled=false;lbErr('lp-err',esc(pesan));prog('');}
+    return false;
+  }
+}
+function lpMuatQr(){return new Promise(res=>{if(window.qrcode)return res(true);const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';s.onload=()=>res(!!window.qrcode);s.onerror=()=>res(false);document.head.appendChild(s);});}
+async function lpCetak(){
+  const A=window.__lpjAkhir;if(!A)return;const d=A.d,k=d.kw||{},w=window.open('','_blank');if(!w)return alert('Izinkan jendela baru untuk mencetak.');
+  let qr='';if(await lpMuatQr())try{const q=qrcode(0,'M');q.addData('BAZNAS KOTA LUBUKLINGGAU | LPJ '+A.id+' v'+A.versi+' | BELUM DIVERIFIKASI');q.make();qr=q.createSvgTag({cellSize:2,margin:0});}catch(e){}
+  const rpx=n=>rp(n),it=d.items||[],tot=it.filter(o=>o.dibeli).reduce((s,o)=>s+Math.round((+o.jml||0)*(+String(o.harga).replace(/\D/g,'')||0)),0),F=[];
+  it.forEach(o=>(o.foto||[]).forEach(f=>f.data&&F.push([f.data,'Barang: '+o.barang])));(d.bukti||[]).forEach(b=>b.file&&b.file.data&&F.push([b.file.data,(b.jenis==='nota'?'Nota: ':'Kuitansi: ')+lpNamaBarangD(d,b)]));(d.progres||[]).forEach(f=>f.data&&F.push([f.data,'Progres']));
+  const css='body{font-family:Arial,sans-serif;font-size:10pt;color:#000}.hal{page-break-after:always;padding:10mm 14mm}.kop{display:flex;gap:10px;align-items:center;border-bottom:3px double #000;padding-bottom:4px}.kop img{height:60px}table{width:100%;border-collapse:collapse;margin:3mm 0}td,th{border:1px solid #000;padding:3px 4px;font-size:9pt}.cap{position:fixed;top:40%;left:0;right:0;text-align:center;transform:rotate(-24deg);font-size:44pt;font-weight:900;color:rgba(185,28,28,.18)}@page{size:A4;margin:0}';
+  const kop='<div class="kop"><img src="'+location.origin+'/logo-baznas.webp" alt="Logo"><div><b>BADAN AMIL ZAKAT NASIONAL</b><br><b>KOTA LUBUK LINGGAU</b><br><small>Jl. Letkol Sukirno Kompleks Ex. Pemda, Air Kuti, Lubuk Linggau Timur I · 0812-7144-8282</small></div><div style="margin-left:auto;text-align:center;font-size:7pt">'+qr+'<br>'+esc(A.id)+'</div></div>';
+  let h='<div class="hal">'+kop+'<h3 style="text-align:center">LAPORAN PERTANGGUNGJAWABAN PENGGUNAAN DANA BANTUAN</h3><p>Nomor laporan <b>'+esc(A.id)+'</b> · '+esc(k.judul||'')+' · dana diterima '+rpx(k.diterima)+' · ID '+esc(d.penerima)+'</p>'+
+    '<table><tr><th>No</th><th>Barang</th><th>Rencana</th><th>Realisasi</th><th>Toko · tanggal</th></tr>'+it.map((o,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(o.barang)+(o.dibeli?'':' (tidak dibeli: '+esc(o.alasan)+')')+'</td><td>'+(o.jml_rencana?rpx(o.jml_rencana*o.harga_rencana):'-')+'</td><td>'+(o.dibeli?esc(o.jml)+' '+esc(o.satuan)+' × '+rpx(+String(o.harga).replace(/\D/g,''))+' = '+rpx(Math.round((+o.jml||0)*(+String(o.harga).replace(/\D/g,'')||0))):'-')+'</td><td>'+(o.dibeli?esc(o.toko)+' · '+esc(o.tgl_beli):'')+'</td></tr>').join('')+
+    '<tr><th colspan="3">Total belanja</th><th colspan="2">'+rpx(tot)+'</th></tr></table>'+(d.sisa&&d.sisa.pilihan&&d.sisa.pilihan!=='lanjut'?'<p>Sisa dana: '+(d.sisa.pilihan==='kembali'?'dikembalikan ke BAZNAS':'dipakai untuk usaha lain — '+esc(d.sisa.alasan))+'</p>':'')+
+    '<p style="text-align:justify"><b>Surat Pernyataan:</b> Saya menyatakan bantuan ini saya gunakan sesuai peruntukannya, bukti yang saya kirim benar, dan saya bersedia mengembalikan dana bila terbukti tidak digunakan sebagaimana mestinya.</p>'+
+    '<div style="width:60mm;margin-left:auto;text-align:center">Penerima bantuan,<br>'+(d.ttd&&d.ttd.data?'<img src="'+d.ttd.data+'" style="height:24mm">':'<div style="height:24mm"></div>')+'<br>(........................)</div><div class="cap">BELUM DIVERIFIKASI</div></div>';
+  for(let i=0;i<F.length;i+=4)h+='<div class="hal">'+kop+'<p><b>Lampiran foto '+esc(A.id)+'</b></p><div style="display:grid;grid-template-columns:1fr 1fr;gap:4mm">'+F.slice(i,i+4).map(([s,l])=>'<figure style="margin:0;text-align:center"><img src="'+s+'" style="max-width:100%;max-height:105mm"><figcaption style="font-size:8pt">'+esc(l)+'</figcaption></figure>').join('')+'</div><div class="cap">BELUM DIVERIFIKASI</div></div>';
+  w.document.write('<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>LPJ '+esc(A.id)+'</title><style>'+css+'</style></head><body>'+h+'</bo'+'dy></html>');w.document.close();setTimeout(()=>{try{w.focus();w.print();}catch(e){}},700);
+}
+function lpNamaBarangD(d,b){return (b.barang||[]).map(n=>((d.items||[])[n-1]||{}).barang||'Barang '+n).join(', ');}
+function lpPerluSisaD(d){return d.tahap===1&&d.kw&&Math.max(0,d.kw.diterima-d.kw.terlapor-d.items.filter(o=>o.dibeli).reduce((s,o)=>s+Math.round((+o.jml||0)*(+String(o.harga).replace(/\D/g,'')||0)),0))>0;}
+let lpAntreJalan=false;
+async function lpAntreKirim(paksa){
+  if(lpAntreJalan||!BL.data||(!navigator.onLine&&!paksa))return;lpAntreJalan=true;
+  try{const K=(BL.data.kewajiban||[]).map(k=>k.batch_id+'|'+k.mustahikId);let ada=false;
+    for(const d of await LPDB.semua())if(d.antre&&K.includes(d.kunci.replace(/\|perb$/,''))&&!(LP&&LP.kunci===d.kunci&&!document.getElementById('bl-wiz').classList.contains('hidden'))){if(await lpKirim(d,false))ada=true;}
+    if(ada){const r=await api('blj_cek',BL.token?{token:BL.token,tanggalLahir:BL.tgl}:{id:BL.id,tanggalLahir:BL.tgl}).catch(()=>null);if(r&&r.ok){BL.data=r;BL.sesi=r.sesi;}}
+    if(!LP)blTampil();}finally{lpAntreJalan=false;}
+}
+window.addEventListener('online',()=>lpAntreKirim());
+// tautan WA: #lapor-belanja=TOKEN (token acak, tanpa NIK; tetap tanggal lahir)
+(function(){const p=/^#lapor-belanja=p([a-f0-9]{24})$/i.exec(location.hash||'');if(p){BL.ptoken=p[1];try{history.replaceState(null,'','#lapor-belanja');}catch(e){}document.getElementById('bl-login').classList.add('hidden');setTimeout(()=>blMasuk(),50);return;}
+  const m=/^#lapor-belanja=([a-z0-9]{16,40})$/i.exec(location.hash||'');if(!m)return;BL.token=m[1];document.getElementById('bl-id-wrap').classList.add('hidden');document.getElementById('bl-tok-info').classList.remove('hidden');try{history.replaceState(null,'','#lapor-belanja');}catch(e){}})();
 </script>
 <script src="situs.js" defer></script>
 </body>

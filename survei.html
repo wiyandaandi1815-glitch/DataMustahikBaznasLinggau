@@ -989,6 +989,9 @@ async function cetakForm(id){
   const x=rs().data.find(y=>y.id===id);if(!x||!x.isian)return;
   const sv=mode==='survei';
   toast('Menyiapkan cetakan…');
+  const bamNo=sv?'':'BA-MONEV/'+String(x.id||'').replace(/[^\w-]/g,'')+'/'+String(x.waktu_kunjungan||'').slice(0,4);   // v253: Berita Acara Monev bernomor + QR
+  let bamQr='';if(!sv)try{if(!window.qrcode)await new Promise(r=>{const q=document.createElement('script');q.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';q.onload=q.onerror=r;document.head.appendChild(q);});
+    if(window.qrcode){const q=qrcode(0,'M');q.addData('BAZNAS KOTA LUBUKLINGGAU | '+bamNo+' | '+x.mustahikId+' | GPS '+(x.lat||'-')+','+(x.lng||'-'));q.make();bamQr=q.createSvgTag({cellSize:2,margin:0});}}catch(e){}
   let t1,t2,foto=[];
   const ambil=async d=>{const r=await api(mode+'_file',Object.assign(sv?{no:id}:{id},d),60);if(!r.ok)throw new Error(r.pesan);return r;};
   try{
@@ -1031,16 +1034,16 @@ async function cetakForm(id){
   }else if(!sv)nota='<div class="bag">Kecocokan nota dengan RPD</div><table><tr><td>Tidak ada RPD Final — bagian ini dikosongkan.</td></tr></table>';
   $('cetak').innerHTML='<div class="kop"><img src="'+LOGO_BAZNAS+'" alt="Logo BAZNAS"><div class="kop-teks"><div class="k1">BADAN AMIL ZAKAT NASIONAL</div><div class="k2">KOTA LUBUK LINGGAU</div>'+
     '<div class="k3">Jl. Letkol Sukirno Kompleks Ex. Pemda Kelurahan Air Kuti Kecamatan Lubuk Linggau Timur I, Kota Lubuklinggau 31625 · E-mail: baznas@lubuklinggau.go.id · Telp: 0812-7144-8282</div></div></div>'+
-    '<h3 class="judul">'+(sv?'FORMULIR HASIL SURVEI CALON MUSTAHIK':'LEMBAR MONITORING PASCABANTUAN — BULAN KE-'+esc(x.tahap))+'</h3>'+
+    (sv?'':'<div style="float:right;text-align:center;font-size:7pt">'+bamQr+'<br>'+esc(bamNo)+'</div>')+'<h3 class="judul">'+(sv?'FORMULIR HASIL SURVEI CALON MUSTAHIK':'BERITA ACARA MONITORING &amp; EVALUASI PASCABANTUAN — BULAN KE-'+esc(x.tahap))+'</h3>'+(sv?'':'<div style="text-align:center;font-size:9pt;margin-bottom:2mm">Nomor: '+esc(bamNo)+'</div>')+
     '<table class="id">'+(sv?brs('No. Pengajuan',esc(id)):brs('ID Mustahik',esc(x.mustahikId)))+brs('Nama',esc(x.nama))+brs('NIK','************'+esc(x.nik_akhir))+
     brs('Alamat',esc(x.alamat)+', Kel. '+esc(x.kelurahan)+', Kec. '+esc(x.kecamatan))+brs('Jenis bantuan',esc(x.jenis_bantuan))+
     (sv?'':brs('Tanggal penyaluran',tglTeks(x.tgl_salur)+' (jatuh tempo monitoring '+tglTeks(x.jatuh_tempo)+')'))+
-    brs(sv?'Waktu survei':'Waktu kunjungan',tgl)+brs('Lokasi (GPS)',x.lat?esc(x.lat)+', '+esc(x.lng)+(x.akurasi_m?' (±'+esc(x.akurasi_m)+' m)':''):'tidak terbaca — '+esc(x.alasan_tanpa_gps))+'</table>'+
+    brs(sv?'Waktu survei':'Waktu kunjungan',tgl)+(sv?'':brs('Laporan belanja (LPJ)',x.lapor_belanja&&x.lapor_belanja.lpj&&x.lapor_belanja.lpj.length?esc(x.lapor_belanja.lpj.join(', '))+' · terlapor '+rp(x.lapor_belanja.total)+', diakui '+rp(x.lapor_belanja.sesuai):'belum ada laporan'))+brs('Lokasi (GPS)',x.lat?esc(x.lat)+', '+esc(x.lng)+(x.akurasi_m?' (±'+esc(x.akurasi_m)+' m)':''):'tidak terbaca — '+esc(x.alasan_tanpa_gps))+'</table>'+
     formDef(x).map(b=>'<div class="bag">'+esc(b.bagian)+'</div><table>'+b.isi.map(f=>f.t==='tabel'?'<tr><td colspan="2">'+nilai(f,isiCetak(f))+'</td></tr>':'<tr><th>'+esc(f.l)+'</th><td>'+nilai(f,isiCetak(f))+'</td></tr>').join('')+'</table>').join('')+tambahSv+banding+nota+
     '<div class="akhir"><div class="bag">'+M().lblKes+'</div><table><tr><th>'+(sv?'Rekomendasi':'Kesimpulan')+'</th><td><b>'+esc(sv?x.rekomendasi:x.kesimpulan)+'</b></td></tr><tr><th>Catatan</th><td>'+(esc(x.catatan)||'—')+'</td></tr></table>'+
     '<div class="ttd2"><div>'+(sv?'Calon mustahik':'Mustahik')+' / keluarga,<img src="'+src(t1)+'" alt="Tanda tangan mustahik"><b><u>'+esc(x.nama_ttd_mustahik)+'</u></b></div>'+
     '<div>'+M().pihak2+',<img src="'+src(t2)+'" alt="Tanda tangan petugas"><b><u>'+esc(x.petugas)+'</u></b></div>'+
-    (sv?'<div class="rt">Mengetahui, Ketua RT / Lurah<div class="ruang-rt"></div><b>(...........................................)</b></div>':'')+'</div></div>'+   /* v30: TTD basah + cap RT/Lurah */
+    (sv?'<div class="rt">Mengetahui, Ketua RT / Lurah<div class="ruang-rt"></div><b>(...........................................)</b></div>':'<div class="rt">Mengetahui, Wakil Ketua II<div class="ruang-rt"></div><b>(...........................................)</b></div>')+'</div></div>'+   /* v30: TTD basah + cap RT/Lurah */
     (foto.length?'<div class="bag">Dokumentasi foto</div><div class="fotos">'+fotoUrut.map(({f,i})=>'<figure><img src="'+src(f)+'" alt="'+esc(f.ket||'Foto '+(i+1))+'"><figcaption>'+esc(f.ket||'Foto '+(i+1))+'</figcaption></figure>').join('')+'</div>':'')+(gagal.length?'<div style="color:#b91c1c;font-size:10pt;margin-top:6px">Foto tidak dapat dimuat: '+gagal.map(esc).join('; ')+'</div>':'');
   const im=[...$('cetak').querySelectorAll('img')];
   await Promise.all(im.map(g=>g.complete?0:new Promise(r=>{g.onload=g.onerror=r;})));
