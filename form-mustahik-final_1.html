@@ -4803,14 +4803,14 @@ async function skBuka(){
   btn.disabled=false;skRender();
 }
 function skHtml(list,o){
-  const N=list.length,tot=list.reduce((a,b)=>a+b.nilai,0),J=dE(o.judul),JU=dE(o.judul.toUpperCase()),ttk='.'.repeat(48);
+  const N=list.length,tot=list.reduce((a,b)=>a+b.nilai,0),J=dE(o.judul),JU=dE(o.judul.toUpperCase()),ttk='.'.repeat(48),NO=o.nomor?dE(o.nomor):ttk,TG=o.tanggal&&typeof dTgl==='function'?dTgl(String(o.tanggal).slice(0,10)):ttk;
   const ttd=`<table class="ttd" style="margin-top:3mm"><tr><td></td><td style="width:78mm">
-    <div>Ditetapkan di Lubuklinggau</div><div>pada tanggal ..............................</div>
+    <div>Ditetapkan di Lubuklinggau</div><div>pada tanggal ${o.tanggal?TG:'..............................'}</div>
     <div class="jab" style="margin-top:2mm">KETUA,</div><div class="ruang" style="height:16mm"></div>
     <div class="nama">${dE(DOK_PIMPINAN.ketua.nama)}</div></td></tr></table>`;
   const sk=`<div class="hal sk">${dKop()}
     <div class="sk-j">KEPUTUSAN KETUA<br/>BADAN AMIL ZAKAT NASIONAL KOTA LUBUKLINGGAU</div>
-    <div class="sk-j" style="font-weight:normal">NOMOR : ${ttk}</div>
+    <div class="sk-j" style="font-weight:normal">NOMOR : ${NO}</div>
     <div class="sk-j">TENTANG</div>
     <div class="sk-j">PENETAPAN PENERIMA ${JU}<br/>TAHUN ${dE(o.tahun)}</div>
     <div class="sk-j" style="margin-top:3mm">KETUA BADAN AMIL ZAKAT NASIONAL KOTA LUBUKLINGGAU,</div>
@@ -4833,14 +4833,14 @@ function skHtml(list,o){
     ${ttd}</div></div>`;
   const lamp=`<div class="hal sk">
     <table class="sk-lk"><tr><td>LAMPIRAN</td><td></td></tr><tr><td colspan="2">KEPUTUSAN KETUA BADAN AMIL ZAKAT NASIONAL KOTA LUBUKLINGGAU</td></tr>
-      <tr><td style="width:22mm">NOMOR</td><td>: ${ttk}</td></tr><tr><td>TANGGAL</td><td>: ${ttk}</td></tr>
+      <tr><td style="width:22mm">NOMOR</td><td>: ${NO}</td></tr><tr><td>TANGGAL</td><td>: ${TG}</td></tr>
       <tr><td>TENTANG</td><td>: PENETAPAN PENERIMA ${JU} TAHUN ${dE(o.tahun)}</td></tr></table>
     <div class="sk-j" style="margin:4mm 0 2mm">DAFTAR PENERIMA ${JU}</div>
     <table class="tbl sk-d"><thead><tr><th style="width:8mm">No</th><th>Nama</th><th>ID Mustahik</th><th>Kecamatan</th><th>Asnaf</th><th>Jenis Bantuan</th><th style="width:30mm">Nilai Bantuan</th></tr></thead>
     <tbody>${list.map((b,i)=>`<tr><td class="c">${i+1}</td><td>${dE(b.d.nama)}</td><td>${dE(b.d.mustahikId||'')}</td><td>${dE(b.d.kecamatan||'')}</td><td>${dE(b.d.asnaf||'')}</td><td>${dE(b.d.kategoriBantuan||'')}</td><td class="ka">${dRp(b.nilai)||'Rp 0'}</td></tr>`).join('')}
     <tr class="tot"><td colspan="6" class="ka"><b>TOTAL (${N} penerima)</b></td><td class="ka"><b>${dRp(tot)||'Rp 0'}</b></td></tr>
     <tr class="tot"><td colspan="7"><i>Terbilang: ${dE(terbilang(tot))}</i></td></tr></tbody></table>
-    <div style="break-inside:avoid;page-break-inside:avoid">${ttd.replace('<div>Ditetapkan di Lubuklinggau</div><div>pada tanggal ..............................</div>','')}</div></div>`;
+    <div style="break-inside:avoid;page-break-inside:avoid">${ttd.replace(/<div>Ditetapkan di Lubuklinggau<\/div><div>pada tanggal [^<]*<\/div>/,'')}</div></div>`;
   return `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>SK Penetapan Penerima — BAZNAS Kota Lubuklinggau</title><style>${DOK_CSS}
     .sk{font-size:10.5pt;line-height:1.22}.sk-j{text-align:center;font-weight:bold;margin:1mm 0}
     .sk-t{width:100%;border-collapse:collapse}.sk-t td{vertical-align:top;padding:.4mm 0;text-align:justify}.sk-t td.l{width:25mm;text-align:left}.sk-t td.s{width:4mm}
@@ -6353,9 +6353,10 @@ function usDetail(id) {
       <td>${i.status === 'dibayar' ? '<span class="badge b-green">Dibayar</span><div class="us-k">' + usTgl(i.tgl_bayar) + ' · ' + usE(i.cara_bayar) + (i.no_bukti ? ' · ' + usE(i.no_bukti) : '') + '</div>' + (i.file_bukti ? `<a href="#" class="us-k" onclick="usLihatBukti('${usE(b.id)}','${usE(i.mustahikId)}');return false">lihat bukti</a>` : '')
         : i.status === 'dicoret' ? '<span class="badge b-red">Dicoret</span><div class="us-k">' + usE(i.alasan_coret) + ' — ' + usE(i.dicoret_oleh) + '</div>' : '<span class="badge b-gray">Aktif</span>'}</td></tr>`).join('')}
     </tbody></table></div>
-    ${usSkHtml(b)}${usSerahHtml(b)}
+    ${usSkHtml(b)}${usSerahHtml(b)}${usBsiJejak(b)}
     <div class="us-aksi">${b.boleh.filter(a => US_AKSI[a]).map(a => `<button type="button" class="btn ${['setuju', 'kirim', 'verifikasi', 'anggaran', 'spp', 'spm', 'otorisasi', 'bayar'].includes(a) ? 'btn-primary' : 'btn-outline'}" onclick="usAksi('${a}')">${US_AKSI[a]}</button>`).join('')}
       <button type="button" class="btn btn-outline" onclick="usDokPilih('${usE(b.id)}')">🖨 Dokumen (bertahap sesuai status)</button>
+      ${usBsiTombol(b)}
       ${b.status === 'Selesai' && usData.boleh_buat ? `<button type="button" class="btn btn-outline" onclick="usEditor(null,'${usE(b.id)}')">Buat usulan koreksi</button>` : ''}</div>
     <div class="rk-h" style="font-weight:700;margin:6px 0">Riwayat</div>
     <div class="us-wrap"><table class="us-tbl"><tbody>${b.riwayat.slice().reverse().map(h => `<tr><td style="white-space:nowrap">${usTgl(h.waktu)} ${new Date(h.waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</td><td><b>${usE(h.oleh)}</b> <span class="us-k">${usE(h.jabatan)}</span></td><td>${usE(h.aksi)}${h.dari !== h.ke ? ' · ' + usE(h.dari) + ' → <b>' + usE(h.ke) + '</b>' : ''}${h.catatan ? '<div class="us-k">' + usE(h.catatan) + '</div>' : ''}</td></tr>`).join('')}</tbody></table></div>`;
@@ -6650,6 +6651,70 @@ async function usKirimNomor(btn) {
   try { const r = await dbApi('usulan_nomor_awal', { tahun: v('th'), SPP: v('SPP'), SPM: v('SPM'), KW: v('KW'), BKK: v('BKK') }); toast(r.pesan, !r.ok); if (r.ok) { closeModal('modal-us'); if (typeof bkMuat === 'function' && document.getElementById('t-bkk') && document.getElementById('t-bkk').classList.contains('active')) bkMuat(); } }
   catch (e) { toast('Gagal terhubung ke server.', true); } finally { btn.disabled = false; }
 }
+// ── v250: Ekspor Excel Bulk Transfer "Many to Many" BSI CMS (tahap Bayar Bendahara — WK III) ──
+function usBsiTombol(b) {
+  if (b.status !== 'Siap Bayar' || !['WK3', 'BENDAHARA'].includes(usData.jabatan)) return '';   // WK III selalu; Bendahara bila ada
+  if (!b.items.some(i => i.status === 'aktif' && i.bentuk === 'Transfer')) return '';
+  if (b.rek_sumber && !/bsi|syariah indonesia/i.test(b.rek_sumber)) return '';
+  return `<button type="button" class="btn btn-outline" id="us-bsi" onclick="usBsiEkspor('${usE(b.id)}')">⬇ Excel BSI CMS (Bulk Transfer)</button>`;
+}
+function usBsiJejak(b) { return b.bsi_ekspor ? '<div class="hint" style="margin:6px 0">🏦 Sudah diekspor ke BSI CMS: ' + usE(b.bsi_ekspor) + '. Setelah transfer berhasil di BSI CMS, centang penerima lalu klik "Bayar" dan unggah bukti.</div>' : ''; }
+async function usBsiEkspor(id) {
+  if (typeof XLSX === 'undefined') return alert('Pustaka Excel belum termuat. Periksa koneksi lalu muat ulang halaman.');
+  const t = document.getElementById('us-bsi'); if (t) { t.disabled = true; t.textContent = '⏳ Menyiapkan…'; }
+  try {
+    let r = await dbApi('usulan_bsi_ekspor', { id });
+    if (r && r.kode === 'REK') {
+      if (usData.jabatan !== 'WK3') return alert(r.pesan);
+      const rek = (prompt('Nomor rekening BSI BAZNAS Kota Lubuklinggau untuk kolom DARI REK (disimpan sekali, dapat diubah lagi):') || '').replace(/\D/g, '');
+      if (!rek) return;
+      const s = await dbApi('usulan_bsi_rek', { rek }); if (!s.ok) return alert(s.pesan);
+      r = await dbApi('usulan_bsi_ekspor', { id });
+    }
+    if (!r || !r.ok) return alert((r && r.pesan) || 'Gagal menyiapkan data.');
+    if (r.galat.length && !confirm(r.galat.length + ' penerima perlu dicek (ditandai Error di kolom Cek Awal):\n• ' + r.galat.slice(0, 8).join('\n• ') + (r.galat.length > 8 ? '\n• …' : '') + '\n\nTetap unduh untuk diperbaiki di Excel?')) return;
+    const tak = r.baris.filter(o => !o.cek.length && !o.bank_pasti).map(o => o.bank).filter((v, i, a) => a.indexOf(v) === i);
+    XLSX.writeFile(usBsiBuku(r), 'BSI-CMS-' + id + '-' + r.id_file + '.xlsx');
+    if (tak.length) alert('Nama bank berikut belum pernah dipakai di template BSI CMS lembaga — cocokkan dengan daftar bank di BSI CMS sebelum unggah:\n• ' + tak.join('\n• '));
+    usMuat();
+  } catch (e) { alert('Gagal terhubung ke server.'); }
+  finally { const t2 = document.getElementById('us-bsi'); if (t2) { t2.disabled = false; t2.textContent = '⬇ Excel BSI CMS (Bulk Transfer)'; } }
+}
+const US_BSI_KOLOM = ['NO', 'SUBYEK PEMBAYARAN (50)', 'TIPE TRANSFER', 'DARI REK (16)', 'DARI REK  (CCY)', 'BENEFICIARY COUNTRY', 'BENEFICIARY TYPE', 'TUJUAN', 'BENEFICIARY ACCT NAME',
+  'BENEFICIARY NOTIF EMAIL(100)', 'CREDIT AMOUNT CCY', 'JUMLAH', 'TARIF KHUSUS', 'TREASURY NUMBER', 'TIPE TRANSAKSI', 'KODE TUJUAN TRANSAKSI', 'UNDERLTYING DOC. TYPE CODE', 'DOC. UNDERLYING CODE',
+  'NAMA BANK', 'KODE BANK', 'BENEFICIARY CITIZENSHIP', 'BENEFICIARY NATIONALITY', 'BENEFICIARY CATEGORY', 'BENEFICIARY IDENTIFICATION TYPE', 'BENEFICIARY IDENTIFICATION NUMBER', 'KOTA', 'CHARGE TYPE',
+  'PESAN (65)', 'ADDITIONAL MESSAGE (16)'];
+/** Susun buku kerja sesuai template "BATCH PAYMENT MANY TO MANY - DATA INPUT" (kolom B–AD, data mulai baris 10). */
+function usBsiBuku(r) {
+  const A = [], kos = n => Array(n).fill('');
+  const ok = r.baris.filter(o => !o.cek.length), total = ok.reduce((s, o) => s + o.jumlah, 0);
+  A.push(kos(33));
+  const b2 = kos(33); b2[2] = 'PARAMETER'; b2[6] = 'Panduan:'; A.push(b2);
+  const b3 = kos(33); b3[2] = 'ID FILE UPLOAD (10)'; b3[3] = 'TANGGAL UPLOAD'; b3[4] = 'JUMLAH DATA'; b3[5] = 'JUMLAH TOTAL'; b3[6] = "1. Pada bagian header yang terdapat huruf berwarna 'merah' berarti kolom tersebut wajib diisi, jika tidak maka optional."; A.push(b3);
+  const b4 = kos(33); b4[2] = r.id_file; b4[3] = new Date(r.tanggal + 'T00:00:00'); b4[4] = ok.length; b4[5] = total; b4[6] = "2. Bagian dengan latar belakang 'abu-abu', tidak dapat dirubah.  Isian akan mengikuti apa yang dimasukkan oleh Corporate User."; A.push(b4);
+  const b5 = kos(33); b5[6] = '3. Isi ID File Upload dengan 10 karakter, tidak diperbolehkan menggunakan ID yang sama dalam 1 tanggal upload yang sama.'; A.push(b5);
+  const b6 = kos(33); b6[2] = 'Transfer antar Nasabah'; A.push(b6);
+  const b7 = kos(33); b7[1] = 'BATCH PAYMENT MANY TO MANY - DATA INPUT'; A.push(b7);
+  const b8 = kos(33); for (let i = 0; i <= 28; i++) b8[1 + i] = String(i); A.push(b8);
+  const b9 = kos(33); US_BSI_KOLOM.forEach((k, i) => { b9[1 + i] = k; }); b9[31] = 'Cek Awal'; b9[32] = 'Bagian salah'; A.push(b9);
+  let no = 0;
+  r.baris.forEach(o => {
+    const e = kos(33), baik = !o.cek.length;
+    e[1] = baik ? ++no : ''; e[2] = r.subyek; e[3] = o.tipe || ''; e[4] = r.dari_rek; e[5] = 'IDR'; e[6] = 'Indonesia'; e[7] = 'Beneficiary Account';
+    e[8] = o.rek; e[9] = o.nama; e[10] = o.email; e[11] = 'IDR'; e[12] = o.jumlah;
+    e[19] = o.bank || o.bank_asal || ''; e[20] = o.kode || ''; e[21] = 'Resident'; e[22] = 'WNI'; e[23] = 'INDIVIDUAL'; e[24] = 'KTP'; e[25] = o.nik;
+    e[26] = r.kota; e[27] = o.biaya || ''; e[28] = r.pesan; e[29] = r.pesan_tambahan; e[31] = baik ? 'OK' : 'Error'; e[32] = baik ? '' : o.cek.join('; ');
+    A.push(e);
+  });
+  const ws = XLSX.utils.aoa_to_sheet(A, { cellDates: true });
+  if (ws.D4) ws.D4.z = 'dd/mm/yyyy';
+  for (let i = 10; i < 10 + r.baris.length; i++) { const c = ws['M' + i]; if (c) c.z = '#,##0'; ['E', 'I', 'Z'].forEach(k => { const x = ws[k + i]; if (x) { x.t = 's'; x.v = String(x.v); } }); }
+  if (ws.F4) ws.F4.z = '#,##0';
+  ws['!merges'] = [{ s: { r: 1, c: 2 }, e: { r: 1, c: 5 } }];
+  ws['!cols'] = [{ wch: 2 }, { wch: 5 }, { wch: 34 }, { wch: 12 }, { wch: 14 }, { wch: 10 }, { wch: 12 }, { wch: 18 }, { wch: 18 }, { wch: 28 }, { wch: 32 }, { wch: 8 }, { wch: 13 },
+    ...kos(6).map(() => ({ wch: 6 })), { wch: 40 }, { wch: 11 }, { wch: 10 }, { wch: 8 }, { wch: 11 }, { wch: 7 }, { wch: 19 }, { wch: 15 }, { wch: 8 }, { wch: 26 }, { wch: 16 }, { wch: 2 }, { wch: 8 }, { wch: 40 }];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Bulk Transfer'); return wb;
+}
 
 // ════════════════════════════════════════════
 // v45 — DOKUMEN USULAN PENYALURAN dari satu nomor usulan: Nota Dinas ND-1/2/3 (+ lampiran + lembar disposisi, nomor & catatan ditulis tangan),
@@ -6686,7 +6751,7 @@ const USD_TAHAP = [
   { st: 'Siap Bayar', nama: 'Pembayaran', dok: ['absen', 'nomi', 'kw1', 'kwk', 'bast'], siapa: 'Bendahara · Staf Penyaluran' },
   { st: 'Selesai', nama: 'Arsip', dok: ['nominatif', 'ndall'], siapa: 'Semua' }];
 const USD_BUKA_AWAL = { sk: 2, absen: 7 };   // v133: indeks bergeser karena tahap Penerbitan SPM   // absen (v129) disiapkan sejak tahap Otorisasi SPM (indeks 6)   // draf SK boleh disiapkan sejak tahap Persetujuan WK II (indeks 2)
-const USD_ISIAN = { tempat: ['absen'], jam: ['absen'], keg: ['absen'], urut: ['absen'], tgl: ['absen', 'nd1', 'nd2', 'nd3', 'ndall', 'sk', 'sppm', 'spp', 'nomi', 'kw1', 'kwk', 'bast', 'nominatif', 'konfang'], sumber: ['sk', 'sppm', 'spp', 'nomi', 'kw1', 'kwk', 'bast'],
+const USD_ISIAN = { tempat: ['absen', 'bast'], jam: ['absen'], keg: ['absen'], urut: ['absen'], tgl: ['absen', 'nd1', 'nd2', 'nd3', 'ndall', 'sk', 'sppm', 'spp', 'nomi', 'kw1', 'kwk', 'bast', 'nominatif', 'konfang'], sumber: ['sk', 'sppm', 'spp', 'nomi', 'kw1', 'kwk', 'bast'],
   nospp: ['sppm'], nospm: ['spp'], nokw: ['kw1', 'kwk'], wakil: ['kwk', 'bast'] };
 function usdTahapKe(b) {   // indeks tahap terjauh yang sudah dicapai usulan
   const i = USD_TAHAP.findIndex(t => t.st === b.status); if (i >= 0) return i;
@@ -6695,8 +6760,16 @@ function usdTahapKe(b) {   // indeks tahap terjauh yang sudah dicapai usulan
 }
 const usdTahapDok = j => USD_TAHAP.findIndex(t => t.dok.includes(j));
 const usdTerbuka = (b, j) => usdTahapKe(b) >= Math.min(usdTahapDok(j), j in USD_BUKA_AWAL ? USD_BUKA_AWAL[j] : 99) || (b.status === 'Selesai');
+// v250: data mustahik (NIK, alamat, kecamatan, rekening) diambil dari Daftar Mustahik — pastikan termuat sebelum cetak
+let usdMuatJanji = null;
+function usdKurangData(b) { const dl = typeof dataList !== 'undefined' && Array.isArray(dataList) ? dataList : []; return b.items.some(i => i.status !== 'dicoret' && !dl.some(x => x.mustahikId === i.mustahikId)); }
+function usdPastikanData(b) { if (!usdKurangData(b) || typeof dbMuatDaftar !== 'function') return Promise.resolve();
+  try { const L = dshTahan.filter(t => t.aksi === 'daftar'); if (L.length) { dshTahan = dshTahan.filter(t => t.aksi !== 'daftar'); L.forEach(t => t.jalan()); } } catch (e) { }   // daftar ditahan gerbang Dashboard → kirim sekarang
+  if (!usdMuatJanji) usdMuatJanji = Promise.resolve(dbMuatDaftar(true)).catch(() => { }).finally(() => { usdMuatJanji = null; });
+  return Promise.race([usdMuatJanji, new Promise(r => setTimeout(r, 4000))]); }
 function usDokPilih(id, pilih) {
   const b = usData && usData.data.find(x => x.id === id); if (!b) return;
+  usdPastikanData(b);
   const t = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10), ke = usdTahapKe(b);
   const awal = pilih && usdTahapDok(pilih) >= 0 && usdTerbuka(b, pilih) ? usdTahapDok(pilih) : ke;
   const nm = j => USD_JENIS.find(x => x[0] === j) || [j, j, ''];
@@ -6744,7 +6817,8 @@ function usdIsianAtur() {
   const j = (document.querySelector('input[name=usd-j]:checked') || {}).value || '';
   document.querySelectorAll('#usd-isian [data-isian]').forEach(el => { el.style.display = (USD_ISIAN[el.dataset.isian] || []).includes(j) ? '' : 'none'; });
   const c = document.getElementById('usd-cetak'); if (c) c.disabled = !j;
-  const lt = document.querySelector('[data-isian="tgl"] label'); if (lt) lt.textContent = j === 'absen' ? 'Hari/tanggal penyerahan (kosong = ditulis tangan)' : 'Tanggal surat';
+  const lt = document.querySelector('[data-isian="tgl"] label'); if (lt) lt.textContent = j === 'absen' ? 'Hari/tanggal penyerahan (kosong = ditulis tangan)' : j === 'bast' ? 'Hari/tanggal serah terima (kosong = ditulis tangan)' : 'Tanggal surat';
+  const tp = document.getElementById('usd-tempat'); if (tp) tp.placeholder = j === 'bast' ? 'kosong = Kantor BAZNAS Kota Lubuklinggau' : 'mis. Aula Kantor BAZNAS Kota Lubuklinggau (kosong = ditulis tangan)';
 }
 // ── v58: penomoran (saran nomor lanjutan disimpan di perangkat), sumber dana pilihan ──
 const USD_NO_POLA = { spp: 'SPP-PEND-LLG', spm: 'SPM-KEU-LLG', kw: 'KW' };
@@ -6781,6 +6855,12 @@ function usdList(b) {
       metodeSalur: i.bentuk === 'Transfer' ? 'Transfer Bank' : i.bentuk, _item: i };
   });
 }
+// v250: nama untuk kolom tanda tangan yang sebelumnya kosong
+function usdBend() { return (usData && usData.nama_bendahara) || (usData && usData.ada_bendahara ? '' : ND_WAKA3.nama); }
+function usdPetugas(b) { return b.diusulkan_oleh || b.dibuat_oleh || ''; }
+function usdTglKata(tgl) { if (!tgl) return null; const d = new Date(String(tgl).slice(0, 10) + 'T00:00:00'); if (isNaN(d)) return null;
+  const t = s => String(terbilang(s)).replace(/\s*rupiah\s*$/i, '').trim();
+  return { hari: d.toLocaleDateString('id-ID', { weekday: 'long' }), tgl: t(d.getDate()), bulan: d.toLocaleDateString('id-ID', { month: 'long' }), tahun: t(d.getFullYear()) }; }
 function usdTtd(atas, jabatan, nama) { return { atas, jabatan, nama }; }
 function usdHal(isi, cls) { return `<div class="hal${cls ? ' ' + cls : ''}">${isi}</div>`; }
 const USD_CSS = `
@@ -6825,15 +6905,15 @@ function usdKw(b, o) {
       ${r('Jumlah uang', `<span class="kw-rp">${dRp(o.nilai)},-</span>`)}${r('Terbilang', `<span class="kw-ter">${terbilang(o.nilai)}</span>`)}
       ${r('Untuk pembayaran', `${usE(usdProg(b))} — ${usE(b.judul)}${p.sumber ? ', bersumber dari ' + usE(p.sumber) : ''}, Tahun Anggaran ${usE(b.tahun)}<br>${o.untuk}`)}</table>
     ${o.ringkas ? dTtd([{ atas: 'Setuju dibebankan pada mata anggaran berkenaan, a.n. Ketua', jabatan: ND_WAKA3.jabatan, nama: ND_WAKA3.nama },
-        { atas: 'Lunas dibayar tanggal ...................', jabatan: 'Bendahara Pelaksana', nama: '' },
+        { atas: 'Lunas dibayar tanggal ...................', jabatan: 'Bendahara Pelaksana', nama: usdBend() },
         { atas: 'Lubuklinggau, ...................', jabatan: 'Penerima Uang', nama: o.penerima || '' }]).replace(/<div class="ruang">(?![\s\S]*<div class="ruang">)/, '<div class="ruang">' + (meterai ? '<span class="kw-meterai">Meterai Rp10.000</span>' : ''))
     : dTtd([{ spacer: true }, { atas: 'Lubuklinggau, ..............................', jabatan: 'Penerima Uang', nama: o.penerima || '' }]).replace('<div class="ruang">', '<div class="ruang">' + (meterai ? '<span class="kw-meterai">Meterai Rp10.000</span>' : '')) +
       dTtd([{ atas: 'Setuju dibebankan pada mata anggaran berkenaan,<br>a.n. Ketua BAZNAS Kota Lubuklinggau', jabatan: ND_WAKA3.jabatan, nama: ND_WAKA3.nama },
-      { atas: 'Lunas dibayar tanggal ..............................', jabatan: 'Bendahara Pelaksana', nama: '' }])}
+      { atas: 'Lunas dibayar tanggal ..............................', jabatan: 'Bendahara Pelaksana', nama: usdBend() }])}
     <div class="kw-bawah">Uang/bantuan tersebut telah diterima dan disalurkan kepada penerima dengan lengkap dan baik.
     ${dTtd([{ atas: '&nbsp;', jabatan: 'Pejabat yang bertanggung jawab<br>' + DOK_PIMPINAN.waka2.jabatan, nama: DOK_PIMPINAN.waka2.nama }, { spacer: true }])}</div></div>`;
 }
-function usdLampTtd(b, list, judul) {
+function usdLampTtd(b, list, judul, tgl) {
   const tot = list.reduce((s, d) => s + (+d.nilaiModal || 0), 0);
   return usdHal(`${dKop()}<div style="text-align:right;font-size:9.5pt">Lampiran ${judul} · No. Usulan ${usE(b.id)}</div>
     <div class="judul" style="text-decoration:none">DAFTAR PENERIMA BANTUAN ${usE(String(b.program).toUpperCase())}</div><div class="subjudul">${usE(b.judul)} — Tahun Anggaran ${usE(b.tahun)}</div>
@@ -6845,7 +6925,7 @@ function usdLampTtd(b, list, judul) {
     <tr><td colspan="5" style="text-align:right"><b>JUMLAH (${list.length} penerima)</b></td><td class="n"><b>${f(tot)}</b></td>${R ? `<td class="n"><b>${f(list.reduce((s, d) => s + usdBp(d), 0))}</b></td><td class="n"><b>${f(list.reduce((s, d) => s + usdTr(d), 0))}</b></td><td class="n"><b>${f(list.reduce((s, d) => s + usdBersih(d), 0))}</b></td>` : ''}<td colspan="2"></td></tr></tbody></table>
     ${R ? '<div style="font-size:9pt">* biaya transfer ditanggung BAZNAS (Dana Amil), tidak mengurangi nilai yang diterima.</div>' : ''}`; })()}
     <div style="margin-top:2mm">Terbilang: <i>${terbilang(tot)}</i></div>
-    ${dTtd([{ atas: 'Mengetahui,', jabatan: DOK_PIMPINAN.waka2.jabatan + ' BAZNAS Kota Lubuklinggau', nama: DOK_PIMPINAN.waka2.nama }, { atas: 'Lubuklinggau, ..............................', jabatan: 'Petugas Penyerah', nama: '' }])}`);
+    ${dTtd([{ atas: 'Mengetahui,', jabatan: DOK_PIMPINAN.waka2.jabatan + ' BAZNAS Kota Lubuklinggau', nama: DOK_PIMPINAN.waka2.nama }, { atas: 'Lubuklinggau, ' + (tgl ? dTgl(tgl) : '..............................'), jabatan: 'Petugas Penyerah', nama: usdPetugas(b) }])}`);
 }
 function usdSpp(b, list, tgl) {
   const p = usdPos(b), tot = list.reduce((s, d) => s + (+d.nilaiModal || 0), 0);
@@ -6863,16 +6943,17 @@ function usdSpp(b, list, tgl) {
           r('Ditransfer/diserahkan ke penerima', '<b>' + dRp(net) + '</b>') + (trB ? r('Biaya transfer ditanggung BAZNAS', dRp(trB) + ' — dibebankan ke Dana Amil (di luar jumlah di atas)') : ''); })() : ''}</table></div>
     <p class="isi-surat">Dasar: persetujuan Wakil Ketua II${b.wk2_pada ? ' (' + dTgl(String(b.wk2_pada).slice(0, 10)) + ')' : ''}, persetujuan Ketua${b.ketua_pada ? ' (' + dTgl(String(b.ketua_pada).slice(0, 10)) + ')' : ''}, dan konfirmasi ketersediaan anggaran Wakil Ketua III${b.anggaran_pada ? ' (' + dTgl(String(b.anggaran_pada).slice(0, 10)) + ')' : ''} sebagaimana tercatat pada aplikasi Data Mustahik.</p>
     <div class="tgl-ttd">Lubuklinggau, ${tgl ? dTgl(tgl) : '..............................'}</div>
-    ${dTtd([{ atas: 'Disetujui untuk dibayar,', jabatan: DOK_PIMPINAN.ketua.jabatan + ' BAZNAS Kota Lubuklinggau', nama: DOK_PIMPINAN.ketua.nama }, { atas: 'Diotorisasi (ordonator),', jabatan: ND_WAKA3.jabatan, nama: ND_WAKA3.nama }, { atas: 'Disusun oleh,', jabatan: 'Bendahara Pelaksana', nama: '' }])}`);
+    ${dTtd([{ atas: 'Disetujui untuk dibayar,', jabatan: DOK_PIMPINAN.ketua.jabatan + ' BAZNAS Kota Lubuklinggau', nama: DOK_PIMPINAN.ketua.nama }, { atas: 'Diotorisasi (ordonator),', jabatan: ND_WAKA3.jabatan, nama: ND_WAKA3.nama }, { atas: 'Disusun oleh,', jabatan: 'Bendahara Pelaksana', nama: usdBend() }])}`);
 }
-function usdBast(b, list, wakil) {
+function usdBast(b, list, wakil, tgl, tempat) {
   const p = usdPos(b), tot = list.reduce((s, d) => s + (+d.nilaiModal || 0), 0), w = list.find(d => d.mustahikId === wakil);
   const r = (l, v) => `<tr><td class="lbl">${l}</td><td class="sep">:</td><td>${v}</td></tr>`;
   const bentuk = [...new Set(list.map(d => d._item.bentuk))].join(' / ');
   const monitor = b.bidang === 'Pendayagunaan' ? ' dan bersedia dimonitor oleh BAZNAS Kota Lubuklinggau pada bulan ke-3 dan ke-6 setelah penyerahan' : '';
   return usdHal(`${dKop()}<div class="judul" style="margin-bottom:0">BERITA ACARA SERAH TERIMA BANTUAN</div>
     <div style="text-align:center;margin-bottom:3mm">Nomor: <span class="nk"></span>/BAST/BAZNAS-LL/${usdRomawi()}</div>
-    <p class="isi-surat">Pada hari ini <span class="nk" style="width:24mm"></span> tanggal <span class="nk" style="width:14mm"></span> bulan <span class="nk" style="width:26mm"></span> tahun <span class="nk" style="width:30mm"></span>, bertempat di <span class="nk" style="width:50mm"></span>, kami yang bertanda tangan di bawah ini:</p>
+    <p class="isi-surat">${(() => { const k = usdTglKata(tgl), nk = w => '<span class="nk" style="width:' + w + 'mm"></span>';
+      return `Pada hari ini ${k ? '<b>' + k.hari + '</b>' : nk(24)} tanggal ${k ? '<b>' + k.tgl + '</b>' : nk(14)} bulan ${k ? '<b>' + k.bulan + '</b>' : nk(26)} tahun ${k ? '<b>' + k.tahun + '</b>' : nk(30)}, bertempat di ${tempat ? '<b>' + usE(tempat) + '</b>' : nk(50)}`; })()}, kami yang bertanda tangan di bawah ini:</p>
     <table class="data ind">${r('1. Nama', '<b>' + dE(DOK_PIMPINAN.waka2.nama) + '</b>')}${r('Jabatan', DOK_PIMPINAN.waka2.jabatan + ' BAZNAS Kota Lubuklinggau')}${r('Alamat', 'Kantor BAZNAS Kota Lubuklinggau')}</table>
     <p class="isi-surat" style="margin:1mm 0 1mm 8mm">dalam hal ini bertindak untuk dan atas nama BAZNAS Kota Lubuklinggau, selanjutnya disebut <b>PIHAK PERTAMA</b>.</p>
     <table class="data ind">${r('2. Nama', w ? '<b>' + dE(w.nama) + '</b>' : '<span class="isi"></span>')}${r('ID Mustahik', w ? dE(w.mustahikId) : '<span class="isi"></span>')}${r('Alamat', w && w.alamat ? dE(w.alamat) : '<span class="isi"></span>')}</table>
@@ -6883,7 +6964,7 @@ function usdBast(b, list, wakil) {
     <div class="pasal">Pasal 3</div><p class="isi-surat">Sejak Berita Acara ini ditandatangani, tanggung jawab atas pemanfaatan bantuan beralih kepada masing-masing penerima.</p>
     <p class="isi-surat">Demikian Berita Acara ini dibuat dalam rangkap 2 (dua) untuk dipergunakan sebagaimana mestinya.</p>
     ${dTtd([{ atas: 'PIHAK KEDUA', jabatan: 'Perwakilan Penerima', nama: w ? w.nama : '' }, { atas: 'PIHAK PERTAMA', jabatan: DOK_PIMPINAN.waka2.jabatan, nama: DOK_PIMPINAN.waka2.nama }])}
-    ${dTtd([{ spacer: true }, { atas: 'Mengetahui,', jabatan: DOK_PIMPINAN.ketua.jabatan + ' BAZNAS Kota Lubuklinggau', nama: DOK_PIMPINAN.ketua.nama }, { spacer: true }])}`) + usdLampTtd(b, list, 'Berita Acara Serah Terima');
+    ${dTtd([{ spacer: true }, { atas: 'Mengetahui,', jabatan: DOK_PIMPINAN.ketua.jabatan + ' BAZNAS Kota Lubuklinggau', nama: DOK_PIMPINAN.ketua.nama }, { spacer: true }])}`) + usdLampTtd(b, list, 'Berita Acara Serah Terima', tgl);
 }
 // v55: SK Penetapan Penerima dari usulan — memakai templat SK Penetapan (sk-block), nilai = bruto usulan.
 function usDokCetakJenis(id, jenis, sumberPilih) {
@@ -6893,7 +6974,7 @@ function usDokCetakJenis(id, jenis, sumberPilih) {
   list.sort((a, c) => String(a.d.kecamatan || '').localeCompare(String(c.d.kecamatan || '')) || String(a.d.nama || '').localeCompare(String(c.d.nama || '')));
   const sumber = sumberPilih || usdSumberAwal(b); if (!sumber) return usDokPilih(id, 'sk');
   const w = window.open('', '_blank'); if (!w) return alert('Izinkan pop-up untuk mencetak.');
-  w.document.open(); w.document.write(skHtml(list, { judul: b.judul + ' (' + usdProg(b) + ')', tahun: String(b.tahun), sumber })); w.document.close();
+  w.document.open(); w.document.write(skHtml(list, { judul: b.judul + ' (' + usdProg(b) + ')', tahun: String(b.tahun), sumber, nomor: b.no_sk || '', tanggal: b.tgl_sk || '' })); w.document.close();
   setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 700);
 }
 // ── v56: Formulir Usulan, Ceklis Verifikasi Sekretaris, Konfirmasi Anggaran WK III ──
@@ -6903,8 +6984,8 @@ function usdFormulir(b, list, tgl) {
   const tot = list.reduce((s, d) => s + (+d.nilaiModal || 0), 0), r = (l, v) => `<tr><td class="lbl">${l}</td><td class="sep">:</td><td>${v}</td></tr>`;
   return usdHal(`${dKop()}<div class="judul" style="margin-bottom:0">FORMULIR USULAN PENYALURAN</div><div style="text-align:center;margin-bottom:3mm">No. Usulan: <b>${usE(b.id)}</b></div>
     <table class="data">${r('Judul usulan', '<b>' + usE(b.judul) + '</b>')}${r('Program', usE(usdProg(b)))}${r('Bidang', usE(b.bidang))}${r('Tahun anggaran', usE(b.tahun))}
-      ${r('Jumlah penerima', list.length + ' orang')}${r('Total usulan (bruto)', '<b>' + dRp(tot) + '</b> (<i>' + terbilang(tot) + '</i>)')}${r('Dibayar dari', usE(b.rek_sumber || '..............................'))}
-      ${b.koreksi_dari ? r('Koreksi atas', usE(b.koreksi_dari)) : ''}${r('Dasar / alasan usulan', b.catatan ? usE(b.catatan) : '<span class="isi"></span>')}</table>
+      ${r('Jumlah penerima', list.length + ' orang')}${r('Total usulan (bruto)', '<b>' + dRp(tot) + '</b> (<i>' + terbilang(tot) + '</i>)')}${r('Dibayar dari', usE(b.rek_sumber || [usdPos(b).sumber ? 'Dana ' + usdPos(b).sumber : '', usdPos(b).nama ? 'pos RKAT ' + usdPos(b).nama : ''].filter(Boolean).join(', ') || [...new Set(list.map(d => d._item.sumber_dana).filter(Boolean))].map(x => 'Dana ' + x).join(', ') || '..............................'))}
+      ${b.koreksi_dari ? r('Koreksi atas', usE(b.koreksi_dari)) : ''}${r('Dasar / alasan usulan', b.catatan ? usE(b.catatan) : 'Permohonan calon mustahik dan hasil verifikasi' + (list.some(d => d.tanggalSurvey) ? '/survei lapangan' : '') + ' sebagaimana tercatat pada aplikasi Data Mustahik BAZNAS Kota Lubuklinggau')}</table>
     <div style="font-weight:700;margin:3mm 0 1mm">Daftar calon penerima</div>
     <table class="ttdl"><thead><tr><th>No</th><th>Nama</th><th>ID Mustahik</th><th>Kelurahan</th><th>Asnaf</th><th>Bentuk</th><th>Nilai (Rp)</th><th>Keterangan</th></tr></thead><tbody>
     ${list.map((d, i) => `<tr><td class="c">${i + 1}</td><td>${dE(d.nama)}</td><td>${dE(d.mustahikId)}</td><td>${dE(d.kelurahan || '')}</td><td>${dE(d.asnaf || '')}</td><td>${dE(d._item.bentuk)}</td><td class="n">${usdF(d.nilaiModal)}</td><td>${dE(d._item.keterangan || '')}</td></tr>`).join('')}
@@ -6934,7 +7015,8 @@ async function usdKonfCetak(b) {
   const w = window.open('', '_blank'); if (!w) return alert('Izinkan pop-up untuk mencetak.');
   w.document.write('<p style="font-family:sans-serif">Memuat data anggaran…</p>');
   let pos = null;
-  if (b.kode_pos) { try { const r = await dbApi('rkat_daftar', { tahun: String(b.tahun) }); if (r && r.ok !== false && r.pos) pos = r.pos.find(p => p.kode_pos === b.kode_pos) || null; } catch (e) { } }
+  if (b.kode_pos) { try { const r = await dbApi('rkat_daftar', { tahun: String(b.tahun) }); if (r && r.ok !== false && r.pos) pos = r.pos.find(p => p.kode_pos === b.kode_pos) || null; } catch (e) { }
+    if (!pos) { try { const r = await dbApi('usulan_anggaran', { id: b.id }); if (r && r.ok && r.pos) pos = r.pos; } catch (e) { } } }   // v250: bidang tanpa hak RKAT
   const list = usdList(b), p = usdPos(b), tot = b.total || list.reduce((s, d) => s + (+d.nilaiModal || 0), 0);
   const cadIni = ['Proses SPP', 'Menunggu Otorisasi', 'Siap Bayar'].includes(b.status) ? Math.max(0, tot - (b.dibayar || 0)) : 0;
   const isi = n => n == null ? '<span class="nk" style="width:40mm"></span>' : 'Rp ' + usdF(n);
@@ -6968,7 +7050,7 @@ function usdSppMinta(b, list, tgl, o) {
   const p = usdPos(b), tot = list.reduce((s, d) => s + (+d.nilaiModal || 0), 0), r = (l, v) => `<tr><td class="lbl">${l}</td><td class="sep">:</td><td>${v}</td></tr>`;
   const ada = list.length && list.every(d => d.tanggalSurvey), rek = list.every(d => d._item.bentuk !== 'Transfer' || d.noRekening);
   return usdHal(`${dKop()}<div class="judul" style="margin-bottom:0">SURAT PERMINTAAN PEMBAYARAN (SPP)</div>
-    <div style="text-align:center">Nomor : ${usdHeaderNo(o.nospp)}</div><div style="text-align:center;margin-bottom:4mm">Tanggal : ${tgl ? dTgl(tgl) : '..............................'}</div>
+    <div style="text-align:center">Nomor : ${usdHeaderNo(o.nospp || (b.alur === '2' ? b.no_spp : ''))}</div><div style="text-align:center;margin-bottom:4mm">Tanggal : ${tgl ? dTgl(tgl) : '..............................'}</div>
     <table class="data">${r('Kepada Yth.', ND_WAKA3.jabatan + ' Bidang Perencanaan, Keuangan dan Pelaporan BAZNAS Kota Lubuklinggau')}${r('Dari', 'Bidang ' + usE(b.bidang))}
       ${r('Sumber Dana', usdSumberTeks(usdGrup(b, list, o)))}${r('Program / Kegiatan', usE(usdProg(b)) + (p.pilar ? ' — Pilar ' + usE(p.pilar) : '') + (p.nama ? '<br>Pos RKAT: ' + usE(p.nama) : ''))}
       ${r('Dasar Pengajuan', usdDasarSk(b))}${r('No. Usulan', usE(b.id) + ' — ' + usE(b.judul))}${r('Sifat Pembayaran', usdSifat(list))}</table>
@@ -6984,10 +7066,10 @@ function usdSpm(b, list, tgl, o) {
   const r = (l, v) => `<tr><td class="lbl">${l}</td><td class="sep">:</td><td>${v}</td></tr>`, cara = [...new Set(list.map(d => d._item.bentuk))].join(' / ');
   const pot = [bp ? ['Iuran BPJS Ketenagakerjaan (a.n. penerima)', bp] : null, trP ? ['Biaya transfer ditanggung penerima', trP] : null].filter(Boolean);
   return usdHal(`<div class="spm">${dKop()}<div class="judul" style="margin-bottom:0">SURAT PERINTAH MEMBAYAR (SPM)</div>
-    <div style="text-align:center;margin-bottom:3mm">Tanggal : ${tgl ? dTgl(tgl) : '..............................'} &nbsp;&nbsp; Nomor : ${usdHeaderNo(o.nospm)}</div>
+    <div style="text-align:center;margin-bottom:3mm">Tanggal : ${tgl ? dTgl(tgl) : '..............................'} &nbsp;&nbsp; Nomor : ${usdHeaderNo(o.nospm || b.no_spm)}</div>
     <div class="spm-kotak">Kepada Bendahara Pengeluaran BAZNAS Kota Lubuklinggau<br>agar melakukan pembayaran sejumlah <b>${dRp(tot)},-</b><br><b>*** ${terbilang(tot).toUpperCase()} ***</b><span style="float:right">Tahun Anggaran : ${usE(b.tahun)}</span></div>
     <table class="data">${r('Cara Bayar', usE(cara) + (b.rek_sumber ? ' dari rekening ' + usE(b.rek_sumber) : ''))}${r('Sumber Dana', usdSumberTeks(usdGrup(b, list, o)))}
-      ${r('Dasar Pembayaran', usdDasarSk(b) + '<br>SPP Nomor ' + (o.nospp ? usE(o.nospp) : '<span class="isi in"></span>'))}${r('Program / Kegiatan', usE(usdProg(b)) + (p.pilar ? ' — Pilar ' + usE(p.pilar) : ''))}${r('Sifat Pembayaran', usdSifat(list))}</table>
+      ${r('Dasar Pembayaran', usdDasarSk(b) + '<br>SPP Nomor ' + ((o.nospp || b.no_spp) ? usE(o.nospp || b.no_spp) : '<span class="isi in"></span>'))}${r('Program / Kegiatan', usE(usdProg(b)) + (p.pilar ? ' — Pilar ' + usE(p.pilar) : ''))}${r('Sifat Pembayaran', usdSifat(list))}</table>
     <table class="ttdl spm-t"><thead><tr><th colspan="3">PENGELUARAN</th><th colspan="2">POTONGAN</th></tr><tr><th>Kode Akun</th><th>Uraian</th><th>Jumlah (Rp)</th><th>Uraian</th><th>Jumlah (Rp)</th></tr></thead><tbody>
       <tr style="height:30mm;vertical-align:top"><td>${usE(p.kode) || ''}</td><td>${(() => { const G = usdGrup(b, list, o); return G.length > 1 ? G.map(g => usE(p.nama || usdProg(b)) + ' — Dana ' + usE(g.sumber)).join('<br>') : usE(p.nama || usdProg(b)); })()}</td><td class="n">${(() => { const G = usdGrup(b, list, o); return G.length > 1 ? G.map(g => usdF(g.nilai) + ',-').join('<br>') : usdF(tot) + ',-'; })()}</td><td>${pot.length ? pot.map(x => usE(x[0])).join('<br>') : 'Potongan pajak (mustahik)'}</td><td class="n">${pot.length ? pot.map(x => usdF(x[1]) + ',-').join('<br>') : '0,-'}</td></tr>
       <tr><td colspan="2">Jumlah Pengeluaran</td><td class="n"><b>${usdF(tot)},-</b></td><td>Jumlah Potongan</td><td class="n"><b>${usdF(bp + trP)},-</b></td></tr>
@@ -6998,10 +7080,10 @@ function usdSpm(b, list, tgl, o) {
     ${dTtd([{ atas: 'Diterbitkan oleh,', jabatan: ND_WAKA3.jabatan + ' Bidang Perencanaan, Keuangan dan Pelaporan', nama: ND_WAKA3.nama }, { atas: 'Lubuklinggau, ' + (tgl ? dTgl(tgl) : '..............................') + '<br>Menyetujui,', jabatan: DOK_PIMPINAN.ketua.jabatan + ' BAZNAS Kota Lubuklinggau', nama: DOK_PIMPINAN.ketua.nama }])}</div>`);
 }
 function usdNominatif(b, list, tgl, o) {
-  const SD = list.some(d => d._item.sumber_dana), L = usdBolehLengkap(), R = usdAdaRinci(list), tot = list.reduce((s, d) => s + (+d.nilaiModal || 0), 0), bend = usData && usData.ada_bendahara ? '' : ND_WAKA3.nama;
+  const SD = list.some(d => d._item.sumber_dana), L = usdBolehLengkap(), R = usdAdaRinci(list), tot = list.reduce((s, d) => s + (+d.nilaiModal || 0), 0), bend = usdBend();
   const nik = d => L ? (d.nik || '—') : usdSamar(d.nik, 4), rek = d => d._item.bentuk !== 'Transfer' ? usE(d._item.bentuk) : ((d.namaBank ? usE(d.namaBank) + ' /<br>' : '') + (L ? usE(d.noRekening || '—') : usE(usdSamar(d.noRekening, 4) || '—')) + (d.namaPemilikRek && d.namaPemilikRek !== d.nama ? '<br><small>a.n. ' + usE(d.namaPemilikRek) + '</small>' : ''));
   return usdHal(`${dKop()}<div class="judul" style="margin-bottom:0">LAMPIRAN DAFTAR NOMINATIF PENERIMA ${usE(usdProg(b).toUpperCase())}</div>
-    <div style="text-align:center;font-size:10pt">Lampiran SPP Nomor : ${o.nospp ? usE(o.nospp) : '<span class="nk"></span>'} &amp; SPM Nomor : ${o.nospm ? usE(o.nospm) : '<span class="nk"></span>'}</div>
+    <div style="text-align:center;font-size:10pt">Lampiran SPP Nomor : ${(o.nospp || b.no_spp) ? usE(o.nospp || b.no_spp) : '<span class="nk"></span>'} &amp; SPM Nomor : ${(o.nospm || b.no_spm) ? usE(o.nospm || b.no_spm) : '<span class="nk"></span>'}</div>
     <div style="text-align:center;margin-bottom:3mm;font-size:10pt">${usE(b.judul)} · No. Usulan ${usE(b.id)} · ${usdSumberTeks(usdGrup(b, list, o))} · TA ${usE(b.tahun)}</div>
     <table class="ttdl" style="font-size:9pt"><thead><tr><th>No.</th><th>Nama Mustahik</th><th>NIK</th><th>Asnaf</th><th>Jenis Usaha</th><th>Bank &amp; No. Rekening</th>${SD ? '<th>Sumber Dana</th>' : ''}<th>Nominal (Rp)</th>${R ? '<th>Diterima (Rp)</th>' : ''}<th>Tanda Tangan / Ket.</th></tr></thead><tbody>
     ${list.map((d, i) => `<tr><td class="c">${i + 1}.</td><td>${dE(d.nama)}</td><td class="c" style="white-space:nowrap">${dE(nik(d))}</td><td class="c">${dE(d.asnaf || '')}</td><td>${dE(d.pekerjaan || d._item.keterangan || '')}</td><td class="c">${rek(d)}</td>${SD ? '<td class="c">' + usE(d._item.sumber_dana || '') + '</td>' : ''}<td class="n">${usdF(d.nilaiModal)},-</td>${R ? `<td class="n">${usdF(usdBersih(d))},-</td>` : ''}<td class="t${i % 2 ? '2' : '1'}" style="width:24mm">${i + 1}. ...........</td></tr>`).join('')}
@@ -7011,7 +7093,7 @@ function usdNominatif(b, list, tgl, o) {
     ${dTtd([{ atas: 'Mengetahui,', jabatan: DOK_PIMPINAN.waka2.jabatan + ' Bidang Pendistribusian', nama: DOK_PIMPINAN.waka2.nama }, { atas: 'Lunas Dibayar,', jabatan: 'a.n. Bendahara', nama: bend }, { atas: 'Lubuklinggau, ' + (tgl ? dTgl(tgl) : '..............................') + '<br>Setuju Dibayar,', jabatan: DOK_PIMPINAN.ketua.jabatan + ' BAZNAS Kota Lubuklinggau', nama: DOK_PIMPINAN.ketua.nama }])}`, 'lanskap');
 }
 function usdKwKantor(b, o) {
-  const bend = usData && usData.ada_bendahara ? '' : ND_WAKA3.nama, meterai = o.nilai >= 5000000;
+  const bend = usdBend(), meterai = o.nilai >= 5000000;
   return `<div class="kk">${dKop()}<table class="kk-t"><tr><td class="kk-kiri">SETUJU DIBAYAR<br>BAZNAS KOTA LUBUKLINGGAU<br>KETUA,<div class="kk-ruang"></div><b><u>${dE(DOK_PIMPINAN.ketua.nama.toUpperCase())}</u></b>
       <div style="margin-top:6mm">LUNAS DIBAYAR<br>A.N. BENDAHARA,</div><div class="kk-ruang"></div><b><u>${dE(String(bend || '..............................').toUpperCase())}</u></b></td>
     <td class="kk-kanan"><div class="kk-judul">K W I T A N S I</div><div style="text-align:center;margin-bottom:4mm"><b>Nomor : ${o.no ? usE(o.no) : '<span class="nk" style="width:18mm"></span>/' + usdRomawi(o.tgl)}</b></div>
@@ -7023,7 +7105,7 @@ function usDokHtml(b, jenis, tgl, wakil) {
   const list = usdList(b), p = usdPos(b);
   if (!list.length) return '';
   if (jenis.startsWith('nd')) {
-    const o = { tgl, petugas: b.diusulkan_oleh || b.dibuat_oleh, bendahara: '', kodeRkat: p.kode, mataAnggaran: p.nama, sumberDana: p.sumber };
+    const o = { tgl, petugas: b.diusulkan_oleh || b.dibuat_oleh, bendahara: usdBend(), kodeRkat: p.kode, mataAnggaran: p.nama, sumberDana: p.sumber };
     return ndHtml(jenis, list, o).replace('</style>', USD_CSS + '</style>');
   }
   let isi = '';
@@ -7035,14 +7117,14 @@ function usDokHtml(b, jenis, tgl, wakil) {
   else if (jenis === 'kw1') { const o = window._usdO || {}, kw = list.map((d, i) => usdKwKantor(b, { nilai: +d.nilaiModal, penerima: d.nama, no: (o.kwMap && o.kwMap[d.mustahikId]) || usdKwNo(o.nokw, i), tgl, untuk: usdProg(b) + ' — ' + b.judul + ', a.n. ' + d.nama + ' (ID ' + d.mustahikId + ')' + (d._item.sumber_dana ? ', dari Dana ' + d._item.sumber_dana : '') + usdRinciPolos(d) }));
     for (let i = 0; i < kw.length; i += 2) isi += usdHal(kw.slice(i, i + 2).join('<div class="kk-pisah"></div>'), 'kk2');
   } else if (jenis === 'kwk') { const o = window._usdO || {}, w = list.find(d => d.mustahikId === wakil), tot = list.reduce((s, d) => s + (+d.nilaiModal || 0), 0);
-    isi = usdHal(usdKwKantor(b, { nilai: tot, penerima: w ? w.nama : '', no: o.nokw, tgl, untuk: usdProg(b) + ' — ' + b.judul + ', untuk ' + list.length + ' penerima (rincian & tanda tangan terlampir)' })) + usdLampTtd(b, list, 'Kwitansi');
+    isi = usdHal(usdKwKantor(b, { nilai: tot, penerima: w ? w.nama : '', no: o.nokw, tgl, untuk: usdProg(b) + ' — ' + b.judul + ', untuk ' + list.length + ' penerima (rincian & tanda tangan terlampir)' })) + usdLampTtd(b, list, 'Kwitansi', tgl);
   } else if (jenis === 'kw1_lama') {
     const kw = list.map(d => usdKw(b, { ringkas: true, nilai: +d.nilaiModal, penerima: d.nama, noBukti: d._item.no_bukti, untuk: 'a.n. <b>' + dE(d.nama) + '</b> (ID Mustahik ' + dE(d.mustahikId) + ').' + usdRinciTeks(d) }));
     for (let i = 0; i < kw.length; i += 2) isi += usdHal(kw.slice(i, i + 2).join(''), 'kw2');
   } else if (jenis === 'kwk_lama') {
     const w = list.find(d => d.mustahikId === wakil), tot = list.reduce((s, d) => s + (+d.nilaiModal || 0), 0);
     isi = usdHal(usdKw(b, { nilai: tot, penerima: w ? w.nama : '', untuk: 'a.n. <b>' + dE(w ? w.nama : list[0].nama) + '</b> dkk untuk ' + list.length + ' orang, rincian dan tanda tangan penerima terlampir.' })) + usdLampTtd(b, list, 'Kuitansi');
-  } else if (jenis === 'bast') isi = usdBast(b, list, wakil);
+  } else if (jenis === 'bast') isi = usdBast(b, list, wakil, tgl, (window._usdO || {}).tempat || 'Kantor BAZNAS Kota Lubuklinggau');
   else if (jenis === 'absen') isi = usdAbsen(b, list, tgl, window._usdO || {});
   return `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>${usE(b.id)} — ${usE((USD_JENIS.find(j => j[0] === jenis) || [])[1] || '')}</title><style>${DOK_CSS}${typeof ND_CSS !== 'undefined' ? ND_CSS : ''}${USD_CSS}</style></head><body>${isi}</body></html>`;
 }
@@ -7050,6 +7132,7 @@ async function usDokCetak(id) {
   const b = usData.data.find(x => x.id === id); if (!b) return;
   const jenis = (document.querySelector('input[name=usd-j]:checked') || {}).value; if (!jenis) return;
   const b0 = b; if (!usdTerbuka(b0, jenis)) { alert('Dokumen ini terbuka setelah usulan sampai tahapnya.'); return; }
+  if (usdKurangData(b)) await usdPastikanData(b);   // v250
   const tgl = document.getElementById('usd-tgl').value, wakil = document.getElementById('usd-wakil').value;
   const sv = document.getElementById('usd-sumber').value, gab = {};
   if (sv === '__gab') { document.querySelectorAll('[data-gab]').forEach(el => { const n = Number(String(el.value).replace(/\D/g, '')) || 0; if (n) gab[el.dataset.gab] = n; });
@@ -7073,6 +7156,7 @@ async function usDokCetak(id) {
     catch (e) { wKw.close(); return alert('Gagal terhubung ke server untuk nomor kwitansi.'); }
   }
   if (['spp', 'nomi'].includes(jenis) && usdBolehLengkap()) { try { dbApi('usulan_log_cetak', { id, jenis, jumlah: usdList(b).length }); } catch (e) { } }   // v133: jejak cetak NIK/rekening lengkap
+  if (jenis === 'bast') o.tempat = document.getElementById('usd-tempat').value.trim();
   if (jenis === 'absen') { o.tempat = document.getElementById('usd-tempat').value.trim(); o.jam = document.getElementById('usd-jam').value.trim(); o.keg = document.getElementById('usd-keg').value.trim(); o.urut = document.getElementById('usd-urut').value; }
   window._usdO = o;
   if (jenis === 'nominatif') return usCetak(id);
@@ -7103,7 +7187,7 @@ function usdAbsen(b, list, tgl, o) {
   const PER1 = 10, PER = 12, hal = [];
   for (let i = 0; i < L.length;) { const n = hal.length ? PER : PER1; hal.push(L.slice(i, i + n).map((d, k) => baris(d, i + k))); i += n; }
   const kaki = `<div class="abs-rekap">Rekap kehadiran: Hadir <span>&nbsp;</span> orang · Diwakilkan <span>&nbsp;</span> orang · Tidak hadir <span>&nbsp;</span> orang · dari <b>${L.length}</b> penerima (total bantuan Rp ${f(tot)})</div>
-    ${dTtd([{ atas: 'Mengetahui,', jabatan: DOK_PIMPINAN.waka2.jabatan, nama: DOK_PIMPINAN.waka2.nama }, { atas: 'Lubuklinggau, ' + (tgl ? usdTglId(tgl) : '..............................'), jabatan: 'Petugas Penyaluran', nama: '' }])}`;
+    ${dTtd([{ atas: 'Mengetahui,', jabatan: DOK_PIMPINAN.waka2.jabatan, nama: DOK_PIMPINAN.waka2.nama }, { atas: 'Lubuklinggau, ' + (tgl ? usdTglId(tgl) : '..............................'), jabatan: 'Petugas Penyaluran', nama: usdPetugas(b) }])}`;
   const kepala = `${dKop()}<div class="judul" style="margin-top:1mm">DAFTAR HADIR PENERIMA BANTUAN</div>
     <table class="abs-info"><tr><td class="l">Kegiatan</td><td class="s">:</td><td>${tit(o.keg)}</td><td class="l">No. Usulan</td><td class="s">:</td><td>${usE(b.id)} · TA ${usE(b.tahun)}</td></tr>
       <tr><td class="l">Hari/tanggal</td><td class="s">:</td><td>${tit(hari)}</td><td class="l">Program</td><td class="s">:</td><td>${usE(usdProg(b))}</td></tr>
@@ -8463,7 +8547,7 @@ function atPilarLbl(pl) { const m = (((atData || {}).pilar_info || {}).peta_pila
 
 // ════════════════════════════════════════════
 // v77 — DATA PEGAWAI (Tahap A, dasar menu Gaji & login). Isian mengacu pegawai.html.
-// Lihat & ubah: WK3 dan Kepala Bidang Administrasi, SDM & Umum; Audit Internal & DPS: daftar tanpa data pribadi (dijaga server).
+// Lihat & ubah: WK3, WK4 (v250) dan Kepala Bidang Administrasi, SDM & Umum; Audit Internal & DPS: daftar tanpa data pribadi (dijaga server).
 // ════════════════════════════════════════════
 var pgwData = null, pgwEdit = null, pgwCari = '', pgwF = { jabatan: '', bidang: '', status: '', aktif: 'aktif' };
 var pgwE = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -8539,7 +8623,7 @@ function pgwGambar() {
   if (pgwEdit && !pgwData.boleh_ubah) {   // v124: mode lihat (Wakil Ketua IV) — semua isian terkunci, tanpa Simpan
     isi.querySelectorAll('input,select,textarea').forEach(el => { el.disabled = true; });
     isi.querySelectorAll('button').forEach(b => { if (/pgwSimpan|pgwNia|Hapus/.test(b.getAttribute('onclick') || '') || /^Simpan/.test(b.textContent.trim())) b.remove(); });
-    isi.insertAdjacentHTML('afterbegin', '<div class="pgw-w" id="pgw-mode-lihat">👁 Mode lihat — data hanya dapat diubah Wakil Ketua III atau Kepala Bidang Administrasi, SDM & Umum.</div>');
+    isi.insertAdjacentHTML('afterbegin', '<div class="pgw-w" id="pgw-mode-lihat">👁 Mode lihat — data hanya dapat diubah Wakil Ketua III, Wakil Ketua IV, atau Kepala Bidang Administrasi, SDM & Umum.</div>');
   }
 }
 // ── v221 Tahap 1: daftar kartu — 3 angka (bisa disaring), cari + Filter, cincin kelengkapan, masalah terpenting di depan, 4 tab, menu "Lainnya".
@@ -8588,7 +8672,7 @@ function pgwDaftar() {
       <div><b>Kontrak segera habis</b><small>${r.habis_hari || 60} hari sebelum tanggal berakhir. Kontrak yang lewat diberi tanda, pegawai tidak dinonaktifkan otomatis.</small></div>
       <div><b>Yang dapat mengubah</b><small>Data biasa: Wakil Ketua III dan Kepala Bidang Administrasi, SDM & Umum menyimpan langsung. Wakil Ketua IV dan Ketua melihat. Audit Internal, DPS & WK I: tampilan ringkas.</small></div>
       <div><b>Persetujuan rekening</b><small>Kabid SDM mengusulkan → Wakil Ketua IV menyetujui (data WK IV: Ketua).</small></div>
-      <div><b>Persetujuan gaji pokok & tunjangan</b><small>Kabid SDM mengusulkan → Wakil Ketua IV memeriksa → Ketua menyetujui (data WK IV: WK I → Ketua; data Ketua: WK IV → WK I). Bila gaji bulan berjalan sudah diajukan, perubahan berlaku bulan berikutnya.</small></div>
+      <div><b>Persetujuan gaji pokok & tunjangan</b><small>Kabid SDM mengusulkan → Wakil Ketua IV memeriksa → Ketua menyetujui (data WK IV: WK III → Ketua; data Ketua: WK IV → WK III; usulan WK IV: WK III → Ketua). Bila gaji bulan berjalan sudah diajukan, perubahan berlaku bulan berikutnya.</small></div>
       <div><b>Usulan pegawai</b><small>HP dan alamat domisili miliknya sendiri lewat Akun Saya → Kabid SDM menyetujui.</small></div>
       <div><b>Data sensitif</b><small>NIK, NPWP, BPJS, rekening, gaji, dan nama ibu kandung disamarkan; "Tampilkan" tercatat di Log tanpa nilainya.</small></div></div>`;
   else isi = `<div class="pgw-cari"><input type="search" placeholder="Cari nama, jabatan, atau NIA" aria-label="Cari pegawai" value="${pgwE(pgwCari)}" oninput="pgwCari=this.value;clearTimeout(window._pgwT);window._pgwT=setTimeout(()=>{pgwGambar();const i=document.querySelector('#pgw-isi .pgw-cari input');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)">
@@ -8608,12 +8692,12 @@ function pgwDaftar() {
 }
 async function pgwBuka(id) {
   let kurang = [];
-  pgwMeta = { samar: [], terkunci: {}, usulan: [], boleh_usul: !!(pgwData && pgwData.jabatan_saya === 'KABID_ADMINISTRASI'), dokumen: [] };
+  pgwMeta = { samar: [], terkunci: {}, usulan: [], boleh_usul: !!(pgwData && ['KABID_ADMINISTRASI', 'WK4'].includes(pgwData.jabatan_saya)), pengusul_wk4: !!(pgwData && pgwData.jabatan_saya === 'WK4'), dokumen: [] };   // v250
   if (!id) { pgwEdit = { aktif: 'TRUE', status_kepegawaian: 'Tetap', domisili_sama: 'TRUE', jenis_identitas: 'KTP', jenis_penerima: 'Pegawai tetap', bpjs_tk_program: 'JHT\nJKK\nJKM' }; pgwProfTab = 'pribadi'; }
   else {
     let r; try { r = await dbApi('pegawai_detail', { id_pegawai: id }); } catch (e) { toast('Gagal terhubung ke server.', true); return; }   // v221: data lengkap diambil per pegawai
     if (!r || !r.ok) { toast((r && r.pesan) || 'Gagal memuat data pegawai.', true); return; }
-    pgwEdit = r.pegawai; kurang = r.kurang || []; pgwMeta = { samar: r.samar || [], terkunci: r.terkunci || {}, usulan: r.usulan || [], boleh_usul: !!r.boleh_usul, dokumen: r.dokumen || [] };
+    pgwEdit = r.pegawai; kurang = r.kurang || []; pgwMeta = { samar: r.samar || [], terkunci: r.terkunci || {}, usulan: r.usulan || [], boleh_usul: !!r.boleh_usul, pengusul_wk4: !!r.pengusul_wk4, dokumen: r.dokumen || [] };
     pgwProfTab = kurang.length ? (PGW_TAB_SRV[kurang[0][0]] || 'ringkas') : 'ringkas';   // langsung ke tab yang datanya kurang
   }
   pgwAsli = JSON.parse(JSON.stringify(pgwEdit)); pgwDrafInfo = '';
@@ -8702,7 +8786,7 @@ function pgwForm() {
     ${inp('bpjs_kes_tanggungan', 'Anggota keluarga ditanggung', 'type="number" min="0" max="10"')}
     ${inp('bpjs_tk_no', 'No. BPJS Ketenagakerjaan *', 'maxlength="20"')}${sel('bpjs_tk_risiko', 'Kelas risiko JKK', P.risiko)}
     <label>Program BPJS Ketenagakerjaan<div class="at-cek">${P.bpjs_tk.map(o => `<label><input type="checkbox" name="pgw-prog" value="${o}"${prog.includes(o) ? ' checked' : ''}>${o}</label>`).join('')}</div></label></div>`;
-  const gaji = `${pgwData.boleh_ubah ? `<div class="pgw-w">${pgwMeta.boleh_usul ? 'Perubahan rekening disetujui <b>Wakil Ketua IV</b>. Gaji pokok & tunjangan diperiksa <b>Wakil Ketua IV</b>, lalu disetujui <b>Ketua</b>. Nilai lama tetap berlaku sampai disetujui penuh.' : 'Rekening, gaji pokok, dan tunjangan hanya dapat <b>diusulkan Kepala Bidang Administrasi, SDM & Umum</b>.'}</div>` : ''}<div class="pgw-sec">Gaji tetap & potongan</div><div class="at-f">
+  const gaji = `${pgwData.boleh_ubah ? `<div class="pgw-w">${pgwMeta.boleh_usul && pgwMeta.pengusul_wk4 ? 'Usulan Wakil Ketua IV: perubahan rekening disetujui <b>Ketua</b>. Gaji pokok & tunjangan diperiksa <b>Wakil Ketua III</b>, lalu disetujui <b>Ketua</b> (data Ketua: cukup WK III; data WK III: cukup Ketua). Nilai lama tetap berlaku sampai disetujui penuh.' : pgwMeta.boleh_usul ? 'Perubahan rekening disetujui <b>Wakil Ketua IV</b>. Gaji pokok & tunjangan diperiksa <b>Wakil Ketua IV</b>, lalu disetujui <b>Ketua</b>. Nilai lama tetap berlaku sampai disetujui penuh.' : 'Rekening, gaji pokok, dan tunjangan hanya dapat <b>diusulkan Kepala Bidang Administrasi, SDM & Umum atau Wakil Ketua IV</b>.'}</div>` : ''}<div class="pgw-sec">Gaji tetap & potongan</div><div class="at-f">
     ${inp('gaji_pokok', 'Gaji pokok (Rp) *', 'inputmode="numeric"')}${inp('tunj_jabatan', 'Tunjangan jabatan (Rp)', 'inputmode="numeric"')}${inp('tunj_lain', 'Tunjangan tetap lain (Rp)', 'inputmode="numeric"')}
     ${inp('potong_sosial_persen', 'Potongan zakat/infak (% bruto, kosong = tidak)', 'inputmode="decimal" maxlength="5"')}${sel('potong_sosial_jenis', 'Jenis potongan', P.sosial || ['Otomatis', 'Zakat', 'Infak/Sedekah'])}${inp('infak_tetap', 'Infak tetap per bulan (Rp)', 'inputmode="numeric"')}</div>
   <div class="pgw-sec">Rekening</div><div class="at-f">
@@ -8773,7 +8857,7 @@ async function pdfGambar(wadah, bytes) {
 function pgwTerapkanMeta() {
   const m = pgwMeta || {}, tag = (el, t, cls) => { const l = el.closest('label'); if (l && !l.querySelector('.pgw-tk')) l.insertAdjacentHTML('beforeend', `<span class="pgw-tk ${cls || ''}">${t}</span>`); };
   Object.keys(m.terkunci || {}).forEach(k => { const el = document.getElementById('pgw-' + k); if (el) { el.disabled = true; tag(el, '⏳ Menunggu ' + pgwE(m.terkunci[k].menunggu)); } });
-  if (pgwData.boleh_ubah && !m.boleh_usul) PGW_REKGAJI.forEach(k => { const el = document.getElementById('pgw-' + k); if (el && !el.disabled) { el.disabled = true; tag(el, 'Diusulkan Kabid SDM', 'abu'); } });
+  if (pgwData.boleh_ubah && !m.boleh_usul) PGW_REKGAJI.forEach(k => { const el = document.getElementById('pgw-' + k); if (el && !el.disabled) { el.disabled = true; tag(el, 'Diusulkan Kabid SDM / WK IV', 'abu'); } });
   (m.samar || []).forEach(k => { const el = document.getElementById('pgw-' + k); if (!el || !String(el.value).includes('•')) return; el.readOnly = true; el.classList.add('pgw-samar');
     if (!el.parentElement.querySelector('[data-pgw-tampil]')) el.insertAdjacentHTML('afterend', `<button type="button" class="btn btn-outline btn-sm pgw-tampil" data-pgw-tampil="${k}" onclick="pgwTampil('${k}',this)">Tampilkan</button>`); });
 }
@@ -8946,7 +9030,7 @@ async function pgwNiaIsi(btn) {
   toast('✓ ' + r.pesan, !!(r.kurang && r.kurang.length)); pgwMuat();
 }
 
-// ── v118: Ekspor Data Pegawai ke Excel (hanya WK3; semua kolom; filter = layar; dicatat di Log server)
+// ── v118: Ekspor Data Pegawai ke Excel (WK3 & WK4 [v250]; semua kolom; filter = layar; dicatat di Log server)
 const PGW_JUDUL = { id_pegawai: 'ID Pegawai', nip: 'NIP', nama: 'Nama', email: 'Email', jabatan: 'Kode Jabatan', bidang: 'Bidang/Unit', no_sk: 'No. SK', tgl_sk: 'Tgl SK',
   status_kepegawaian: 'Status Kepegawaian', pkwt: 'PKWT', tgl_mulai: 'Tgl Mulai Bertugas', tgl_berakhir: 'Tgl Berakhir', aktif: 'Aktif', tempat_lahir: 'Tempat Lahir', tgl_lahir: 'Tgl Lahir',
   jk: 'Jenis Kelamin', status_kawin: 'Status Kawin', gol_darah: 'Gol. Darah', ibu_kandung: 'Nama Ibu Kandung', jenis_identitas: 'Jenis Identitas', no_identitas: 'No. Identitas (NIK)',
@@ -23699,7 +23783,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.30-0407';
+const APP_VERSI='2026.12.30-1416';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
