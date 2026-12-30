@@ -923,7 +923,7 @@ function tgl3Salah(id){const el=document.getElementById(id);return !!(el&&el.dat
   window.Wil = { pasang, norm, muat, nama, kodePos };
 })();
 window.PJ_WL=Wil.pasang({prov:'provinsi',kota:'kota',kec:'kecamatan',kel:'kelurahan',jalan:'alamat',kode:'kodeWilayah',pos:'t-kodePos',rt:'rt',rw:'rw'});   // v97 alamat berjenjang
-['tanggalLahir','s-tgl','lb-tgl'].forEach(tgl3);
+['tanggalLahir','s-tgl','lb-tgl','bl-tgl'].forEach(tgl3);   // v252: Lapor Belanja sama dengan Cek Status
 const dok={ktp:null,kk:null,bukti:null,kia:null,rapor:null};
 
 function tab(t){
