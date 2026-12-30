@@ -1161,12 +1161,26 @@ let PJ_LANJUT='';
     b.innerHTML='🎓 <b>Pengajuan jenjang berikutnya</b> untuk penerima beasiswa <span style="font-family:monospace">'+esc(r.mustahikId)+'</span>: '+esc(r.jenjang_lama)+' → <b>'+esc(r.lanjut_ke)+'</b>. Data diri sudah terisi — pilih program beasiswa, lengkapi sekolah tujuan, dan unggah berkas jenjang baru. Riwayat beasiswa lama tetap tersambung.';
     const f=document.getElementById('fpj');f.parentNode.insertBefore(b,f);
   }catch(e){alert('Gagal memuat data jenjang berikutnya — periksa koneksi.');}})();
+// v249: "Ajukan bantuan pemulihan" (Tanggap Bencana, status Pemulihan) — kode penerima dititipkan di localStorage, sekali pakai, 2 menit
+let PJ_BENCANA='';
+(async()=>{if(!PJ_BANTU)return;let j=null;try{j=JSON.parse(localStorage.getItem('bcn_pulih')||'null');localStorage.removeItem('bcn_pulih');}catch(e){}
+  if(!j||!j.kode||Date.now()-j.t>120000)return;
+  try{const r=await fetch(DB_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({aksi:'bcn_pemulihan_isi',token:PJ_BANTU.token,data:{penerima:j.kode}})}).then(x=>x.json());
+    if(!r.ok){alert(r.pesan||'Data penerima bencana tidak dapat dimuat.');return;}
+    const set=(id,val)=>{const el=document.getElementById(id);if(!el||val==null||val==='')return;el.value=val;el.dispatchEvent(new Event('change',{bubbles:true}));el.dispatchEvent(new Event('input',{bubbles:true}));};
+    ['nama','nik','noKK','telepon','alamat','jumlahAnggota','alasan'].forEach(k=>set(k,r.isi[k]));
+    if(window.PJ_WL&&r.isi.kodeWilayah)PJ_WL.isi({kodeWilayah:r.isi.kodeWilayah,rt:r.isi.rt,rw:r.isi.rw});
+    PJ_BENCANA=r.penerima;
+    const b=document.createElement('div');b.id='pj-bencana-info';b.style.cssText='background:#fef2f2;border:1.5px solid #fca5a5;border-radius:10px;padding:10px 12px;margin:0 0 14px;font-size:14px';
+    b.innerHTML='🆘 <b>Pengajuan pemulihan Pascabencana</b> — '+esc(r.nama_kejadian)+' ('+esc(r.kejadian)+'), penerima <span style="font-family:monospace">'+esc(r.penerima)+'</span>. Data diri sudah terisi — pilih program bantuan, lengkapi isian & berkas. Pengajuan tetap melalui survei.';
+    const f=document.getElementById('fpj');f.parentNode.insertBefore(b,f);
+  }catch(e){alert('Gagal memuat data penerima bencana — periksa koneksi.');}})();
 document.getElementById('fpj').addEventListener('submit',async ev=>{
   ev.preventDefault();tampilErr('');
   const diisi=document.querySelector('input[name=diisi]:checked').value;
   pjtAkPemohon();   // v246: baris pemohon selalu ada
   const d=Object.assign(pjtBaca(),{website:v('website'),diisi_oleh:diisi,persetujuan:document.getElementById('persetujuan').checked,form_v:PJ_FORM_V});   // v37
-  if(PJ_BANTU){d.bantu_token=PJ_BANTU.token;d.persetujuan_bantu=document.getElementById('persetujuan-bantu').checked;if(PJ_LANJUT)d.lanjut_dari=PJ_LANJUT;}   // v38 · v248 lanjut jenjang
+  if(PJ_BANTU){d.bantu_token=PJ_BANTU.token;d.persetujuan_bantu=document.getElementById('persetujuan-bantu').checked;if(PJ_LANJUT)d.lanjut_dari=PJ_LANJUT;if(PJ_BENCANA)d.asal_bencana=PJ_BENCANA;}   // v38 · v248 lanjut jenjang
   ['nama','nik','noKK','jenisKelamin','statusKeluarga','tempatLahir','tanggalLahir','alamat','kecamatan','kelurahan','provinsi','kota','kodeWilayah','rt','rw','telepon','email',
    'pekerjaan','penghasilan','totalPengeluaran','jumlahAnggota','jumlahTanggungan','kondisiRumah','kategoriBantuan','kebutuhanUtama','alasan',
    'nama_pengisi','hubungan_pengisi','hp_pengisi','nik_pengisi','lembagaPendidikan','jenjangPendidikan','prodiKelas','semester','statusKuliah','kelas'].forEach(k=>d[k]=v(k));

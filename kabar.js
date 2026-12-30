@@ -600,6 +600,19 @@
         ${t('pengajuan.html', 'Layanan Mustahik', 'Ajukan Bantuan', 'Formulir pengajuan bantuan bagi warga yang membutuhkan, lengkap dengan cek status pengajuan.', 'Ajukan sekarang →')}
       </div></div></section>`;
   }
+  // ═══ v249: Tanggap Bencana — ringkasan per kejadian tanpa nama penerima ═══
+  function lpBencana() { return '<section class="lp-sec" id="tanggap-bencana" hidden><div class="lp-wrap"><div class="lp-head lp-rv"><span class="lp-alis">BAZNAS Tanggap Bencana</span><h2>Bantuan untuk penyintas bencana</h2><p>Ringkasan bantuan per kejadian di Kota Lubuklinggau. Nama dan data pribadi penerima tidak ditampilkan.</p></div><div class="bcp-grid" id="bcp-grid"></div></div></section>'; }
+  async function isiBencana() {
+    const sec = document.getElementById('tanggap-bencana'), g = document.getElementById('bcp-grid'); if (!sec || !g) return;
+    let r; try { r = await api('bcn_publik'); } catch (e) { return; }
+    if (!r || !r.ok || !r.data || !r.data.length) return;
+    const W = { 'Tanggap darurat': '#b91c1c', 'Pemulihan': '#b45309', 'Selesai': '#047857' };
+    g.innerHTML = r.data.slice(0, 6).map(k => `<article class="bcp-k lp-rv"><span class="bcp-s" style="color:${W[k.status] || '#475569'}">● ${esc(k.status)}</span><h3>${esc(k.nama)}</h3>
+      <p class="bcp-m">${esc(k.jenis)} · ${new Date(String(k.tanggal).slice(0, 10) + "T00:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })} · Kec. ${esc(k.kecamatan || '')}</p>
+      <div class="bcp-n"><div><b>${k.kk_dibantu.toLocaleString('id-ID')}</b><span>KK dibantu</span></div><div><b>${k.jiwa_dibantu.toLocaleString('id-ID')}</b><span>jiwa</span></div><div><b>${rp(k.nilai)}</b><span>bantuan tersalur</span></div></div>
+      ${k.nilai_pemulihan ? `<p class="bcp-m">Tanggap darurat ${rp(k.nilai_darurat)} · Pemulihan ${rp(k.nilai_pemulihan)}</p>` : ''}</article>`).join('');
+    sec.hidden = false; lpReveal(sec);
+  }
   function lpReveal(root) {
     const el = (root || document).querySelectorAll('.lp-rv:not(.lp-in)');
     if (gerakMinim || !('IntersectionObserver' in window)) { el.forEach(e => e.classList.add('lp-in')); return; }
@@ -828,8 +841,8 @@
     const tayang = data.kampanye.filter(k => k.status === 'Tayang'), selesai = data.kampanye.filter(k => k.status === 'Berakhir');
     const bln = new Date(data.bulan_ini.bulan + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long' });
     document.body.classList.remove('kb-mode-detail');
-    app.innerHTML = lpHero(tayang) + lpTrust(tayang) + lpProgram() + lpKampanye(tayang, selesai) + lpJejak(bln) + lpKalk() + lpQurban() + lpRekening() + lpAlur() + lpTransparansi();
-    isiKmp(); isiKabar();
+    app.innerHTML = lpHero(tayang) + lpTrust(tayang) + lpProgram() + lpKampanye(tayang, selesai) + lpJejak(bln) + lpKalk() + lpQurban() + lpRekening() + lpAlur() + lpBencana() + lpTransparansi();
+    isiKmp(); isiKabar(); isiBencana();
     pasangFoto(app); animasiBar(app); slMulai(); lpReveal(app);
     document.title = 'BAZNAS Kota Lubuklinggau — Sucikan Harta, Sejahterakan Umat';
   }

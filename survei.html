@@ -75,6 +75,12 @@ canvas.ttd{width:100%;height:170px;border:1.5px dashed #94a3b8;border-radius:9px
 #sv-draf-info{font-size:12px;color:#0b6b58;margin-top:4px}
 .sv-dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}.sv-dlg>div{background:#fff;border-radius:12px;padding:16px;max-width:420px;width:100%;max-height:90vh;overflow:auto}
 .sv-dlg .btn{width:100%;margin-top:8px}
+.bc-k{cursor:pointer}.bc-k h3{margin:4px 0;font-size:15px}.bc-st{font-size:12px;font-weight:700}.bc-pn{display:flex;gap:8px;align-items:flex-start;border-top:1px solid var(--g200);padding:8px 0}
+.bc-pn:first-child{border-top:0}.bc-pr{font-size:11px;font-weight:800;border-radius:6px;padding:1px 6px}.bc-p1{background:#fee2e2;color:#991b1b}.bc-p2{background:#fef3c7;color:#92400e}.bc-p3{background:#f1f5f9;color:#475569}
+.bc-cek{display:flex;flex-wrap:wrap;gap:6px 14px}.bc-cek label{display:flex;gap:6px;align-items:center;font-weight:400;font-size:14px}
+#bc-pita{background:#fef3c7;border:1px solid #fde68a;border-radius:9px;padding:8px 10px;margin:0 0 8px}
+.bc-tt{background:#dcfce7;color:#166534;border-radius:6px;font-size:12px;padding:2px 7px;font-weight:700}
+
 .lekat .btn{flex:1}
 #cetak{display:none}
 @media print{
@@ -158,7 +164,7 @@ canvas.ttd{width:100%;height:170px;border:1.5px dashed #94a3b8;border-radius:9px
   </section>
 
   <section id="v-daftar" style="display:none">
-    <div class="tabs"><button id="tab-survei" class="on" onclick="gantiMode('survei')">Survei</button><button id="tab-monitoring" onclick="gantiMode('monitoring')">Monitoring</button></div>
+    <div class="tabs"><button id="tab-survei" class="on" onclick="gantiMode('survei')">Survei</button><button id="tab-monitoring" onclick="gantiMode('monitoring')">Monitoring</button><button id="tab-bencana" onclick="bcnBuka()">🆘 Bencana</button></div>
     <div id="ringkas" class="chips"></div>
     <div id="peran-info"></div>
     <div id="mn-rekap-bar" style="display:none;margin:0 0 8px"><button class="btn kecil sek" onclick="mnRekap()">📊 Rekap dampak per program</button></div>
@@ -173,6 +179,12 @@ canvas.ttd{width:100%;height:170px;border:1.5px dashed #94a3b8;border-radius:9px
       <div id="luar-info" class="kecil" style="margin-top:4px"></div>
     </div>
     <div id="daftar"></div>
+  </section>
+
+  <section id="v-bencana" style="display:none">
+    <div class="tabs"><button onclick="bcnTutup('survei')">Survei</button><button onclick="bcnTutup('monitoring')">Monitoring</button><button class="on">🆘 Bencana</button></div>
+    <div id="bc-pita" class="kecil" style="display:none"></div>
+    <div id="bc-isi"><div class="kartu kecil">Memuat…</div></div>
   </section>
 
   <section id="v-form" style="display:none">
@@ -417,7 +429,7 @@ function hkTolakSurvei(){   // v91: menu di luar hak akses
     el.innerHTML='⛔ Not Authorized<small style="display:block;font-size:12px;font-weight:500;color:#7f1d1d;margin-top:4px">Menu ini di luar hak akses Anda. Hubungi Wakil Ketua III bila perlu.</small>';document.body.appendChild(el);}
   el.style.display='block';clearTimeout(el._t);el._t=setTimeout(()=>{el.style.display='none';},4000);
 }
-function tampil(v){['v-masuk','v-daftar','v-form'].forEach(x=>$(x).style.display=x===v?'block':'none');window.scrollTo(0,0);}
+function tampil(v){['v-masuk','v-daftar','v-form','v-bencana'].forEach(x=>$(x).style.display=x===v?'block':'none');window.scrollTo(0,0);}
 const jmlAntre=()=>Object.keys(antre.survei).length+Object.keys(antre.monitoring).length;
 function pita(){
   const n=jmlAntre(),p=$('pita');
@@ -454,7 +466,8 @@ async function keluar(){
     if(p==='kirim'){if(draf)await tutupForm();else{tampil('v-daftar');tampilDaftar();}toast('Buka kunjungan bertanda draf, lengkapi, lalu kirim.');return;}
     for(const x of dr){try{await kv.del(x.k);}catch(e){}}
   }else if(!confirm(n?'Masih ada '+n+' hasil kunjungan yang belum terkirim. Data itu tetap disimpan di HP ini dan terkirim saat Anda masuk lagi. Keluar?':'Keluar dari aplikasi?'))return;
-  draf=null;aktif=null;
+  draf=null;aktif=null;BC.kej='';BC.data=null;
+  try{for(const k of await kv.keys()){if(String(k).indexOf('bcn-draf:')===0||String(k).indexOf('bcn-lap:')===0)await kv.del(k);}}catch(e){}   // v249: draf bencana berisi data pribadi
   for(const md of ['survei','monitoring']){try{await kv.del(kunci(md,'daftar'));}catch(e){}R[md]=null;antre[md]={};}
   ['baznas_token','baznas_surveyor','baznas_jabatan'].forEach(ss.del);
   token=nama=jabatan='';$('btn-keluar').style.display='none';$('hd-sub').textContent='BAZNAS Kota Lubuklinggau';pita();tampil('v-masuk');
@@ -471,6 +484,8 @@ async function mulai(){
   alurBuka();   // v246: dibuka dari menu Alur Bantuan (Tugas saya) → langsung ke kunjungan yang dipilih
   muat(mode==='survei'?'monitoring':'survei',true);   // mode lain dimuat di latar agar tersedia saat tanpa sinyal
   kirimAntre();
+  bcnKirim();   // v249: antrean Tanggap Bencana
+  if(/bencana/.test(location.hash))bcnBuka();
 }
 /** v246: nomor kunjungan dari Alur Bantuan dititipkan di localStorage (bukan di URL), berlaku 2 menit, sekali pakai. */
 function alurBuka(){try{const j=JSON.parse(localStorage.getItem('alur_buka')||'null');if(!j||Date.now()-j.t>120000||j.mode!==mode)return;localStorage.removeItem('alur_buka');
@@ -964,7 +979,8 @@ async function kirimAntre(){
   for(const md of Object.keys(berubah))await muat(md,md!==mode);
   if(!berubah[mode]&&!draf&&rs())tampilDaftar();
 }
-window.addEventListener('online',()=>{if(token){kirimAntre();}});
+window.addEventListener('online',()=>{if(token){kirimAntre();bcnKirim();}});
+setInterval(()=>{if(token)bcnKirim(true);},45000);
 setInterval(()=>{if(token&&jmlAntre())kirimAntre();},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&token&&jmlAntre())kirimAntre();});
 
@@ -1037,6 +1053,115 @@ async function cetakForm(id){
   token=ss.get('baznas_token')||'';nama=ss.get('baznas_surveyor')||'';jabatan=ss.get('baznas_jabatan')||'PETUGAS';
   if(token&&nama)await mulai();else{token='';tampil('v-masuk');}
 })();
+
+// ═════════ v249 — 🆘 Tanggap Bencana di HP: daftar penerima (offline, foto rumah, GPS) & tanda terima per KK ═════════
+// Antrean & draf di IndexedDB: "bcn-antre:<nama>:<kunci>" (dikirim otomatis saat ada sinyal), "bcn-draf:<nama>:…" (dihapus saat Keluar).
+const BC={data:null,kej:'',dari:'',lihat:''};
+const bcK=()=>BC.data&&BC.data.data.find(k=>k.kode===BC.kej);
+const bcAntreKey=k=>'bcn-antre:'+nama+':'+k, bcDrafKey=j=>'bcn-draf:'+nama+':'+j;
+function bcnBuka(){if(draf)return;BC.dari=mode;tampil('v-bencana');$('hd-judul').textContent='Tanggap Bencana';bcnMuat();}
+function bcnTutup(md){BC.kej='';tampil('v-daftar');pasangMode();if(mode!==md)gantiMode(md);else if(rs())tampilDaftar();}
+async function bcnMuat(){
+  const el=$('bc-isi');
+  try{const r=await api('bcn_lapangan',{});if(!r.ok){el.innerHTML='<div class="kartu">'+esc(r.pesan||'Gagal memuat.')+'</div>';return;}BC.data=r;BC.off=false;try{await kv.set('bcn-lap:'+nama,r);}catch(e){}}
+  catch(e){const c=await kv.get('bcn-lap:'+nama).catch(()=>null);if(c){BC.data=c;BC.off=true;}else{el.innerHTML='<div class="kartu">📴 Tidak tersambung dan belum ada data tersimpan. Coba lagi saat ada sinyal.</div>';return;}}
+  bcnRender();bcnPita();
+}
+async function bcnAntre(){const L=[];try{for(const k of await kv.keys()){if(String(k).indexOf('bcn-antre:'+nama+':')===0)L.push(k);}}catch(e){}return L;}
+async function bcnPita(){const n=(await bcnAntre()).length,p=$('bc-pita');p.style.display=n||BC.off?'block':'none';
+  p.textContent=(n?'⏳ '+n+' data bencana menunggu terkirim — dikirim otomatis saat ada sinyal. ':'')+(BC.off?'📴 Menampilkan data terakhir.':'');}
+const BC_W={'Tanggap darurat':'#b91c1c','Pemulihan':'#b45309','Selesai':'#047857'};
+function bcnRender(){
+  const el=$('bc-isi'),D=BC.data;
+  if(!BC.kej){
+    el.innerHTML=D.data.length?D.data.map(k=>'<div class="kartu bc-k" data-kej="'+esc(k.kode)+'" onclick="BC.kej=this.dataset.kej;bcnRender()"><span class="bc-st" style="color:'+(BC_W[k.status]||'#475569')+'">● '+esc(k.status)+'</span>'+
+      '<h3>'+esc(k.nama)+'</h3><div class="kecil">'+esc(k.jenis)+' · '+esc(k.tanggal)+' · Kec. '+esc(k.kecamatan)+(k.kelurahan?', '+esc(k.kelurahan):'')+'</div>'+
+      '<div class="kecil" style="margin-top:4px">👥 <b>'+k.penerima.length+'</b> KK terdaftar'+(k.paket.length?' · 📦 '+k.paket.reduce((a,p)=>a+p.penerima.filter(x=>!x.terima).length,0)+' tanda terima belum':'')+'</div></div>').join('')
+      :'<div class="kartu">Tidak ada kejadian bencana yang sedang berjalan.</div>';
+    return;
+  }
+  const k=bcK();if(!k){BC.kej='';return bcnRender();}
+  const pk=k.paket.map(p=>{const b=p.penerima.filter(x=>!x.terima).length;return '<div class="kartu"><b>📦 '+esc(p.kode)+'</b> · '+esc(p.bentuk)+' — '+esc(p.uraian)+'<div class="kecil">'+rp(p.nilai)+' per KK · tanda terima '+(p.penerima.length-b)+'/'+p.penerima.length+'</div>'+
+    p.penerima.map(x=>{const o=k.penerima.find(z=>z.kode===x.kode)||{nama:x.kode};return '<div class="bc-pn" data-tt="'+esc(p.kode+'|'+x.kode)+'"><div style="flex:1"><b>'+esc(o.nama)+'</b><div class="kecil">'+esc(o.alamat||'')+'</div></div>'+
+      (x.terima?'<span class="bc-tt">✓ diterima</span>':'<button class="btn kecil" onclick="bcnFormTt(\''+esc(p.kode)+'\',\''+esc(x.kode)+'\')">Tanda terima</button>')+'</div>';}).join('')+'</div>';}).join('');
+  el.innerHTML='<button class="btn kecil sek" onclick="BC.kej=\'\';bcnRender()" style="margin-bottom:8px">← Semua kejadian</button>'+
+    '<div class="kartu"><span class="bc-st" style="color:'+(BC_W[k.status]||'#475569')+'">● '+esc(k.status)+'</span><h3 style="margin:4px 0">'+esc(k.nama)+'</h3><div class="kecil">'+esc(k.jenis)+' · '+esc(k.tanggal)+' · Kec. '+esc(k.kecamatan)+(k.lokasi?' · '+esc(k.lokasi):'')+'</div>'+
+    (k.boleh_daftar?'<button class="btn" id="bc-daftar" style="width:100%;margin-top:10px" onclick="bcnFormPn()">+ Daftarkan penerima</button>':'<div class="kecil" style="margin-top:8px">Pendataan lapangan ditutup (status '+esc(k.status)+').</div>')+'</div>'+
+    pk+'<div class="kartu"><b>👥 Penerima ('+k.penerima.length+')</b>'+(k.penerima.length?k.penerima.map(o=>'<div class="bc-pn"><span class="bc-pr bc-p'+o.prioritas+'">P'+o.prioritas+'</span><div style="flex:1"><b>'+esc(o.nama)+'</b>'+(o.nik4?' <span class="kecil">NIK …'+esc(o.nik4)+'</span>':'')+
+      '<div class="kecil">'+o.jiwa+' jiwa · '+esc(o.kondisi)+(o.rentan?' · '+esc(o.rentan):'')+(o.foto?' · 📷':'')+'</div><div class="kecil">'+esc(o.alamat||'')+'</div></div></div>').join(''):'<div class="kecil">Belum ada penerima.</div>')+'</div>';
+}
+// ── form penerima ──
+async function bcnFormPn(){
+  const k=bcK(),D=BC.data,dk=bcDrafKey('pn:'+k.kode);let f=await kv.get(dk).catch(()=>null);
+  if(!f)f={kunci:'bcn-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),isi:{},rentan:[],foto:'',gps:null,dibuat:Date.now()};BC.f=f;BC.fk=dk;
+  const i=(id,l,t,x)=>'<label for="bp-'+id+'">'+l+'</label><input id="bp-'+id+'" '+(t||'')+' value="'+esc(f.isi[id]||'')+'"'+(x||'')+'>';
+  $('bc-isi').innerHTML='<button class="btn kecil sek" onclick="bcnRender()" style="margin-bottom:8px">← Kembali</button><div class="kartu" id="bc-fpn"><b>Penerima baru · '+esc(k.nama)+'</b><div class="kecil">Isian tersimpan otomatis di HP. Bisa dikirim tanpa sinyal — terkirim otomatis nanti.</div>'+
+    i('nama','Nama kepala keluarga *','autocomplete="off"')+i('nik','NIK (boleh kosong)','inputmode="numeric" maxlength="16"')+i('no_kk','No. KK (boleh kosong)','inputmode="numeric" maxlength="16"')+i('hp','No. HP','inputmode="tel"')+
+    i('alamat','Alamat / patokan')+'<div class="baris"><div style="flex:1">'+i('rt','RT','inputmode="numeric" maxlength="3"')+'</div><div style="flex:1">'+i('rw','RW','inputmode="numeric" maxlength="3"')+'</div><div style="flex:1">'+i('jiwa','Jumlah jiwa *','inputmode="numeric" maxlength="2"')+'</div></div>'+
+    '<label for="bp-kondisi">Kondisi *</label><select id="bp-kondisi"><option value="">— pilih —</option>'+D.kondisi.map(x=>'<option'+(x===f.isi.kondisi?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select>'+
+    '<label>Anggota keluarga rentan</label><div class="bc-cek">'+D.rentan.map(x=>'<label><input type="checkbox" value="'+esc(x)+'"'+(f.rentan.includes(x)?' checked':'')+'> '+esc(x)+'</label>').join('')+'</div>'+
+    i('catatan','Catatan (kebutuhan mendesak, dll.)')+
+    '<label>Foto rumah / kondisi</label><div id="bp-foto">'+(f.foto?'<img src="'+f.foto+'" alt="Foto rumah" style="max-width:100%;border-radius:9px">':'')+'</div><input type="file" id="bp-file" accept="image/*" capture="environment" onchange="bcnFoto(this)">'+
+    '<div id="bp-gps" class="kecil" style="margin-top:8px">'+(f.gps?'✅ Lokasi '+f.gps.lat.toFixed(5)+', '+f.gps.lng.toFixed(5):'Mencari lokasi…')+'</div>'+
+    '<button class="btn" id="bp-kirim" style="width:100%;margin-top:12px" onclick="bcnKirimPn()">Simpan & kirim</button></div>';
+  $('bc-fpn').addEventListener('input',bcnSimpanF);$('bc-fpn').addEventListener('change',bcnSimpanF);
+  if(!f.gps&&navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>{if(BC.f!==f)return;f.gps={lat:p.coords.latitude,lng:p.coords.longitude,akurasi:p.coords.accuracy||0};$('bp-gps').textContent='✅ Lokasi '+f.gps.lat.toFixed(5)+', '+f.gps.lng.toFixed(5);bcnSimpanF();},
+    ()=>{if(BC.f===f&&$('bp-gps'))$('bp-gps').textContent='Lokasi belum terbaca (boleh dilanjutkan).';},{enableHighAccuracy:true,timeout:20000,maximumAge:60000});
+}
+function bcnSimpanF(){const f=BC.f;if(!f||!$('bc-fpn'))return;['nama','nik','no_kk','hp','alamat','rt','rw','jiwa','catatan','kondisi'].forEach(k=>{const e=$('bp-'+k);if(e)f.isi[k]=e.value;});
+  f.rentan=[...document.querySelectorAll('#bc-fpn .bc-cek input:checked')].map(c=>c.value);f.t=Date.now();kv.set(BC.fk,f).catch(()=>{});}
+async function bcnFoto(inp){const fl=inp.files[0];if(!fl)return;try{BC.f.foto=await kecilkan(fl);$('bp-foto').innerHTML='<img src="'+BC.f.foto+'" alt="Foto rumah" style="max-width:100%;border-radius:9px">';bcnSimpanF();}catch(e){toast('Foto tidak terbaca, ulangi.',true);}inp.value='';}
+async function bcnKirimPn(){
+  bcnSimpanF();const f=BC.f,x=f.isi,k=bcK(),e=[];
+  if(String(x.nama||'').trim().length<3)e.push('nama kepala keluarga');const j=+String(x.jiwa||'').replace(/\D/g,'');if(!(j>=1&&j<=30))e.push('jumlah jiwa (1–30)');if(!x.kondisi)e.push('kondisi');
+  const nk=String(x.nik||'').replace(/\D/g,'');if(nk&&nk.length!==16)e.push('NIK 16 digit (atau kosongkan)');
+  if(e.length){toast('Lengkapi: '+e.join(', ')+'.',true);return;}
+  const data={kejadian:k.kode,lapangan:true,kunci:f.kunci,nama:x.nama,nik:nk,no_kk:x.no_kk,hp:x.hp,alamat:x.alamat,rt:x.rt,rw:x.rw,jiwa:j,kondisi:x.kondisi,rentan:f.rentan,catatan:x.catatan};
+  if(f.gps){data.lat=f.gps.lat;data.lng=f.gps.lng;data.akurasi_m=f.gps.akurasi;}if(f.foto)data.foto_rumah=gbr(f.foto);
+  await kv.set(bcAntreKey(f.kunci),{aksi:'bcn_penerima_simpan',data,label:x.nama,draf:BC.fk});
+  await kv.del(BC.fk).catch(()=>{});BC.f=null;
+  k.penerima.push({kode:'(menunggu)',nama:x.nama,jiwa:j,kondisi:x.kondisi,rentan:f.rentan.join('; '),alamat:x.alamat||'',prioritas:x.kondisi==='Rumah rusak berat'||x.kondisi==='Mengungsi'||f.rentan.length?1:x.kondisi==='Rumah rusak sedang'?2:3,foto:!!f.foto});
+  bcnRender();toast('Tersimpan di HP — mengirim…');bcnKirim();
+}
+// ── tanda terima ──
+function bcnFormTt(pk,pn){
+  const k=bcK(),o=k.penerima.find(z=>z.kode===pn)||{nama:pn};BC.t={paket:pk,penerima:pn,foto:'',ttd:'',kunci:'tt-'+pk+'-'+pn};
+  $('bc-isi').innerHTML='<button class="btn kecil sek" onclick="bcnRender()" style="margin-bottom:8px">← Kembali</button><div class="kartu" id="bc-ftt"><b>Tanda terima · '+esc(o.nama)+'</b><div class="kecil">Paket '+esc(pk)+'</div>'+
+    '<label>Foto penerima saat menerima bantuan *</label><div id="bt-foto"></div><input type="file" id="bt-file" accept="image/*" capture="environment" onchange="bcnFotoTt(this)">'+
+    '<label for="bt-nama">Nama yang menandatangani *</label><input id="bt-nama" value="'+esc(o.nama)+'">'+
+    '<label>Tanda tangan / cap jempol *</label><canvas class="ttd" id="bt-ttd" width="700" height="260"></canvas><button class="btn kecil bahaya" onclick="bcnPad(true)">Hapus tanda tangan</button>'+
+    '<button class="btn" id="bt-kirim" style="width:100%;margin-top:12px" onclick="bcnKirimTt()">Simpan tanda terima</button></div>';
+  bcnPad();
+  if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>{if(BC.t)BC.t.gps={lat:p.coords.latitude,lng:p.coords.longitude,akurasi:p.coords.accuracy||0};},()=>{},{enableHighAccuracy:true,timeout:20000,maximumAge:60000});
+}
+async function bcnFotoTt(inp){const fl=inp.files[0];if(!fl)return;try{BC.t.foto=await kecilkan(fl);$('bt-foto').innerHTML='<img src="'+BC.t.foto+'" alt="Foto penerima" style="max-width:100%;border-radius:9px">';}catch(e){toast('Foto tidak terbaca, ulangi.',true);}inp.value='';}
+function bcnPad(hapus){
+  const c=$('bt-ttd'),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.lineWidth=3.2;x.lineCap='round';x.strokeStyle='#111';if(hapus){BC.t.ttd='';return;}
+  let g=false;const pos=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height];};
+  c.addEventListener('pointerdown',e=>{e.preventDefault();g=true;try{c.setPointerCapture(e.pointerId);}catch(_){}const[a,b]=pos(e);x.beginPath();x.moveTo(a,b);x.lineTo(a+.1,b+.1);x.stroke();});
+  c.addEventListener('pointermove',e=>{if(!g)return;e.preventDefault();const[a,b]=pos(e);x.lineTo(a,b);x.stroke();});
+  const s=()=>{if(!g)return;g=false;if(BC.t)BC.t.ttd=c.toDataURL('image/png');};c.addEventListener('pointerup',s);c.addEventListener('pointercancel',s);c.addEventListener('pointerleave',s);
+}
+async function bcnKirimTt(){
+  const t=BC.t,nm=$('bt-nama').value.trim(),e=[];if(!t.foto)e.push('foto penerima');if(!t.ttd)e.push('tanda tangan');if(nm.length<3)e.push('nama penanda tangan');
+  if(e.length){toast('Lengkapi: '+e.join(', ')+'.',true);return;}
+  const data={paket:t.paket,penerima:t.penerima,foto:gbr(t.foto),ttd:gbr(t.ttd),nama_ttd:nm,kunci:t.kunci};if(t.gps){data.lat=t.gps.lat;data.lng=t.gps.lng;data.akurasi_m=t.gps.akurasi;}
+  await kv.set(bcAntreKey(t.kunci),{aksi:'bcn_terima',data,label:nm});BC.t=null;
+  const p=bcK().paket.find(z=>z.kode===data.paket),q=p&&p.penerima.find(z=>z.kode===data.penerima);if(q)q.terima='(menunggu)';
+  bcnRender();toast('Tanda terima tersimpan di HP — mengirim…');bcnKirim();
+}
+let _bcKirim=false;
+async function bcnKirim(diam){
+  if(_bcKirim||!token)return;const L=await bcnAntre();if(!L.length){if($('v-bencana').style.display==='block')bcnPita();return;}_bcKirim=true;let ada=false;
+  try{for(const key of L){const it=await kv.get(key);if(!it){continue;}let r;
+    try{r=await api(it.aksi,it.data,120);}catch(e){BC.off=true;break;}
+    if(r.ok){await kv.del(key);ada=true;if(!diam||1)toast((it.aksi==='bcn_terima'?'Tanda terima ':'Penerima ')+it.label+' terkirim.');}
+    else if(r.kode==='SIBUK')break;
+    else if(r.kode==='AUTH'){toast(r.pesan,true);break;}
+    else{await kv.del(key);toast(it.label+': '+(r.pesan||'ditolak'),true);ada=true;}}}
+  finally{_bcKirim=false;}
+  if(ada&&$('v-bencana').style.display==='block')await bcnMuat();else bcnPita();
+}
 </script>
 </body>
 </html>
