@@ -6071,7 +6071,7 @@ const US_LANGKAH = [
   { st: 'Siap Bayar', nama: 'Bayar', siapa: 'Bendahara (WK III)', k: 'bayar' },
   { st: 'Selesai', nama: 'Selesai', siapa: '', k: 'selesai' }];
 const US_BADGE = { 'Draf': 'b-gray', 'Selesai': 'b-green', 'Dibatalkan': 'b-red', 'Siap Bayar': 'b-gold' };
-const US_AKSI = { verifikasi: 'Verifikasi lengkap', kirim: 'Kirim usulan', setuju: 'Setujui', kembalikan: 'Kembalikan', batal: 'Batalkan', coret: 'Coret terpilih', anggaran: 'Setujui anggaran', spp: 'Ajukan SPP', spm: 'Terbitkan SPM', kembalikan_spp: 'Kembalikan ke SPP', kembalikan_angg: 'Kembalikan ke Anggaran', otorisasi: 'Otorisasi', bayar: 'Catat pembayaran', ubah: 'Ubah draf' };
+const US_AKSI = { verifikasi: 'Verifikasi lengkap', kirim: 'Kirim usulan', setuju: 'Setujui', kembalikan: 'Kembalikan', batal: 'Batalkan', coret: 'Coret terpilih', anggaran: 'Setujui anggaran', spp: 'Ajukan SPP', spm: 'Terbitkan SPM', kembalikan_spp: 'Kembalikan ke SPP', kembalikan_angg: 'Kembalikan ke Anggaran', otorisasi: 'Otorisasi', bayar: 'Catat pembayaran', bayar_alih: 'Catat pembayaran (ambil alih WK III)', ubah: 'Ubah draf' };
 (function () {
   const pasang = () => {
     const bar = document.querySelector('.tab-bar'); if (!bar || document.getElementById('tab-us-btn')) return;
@@ -6333,7 +6333,7 @@ function usLangkah(b) {
 }
 function usDetail(id) {
   const b = usData.data.find(x => x.id === id); if (!b) return usDaftar(); usBuka = id;
-  const pilih = b.boleh.includes('coret') || b.boleh.includes('bayar') || b.boleh.includes('setuju');
+  const pilih = b.boleh.includes('coret') || b.boleh.includes('bayar') || b.boleh.includes('bayar_alih') || b.boleh.includes('setuju');
   const aktif = b.items.filter(i => i.status === 'aktif');
   document.getElementById('us-main').innerHTML = `<button class="btn btn-outline btn-sm" type="button" onclick="usBuka=null;usDaftar()">← Daftar usulan</button>
     <div class="pg-title" style="margin-top:8px">${usE(b.judul)} <span class="badge ${US_BADGE[b.status] || 'b-gold'}" style="vertical-align:middle">${usE(b.status)}</span></div>
@@ -6345,7 +6345,7 @@ function usDetail(id) {
       ${b.rek_sumber ? '<div>Dibayar dari<b style="font-size:12.5px">' + usE(b.rek_sumber) + '</b></div>' : ''}
       <div>Pos RKAT<b style="font-size:12.5px">${usE(b.nama_pos || b.kode_pos || '— ditetapkan WK III —')}</b></div>${b.no_spp ? '<div>SPP<b style="font-size:12.5px">' + usE(b.no_spp) + ' · ' + usTgl(b.tgl_spp) + '</b></div>' : ''}${b.no_spm ? '<div>SPM<b style="font-size:12.5px">' + usE(b.no_spm) + ' · ' + usTgl(b.tgl_spm) + '</b></div>' : ''}</div>
     ${b.catatan ? '<div class="hint" style="margin-bottom:10px">Catatan penyusun: ' + usE(b.catatan) + '</div>' : ''}
-    ${pilih && aktif.length ? '<div class="hint" style="margin-bottom:6px">Centang mustahik untuk ' + (b.boleh.includes('bayar') ? 'dicatat pembayarannya atau dicoret' : 'dicoret (tidak dilanjutkan)') + '.</div>' : ''}
+    ${pilih && aktif.length ? '<div class="hint" style="margin-bottom:6px">Centang mustahik untuk ' + ((b.boleh.includes('bayar') || b.boleh.includes('bayar_alih')) ? 'dicatat pembayarannya atau dicoret' : 'dicoret (tidak dilanjutkan)') + '.</div>' : ''}
     <div class="us-wrap"><table class="us-tbl"><thead><tr>${pilih ? '<th><input type="checkbox" id="us-semua"></th>' : ''}<th>#</th><th>Mustahik</th><th>Kelurahan</th><th class="n">Bruto</th><th class="n">BPJS TK</th><th class="n">Biaya trf</th><th class="n">Diterima</th><th>Bentuk</th><th>Status</th></tr></thead><tbody>
     ${b.items.map((i, k) => `<tr class="${i.status === 'dicoret' ? 'coret' : ''}">${pilih ? `<td>${i.status === 'aktif' ? `<input type="checkbox" class="us-cek" value="${usE(i.mustahikId)}">` : ''}</td>` : ''}<td>${k + 1}</td>
       <td><b>${usE(i.nama)}</b><div class="us-k mono">${usE(i.mustahikId)}</div>${i.bank_tujuan && i.bentuk === 'Transfer' ? '<div class="us-k">🏦 ' + usE(i.bank_tujuan) + '</div>' : ''}${i.keterangan ? '<div class="us-k">' + usE(i.keterangan) + '</div>' : ''}${usPeringatanHtml(i.peringatan)}</td><td>${usE(i.kelurahan)}</td><td class="n">${usRp(i.nilai)}</td><td class="n">${i.potongan_bpjs ? usRp(i.potongan_bpjs) : '-'}</td>
@@ -6354,7 +6354,7 @@ function usDetail(id) {
         : i.status === 'dicoret' ? '<span class="badge b-red">Dicoret</span><div class="us-k">' + usE(i.alasan_coret) + ' — ' + usE(i.dicoret_oleh) + '</div>' : '<span class="badge b-gray">Aktif</span>'}</td></tr>`).join('')}
     </tbody></table></div>
     ${usSkHtml(b)}${usSerahHtml(b)}${usBsiJejak(b)}
-    <div class="us-aksi">${b.boleh.filter(a => US_AKSI[a]).map(a => `<button type="button" class="btn ${['setuju', 'kirim', 'verifikasi', 'anggaran', 'spp', 'spm', 'otorisasi', 'bayar'].includes(a) ? 'btn-primary' : 'btn-outline'}" onclick="usAksi('${a}')">${US_AKSI[a]}</button>`).join('')}
+    <div class="us-aksi">${b.boleh.filter(a => US_AKSI[a]).map(a => `<button type="button" class="btn ${['setuju', 'kirim', 'verifikasi', 'anggaran', 'spp', 'spm', 'otorisasi', 'bayar', 'bayar_alih'].includes(a) ? 'btn-primary' : 'btn-outline'}" onclick="usAksi('${a}')">${US_AKSI[a]}</button>`).join('')}
       <button type="button" class="btn btn-outline" onclick="usDokPilih('${usE(b.id)}')">🖨 Dokumen (bertahap sesuai status)</button>
       ${usBsiTombol(b)}
       ${b.status === 'Selesai' && usData.boleh_buat ? `<button type="button" class="btn btn-outline" onclick="usEditor(null,'${usE(b.id)}')">Buat usulan koreksi</button>` : ''}</div>
@@ -6421,13 +6421,14 @@ async function usAksi(a) {
     `<button class="btn btn-outline" type="button" onclick="usKirim('usulan_proses',{id:'${b.id}',aksi:'${a}',catatan:document.getElementById('us-cat').value},this)">${US_AKSI[a]}</button>`);
   if (a === 'otorisasi') return usModal('Otorisasi pembayaran', `<p>Otorisasi pembayaran <b>${usE(b.id)}</b>: ${b.jumlah} mustahik, <b>${usRp(b.total)}</b>${b.no_spm ? ', SPM ' + usE(b.no_spm) : ', SPP ' + usE(b.no_spp)}.</p><p class="hint">${b.alur === '2' ? 'SPM sudah diterbitkan Wakil Ketua III. Setelah Ketua menyetujui, Bendahara dapat mencatat pembayaran.' : 'Pembayaran dapat dicatat setelah Wakil Ketua III dan Ketua sama-sama mengotorisasi.'}</p>`,
     `<button class="btn btn-primary" type="button" onclick="usKirim('usulan_proses',{id:'${b.id}',aksi:'otorisasi'},this)">${b.alur === '2' ? 'Setujui SPM' : 'Otorisasi'}</button>`);
-  if (a === 'bayar') { if (!pil.length) return alert('Centang mustahik yang sudah dibayar.');
+  if (a === 'bayar' || a === 'bayar_alih') { if (!pil.length) return alert('Centang mustahik yang sudah dibayar.');
     const nilai = b.items.filter(i => pil.includes(i.mustahikId)).reduce((s, i) => s + i.nilai, 0);
     return usModal('Catat pembayaran', `<p><b>${pil.length} mustahik · bruto ${usRp(nilai)} · ditransfer ke penerima ${usRp(usJumlah(b.items.filter(i => pil.includes(i.mustahikId)), 'terima'))}</b></p><div class="us-form">
       <div class="field"><label>Tanggal bayar *</label><input id="us-tb" type="date" value="${new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10)}"></div>
       <div class="field"><label>Cara *</label><select id="us-cara">${usData.bentuk.map(x => '<option>' + x + '</option>').join('')}</select></div>
       <div class="field"><label>No. bukti / kwitansi</label><input id="us-nb" maxlength="60"></div>
-      <div class="field"><label>Foto bukti / BAST (opsional)</label><input id="us-fb" type="file" accept="image/*,application/pdf"></div></div>
+      <div class="field"><label>Foto bukti / BAST (opsional)</label><input id="us-fb" type="file" accept="image/*,application/pdf"></div>
+      ${a === 'bayar_alih' ? '<div class="field" style="grid-column:1/-1"><label>Alasan mengambil alih dari Bendahara Pelaksana *</label><input id="us-alih" maxlength="300" placeholder="mis. Bendahara cuti / Bendahara menyusun SPP usulan ini"></div>' : ''}</div>
       <p class="hint">Tercatat otomatis di Penyaluran & realisasi RKAT. Tidak perlu diinput lagi lewat Excel.</p>`,
       `<button class="btn btn-primary" type="button" id="us-bayar-ok">Simpan pembayaran</button>`);
   }
@@ -6437,7 +6438,7 @@ document.addEventListener('click', async e => {
   const f = document.getElementById('us-fb').files[0]; let bukti = null;
   if (f) { if (f.size > 5 * 1024 * 1024) { document.getElementById('us-galat').textContent = 'File maks. 5 MB.'; return; }
     bukti = await new Promise(ok => { const rd = new FileReader(); rd.onload = () => ok({ mime: f.type, base64: String(rd.result).split(',')[1] }); rd.readAsDataURL(f); }); }
-  usKirim('usulan_bayar', { id: usBuka, mustahikId: usTerpilih(), tanggal: document.getElementById('us-tb').value, cara: document.getElementById('us-cara').value, no_bukti: document.getElementById('us-nb').value, bukti }, e.target);
+  usKirim('usulan_bayar', { id: usBuka, mustahikId: usTerpilih(), tanggal: document.getElementById('us-tb').value, cara: document.getElementById('us-cara').value, no_bukti: document.getElementById('us-nb').value, bukti, alasan_alih: (document.getElementById('us-alih') || {}).value || '' }, e.target);
 });
 async function usLihatBukti(id, mid) {
   const r = await dbApi('usulan_bukti', { id, mustahikId: mid }).catch(() => ({ ok: false, pesan: 'Gagal terhubung.' }));
@@ -8768,8 +8769,13 @@ function pgwForm() {
   const kepeg = `<div class="pgw-sec">Kepegawaian</div><div class="at-f">
     ${inp('nia', 'NIA – Nomor Induk Amil (12 digit — kosongkan agar dibuat otomatis)', 'inputmode="numeric" maxlength="12" oninput="this.value=this.value.replace(/\\D/g,\'\').slice(0,12)"')}
     ${sel('jabatan', 'Jabatan *', P.jabatan, pgwJab)}${sel('bidang', 'Bidang/unit kerja *', P.bidang)}
-    <details style="grid-column:1/-1"${String(e.jabatan_rangkap || '') ? ' open' : ''}><summary>Jabatan rangkap (opsional — hanya menambah hak buka menu; gaji & persetujuan tetap ikut jabatan utama)</summary>
-      <div class="at-cek">${P.jabatan.map(o => `<label><input type="checkbox" name="pgw-rangkap" value="${pgwE(o)}"${String(e.jabatan_rangkap || '').split(',').includes(o) ? ' checked' : ''}>${pgwE(pgwJab(o))}</label>`).join('')}</div></details>
+    <details style="grid-column:1/-1"${String(e.jabatan_rangkap || '') ? ' open' : ''}><summary>Jabatan rangkap (opsional — memberi hak menu & hak aksi jabatan itu selama masa berlaku; gaji tetap ikut jabatan utama)</summary>
+      <div class="at-cek">${P.jabatan.map(o => `<label><input type="checkbox" name="pgw-rangkap" value="${pgwE(o)}"${String(e.jabatan_rangkap || '').split(',').includes(o) ? ' checked' : ''}>${pgwE(pgwJab(o))}</label>`).join('')}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:8px">
+        <div class="field"><label>Rangkap mulai</label><input type="date" id="pgw-rangkap_mulai" value="${pgwE(e.rangkap_mulai || '')}"></div>
+        <div class="field"><label>Rangkap selesai</label><input type="date" id="pgw-rangkap_selesai" value="${pgwE(e.rangkap_selesai || '')}"></div>
+        <div class="field"><label>Dasar SK/ND Ketua</label><input id="pgw-rangkap_dasar" maxlength="120" placeholder="mis. ND/…/I/2027 (boleh menyusul)" value="${pgwE(e.rangkap_dasar || '')}"></div></div>
+      <div class="hint">Pengingat otomatis ke WK III 14, 7, 3 & 1 hari sebelum berakhir. Setelah tanggal selesai, hak jabatan rangkap berhenti.</div></details>
     ${inp('no_sk', 'Nomor SK pengangkatan *', 'maxlength="80"')}${tgl('tgl_sk', 'Tanggal berlaku SK')}
     <label>Status kepegawaian *<select id="pgw-status_kepegawaian" onchange="pgwSimpanSementara();pgwEdit.status_kepegawaian=this.value;pgwGambar()"><option value="">— pilih —</option>${P.status.map(o => `<option${e.status_kepegawaian === o ? ' selected' : ''}>${o}</option>`).join('')}</select></label>
     ${tgl('tgl_mulai', 'Tanggal mulai bertugas (TMT) *')}${kontrak ? tgl('tgl_berakhir', 'Tanggal berakhir kontrak *') : ''}
@@ -8993,6 +8999,7 @@ function pgwPtkpEf(e) { return !e.ptkp ? '' : (e.jk === 'Perempuan' && e.status_
 const PGW_ULANG = 'onchange="pgwSimpanSementara();pgwGambar()"';
 const PGW_ISIAN = ['nia', 'nama', 'email', 'jabatan', 'bidang', 'no_sk', 'tgl_sk', 'status_kepegawaian', 'tgl_mulai', 'tgl_berakhir', 'tempat_lahir', 'tgl_lahir', 'jk', 'status_kawin', 'gol_darah', 'ibu_kandung',
   'jenis_identitas', 'no_identitas', 'identitas_berlaku', 'npwp', 'ptkp', 'jenis_penerima', 'alamat_ktp', 'kel_ktp', 'kec_ktp', 'kota_ktp', 'pos_ktp', 'alamat_dom', 'kel_dom', 'kec_dom', 'kota_dom', 'pos_dom',
+  'rangkap_mulai', 'rangkap_selesai', 'rangkap_dasar',
   'hp', 'bpjs_kes_no', 'bpjs_kes_kelas', 'bpjs_kes_tanggungan', 'bpjs_tk_no', 'bpjs_tk_risiko', 'gaji_pokok', 'tunj_jabatan', 'tunj_lain', 'potong_sosial_persen', 'potong_sosial_jenis', 'infak_tetap', 'bank', 'no_rekening', 'nama_rekening', 'catatan'];
 /** Salin isian layar ke pgwEdit sebelum form digambar ulang (ganti status/centang). */
 function pgwSimpanSementara() {
@@ -9039,7 +9046,7 @@ const PGW_JUDUL = { id_pegawai: 'ID Pegawai', nip: 'NIP', nama: 'Nama', email: '
   jenis_penerima: 'Jenis Penerima Penghasilan', bpjs_kes_no: 'No. BPJS Kesehatan', bpjs_kes_kelas: 'Kelas BPJS Kes', bpjs_kes_tanggungan: 'Tanggungan BPJS Kes', bpjs_tk_no: 'No. BPJS TK',
   bpjs_tk_program: 'Program BPJS TK', bpjs_tk_risiko: 'Risiko JKK', bank: 'Bank', no_rekening: 'No. Rekening', nama_rekening: 'Nama Rekening', gaji_pokok: 'Gaji Pokok', tunj_jabatan: 'Tunjangan Jabatan',
   tunj_lain: 'Tunjangan Lain', dibuat_oleh: 'Dibuat Oleh', dibuat_pada: 'Dibuat Pada', diubah_oleh: 'Diubah Oleh', diubah_pada: 'Diubah Pada', suami_tidak_berpenghasilan: 'Suami Tidak Berpenghasilan',
-  ptkp_potong: 'PTKP Dipakai', potong_sosial_persen: 'Potongan Zakat/Infak (%)', potong_sosial_jenis: 'Jenis Potongan Sosial', infak_tetap: 'Infak Tetap (Rp)', nia: 'NIA - Nomor Induk Amil', jabatan_rangkap: 'Jabatan Rangkap',
+  ptkp_potong: 'PTKP Dipakai', potong_sosial_persen: 'Potongan Zakat/Infak (%)', potong_sosial_jenis: 'Jenis Potongan Sosial', infak_tetap: 'Infak Tetap (Rp)', nia: 'NIA - Nomor Induk Amil', jabatan_rangkap: 'Jabatan Rangkap', rangkap_mulai: 'Rangkap Mulai', rangkap_selesai: 'Rangkap Selesai', rangkap_dasar: 'Dasar Rangkap',
   kode_wil_ktp: 'Kode Wilayah KTP', rt_ktp: 'RT KTP', rw_ktp: 'RW KTP', kode_wil_dom: 'Kode Wilayah Domisili', rt_dom: 'RT Domisili', rw_dom: 'RW Domisili' };
 const PGW_ANGKA = ['gaji_pokok', 'tunj_jabatan', 'tunj_lain', 'infak_tetap', 'potong_sosial_persen'];
 async function pgwEkspor(btn) {
@@ -17786,7 +17793,7 @@ function rvCetak() {
 // Daftar bulan (terkunci/terbuka/buka sementara), Periksa pra-kunci, Kunci & Buka kunci khusus WK3 (alasan, sementara 3 hari / tetap),
 // riwayat & cetak Berita Acara Tutup Periode. Tutup Tahun (EOY) = Tahap 5.
 // ════════════════════════════════════════════
-let tpD = null;
+let tpD = null, ttD = null, ttTahun = '';
 const TP_BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const tpNama = p => TP_BLN[+p.slice(5, 7) - 1] + ' ' + p.slice(0, 4);
 const tpWaktu = iso => { try { return new Date(iso).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return iso; } };
@@ -17811,7 +17818,8 @@ function tpTampil() {
     ${d.riwayat.length ? `<div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto"><thead><tr><th>ID</th><th>Periode</th><th>Aksi</th><th>Alasan / catatan</th><th>Oleh</th><th>Waktu</th><th></th></tr></thead><tbody>${d.riwayat.map((h, i) =>
       `<tr><td><b class="jr-kode">${nsE(h.id)}</b></td><td>${tpNama(h.periode)}</td><td>${h.aksi === 'kunci' ? '🔒 Kunci' + (h.mode ? ' (' + nsE(h.mode) + ')' : '') : '🔓 Buka ' + (h.mode === 'tetap' ? 'sampai dikunci ulang' : 'sementara s.d. ' + tpWaktu(h.sampai))}</td>
       <td>${nsE(h.alasan || h.catatan || '')}</td><td>${nsE(h.oleh)}</td><td>${tpWaktu(h.pada)}</td><td><button class="btn btn-outline btn-sm" type="button" onclick="tpCetak(${i})">🖨 BA</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">Belum ada riwayat.</p>'}
-    <div class="kr-kartu" style="max-width:none;margin-top:16px;opacity:.85"><b>Tutup Tahun (EOY)</b> <span class="ns-chip" style="background:#f1f5f9;color:#475569">segera · Tahap 5</span><br>Jurnal penutup per dana dan pemindahan saldo ke tahun baru.</div>`;
+    <div class="kr-kartu" id="tt-isi" style="max-width:none;margin-top:16px"><div class="hint">Memuat Tutup Tahun…</div></div>`;
+  ttMuat();
 }
 async function tpCek(p, kunci) {
   try { const c = await dbApi('tp_cek', { periode: p }); if (!c.ok) return kuGalat(c.pesan);
@@ -17845,6 +17853,70 @@ function tpCetak(i) {
       : `<p><b>Alasan:</b> ${nsE(h.alasan)}<br><b>Jangka waktu:</b> ${h.mode === 'tetap' ? 'sampai dikunci ulang' : 'sementara, terkunci kembali otomatis ' + tpWaktu(h.sampai)}</p>`}
     <table style="margin-top:36px;width:100%;text-align:center"><tr><td style="width:50%"></td><td>Wakil Ketua III<br><br><br><br>( ${nsE(h.oleh)} )</td></tr></table>`;
   document.body.appendChild(w); window.print(); setTimeout(() => w.remove(), 500);
+}
+
+// ── v251: TUTUP TAHUN (EOY) — WK III mengajukan (Berita Acara) → Ketua menetapkan; saldo penerimaan & penyaluran per dana pindah ke Saldo Dana ──
+const ttRp = n => (n < 0 ? '−' : '') + 'Rp ' + Math.abs(Math.round(+n || 0)).toLocaleString('id-ID');
+const TT_STAT = { diajukan: ['Menunggu Ketua', '#fef3c7', '#92400e'], ditetapkan: ['🔒 Ditetapkan', '#dcfce7', '#166534'], ditolak: ['Ditolak', '#fee2e2', '#991b1b'], buka_diajukan: ['Minta dibuka', '#ffedd5', '#9a3412'], dibuka: ['Dibuka', '#e0f2fe', '#075985'] };
+async function ttMuat(th) {
+  const box = document.getElementById('tt-isi'); if (!box) return; if (th) ttTahun = th;
+  try { const r = await dbApi('tt_daftar', ttTahun ? { tahun: ttTahun } : {}); if (!r.ok) { box.innerHTML = '<b>Tutup Tahun</b><div class="hint">' + nsE(r.pesan) + '</div>'; return; } ttD = r; ttTahun = r.tahun; ttTampil(); }
+  catch (e) { box.innerHTML = '<b>Tutup Tahun</b><div class="hint">Gagal terhubung ke server.</div>'; }
+}
+function ttTampil() {
+  const d = ttD, box = document.getElementById('tt-isi'), h = d.pratinjau, a = d.aktif, tutup = d.tutup.includes(d.tahun), skr = new Date().getFullYear();
+  const pilTh = [skr - 2, skr - 1, skr].map(y => `<option${String(y) === d.tahun ? ' selected' : ''}>${y}</option>`).join('');
+  const chip = s => { const c = TT_STAT[s] || [s, '#f1f5f9', '#475569']; return `<span class="ns-chip" style="background:${c[1]};color:${c[2]}">${c[0]}</span>`; };
+  const dana = Object.keys(h.dana).map(k => `<tr><td><b>${nsE(k)}</b></td><td class="n">${ttRp(h.dana[k].penerimaan)}</td><td class="n">${ttRp(h.dana[k].penyaluran)}</td><td class="n"><b>${ttRp(h.dana[k].surplus)}</b></td></tr>`).join('');
+  const sd = h.baris.filter(b => b.saldo_dana).map(b => `<tr><td class="jr-kode">${nsE(b.akun)}</td><td>${nsE(b.nama_akun)}</td><td>${nsE(b.dana)}</td><td class="n">${b.debet ? ttRp(b.debet) : ''}</td><td class="n">${b.kredit ? ttRp(b.kredit) : ''}</td></tr>`).join('');
+  let aksi = '';
+  if (!tutup && !a && d.boleh_wk3) aksi = d.syarat.length ? '' : `<div class="us-form" style="margin-top:8px"><div class="field"><label>Nomor Berita Acara *</label><input id="tt-noba" maxlength="80" placeholder="mis. 01/BA-TT/BAZNAS-LLG/I/${+d.tahun + 1}"></div>
+      <div class="field"><label>Tanggal BA *</label><input id="tt-tgba" type="date" value="${new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10)}"></div></div>
+      <button class="btn btn-primary" type="button" onclick="ttKirim('tt_ajukan',{tahun:'${d.tahun}',no_ba:document.getElementById('tt-noba').value,tgl_ba:document.getElementById('tt-tgba').value})">Ajukan Tutup Tahun ${nsE(d.tahun)} ke Ketua</button>`;
+  if (a && a.status === 'diajukan' && d.boleh_ketua) aksi = `<button class="btn btn-primary" type="button" onclick="if(confirm('Tetapkan Tutup Tahun ${nsE(d.tahun)}? Tahun ini akan terkunci.'))ttKirim('tt_tetapkan',{id:'${a.id}'})">✔ Tetapkan Tutup Tahun</button>
+      <button class="btn btn-outline" type="button" onclick="const al=prompt('Alasan dikembalikan:');if(al)ttKirim('tt_tolak',{id:'${a.id}',alasan:al})">Kembalikan</button>`;
+  if (a && a.status === 'ditetapkan' && d.boleh_wk3 && !d.daftar.some(o => o.tahun === d.tahun && o.kali_buka)) aksi = `<button class="btn btn-outline" type="button" onclick="const al=prompt('Alasan membuka Tutup Tahun ${nsE(d.tahun)} (hanya SEKALI, mis. LK tahun lalu final):');if(al)ttKirim('tt_buka_ajukan',{id:'${a.id}',alasan:al})">🔓 Minta dibuka (sekali)</button>`;
+  if (a && a.status === 'buka_diajukan' && d.boleh_ketua) aksi = `<div class="hint">Alasan: ${nsE(a.buka_alasan)}</div><button class="btn btn-primary" type="button" onclick="if(confirm('Setujui membuka Tutup Tahun? Hanya bisa sekali.'))ttKirim('tt_buka_setujui',{id:'${a.id}'})">Setujui dibuka</button>
+      <button class="btn btn-outline" type="button" onclick="const al=prompt('Alasan ditolak:');if(al)ttKirim('tt_tolak',{id:'${a.id}',alasan:al})">Tolak</button>`;
+  box.innerHTML = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>Tutup Tahun (EOY)</b> <select onchange="ttMuat(this.value)" style="width:auto">${pilTh}</select>
+      ${tutup ? chip('ditetapkan') : a ? chip(a.status) : '<span class="ns-chip" style="background:#fef3c7;color:#92400e">Belum ditutup</span>'}
+      <span class="hint">batas ${nsE(d.batas.split('-').reverse().join('/'))} · ditetapkan Ketua dengan Berita Acara</span></div>
+    <p class="hint" style="margin:6px 0">Saldo akun penerimaan (4) dan penyaluran/beban (5) setiap dana dipindahkan ke Saldo Dana (3) sesuai PSAK 109 dan menjadi saldo awal ${+d.tahun + 1}. Laporan ${nsE(d.tahun)} tidak berubah; tahun ${nsE(d.tahun)} terkunci. Dapat dibuka <b>sekali</b> (mis. setelah LK final) dengan persetujuan Ketua.</p>
+    ${d.syarat.length ? `<div class="pgw-w" style="background:#fff7ed;border:1px solid #fed7aa;padding:8px;border-radius:8px">Belum dapat ditutup: ${d.syarat.map(nsE).join(' ')}</div>` : ''}
+    ${h.galat.length ? `<div class="pgw-w" style="background:#fdecec;border:1px solid #f3b4b4;padding:8px;border-radius:8px">Akun Saldo Dana tujuan belum lengkap: ${h.galat.map(nsE).join('; ')}</div>` : ''}
+    <div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto;margin-top:6px"><thead><tr><th>Dana</th><th>Penerimaan</th><th>Penyaluran & beban</th><th>Surplus (defisit)</th></tr></thead><tbody>${dana || '<tr><td colspan="4" class="hint">Tidak ada saldo akun 4/5.</td></tr>'}</tbody></table></div>
+    <details style="margin-top:6px"><summary>Jurnal penutup ke Saldo Dana (${h.baris.length} baris · ${ttRp(h.total_debet)}${h.seimbang ? ' · seimbang' : ' · TIDAK seimbang'})</summary>
+      <div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto"><thead><tr><th>Akun</th><th>Nama</th><th>Dana</th><th>Debet</th><th>Kredit</th></tr></thead><tbody>${sd}</tbody></table></div>
+      ${d.boleh_wk3 && !tutup && !a ? `<button class="btn btn-outline btn-sm" type="button" onclick="ttAturForm()">⚙ Atur akun Saldo Dana tujuan</button>` : ''}</details>
+    <div style="margin-top:8px">${aksi}</div>
+    ${d.daftar.length ? `<h4 style="margin:14px 0 6px">Riwayat Tutup Tahun</h4><div style="overflow:auto"><table class="jr-tbl" style="table-layout:auto"><thead><tr><th>ID</th><th>Tahun</th><th>Status</th><th>BA</th><th>Diajukan</th><th>Ketua</th><th></th></tr></thead><tbody>${d.daftar.map((o, i) =>
+      `<tr><td><b class="jr-kode">${nsE(o.id)}</b></td><td>${nsE(o.tahun)}</td><td>${chip(o.status)}${o.tolak_alasan ? `<div class="hint">${nsE(o.tolak_alasan)}</div>` : ''}${o.buka_alasan ? `<div class="hint">Dibuka: ${nsE(o.buka_alasan)}</div>` : ''}</td><td>${nsE(o.no_ba)}<div class="hint">${nsE(o.tgl_ba)}</div></td>
+      <td>${nsE(o.diajukan_oleh)}<div class="hint">${tpWaktu(o.diajukan_pada)}</div></td><td>${nsE(o.ketua_oleh || '')}<div class="hint">${o.ketua_pada ? tpWaktu(o.ketua_pada) : ''}</div></td><td><button class="btn btn-outline btn-sm" type="button" onclick="ttCetak(${i})">🖨 BA</button></td></tr>`).join('')}</tbody></table></div>` : ''}`;
+}
+async function ttKirim(aksi, data) {
+  try { const r = await dbApi(aksi, data); if (!r.ok) return alert(r.pesan); alert(r.pesan || 'Tersimpan.'); ttMuat(); tpMuat(true); }
+  catch (e) { alert('Gagal terhubung ke server.'); }
+}
+function ttAturForm() {
+  const A = ttD.aturan, dn = Object.keys(A.dana);
+  const isi = prompt('Akun Saldo Dana tujuan. Satu baris per aturan:\n• DANA:Nama Dana=akun\n• AWALAN:4201=akun\n• KATA:Fitrah@Zakat=akun',
+    [...dn.map(k => 'DANA:' + k + '=' + A.dana[k]), ...(A.awalan || []).map(x => 'AWALAN:' + x.awalan + '=' + x.akun), ...(A.kata || []).map(x => 'KATA:' + x.kata + (x.dana ? '@' + x.dana : '') + '=' + x.akun)].join(' ; '));
+  if (isi == null) return;
+  const B = { dana: {}, awalan: [], kata: [] };
+  isi.split(/[;\n]/).map(x => x.trim()).filter(Boolean).forEach(x => { const m = x.match(/^(DANA|AWALAN|KATA):(.+?)=(\d{8})$/i); if (!m) return;
+    const t = m[1].toUpperCase(); if (t === 'DANA') B.dana[m[2].trim()] = m[3]; else if (t === 'AWALAN') B.awalan.push({ awalan: m[2].trim(), akun: m[3] }); else { const [k, dd] = m[2].split('@'); B.kata.push({ kata: k.trim(), dana: (dd || '').trim(), akun: m[3] }); } });
+  ttKirim('tt_atur', { aturan: B });
+}
+function ttCetak(i) {
+  const o = ttD.daftar[i], h = ttD.pratinjau, w = window.open('', '_blank'); if (!w) return alert('Izinkan pop-up untuk mencetak.');
+  const dana = o.ringkasan && o.ringkasan.dana ? o.ringkasan.dana : h.dana;
+  w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>${nsE(o.id)} — Berita Acara Tutup Tahun</title><style>body{font-family:'Times New Roman',serif;font-size:12pt;margin:20mm}table{border-collapse:collapse;width:100%}td,th{border:1px solid #000;padding:4px 6px}.n{text-align:right}h3{text-align:center;margin:0}</style></head><body>
+    <h3>BERITA ACARA TUTUP TAHUN ${nsE(o.tahun)}</h3><p style="text-align:center;margin-top:2px">Nomor: ${nsE(o.no_ba)}</p>
+    <p>Pada tanggal ${nsE(o.tgl_ba.split('-').reverse().join('/'))} telah dilakukan tutup buku tahun ${nsE(o.tahun)} BAZNAS Kota Lubuklinggau. Saldo akun penerimaan dan penyaluran setiap dana dipindahkan ke Saldo Dana sesuai PSAK 109 sebagai berikut:</p>
+    <table><tr><th>Dana</th><th>Penerimaan</th><th>Penyaluran & beban</th><th>Surplus (defisit)</th></tr>${Object.keys(dana).map(k => `<tr><td>${nsE(k)}</td><td class="n">${ttRp(dana[k].penerimaan)}</td><td class="n">${ttRp(dana[k].penyaluran)}</td><td class="n">${ttRp(dana[k].surplus)}</td></tr>`).join('')}</table>
+    <p>Status: ${nsE((TT_STAT[o.status] || [o.status])[0])}. Diajukan ${nsE(o.diajukan_oleh)}${o.ketua_oleh ? '; ditetapkan ' + nsE(o.ketua_oleh) : ''}.</p>
+    <table style="border:0;margin-top:30px"><tr><td style="border:0;width:50%;text-align:center">Diajukan oleh,<br>Wakil Ketua III<br><br><br><br><b><u>${nsE(o.diajukan_oleh)}</u></b></td><td style="border:0;text-align:center">Ditetapkan oleh,<br>Ketua BAZNAS Kota Lubuklinggau<br><br><br><br><b><u>${nsE(o.ketua_oleh || '..............................')}</u></b></td></tr></table></body></html>`);
+  w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 600);
 }
 
 // ════════════════════════════════════════════
@@ -23783,7 +23855,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.30-1416';
+const APP_VERSI='2026.12.30-1633';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
