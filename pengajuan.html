@@ -17,6 +17,8 @@ header p{font-size:13px;opacity:.9;margin-top:2px}
 .tabs button{flex:1;padding:13px 8px;border:0;background:none;font-size:14px;font-weight:700;color:var(--g500);border-bottom:3px solid transparent;cursor:pointer}
 .tabs button.on{color:var(--teal);border-bottom-color:var(--teal)}
 @media(max-width:420px){.tabs button{font-size:12.5px;padding:12px 4px}}
+.tabs{overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tabs button{min-width:0}   /* v252: 7 tab tetap muat di HP */
+@media(max-width:420px){.tabs button{font-size:11.5px;padding:11px 2px;flex:1 1 0}}
 main{max-width:760px;margin:0 auto;padding:16px}
 .card{background:#fff;border-radius:var(--radius);box-shadow:0 1px 4px rgba(0,0,0,.08);margin-bottom:16px;overflow:hidden}
 .card h2{font-size:14px;background:var(--teal);color:#fff;padding:10px 16px;letter-spacing:.3px}
@@ -109,7 +111,7 @@ footer{text-align:center;font-size:12px;color:var(--g500);padding:20px 16px 32px
 @media print{
   @page{size:A4;margin:12mm}
   body{background:#fff;font-size:12pt}
-  header,nav.tabs,footer,#form-wrap,.no-print,#sec-s,#sec-z,#sec-l,#sec-i{display:none!important}
+  header,nav.tabs,footer,#form-wrap,.no-print,#sec-s,#sec-z,#sec-l,#sec-i,#sec-b{display:none!important}
   main{max-width:none;padding:0}.card{box-shadow:none}
   .hasil{padding:0}.cetak-saja{display:block}
   .berkas,.kantor{break-inside:avoid}
@@ -209,7 +211,7 @@ footer{text-align:center;font-size:12px;color:var(--g500);padding:20px 16px 32px
           <a role="menuitem" href="ppid.html#faq">FAQ PPID<small>Pertanyaan yang sering diajukan</small></a>
         </div>
       </div>
-      <a href="dam-haji.html">DAM Haji</a><a href="pengajuan.html#setoran">Cek setoran</a></nav>
+      <a href="dam-haji.html">DAM Haji</a><a href="pengajuan.html#setoran">Cek setoran</a><a href="pengajuan.html#lapor-belanja">Lapor belanja</a></nav>
     <a class="kb-cta kb-cta-nav" href="kabar.html#zakat">Tunaikan Zakat</a>
   </div>
 </header>
@@ -221,6 +223,7 @@ footer{text-align:center;font-size:12px;color:var(--g500);padding:20px 16px 32px
   <button id="tab-f" class="on" onclick="tab('f')">📝 Ajukan Bantuan</button>
   <button id="tab-i" onclick="tab('i')">🧳 Ibnu Sabil</button>
   <button id="tab-s" onclick="tab('s')">🔎 Cek Status</button>
+  <button id="tab-b" onclick="tab('b')">🧾 Lapor Belanja</button>
   <button id="tab-l" onclick="tab('l')">🎓 Laporan Beasiswa</button>
   <button id="tab-z" onclick="tab('z')">💚 Cek Setoran</button>
   <button id="tab-p" onclick="tab('p')">🏛️ Proposal Lembaga</button>
@@ -242,7 +245,7 @@ footer{text-align:center;font-size:12px;color:var(--g500);padding:20px 16px 32px
   <div class="is-ajak">🧳 <b>Musafir / orang terlantar kehabisan bekal di Lubuklinggau?</b> Gunakan <a href="#ibnusabil" onclick="tab('i');return false">formulir Bantuan Ibnu Sabil</a> — bisa diisi petugas BAZNAS, TKSK, PSM, Kepolisian, TNI, atau warga yang menemukan.</div>
   <div id="kel-isi" class="kel-isi hidden"><span id="kel-isi-teks"></span><button type="button" onclick="batalKeluarga()">Kosongkan &amp; isi baru</button></div>
   <form id="fpj" autocomplete="off" novalidate>
-    <div class="hp" aria-hidden="true"><label>Website<input id="website" tabindex="-1" autocomplete="off"></label></div>
+    <div class="hp" aria-hidden="true"><label>Kosongkan kotak ini<input id="website" name="kz_website" type="text" tabindex="-1" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore data-form-type="other"></label></div>
 
     <div class="card"><h2>A. IDENTITAS CALON PENERIMA</h2><div class="body grid">
       <div class="full"><label>Nama lengkap (sesuai KTP) <span class="req">*</span></label><input id="nama" maxlength="100"></div>
@@ -383,7 +386,7 @@ footer{text-align:center;font-size:12px;color:var(--g500);padding:20px 16px 32px
     <div style="margin-top:6px">Formulir boleh diisi <b>sendiri</b> atau oleh <b>petugas BAZNAS, TKSK, PSM, Kepolisian, TNI</b>, atau <b>warga</b> yang menemukan. Satu formulir untuk satu orang atau satu rombongan.</div>
   </div>
   <form id="fis" autocomplete="off" novalidate>
-    <div class="hp" aria-hidden="true"><label>Website<input id="is-website" tabindex="-1" autocomplete="off"></label></div>
+    <div class="hp" aria-hidden="true"><label>Kosongkan kotak ini<input id="is-website" name="kz_is_website" type="text" tabindex="-1" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore data-form-type="other"></label></div>
     <div class="card"><h2>A. YANG MENGISI FORMULIR</h2><div class="body grid">
       <div><label>Diisi oleh <span class="req">*</span></label><select id="is-diisi"><option value="">— Pilih —</option><option>Diri sendiri</option><option>Petugas BAZNAS</option><option value="TKSK">TKSK (Tenaga Kesejahteraan Sosial Kecamatan)</option><option value="PSM">PSM (Pekerja Sosial Masyarakat)</option><option>Kepolisian</option><option>TNI</option><option>Masyarakat lain</option></select></div>
       <div><label>Nama pengisi <span class="req">*</span></label><input id="is-pnama" maxlength="120"></div>
@@ -471,6 +474,36 @@ footer{text-align:center;font-size:12px;color:var(--g500);padding:20px 16px 32px
 </section>
 
 <!-- ═════════ LAPORAN BEASISWA (v12) ═════════ -->
+<!-- ═════════ v252 LAPOR BELANJA BANTUAN ═════════ -->
+<section id="sec-b" class="hidden">
+  <div class="intro"><strong>Lapor belanja bantuan</strong> — penerima bantuan modal usaha / barang (UMKM, Z-Chicken, alat usaha, rumah layak huni) wajib mengirim foto nota/kwitansi pembelian
+    paling lambat <strong>14 hari</strong> sejak bantuan diterima. Boleh dikirim berkali-kali (satu nota per kiriman). Bila terlambat, seluruh anggota Kartu Keluarga tidak dapat mengajukan bantuan baru sampai laporan dinyatakan sesuai.</div>
+  <div class="card" id="bl-login"><h2>MASUK</h2><div class="body grid">
+    <div><label>ID Mustahik atau Nomor Pengajuan <span class="hint">contoh 1674-2611-00041 / PJ-2612-0001</span></label><input id="bl-id" placeholder="1674-2611-00041" maxlength="15" autocomplete="off"></div>
+    <div><label>Tanggal lahir <span class="hint">pemilik ID di samping</span></label><input id="bl-tgl" type="date"></div>
+    <div class="full"><button class="btn" id="btn-bl" onclick="blMasuk()">Masuk</button></div>
+    <div id="bl-err" class="full err"></div>
+  </div></div>
+  <div id="bl-isi" class="hidden">
+    <div class="card"><h2>BANTUAN YANG WAJIB DILAPORKAN</h2><div class="body" id="bl-daftar"></div></div>
+    <div class="card" id="bl-form-card"><h2>KIRIM BUKTI BELANJA</h2><div class="body grid">
+      <div class="hp" aria-hidden="true"><label>Kosongkan kotak ini<input id="bl-website" name="kz_bl_website" type="text" tabindex="-1" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore data-form-type="other"></label></div>
+      <div class="full"><label>Bantuan yang dilaporkan</label><select id="bl-pilih" onchange="blRpd()"></select></div>
+      <div><label>Tanggal belanja</label><input id="bl-tb" type="date"></div>
+      <div><label>Nilai belanja (sesuai nota)</label><input id="bl-nilai" class="rp" inputmode="numeric" placeholder="Rp 0"></div>
+      <div class="full"><label>Nama toko / penjual</label><input id="bl-toko" maxlength="80" placeholder="mis. Toko Sumber Rejeki"></div>
+      <div class="full" id="bl-rpd-wrap" style="display:none"><label>Barang sesuai rencana (RPD)</label><select id="bl-rpd"></select></div>
+      <div class="full"><label>Barang yang dibeli</label><textarea id="bl-barang" rows="2" maxlength="300" placeholder="mis. etalase kaca 1 buah, kompor gas 2 tungku"></textarea></div>
+      <div class="full"><label>Foto nota / kwitansi <span class="hint">1–5 foto, otomatis diperkecil</span></label><input id="bl-foto" type="file" accept="image/*,application/pdf" multiple><div id="bl-pv" class="hint"></div></div>
+      <div class="full"><label>Foto barang <span class="hint">tidak wajib, maks. 3</span></label><input id="bl-fb" type="file" accept="image/*" multiple><div id="bl-pvb" class="hint"></div></div>
+      <div class="full"><button class="btn" id="btn-bl-kirim" onclick="blKirim()">Kirim Laporan</button></div>
+      <div id="bl-err2" class="full err"></div><div id="bl-ok" class="full"></div>
+    </div></div>
+    <div class="card"><h2>LAPORAN YANG SUDAH DIKIRIM</h2><div class="body" id="bl-riwayat"></div></div>
+    <button class="btn ghost" onclick="blKeluar()">Keluar</button>
+  </div>
+</section>
+
 <section id="sec-l" class="hidden">
   <div class="intro"><strong>Laporan perkembangan penerima beasiswa</strong> — dikirim tiap semester (Ganjil: Juli–Desember, batas 31 Januari; Genap: Januari–Juni, batas 31 Juli).
     Orang tua dapat masuk memakai <strong>ID Mustahik + tanggal lahir</strong> anggota keluarga mana pun dalam satu Kartu Keluarga. Siapkan foto rapor / KHS.</div>
@@ -483,7 +516,7 @@ footer{text-align:center;font-size:12px;color:var(--g500);padding:20px 16px 32px
   <div id="lb-isi" class="hidden">
     <div class="card"><h2>PENERIMA BEASISWA DALAM KK</h2><div class="body" id="lb-daftar"></div></div>
     <div class="card" id="lb-form-card"><h2>KIRIM LAPORAN SEMESTER</h2><div class="body grid">
-      <div class="hp" aria-hidden="true"><label>Website<input id="lb-website" tabindex="-1" autocomplete="off"></label></div>
+      <div class="hp" aria-hidden="true"><label>Kosongkan kotak ini<input id="lb-website" name="kz_lb_website" type="text" tabindex="-1" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore data-form-type="other"></label></div>
       <div class="full" id="lb-untuk" style="font-weight:700"></div>
       <div><label>Semester <span class="req">*</span></label><select id="lb-periode"></select></div>
       <div><label>Kelas / semester saat ini <span class="req">*</span></label><input id="lb-kelas" maxlength="30" placeholder="mis. IX atau Semester 5"></div>
@@ -517,7 +550,7 @@ footer{text-align:center;font-size:12px;color:var(--g500);padding:20px 16px 32px
     <div class="hint" style="margin-top:6px">Isi teks bersorot kuning, cetak di kop lembaga, tanda tangan & stempel, lalu pindai (scan) menjadi PDF/JPG untuk diunggah.</div></div></div>
   <div id="prl-a">
     <div class="card"><h2>A. IDENTITAS LEMBAGA</h2><div class="body grid">
-      <div class="hp" aria-hidden="true"><label>Website<input id="prl-website" tabindex="-1" autocomplete="off"></label></div>
+      <div class="hp" aria-hidden="true"><label>Kosongkan kotak ini<input id="prl-website" name="kz_prl_website" type="text" tabindex="-1" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore data-form-type="other"></label></div>
       <div class="full"><label>Nama lembaga <span class="req">*</span></label><input id="prl-nama" maxlength="150" placeholder="Contoh: TPQ Nurul Huda"></div>
       <div><label>Jenis lembaga <span class="req">*</span></label><select id="prl-jenis"><option value="">— pilih —</option><option>Masjid/Musala</option><option>Pondok Pesantren</option><option>Panti Asuhan</option><option>Sekolah/Madrasah</option><option>TPA/TPQ</option><option>Majelis Taklim</option><option>Kelompok Usaha</option><option>Yayasan Sosial</option><option>Lainnya</option></select></div>
       <div id="prl-jl-w" class="hidden"><label>Jenis lainnya <span class="req">*</span></label><input id="prl-jenis_lain" maxlength="60"></div>
@@ -576,7 +609,7 @@ footer{text-align:center;font-size:12px;color:var(--g500);padding:20px 16px 32px
     <div id="prl-bk" class="card hidden"><h2>LENGKAPI BERKAS</h2><div class="body"><div id="prl-bk-isi"></div><div id="prl-err3" class="err"></div></div></div>
     <div id="prl-lpj-tutup" class="card hidden"><div class="body" id="prl-lpj-alasan"></div></div>
     <div id="prl-lpj" class="card hidden"><h2>KIRIM LPJ (LAPORAN PERTANGGUNGJAWABAN)</h2><div class="body">
-      <div class="hp" aria-hidden="true"><label>Website<input id="lpj-website" tabindex="-1" autocomplete="off"></label></div>
+      <div class="hp" aria-hidden="true"><label>Kosongkan kotak ini<input id="lpj-website" name="kz_lpj_website" type="text" tabindex="-1" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore data-form-type="other"></label></div>
       <div id="lpj-isi"></div>
       <div id="lpj-err" class="err"></div>
       <div style="margin-top:10px"><button class="btn" id="btn-lpj" onclick="lpjKirim()">Kirim LPJ</button></div>
@@ -894,11 +927,12 @@ window.PJ_WL=Wil.pasang({prov:'provinsi',kota:'kota',kec:'kecamatan',kel:'kelura
 const dok={ktp:null,kk:null,bukti:null,kia:null,rapor:null};
 
 function tab(t){
-  ['f','i','s','l','z','p'].forEach(x=>{document.getElementById('sec-'+x).classList.toggle('hidden',t!==x);document.getElementById('tab-'+x).classList.toggle('on',t===x);});
+  ['f','i','s','b','l','z','p'].forEach(x=>{document.getElementById('sec-'+x).classList.toggle('hidden',t!==x);document.getElementById('tab-'+x).classList.toggle('on',t===x);});
   window.scrollTo({top:0});
   if(t==='z')muatBeasiswaPublik();
 }
-async function api(aksi,data){return kirimApi(aksi,data,['ajukan','prl_kirim','prl_lpj'].includes(aksi)?120:45);}
+const PJ_T0=Date.now();   // v252: lama mengisi formulir (kotak anti-bot dibuang hanya bila dikirim < 20 detik)
+async function api(aksi,data){if(data&&typeof data==='object'&&!Array.isArray(data)&&'website' in data)data=Object.assign({},data,{_t:Date.now()-PJ_T0});return kirimApi(aksi,data,['ajukan','prl_kirim','prl_lpj'].includes(aksi)?120:45);}
 function v(id){const el=document.getElementById(id);const x=(el.value||'').trim();return el.classList.contains('rp')?x.replace(/\D/g,''):x;}
 // ── Rupiah: tampil 1.500.000 saat diketik, dikirim angka murni ──
 function fmtRp(d){d=String(d||'').replace(/\D/g,'').replace(/^0+(?=\d)/,'').slice(0,13);return d?'Rp '+d.replace(/\B(?=(\d{3})+(?!\d))/g,'.'):'';}
@@ -1336,6 +1370,7 @@ async function verifBsz(){
   if(h==='#ibnusabil'){tab('i');}
   else if(h==='#setoran'){tab('z');}
   else if(h==='#laporan'){tab('l');}
+  else if(h==='#lapor-belanja'){tab('b');}
   else if(['#lembaga','#status-lembaga','#berkas-lembaga','#lpj'].includes(h)){tab('p');}
   else if(h.startsWith('#cek=')){tab('s');const n=document.getElementById('s-no');if(n)n.value=h.slice(5).toUpperCase();}
   else if(h.startsWith('#bsz=')){tab('z');document.getElementById('b-no').value=h.slice(5);setTimeout(verifBsz,50);}
@@ -1555,7 +1590,7 @@ async function muatBeasiswaPublik(){
     box.classList.remove('hidden');
   }catch(e){}
 }
-window.addEventListener('hashchange',()=>{const h=location.hash;if(h==='#ibnusabil')tab('i');else if(h==='#laporan')tab('l');else if(h==='#setoran')tab('z');else if(['#lembaga','#status-lembaga','#berkas-lembaga','#lpj'].includes(h)){tab('p');prlMode({'#status-lembaga':'s','#berkas-lembaga':'b','#lpj':'l'}[h]||'a');}});
+window.addEventListener('hashchange',()=>{const h=location.hash;if(h==='#lapor-belanja')tab('b');else if(h==='#ibnusabil')tab('i');else if(h==='#laporan')tab('l');else if(h==='#setoran')tab('z');else if(['#lembaga','#status-lembaga','#berkas-lembaga','#lpj'].includes(h)){tab('p');prlMode({'#status-lembaga':'s','#berkas-lembaga':'b','#lpj':'l'}[h]||'a');}});
 // ═════════ v115/v116: Proposal lembaga (RPD + berkas per jenis) · Cek Status · Lengkapi Berkas · Kirim LPJ (tiket + HP, POST) ═════════
 const prlDok={},lpjDok={};let prlMasuk=null,prlSt=null,prlModeNow='a';
 const PRL_UMUM=[['surat','Surat permohonan resmi (kop, ttd Ketua & Sekretaris, stempel)',1,'01'],['sptjm','SPTJM bermaterai Rp10.000',1,'02'],['sk_pengurus','SK kepengurusan yang masih berlaku',1],['ktp_ketua','KTP Ketua',1],
@@ -1864,6 +1899,59 @@ async function isCekStatus(){const b=document.getElementById('is-s-btn'),h=docum
     h.innerHTML=r.ok?'<div class="info" style="text-align:left"><b>'+esc(r.no)+'</b> — '+esc(r.nama)+' → '+esc(r.kota_tujuan)+'<br>Status: <b>'+esc(r.status)+'</b>'+(r.alasan_tolak?'<br>Alasan: '+esc(r.alasan_tolak):'')+'</div>':'<div class="err" style="display:block">'+esc(r.pesan)+'</div>';}
   catch(e){h.innerHTML='<div class="err" style="display:block">Gagal terhubung ke server.</div>';}
   finally{b.disabled=false;b.textContent='Cek Status';}}
+
+// ── v252 LAPOR BELANJA BANTUAN (publik) ──
+const BL={id:'',tgl:'',data:null,foto:[],fb:[]};
+const BL_ST={berjalan:['⏳ Belum lengkap','#b45309'],tepat:['✓ Sudah dilaporkan','#0f766e'],lunas:['✓ Sesuai','#15803d'],lewat:['⛔ Lewat batas','#b91c1c'],dikecualikan:['ℹ Dibuka WK II','#475569']};
+function blTgl(t){return t?String(t).slice(0,10).split('-').reverse().join('/'):'';}
+async function blMasuk(ulang){
+  const id=ulang?BL.id:v('bl-id').toUpperCase(),tgl=ulang?BL.tgl:v('bl-tgl');lbErr('bl-err','');
+  if(!id||!tgl)return lbErr('bl-err','Isi ID Mustahik / Nomor Pengajuan dan tanggal lahir.');
+  const b=document.getElementById('btn-bl');b.disabled=true;
+  let r;try{r=await api('blj_cek',{id,tanggalLahir:tgl});}catch(e){r={ok:false,pesan:'Gagal terhubung. Coba lagi.'};}
+  b.disabled=false;if(!r.ok)return lbErr('bl-err',esc(r.pesan||'Gagal.'));
+  Object.assign(BL,{id,tgl,data:r});document.getElementById('bl-login').classList.add('hidden');document.getElementById('bl-isi').classList.remove('hidden');blTampil();
+}
+function blKeluar(){Object.assign(BL,{id:'',tgl:'',data:null});document.getElementById('bl-isi').classList.add('hidden');document.getElementById('bl-login').classList.remove('hidden');document.getElementById('bl-tgl').value='';}
+function blTampil(){
+  const r=BL.data,K=r.kewajiban||[];
+  document.getElementById('bl-daftar').innerHTML=(r.blokir?'<div class="err" style="display:block">⛔ Kartu Keluarga ini sedang <b>diblokir</b> dari pengajuan bantuan baru karena laporan belanja melewati batas. Kirim laporan di bawah; blokir terbuka setelah petugas menyatakan <b>Sesuai</b>.</div>':'')+
+    (K.length?K.map(k=>{const s=BL_ST[k.status]||[k.status,'#334155'],pct=Math.min(100,Math.round(k.terlapor/(k.diterima||1)*100));
+      return`<div style="border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;margin-bottom:8px"><b>${esc(k.judul)}</b> · ${esc(k.nama)}<div class="hint">Diterima ${blTgl(k.tgl_bayar)} · ${rp(k.diterima)} · batas lapor <b>${blTgl(k.batas)}</b>${k.status==='berjalan'?' ('+(k.sisa_hari>0?k.sisa_hari+' hari lagi':'hari ini')+')':''}</div>
+      <div style="height:8px;background:#e2e8f0;border-radius:4px;margin:6px 0"><div style="height:8px;width:${pct}%;background:${s[1]};border-radius:4px"></div></div>
+      <div style="font-size:13px">Terlapor ${rp(k.terlapor)} (${pct}%) · <b style="color:${s[1]}">${s[0]}</b></div></div>`;}).join(''):'<div class="hint">Tidak ada bantuan yang wajib dilaporkan untuk Kartu Keluarga ini.</div>');
+  const sel=document.getElementById('bl-pilih');sel.innerHTML=K.filter(k=>k.status!=='lunas').map((k,i)=>`<option value="${i}">${esc(k.judul)} — ${esc(k.nama)}</option>`).join('');
+  document.getElementById('bl-form-card').classList.toggle('hidden',!sel.options.length);
+  blRpd();
+  const L=r.laporan||[];
+  document.getElementById('bl-riwayat').innerHTML=L.length?L.map(x=>`<div style="border-bottom:1px solid #eef2f7;padding:8px 0;font-size:13.5px"><b>${esc(x.id)}</b> · ${blTgl(x.tanggal_belanja)} · ${esc(x.toko)} · ${rp(x.nilai)} · ${x.jml_foto} foto
+    <div><b style="color:${x.status==='sesuai'?'#15803d':x.status==='menunggu'?'#b45309':'#b91c1c'}">${esc(x.status_label)}</b>${x.catatan?' — '+esc(x.catatan):''}</div></div>`).join(''):'<div class="hint">Belum ada laporan.</div>';
+}
+function blPilihan(){const K=(BL.data.kewajiban||[]).filter(k=>k.status!=='lunas');return K[+document.getElementById('bl-pilih').value||0];}
+function blRpd(){const k=BL.data&&blPilihan(),w=document.getElementById('bl-rpd-wrap');if(!k||!(k.rpd||[]).length){w.style.display='none';return;}
+  w.style.display='';document.getElementById('bl-rpd').innerHTML='<option value="">— pilih barang dari rencana (boleh kosong) —</option>'+k.rpd.map(x=>`<option>${esc(x)}</option>`).join('');}
+async function blBacaFoto(inp,maks,pv,ke){
+  const F=[...inp.files].slice(0,maks+1);BL[ke]=[];const el=document.getElementById(pv);
+  if(inp.files.length>maks){el.innerHTML='<span style="color:var(--red)">Maksimal '+maks+' foto.</span>';inp.value='';return;}
+  el.textContent='Memproses…';
+  try{for(const f of F)BL[ke].push(await kompres(f));el.innerHTML=BL[ke].map(d=>d.preview?`<img src="${d.preview}" alt="pratinjau" style="height:64px;margin:4px 4px 0 0;border-radius:4px">`:'📄 PDF').join('')+'<div class="ok">✓ '+BL[ke].length+' file siap</div>';}
+  catch(e){el.innerHTML='<span style="color:var(--red)">'+esc(e.message)+'</span>';inp.value='';BL[ke]=[];}
+}
+document.getElementById('bl-foto').addEventListener('change',e=>blBacaFoto(e.target,5,'bl-pv','foto'));
+document.getElementById('bl-fb').addEventListener('change',e=>blBacaFoto(e.target,3,'bl-pvb','fb'));
+async function blKirim(){
+  lbErr('bl-err2','');document.getElementById('bl-ok').innerHTML='';const k=blPilihan();if(!k)return;
+  const d={id:BL.id,tanggalLahir:BL.tgl,batch_id:k.batch_id,penerima:k.mustahikId,website:v('bl-website'),tanggal_belanja:v('bl-tb'),toko:v('bl-toko'),nilai:v('bl-nilai'),
+    barang:v('bl-barang'),rpd_item:document.getElementById('bl-rpd-wrap').style.display==='none'?'':v('bl-rpd'),foto:BL.foto.map(f=>({mime:f.mime,base64:f.base64})),foto_barang:BL.fb.map(f=>({mime:f.mime,base64:f.base64}))};
+  const s=[];if(!d.tanggal_belanja)s.push('tanggal belanja');if(!d.nilai)s.push('nilai');if(!d.toko)s.push('nama toko');if(!d.barang&&!d.rpd_item)s.push('barang');if(!d.foto.length)s.push('foto nota');
+  if(s.length)return lbErr('bl-err2','Lengkapi: '+s.join(', ')+'.');
+  const b=document.getElementById('btn-bl-kirim');b.disabled=true;b.textContent='Mengirim…';
+  let r;try{r=await kirimApi('blj_kirim',Object.assign(d,{_t:Date.now()-PJ_T0}),120);}catch(e){r={ok:false,pesan:'Gagal terhubung. Coba lagi.'};}
+  b.disabled=false;b.textContent='Kirim Laporan';if(!r.ok)return lbErr('bl-err2',esc(r.pesan||'Gagal.'));
+  document.getElementById('bl-ok').innerHTML='<div class="ok" style="padding:10px 0">✓ '+esc(r.pesan)+'</div>';
+  ['bl-tb','bl-nilai','bl-toko','bl-barang','bl-foto','bl-fb'].forEach(x=>document.getElementById(x).value='');BL.foto=[];BL.fb=[];document.getElementById('bl-pv').innerHTML='';document.getElementById('bl-pvb').innerHTML='';
+  await blMasuk(true);document.getElementById('bl-ok').innerHTML='<div class="ok" style="padding:10px 0">✓ '+esc(r.pesan)+'</div>';
+}
 </script>
 <script src="situs.js" defer></script>
 </body>

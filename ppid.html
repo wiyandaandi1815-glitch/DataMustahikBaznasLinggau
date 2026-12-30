@@ -155,7 +155,7 @@
         <div class="pp-fld" id="pm-salinan-w" hidden><label for="pm-salinan">Cara mendapatkan salinan *</label><select id="pm-salinan"><option value="">— pilih —</option><option>Email</option><option>WhatsApp</option><option>Mengambil langsung</option><option>Pos</option></select></div>
         <div class="pp-fld"><label for="pm-ktp">Foto KTP * <small>(JPG/PNG/PDF, maks 5 MB)</small></label><input id="pm-ktp" type="file" accept="image/jpeg,image/png,application/pdf"></div>
         <div class="pp-fld" id="pm-kuasa-w" hidden><label for="pm-kuasa">Surat kuasa / akta lembaga * <small>(JPG/PNG/PDF)</small></label><input id="pm-kuasa" type="file" accept="image/jpeg,image/png,application/pdf"></div>
-        <input type="text" id="pm-web" name="website" tabindex="-1" autocomplete="off" class="pp-jebak" aria-hidden="true">
+        <input type="text" id="pm-web" name="kz_pm" tabindex="-1" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore class="pp-jebak" aria-hidden="true">
         <label class="pp-setuju pp-penuh"><input type="checkbox" id="pm-setuju"> Saya menyatakan data di atas benar dan informasi akan digunakan sesuai tujuan yang disebutkan.</label>
         <div class="pp-penuh"><div class="pp-galat" id="pm-galat" role="alert" hidden></div><button type="submit" class="kb-sbtn" id="pm-kirim">Kirim permohonan</button></div>
       </form>
@@ -183,7 +183,7 @@
         <div class="pp-fld"><label for="kb-hp">4 digit terakhir HP pemohon *</label><input id="kb-hp" inputmode="numeric" maxlength="4" autocomplete="off"></div>
         <div class="pp-fld pp-penuh"><label for="kb-alasan">Alasan keberatan *</label><select id="kb-alasan"><option value="">— pilih —</option></select></div>
         <div class="pp-fld pp-penuh"><label for="kb-uraian">Uraian / kronologi *</label><textarea id="kb-uraian" rows="3" maxlength="1500"></textarea></div>
-        <input type="text" id="kb-web" name="website" tabindex="-1" autocomplete="off" class="pp-jebak" aria-hidden="true">
+        <input type="text" id="kb-web" name="kz_kb" tabindex="-1" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore class="pp-jebak" aria-hidden="true">
         <div class="pp-penuh"><div class="pp-galat" id="kb-galat" role="alert" hidden></div><button type="submit" class="kb-sbtn" id="kb-kirim">Kirim keberatan</button></div>
       </form>
       <div class="pp-tiket" id="kb-tiket" hidden></div>

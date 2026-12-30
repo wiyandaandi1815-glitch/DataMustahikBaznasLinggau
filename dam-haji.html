@@ -184,7 +184,7 @@ details.faq .belum{color:var(--g500);font-style:italic}
           <a role="menuitem" href="ppid.html#faq">FAQ PPID<small>Pertanyaan yang sering diajukan</small></a>
         </div>
       </div>
-      <a href="dam-haji.html">DAM Haji</a><a href="pengajuan.html#setoran">Cek setoran</a></nav>
+      <a href="dam-haji.html">DAM Haji</a><a href="pengajuan.html#setoran">Cek setoran</a><a href="pengajuan.html#lapor-belanja">Lapor belanja</a></nav>
     <a class="kb-cta kb-cta-nav" href="kabar.html#zakat">Tunaikan Zakat</a>
   </div>
 </header>
@@ -229,7 +229,7 @@ details.faq .belum{color:var(--g500);font-style:italic}
       <div><input id="k-provinsi"></div><div><input id="k-kota"></div><div><input id="k-kecamatan"></div><div><input id="k-kelurahan"></div>
       <div class="full"><label>Alamat (jalan)</label><input id="k-alamat" maxlength="200"></div><input type="hidden" id="k-kodeWilayah">
       <div class="full"><label>Pertanyaan <span class="hint">(opsional)</span></label><textarea id="k-tanya" maxlength="500"></textarea></div>
-      <div class="hp"><label>Website</label><input id="k-website" tabindex="-1" autocomplete="off"></div>
+      <div class="hp"><label>Kosongkan kotak ini</label><input id="k-website" name="kz_k_website" type="text" tabindex="-1" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore data-form-type="other"></div>
       <div class="full"><button type="button" class="btn" id="k-kirim" onclick="kirimKons()">Kirim permintaan konsultasi</button></div>
     </div>
     <div id="k-hasil" class="hasil hidden"></div></div></div>
@@ -244,7 +244,7 @@ details.faq .belum{color:var(--g500);font-style:italic}
       <div><label>Kode jemaah <span class="hint">(bila ada, mis. DAM27-0012)</span></label><input id="a-kj" maxlength="12"></div>
       <div class="full"><label>Uraian pengaduan <span class="req">*</span></label><textarea id="a-isi" maxlength="2000"></textarea></div>
       <div class="full"><label>Lampiran <span class="hint">(opsional: foto/PDF bukti, maks. 5 MB)</span></label><input id="a-lamp" type="file" accept="application/pdf,image/jpeg,image/png"></div>
-      <div class="hp"><label>Website</label><input id="a-website" tabindex="-1" autocomplete="off"></div>
+      <div class="hp"><label>Kosongkan kotak ini</label><input id="a-website" name="kz_a_website" type="text" tabindex="-1" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore data-form-type="other"></div>
       <div class="full"><button type="button" class="btn" id="a-kirim" onclick="kirimAdu()">Kirim pengaduan</button></div>
     </div>
     <div id="a-hasil" class="hasil hidden"></div></div></div>

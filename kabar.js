@@ -307,6 +307,7 @@
         <a href="${esc(C.laporanKeuangan)}" rel="noopener noreferrer">Laporan keuangan →</a>
         <a href="${esc(C.cekSetoran)}">Cek setoran &amp; verifikasi BSZ →</a>
         <a href="pengajuan.html">Ajukan bantuan →</a>
+        <a href="pengajuan.html#lapor-belanja">🧾 Lapor belanja bantuan →</a>
         <a href="${esc(C.muzaki)}">Daftar muzaki / donatur →</a></nav>
     </aside>`;
   }
@@ -598,7 +599,9 @@
         ${t(C.cekSetoran, 'Muzaki &amp; Donatur', 'Cek Setoran &amp; BSZ', 'Periksa setoran Anda dan verifikasi keaslian Bukti Setor Zakat.', 'Cek sekarang →')}
         ${t('ppid.html', 'UU 14/2008', 'PPID BAZNAS', 'Daftar informasi publik, permohonan informasi, dan pengajuan keberatan secara daring.', 'Buka PPID →')}
         ${t('pengajuan.html', 'Layanan Mustahik', 'Ajukan Bantuan', 'Formulir pengajuan bantuan bagi warga yang membutuhkan, lengkap dengan cek status pengajuan.', 'Ajukan sekarang →')}
-      </div></div></section>`;
+      </div>
+      <a class="lp-blj lp-rv" href="pengajuan.html#lapor-belanja"><span class="lp-blj-i" aria-hidden="true">🧾</span><span><b>Lapor Belanja Bantuan</b>
+        <small>Penerima bantuan modal usaha / barang: kirim foto nota pembelian paling lambat 14 hari sejak bantuan diterima.</small></span><span class="lp-go">Lapor sekarang →</span></a></div></section>`;
   }
   // ═══ v249: Tanggap Bencana — ringkasan per kejadian tanpa nama penerima ═══
   function lpBencana() { return '<section class="lp-sec" id="tanggap-bencana" hidden><div class="lp-wrap"><div class="lp-head lp-rv"><span class="lp-alis">BAZNAS Tanggap Bencana</span><h2>Bantuan untuk penyintas bencana</h2><p>Ringkasan bantuan per kejadian di Kota Lubuklinggau. Nama dan data pribadi penerima tidak ditampilkan.</p></div><div class="bcp-grid" id="bcp-grid"></div></div></section>'; }
@@ -718,7 +721,7 @@
         <b style="font-size:14px">Jika ada sisa dana setelah hewan dibeli:</b>
         ${Object.keys(q.sisa_dana_pilihan || {}).map(k => `<label class="kb-qb-pil"><input type="radio" name="sisa_dana" value="${esc(k)}"> <span>${esc(q.sisa_dana_pilihan[k])}</span></label>`).join('')}
         <label class="kb-qb-pil"><input type="checkbox" name="akad"> <span><b>Saya sudah membaca dan menyetujui akad di atas.</b></span></label></fieldset>
-      <input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-5000px" aria-hidden="true">
+      <input name="kz_web" type="text" tabindex="-1" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore style="position:absolute;left:-5000px" aria-hidden="true">
       <p class="kb-qb-cat">Nomor WA dipakai petugas untuk konfirmasi dan tidak ditampilkan ke publik.</p>
       <p id="qb-galat" class="kb-qb-galat" role="alert" hidden></p>
       <button class="kb-btn utama" type="submit" style="width:100%">Kirim Pendaftaran</button>
@@ -764,7 +767,7 @@
   async function qbKirim(f) {
     const g = document.getElementById('qb-galat'), b = f.querySelector('[type=submit]'), d = QB.d;
     const sd = f.querySelector('[name=sisa_dana]:checked');
-    const x = { paket: f.paket.value, cara_bayar: f.cara_bayar.value, nama: f.nama.value.trim(), wa: f.wa.value, atas_nama: f.atas_nama.value, alamat: f.alamat.value, kelompok: f.kelompok.value, website: f.website.value,
+    const x = { paket: f.paket.value, cara_bayar: f.cara_bayar.value, nama: f.nama.value.trim(), wa: f.wa.value, atas_nama: f.atas_nama.value, alamat: f.alamat.value, kelompok: f.kelompok.value, website: f.kz_web.value,
       akad: f.akad.checked, akad_versi: qbInfo().versi_akad, sisa_dana: sd ? sd.value : '' };
     if (f.katalog && f.katalog.value) x.katalog = f.katalog.value;   // v232
     if (x.paket === 'SAPI17') { x.unit = d.unit === 'KODE' ? (f.kode_unit ? f.kode_unit.value : '') : d.unit; if (f.sifat_baru) x.sifat_baru = f.sifat_baru.value; }
