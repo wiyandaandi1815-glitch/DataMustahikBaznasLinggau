@@ -19655,7 +19655,7 @@ async function albBljMuat(diam) {
 function albBljGambar(box) {
   const r = albBlj, K = r.kewajiban, L = r.laporan, hit = st => K.filter(k => k.status === st).length, lama = x => x.status === 'menunggu' && (Date.now() - new Date(x.tanggal_kirim + 'T00:00:00').getTime()) > 3 * 864e5;
   const F = { menunggu: ['Menunggu diperiksa', L.filter(x => x.status === 'menunggu').length], perbaikan: ['Perlu perbaikan', L.filter(x => x.status === 'perbaikan').length], lewat: ['Lewat batas / ditahan', hit('lewat')],
-    ingat: ['Pengingat (H-7 s.d. lewat)', K.filter(k => ['berjalan', 'lewat'].includes(k.status) && k.sisa_hari <= 7).length], berjalan: ['Berjalan', hit('berjalan') + hit('tepat')], semua: ['Semua laporan', L.length], aturan: ['Aturan & rekening', ''], rekap: ['Rekap', ''] };
+    ingat: ['Pengingat (H-10 s.d. lewat)', K.filter(k => ['berjalan', 'lewat'].includes(k.status) && k.sisa_hari <= 10).length], berjalan: ['Berjalan', hit('berjalan') + hit('tepat')], semua: ['Semua laporan', L.length], aturan: ['Aturan & rekening', ''], rekap: ['Rekap', ''] };
   let isi = '';
   if (['menunggu', 'perbaikan', 'semua'].includes(albBljF)) { const A = albBljF === 'semua' ? L : L.filter(x => x.status === albBljF);
     isi = A.map(x => { const s = BLJ_LBL[x.status] || [x.status, '#334155'];
@@ -19664,14 +19664,14 @@ function albBljGambar(box) {
         <div class="hint">${albE(x.barang)}</div></div><span style="color:${s[1]};font-weight:600;white-space:nowrap">${s[0]}</span></div>`; }).join('') || '<div class="hint" style="padding:14px 0">Tidak ada laporan.</div>'; }
   else if (albBljF === 'aturan') isi = '<div id="blj-aturan" class="hint">Memuat aturan…</div>';
   else if (albBljF === 'rekap') isi = `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:end;margin-bottom:8px"><label class="hint">Dari<br><input type="date" id="blj-rk-d"></label><label class="hint">Sampai<br><input type="date" id="blj-rk-s"></label><button class="btn btn-outline btn-sm" type="button" onclick="albBljRekap()">Tampilkan</button><button class="btn btn-outline btn-sm" type="button" onclick="albBljRekapCsv()">⬇ CSV</button></div><div id="blj-rekap" class="hint">Memuat rekap…</div>`;
-  else { const A = K.filter(k => albBljF === 'lewat' ? k.status === 'lewat' : albBljF === 'ingat' ? ['berjalan', 'lewat'].includes(k.status) && k.sisa_hari <= 7 : ['berjalan', 'tepat'].includes(k.status)).sort((a, b) => a.batas < b.batas ? -1 : 1);
+  else { const A = K.filter(k => albBljF === 'lewat' ? k.status === 'lewat' : albBljF === 'ingat' ? ['berjalan', 'lewat'].includes(k.status) && k.sisa_hari <= 10 : ['berjalan', 'tepat'].includes(k.status)).sort((a, b) => a.batas < b.batas ? -1 : 1);
     const kini = new Date().toISOString().slice(0, 10), blm = A.filter(k => !(k.ingat && String(k.ingat.waktu).slice(0, 10) === kini));
-    isi = (albBljF === 'ingat' || albBljF === 'lewat') && A.length ? `<div class="al-info">Kirim pengingat yang sopan lewat WA/email (tanggal terakhir dicatat). ${blm.length} belum diingatkan hari ini.
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${blm.length ? `<button class="btn btn-outline btn-sm" type="button" onclick="albBljIngat('${albE(blm[0].batch_id)}','${albE(blm[0].mustahikId)}','wa',1)">📲 WA berikutnya (${albE(blm[0].nama)})</button>` : ''}<button class="btn btn-outline btn-sm" type="button" onclick="albBljEmailSemua()">✉️ Email semua yang punya email (${blm.filter(k => k.email).length})</button></div></div>` : '';
+    isi = (albBljF === 'ingat' || albBljF === 'lewat') && A.length ? `<div class="al-info">Email pengingat dikirim <b>otomatis</b> tiap hari pukul 16.00 pada H-10, H-3, hari-H, dan sehari setelah lewat batas. Penerima tanpa email diingatkan lewat WA. ${blm.length} belum diingatkan hari ini.
+      ${r.boleh_ingat ? '' : '<div class="hint">Pengingat dikirim Bidang Pendistribusian, WK II, atau WK III.</div>'}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${blm.length && r.boleh_ingat ? `<button class="btn btn-outline btn-sm" type="button" onclick="albBljIngat('${albE(blm[0].batch_id)}','${albE(blm[0].mustahikId)}','wa',1)">📲 WA berikutnya (${albE(blm[0].nama)})</button>` : ''}${r.boleh_ingat ? `<button class="btn btn-outline btn-sm" type="button" onclick="albBljEmailSemua()">✉️ Email semua yang punya email (${blm.filter(k => k.email).length})</button>` : ''}</div></div>` : '';
     isi += A.map(k => { const s = BLJ_KW[k.status];
       return `<div class="al-k" data-cari="${albE([k.nama, k.mustahikId, k.judul, k.program, k.no_kk].join(' ').toLowerCase())}"><div><b>${albE(k.nama)}</b> <span class="mono">${albE(k.mustahikId)}</span><div class="hint">${albE(k.judul)} · dibayar ${albTg(k.tgl_bayar)} · batas <b>${albTg(k.batas)}</b>${k.status !== 'lewat' ? ' (' + (k.sisa_hari > 0 ? 'H-' + k.sisa_hari : 'hari ini') + ')' : ''}${k.perpanjang ? ' · diperpanjang ' + k.perpanjang + ' hari' : ''}${k.bertahap ? ' · tahap ' + k.tahap_kini + '/' + k.tahap.length : ''}</div>
         <div class="hint">Terlapor ${albRp(k.terlapor)} dari ${albRp(k.diterima)} · ${k.jumlah_laporan} laporan · <b style="color:${s[1]}">${s[0]}</b>${k.ingat ? ' · 🔔 diingatkan ' + albTg(k.ingat.waktu) + ' (' + albE(k.ingat.ket) + ')' : ''}</div></div>
-        <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:46%"><button class="btn btn-outline btn-sm" type="button" onclick="albBljIngat('${albE(k.batch_id)}','${albE(k.mustahikId)}','wa')">📲 WA</button>${k.email ? `<button class="btn btn-outline btn-sm" type="button" onclick="albBljIngat('${albE(k.batch_id)}','${albE(k.mustahikId)}','email')">✉️ Email</button>` : ''}
+        <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:46%">${r.boleh_ingat ? `<button class="btn btn-outline btn-sm" type="button" onclick="albBljIngat('${albE(k.batch_id)}','${albE(k.mustahikId)}','wa')">📲 WA</button>` : ''}${k.email && r.boleh_ingat ? `<button class="btn btn-outline btn-sm" type="button" onclick="albBljIngat('${albE(k.batch_id)}','${albE(k.mustahikId)}','email')">✉️ Email</button>` : ''}
         ${r.boleh_pendamping ? `<button class="btn btn-outline btn-sm" type="button" onclick="albBljPendamping('${albE(k.batch_id)}','${albE(k.mustahikId)}')" title="Isi LPJ atas nama penerima saat kunjungan">👤 Isi sebagai pendamping</button>` : ''}
         ${r.boleh_buka ? `<button class="btn btn-outline btn-sm" type="button" onclick="albBljPerpanjang('${albE(k.batch_id)}','${albE(k.mustahikId)}','${albE(k.nama)}')">⏩ Perpanjang</button>` : ''}${k.status === 'lewat' && r.boleh_buka ? `<button class="btn btn-outline btn-sm" type="button" onclick="albBljBuka('${albE(k.no_kk)}','${albE(k.nama)}','${albE(k.batch_id)}','${albE(k.mustahikId)}')">🔓 Buka</button>` : ''}</div></div>`; }).join('') || '<div class="hint" style="padding:14px 0">Tidak ada.</div>'; }
   box.innerHTML = `<div class="pg-sub" style="margin:0 0 8px">Penerima mengirim LPJ lewat <b>pengajuan.html#lapor-belanja</b> (tautan WA bertoken / ID + tanggal lahir). Batas per jenis bantuan (dihitung mulai ${albTg(r.mulai)}). Lewat batas → No. KK dan NIK terikat ditahan sampai laporan Sesuai, diperpanjang, atau dibuka WK II.</div>
@@ -19737,7 +19737,7 @@ async function albBljIngat(batch, mid, saluran, lanjut) {
   albBlj = null; await albBljMuat();
 }
 async function albBljEmailSemua() {
-  const kini = new Date().toISOString().slice(0, 10), A = albBlj.kewajiban.filter(k => ['berjalan', 'lewat'].includes(k.status) && (albBljF === 'lewat' ? k.status === 'lewat' : k.sisa_hari <= 7) && k.email && !(k.ingat && String(k.ingat.waktu).slice(0, 10) === kini));
+  const kini = new Date().toISOString().slice(0, 10), A = albBlj.kewajiban.filter(k => ['berjalan', 'lewat'].includes(k.status) && (albBljF === 'lewat' ? k.status === 'lewat' : k.sisa_hari <= 10) && k.email && !(k.ingat && String(k.ingat.waktu).slice(0, 10) === kini));
   if (!A.length) return typeof toast === 'function' && toast('Tidak ada penerima ber-email yang perlu diingatkan.'); if (!confirm('Kirim email pengingat ke ' + A.length + ' penerima?')) return;
   let ok = 0; for (const k of A) { const r = await dbApi('blj_ingat', { batch_id: k.batch_id, mustahikId: k.mustahikId, saluran: 'email' }).catch(() => ({ ok: false })); if (r.ok) ok++; }
   if (typeof toast === 'function') toast(ok + ' email pengingat terkirim.'); albBlj = null; await albBljMuat();
@@ -24854,7 +24854,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.31-1145';
+const APP_VERSI='2026.12.31-1353';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
