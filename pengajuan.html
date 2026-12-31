@@ -536,8 +536,10 @@ footer{text-align:center;font-size:12px;color:var(--g500);padding:20px 16px 32px
   </div></div>
   <div id="lb-isi" class="hidden">
     <div class="card"><h2>PENERIMA BEASISWA DALAM KK</h2><div class="body" id="lb-daftar"></div></div>
-    <div class="card" id="lb-form-card"><h2>KIRIM LAPORAN SEMESTER</h2><div class="body grid">
+    <div class="card" id="lb-form-card"><h2>KIRIM LAPORAN SEMESTER</h2>
       <div class="hp" aria-hidden="true"><label>Kosongkan kotak ini<input id="lb-website" name="kz_lb_website" type="text" tabindex="-1" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore data-form-type="other"></label></div>
+      <div class="body"><div id="lb-ok"></div><div id="lb-wiz"></div></div>
+      <div class="body grid" id="lb-lama-form" style="display:none">
       <div class="full" id="lb-untuk" style="font-weight:700"></div>
       <div><label>Semester <span class="req">*</span></label><select id="lb-periode"></select></div>
       <div><label>Kelas / semester saat ini <span class="req">*</span></label><input id="lb-kelas" maxlength="30" placeholder="mis. IX atau Semester 5"></div>
@@ -1532,13 +1534,210 @@ function htmlTahap(t){
 function htmlLaporanBea(l){
   if(!l||!l.length)return '';
   return '<h4 style="text-align:left;margin-top:14px;color:#1e40af">🎓 Laporan beasiswa</h4><div style="overflow-x:auto"><table class="riw"><thead><tr><th>Semester</th><th>Kelas</th><th>Status</th><th class="n">Nilai</th><th class="n">Hadir</th></tr></thead><tbody>'+
-    l.map(x=>'<tr><td>'+esc(x.semester)+'</td><td>'+esc(x.kelas||'-')+'</td><td>'+stLb(x.status)+(x.catatan?'<div style="font-size:12px;color:var(--red)">'+esc(x.catatan)+'</div>':'')+'</td><td class="n">'+esc(x.rata_nilai||'-')+'</td><td class="n">'+(x.kehadiran?esc(x.kehadiran)+'%':'-')+'</td></tr>').join('')+'</tbody></table></div>';
+    l.map(x=>'<tr><td>'+esc(x.semester)+(x.susulan?'<div><span class="lb-st Perlu">Terlambat</span></div>':'')+'</td><td>'+esc(x.kelas||'-')+(x.kondisi?'<div style="font-size:12px;color:var(--g500)">'+esc(x.kondisi)+'</div>':'')+'</td><td>'+stLb(x.status)+(x.catatan?'<div style="font-size:12px;color:var(--red)">'+esc(x.catatan)+'</div>':'')+(x.batas_rapor?'<div style="font-size:12px">Rapor menyusul s.d. '+tglPanjang(x.batas_rapor)+'</div>':'')+(x.keputusan?'<div style="font-size:12px;color:#1e40af;font-weight:700">'+esc(x.keputusan)+'</div>':'')+'</td><td class="n">'+esc(x.rata_nilai||'-')+'</td><td class="n">'+(x.kehadiran?esc(x.kehadiran)+'%':'-')+'</td></tr>').join('')+'</tbody></table></div>';
 }
 document.getElementById('lb-mid').addEventListener('input',e=>{
   const d=e.target.value.replace(/\D/g,'').slice(0,13);
   e.target.value=d.length>8?d.slice(0,4)+'-'+d.slice(4,8)+'-'+d.slice(8):d.length>4?d.slice(0,4)+'-'+d.slice(4):d;
 });
 document.getElementById('lb-izin').addEventListener('change',e=>document.getElementById('lb-cerita-wrap').classList.toggle('hidden',!e.target.checked));
+// ═════════ v260 — Form Laporan Beasiswa Semester 4 langkah (dipakai pengajuan.html & menu Beasiswa Binaan petugas) ═════════
+// LBF.buka(box, {aturan, penerima, pilihanPeriode:[{label,catatan,terlambat,hari}], kirim:async payload→{ok,pesan,id_laporan}, kompres:async File→{mime,base64,preview}, selesai:fn, petugas:bool})
+var LBF = (function () {
+  const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ROMAWI = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII'];
+  let K = null, S = null, box = null;
+  function gaya() {
+    if (document.getElementById('lbf-css')) return; const st = document.createElement('style'); st.id = 'lbf-css';
+    st.textContent = `.lbf{font-size:14px}.lbf *{box-sizing:border-box}.lbf-step{display:flex;gap:4px;margin:0 0 12px}.lbf-step span{flex:1;min-width:0;text-align:center;font-size:11.5px;padding:6px 2px;border-radius:8px;background:#eef2f5;color:#64748b;overflow-wrap:anywhere}.lbf-step span.on{background:#d9f2ee;color:#0b5d52;font-weight:800}.lbf-step span.ok{background:#e8f5e9;color:#2e7d32}
+.lbf label{display:block;font-weight:700;font-size:13px;margin:10px 0 4px}.lbf input:not([type=checkbox]):not([type=radio]),.lbf select,.lbf textarea{width:100%;max-width:100%;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:9px;font:inherit;background:#fff}
+.lbf textarea{min-height:70px}.lbf .lbf-g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.lbf .lbf-g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.lbf-opt{display:flex;gap:10px;align-items:flex-start;border:1.5px solid #cbd5e1;border-radius:10px;padding:10px 12px;margin:6px 0;cursor:pointer;background:#fff;font-weight:600}.lbf-opt input{width:auto;margin-top:3px}.lbf-opt.on{border-color:#0f8b7b;background:#f2fbf9}
+.lbf-t{display:inline-block;font-size:11px;font-weight:800;color:#9a3412;background:#ffedd5;border-radius:10px;padding:1px 8px;margin-left:4px}
+.lbf-info{background:#f1f5f9;border-radius:9px;padding:9px 12px;font-size:13px;margin:8px 0}.lbf-info.warn{background:#fff7e6;color:#7c5c00}.lbf-info.bad{background:#fdecea;color:#b42318}.lbf-info.ok{background:#e8f5e9;color:#1b5e20}
+.lbf-nav{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}.lbf-nav button{flex:1;min-width:130px;padding:12px;border-radius:10px;font:inherit;font-weight:800;border:0;cursor:pointer}.lbf-nav .lbf-k{background:#eef2f5;color:#334155}.lbf-nav .lbf-l{background:#0f8b7b;color:#fff}.lbf-nav button:disabled{opacity:.5}
+.lbf-dok{border:1px dashed #94a3b8;border-radius:10px;padding:10px;margin:8px 0}.lbf-dok b{font-size:13px}.lbf-dok .lbf-pv{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.lbf-dok .lbf-pv span{font-size:11.5px;background:#eef2f5;border-radius:6px;padding:3px 7px;max-width:100%;overflow-wrap:anywhere}
+.lbf-sum{display:grid;grid-template-columns:minmax(90px,38%) 1fr;gap:4px 10px;font-size:13px}.lbf-sum div:nth-child(odd){color:#64748b}.lbf-hint{font-size:12px;color:#64748b;font-weight:400}`;
+    document.head.appendChild(st);
+  }
+  const J = () => K.aturan.jenjang.find(j => j.kode === S.jenjang) || null;
+  function akhir(j) { if (!j) return false; if (j.tipe === 'pt') return (parseInt(S.smt, 10) || 0) >= j.akhir_min; return (j.akhir || []).includes(S.kelas); }
+  function pilihan() {
+    const j = J(); if (!j) return []; const P = K.aturan.pilihan[j.tipe], smt = j.tipe === 'pesantren' && /^Cawu/.test(S.smt) ? '1' : S.smt;
+    const L = P['*'] || P[String(smt) === '2' ? '2' : '1'] || [], ak = akhir(j);
+    const out = L.filter(k => { const c = K.aturan.kondisi[k]; return !(c.akhir && !ak) && !(c.bukan_akhir && ak); });
+    if (S.susulan) out.push('DOK_HILANG'); return out;
+  }
+  const C = () => K.aturan.kondisi[S.kondisi] || null;
+  const dokSet = () => (K.aturan.dok[S.jenjang] || {})[S.kondisi] || { wajib: [], opsional: [] };
+  function hijriah(label) {
+    const m = /^(Ganjil|Genap) (\d{4})\/(\d{4})$/.exec(label || ''); if (!m) return '';
+    try { const y = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { year: 'numeric' }).format(new Date(+m[2], 7, 15)).replace(/\D/g, '');
+      return 'Semester ' + (m[1] === 'Ganjil' ? 1 : 2) + ' ' + y + ' H (± ' + (m[1] === 'Ganjil' ? 'Jul–Des ' + m[2] : 'Jan–Jun ' + m[3]) + ')'; } catch (e) { return ''; }
+  }
+  function saran() {
+    const t = K.penerima.terakhir; if (!t || !t.jenjang_lapor) return null; const j = K.aturan.jenjang.find(x => x.kode === t.jenjang_lapor); if (!j) return null;
+    if (j.tipe === 'pt') return { jenjang: j.kode, smt: String((parseInt(t.semester_ke, 10) || 0) + 1), teks: 'Laporan sebelumnya: Semester ' + t.semester_ke + ' → seharusnya sekarang Semester ' + ((parseInt(t.semester_ke, 10) || 0) + 1) };
+    if (j.tipe === 'pesantren') return null;
+    if (String(t.semester_ke) === '1') return { jenjang: j.kode, kelas: t.kelas_tingkat, smt: '2', teks: 'Laporan sebelumnya: Kelas ' + t.kelas_tingkat + ' Semester 1 → seharusnya sekarang Kelas ' + t.kelas_tingkat + ' Semester 2' };
+    const i = (j.kelas || []).indexOf(t.kelas_tingkat), naik = ['NAIK', 'NAIK_TK'].includes(t.kondisi_kode), kls = naik && i >= 0 && j.kelas[i + 1] ? j.kelas[i + 1] : t.kelas_tingkat;
+    if (['LULUS', 'LULUS_TK', 'PUTUS', 'BERHENTI'].includes(t.kondisi_kode)) return null;
+    return { jenjang: j.kode, kelas: kls, smt: '1', teks: 'Laporan sebelumnya: Kelas ' + t.kelas_tingkat + ' Semester 2 (' + (t.kondisi_kode === 'TINGGAL' ? 'tinggal kelas' : naik ? 'naik kelas' : '-') + ') → seharusnya sekarang Kelas ' + kls + ' Semester 1' };
+  }
+  function buka(el, ctx) {
+    gaya(); box = el; K = ctx; const p = ctx.penerima, pp = ctx.pilihanPeriode || [];
+    S = { langkah: 1, periode: (pp[0] || {}).label || '', jenjang: p.jenjang_kode || '', kelas: '', smt: '', prodi: p.prodi || '', kondisi: '', ket: '', tujuan: '', skala: '', na: '', ips: '', ipk: '', sks: '',
+      pk: '', pkc: '', s: '', i: '', a: '', he: '', tercantum: 'ya', tahfiz: false, htg: '', htb: '', htt: '', dok: {}, prestasi: '', izin: false, cerita: '', konfirm: false, susulan: !!(pp[0] && pp[0].terlambat) };
+    const sr = saran(); if (sr) { if (sr.jenjang) S.jenjang = sr.jenjang; if (sr.kelas) S.kelas = sr.kelas; if (sr.smt) S.smt = sr.smt; }
+    else if (p.kelas && ROMAWI.includes(String(p.kelas).toUpperCase())) S.kelas = String(p.kelas).toUpperCase();
+    if (!S.smt && J() && J().tipe === 'pt' && p.semester_kuliah) S.smt = String(p.semester_kuliah);
+    gambar();
+  }
+  const v = id => { const e = box.querySelector('#' + id); return e ? e.value : ''; };
+  function baca() {
+    const q = id => box.querySelector('#' + id); if (!q('lbf-root')) return;
+    const set = (k, id, f) => { const e = q(id); if (e) S[k] = f ? f(e) : e.value; };
+    set('periode', 'lbf-per'); set('jenjang', 'lbf-jen'); set('kelas', 'lbf-kls'); set('smt', 'lbf-smt'); set('prodi', 'lbf-prodi'); set('ket', 'lbf-ket'); set('tujuan', 'lbf-tuj');
+    set('skala', 'lbf-skala'); set('na', 'lbf-na'); set('ips', 'lbf-ips'); set('ipk', 'lbf-ipk'); set('sks', 'lbf-sks'); set('pk', 'lbf-pk'); set('pkc', 'lbf-pkc');
+    set('s', 'lbf-s'); set('i', 'lbf-i'); set('a', 'lbf-a'); set('he', 'lbf-he'); set('htg', 'lbf-htg'); set('htb', 'lbf-htb'); set('htt', 'lbf-htt');
+    set('prestasi', 'lbf-pres'); set('cerita', 'lbf-cer');
+    set('tercantum', 'lbf-tdk', e => e.checked ? 'tidak' : 'ya'); set('tahfiz', 'lbf-thf', e => e.checked); set('izin', 'lbf-izin', e => e.checked); set('konfirm', 'lbf-konf', e => e.checked);
+    const k = box.querySelector('input[name=lbf-kd]:checked'); if (k) S.kondisi = k.value;
+    const pr = (K.pilihanPeriode || []).find(x => x.label === S.periode); S.susulan = !!(pr && pr.terlambat);
+  }
+  const nilaiDipakai = () => { const c = C(); return c && c.n !== 'tidak'; };
+  function persen() { const h = parseInt(S.he, 10), t = (parseInt(S.s, 10) || 0) + (parseInt(S.i, 10) || 0) + (parseInt(S.a, 10) || 0); return h > 0 && t <= h ? Math.round((h - t) / h * 1000) / 10 : null; }
+  function konversi() {
+    const n = x => Number(String(x).replace(',', '.')), sk = S.skala, kv = K.aturan.konversi;
+    if (sk === '100') return n(S.na) >= 0 && n(S.na) <= 100 ? n(S.na) : null; if (sk === '10') return n(S.na) >= 0 && n(S.na) <= 10 ? Math.round(n(S.na) * 1000) / 100 : null;
+    if (sk === 'ipk') return n(S.ipk) >= 0 && n(S.ipk) <= 4 ? Math.round(n(S.ipk) * 2500) / 100 : null;
+    if (sk === 'huruf' || sk === 'predikat') { const t = kv[sk] || {}, key = Object.keys(t).find(q => q.toLowerCase() === String(S.na).trim().toLowerCase()); return key ? t[key] : null; }
+    return null;
+  }
+  function cek(l) {
+    const g = [], j = J(), c = C();
+    if (l === 1) { if (!S.periode) g.push('periode'); if (!j) g.push('jenjang');
+      if (j && j.tipe === 'pt') { if (!(parseInt(S.smt, 10) >= 1 && parseInt(S.smt, 10) <= 14)) g.push('semester kuliah'); if (String(S.prodi).trim().length < 2) g.push('nama prodi'); }
+      else if (j) { if (!S.kelas) g.push('kelas/tingkat'); if (!S.smt) g.push('semester'); }
+      const sr = saran(); if (sr && j && (sr.jenjang !== S.jenjang || (sr.kelas && sr.kelas !== S.kelas) || (sr.smt && sr.smt !== String(S.smt))) && !S.konfirm) g.push('konfirmasi posisi (berbeda dari saran)'); }
+    if (l === 2) { if (!c || !pilihan().includes(S.kondisi)) g.push('hasil semester'); if (c && c.t && String(S.ket).trim().length < 10) g.push('keterangan (min. 10 huruf)'); if (c && c.tujuan && String(S.tujuan).trim().length < 3) g.push('sekolah/kampus tujuan'); }
+    if (l === 3 && nilaiDipakai()) { const wajib = C().n === 'wajib';
+      if (wajib && !S.skala) g.push('skala nilai');
+      if (S.skala === 'deskriptif') { if (!S.pk) g.push('perkembangan'); } else if (S.skala === 'ipk') { const a = Number(String(S.ips).replace(',', '.')), b = Number(String(S.ipk).replace(',', '.')); if (!(a >= 0 && a <= 4 && S.ips !== '')) g.push('IPS 0–4'); if (!(b >= 0 && b <= 4 && S.ipk !== '')) g.push('IPK 0–4'); }
+      else if (S.skala && konversi() == null) g.push('nilai sesuai skala');
+      if (S.skala && !(j.tipe === 'pt' && S.tercantum === 'tidak')) { if ([S.s, S.i, S.a].some(x => x === '' || !(parseInt(x, 10) >= 0))) g.push('kehadiran S/I/A (isi 0 bila tidak ada)'); if (S.he !== '' && persen() == null) g.push('hari efektif'); }
+      if (S.tahfiz && S.htt === '') g.push('total hafalan'); }
+    if (l === 4) { dokSet().wajib.forEach(d => { if (!(S.dok[d] && S.dok[d].length)) g.push(K.aturan.dok_label[d]); }); }
+    return g;
+  }
+  function gambar() {
+    const j = J(), c = C(), L = ['1 · Periode', '2 · Hasil', '3 · Nilai', '4 · Dokumen'], adaNilai = nilaiDipakai();
+    let h = `<div class="lbf" id="lbf-root"><div class="lbf-step">${L.map((t, i) => `<span class="${i + 1 === S.langkah ? 'on' : i + 1 < S.langkah ? 'ok' : ''}">${i === 2 && S.langkah > 2 && !adaNilai ? '3 · (lewati)' : t}</span>`).join('')}</div>
+      <div style="font-weight:800;margin-bottom:6px">Laporan untuk: ${E(K.penerima.nama)}</div>`;
+    if (S.langkah === 1) {
+      const pp = K.pilihanPeriode || [], sr = saran();
+      h += `<label>Periode laporan</label><select id="lbf-per">${pp.map(p => `<option value="${E(p.label)}"${p.label === S.periode ? ' selected' : ''}>${E(p.label + (j && j.tipe === 'pesantren' && hijriah(p.label) ? ' · ' + hijriah(p.label) : '') + (p.catatan ? ' — ' + p.catatan : ''))}</option>`).join('')}</select>
+        ${S.susulan ? '<div class="lbf-info warn">Laporan susulan — akan bertanda <b>Terlambat</b>. Isi berurutan dari yang terlama.</div>' : ''}
+        <label>Jenjang <span class="lbf-hint">(terisi dari data; bila salah, pilih yang benar — petugas akan memeriksa)</span></label><select id="lbf-jen"><option value="">— pilih —</option>${K.aturan.jenjang.map(x => `<option value="${x.kode}"${x.kode === S.jenjang ? ' selected' : ''}>${E(x.label)}</option>`).join('')}</select>
+        ${K.penerima.jenjang_kode && S.jenjang && S.jenjang !== K.penerima.jenjang_kode ? '<div class="lbf-info warn">Jenjang berbeda dari data penerima — ditandai untuk diperiksa petugas.</div>' : ''}`;
+      if (j && j.tipe === 'pt') h += `<div class="lbf-g2"><div><label>Program</label><input value="${E(j.label)}" disabled></div><div><label>Semester ke-</label><select id="lbf-smt"><option value="">—</option>${Array.from({ length: 14 }, (_, i) => `<option${String(i + 1) === String(S.smt) ? ' selected' : ''}>${i + 1}</option>`).join('')}</select></div></div>
+        <label>Nama prodi</label><input id="lbf-prodi" maxlength="80" value="${E(S.prodi)}" placeholder="mis. Ekonomi Syariah">`;
+      else if (j && j.tipe === 'pesantren') h += `<label>Tingkat / marhalah / kelas</label><input id="lbf-kls" list="lbf-kls-l" maxlength="40" value="${E(S.kelas)}" placeholder="mis. Wustha kelas 2"><datalist id="lbf-kls-l">${j.kelas.map(k => `<option value="${E(k)}">`).join('')}</datalist>
+        <label>Semester / caturwulan</label><select id="lbf-smt"><option value="">— pilih —</option>${['1', '2', 'Cawu 1', 'Cawu 2', 'Cawu 3'].map(x => `<option value="${x}"${x === S.smt ? ' selected' : ''}>${/^Cawu/.test(x) ? x : 'Semester ' + x}</option>`).join('')}</select>
+        <label style="display:flex;gap:8px;font-weight:600"><input type="checkbox" id="lbf-thf"${S.tahfiz ? ' checked' : ''} style="width:auto"> Program tahfiz (hafalan Al-Qur'an)</label>`;
+      else if (j) h += `<div class="lbf-g2"><div><label>Kelas / tingkat</label><select id="lbf-kls"><option value="">—</option>${j.kelas.map(k => `<option${k === S.kelas ? ' selected' : ''}>${E(k)}</option>`).join('')}</select></div>
+        <div><label>Semester di kelas ini</label><select id="lbf-smt"><option value="">—</option><option value="1"${S.smt === '1' ? ' selected' : ''}>Semester 1 (ganjil)</option><option value="2"${S.smt === '2' ? ' selected' : ''}>Semester 2 (genap)</option></select></div></div>
+        ${S.kelas && S.smt ? `<div class="lbf-info">Tercatat: <b>${j.kode === 'PAUD' ? E(S.kelas) : 'Kelas ' + E(S.kelas)} — Semester ${E(S.smt)}</b></div>` : ''}`;
+      if (sr) { const beda = j && (sr.jenjang !== S.jenjang || (sr.kelas && sr.kelas !== S.kelas) || (sr.smt && sr.smt !== String(S.smt)));
+        h += `<div class="lbf-info${beda ? ' warn' : ''}">💡 ${E(sr.teks)}.${beda ? `<label style="display:flex;gap:8px;font-weight:600;margin-top:6px"><input type="checkbox" id="lbf-konf"${S.konfirm ? ' checked' : ''} style="width:auto"> Posisi berbeda dari saran sudah saya periksa (mis. tinggal kelas, pindah, atau koreksi salah isi). Jelaskan di keterangan langkah 2.</label>` : ''}</div>`; }
+    } else if (S.langkah === 2) {
+      const P = pilihan();
+      h += `<label>Hasil semester — ${E(j.tipe === 'pt' ? 'Semester ' + S.smt : j.kode === 'PAUD' ? S.kelas + ' Semester ' + S.smt : (j.tipe === 'pesantren' ? S.kelas + ' ' + S.smt : 'Kelas ' + S.kelas + ' Semester ' + S.smt))}</label>
+        ${P.map(k => { const q = K.aturan.kondisi[k]; return `<label class="lbf-opt${S.kondisi === k ? ' on' : ''}"><input type="radio" name="lbf-kd" value="${k}"${S.kondisi === k ? ' checked' : ''}><span>${E(q.label)}${q.t ? '<span class="lbf-t">ditinjau WK II</span>' : ''}</span></label>`; }).join('')}
+        ${c && c.t ? '<div class="lbf-info warn">Kondisi ini ditinjau Wakil Ketua II. Pencairan berikutnya menunggu keputusan. Mohon jelaskan dengan jujur.</div>' : ''}
+        <label>Keterangan ${c && c.t ? '<span style="color:#b42318">*</span>' : '<span class="lbf-hint">(opsional)</span>'}</label><textarea id="lbf-ket" maxlength="500" placeholder="Jelaskan kondisi">${E(S.ket)}</textarea>
+        ${c && c.tujuan ? `<label>Sekolah / kampus / pondok tujuan <span style="color:#b42318">*</span></label><input id="lbf-tuj" maxlength="120" value="${E(S.tujuan)}" placeholder="mis. SMA Negeri 1 Lubuklinggau">` : ''}`;
+    } else if (S.langkah === 3) {
+      const sks = K.aturan.skala_tipe[j.tipe] || [], wajib = c.n === 'wajib';
+      if (!S.skala && sks.length === 1) S.skala = sks[0];
+      h += `<label>Skala nilai di rapor/KHS ${wajib ? '' : '<span class="lbf-hint">(opsional)</span>'}</label><select id="lbf-skala">${wajib ? '' : '<option value="">Tidak ada nilai</option>'}${wajib && !S.skala ? '<option value="">— pilih —</option>' : ''}${sks.map(x => `<option value="${x}"${x === S.skala ? ' selected' : ''}>${E(K.aturan.skala[x])}</option>`).join('')}</select>`;
+      if (S.skala === '100' || S.skala === '10') h += `<label>Rata-rata nilai (${S.skala === '100' ? '0–100' : '0–10'})</label><input id="lbf-na" inputmode="decimal" maxlength="6" value="${E(S.na)}">`;
+      if (S.skala === 'huruf') h += `<label>Nilai huruf rata-rata</label><select id="lbf-na"><option value="">—</option>${Object.keys(K.aturan.konversi.huruf).map(x => `<option${x === S.na ? ' selected' : ''}>${x}</option>`).join('')}</select>`;
+      if (S.skala === 'predikat') h += `<label>Predikat rata-rata</label><select id="lbf-na"><option value="">—</option>${Object.keys(K.aturan.konversi.predikat).map(x => `<option${x === S.na ? ' selected' : ''}>${E(x)}</option>`).join('')}</select>`;
+      if (S.skala === 'ipk') h += `<div class="lbf-g2"><div><label>IPS</label><input id="lbf-ips" inputmode="decimal" maxlength="4" value="${E(S.ips)}" placeholder="3,45"></div><div><label>IPK</label><input id="lbf-ipk" inputmode="decimal" maxlength="4" value="${E(S.ipk)}" placeholder="3,30"></div><div><label>SKS lulus</label><input id="lbf-sks" inputmode="numeric" maxlength="3" value="${E(S.sks)}"></div></div>
+        ${S.ips !== '' && Number(String(S.ips).replace(',', '.')) < K.aturan.ips_min ? `<div class="lbf-info warn">IPS di bawah ${String(K.aturan.ips_min).replace('.', ',')} — laporan akan ditinjau WK II.</div>` : ''}`;
+      if (S.skala === 'deskriptif') h += `<label>Perkembangan</label><select id="lbf-pk"><option value="">— pilih —</option>${K.aturan.perkembangan.map(x => `<option${x === S.pk ? ' selected' : ''}>${E(x)}</option>`).join('')}</select><label>Catatan singkat <span class="lbf-hint">(dari rapor)</span></label><input id="lbf-pkc" maxlength="300" value="${E(S.pkc)}">`;
+      const kv = konversi(); if (S.skala && S.skala !== 'deskriptif') h += `<div class="lbf-info">Nilai rekap (0–100): <b>${kv == null ? '—' : String(kv).replace('.', ',')}</b></div>`;
+      if (S.skala) {
+        if (j.tipe === 'pt') h += `<label style="display:flex;gap:8px;font-weight:600"><input type="checkbox" id="lbf-tdk"${S.tercantum === 'tidak' ? ' checked' : ''} style="width:auto"> Kehadiran tidak tercantum di KHS</label>`;
+        if (!(j.tipe === 'pt' && S.tercantum === 'tidak')) { const ps = persen();
+          h += `<label>Kehadiran <span class="lbf-hint">(jumlah hari, sesuai rapor)</span></label><div class="lbf-g4"><div><label style="margin:0" class="lbf-hint">Sakit</label><input id="lbf-s" inputmode="numeric" maxlength="3" value="${E(S.s)}"></div><div><label style="margin:0" class="lbf-hint">Izin</label><input id="lbf-i" inputmode="numeric" maxlength="3" value="${E(S.i)}"></div><div><label style="margin:0" class="lbf-hint">Alpa</label><input id="lbf-a" inputmode="numeric" maxlength="3" value="${E(S.a)}"></div><div><label style="margin:0" class="lbf-hint">Hari efektif</label><input id="lbf-he" inputmode="numeric" maxlength="3" value="${E(S.he)}" placeholder="bila ada"></div></div>
+            <div class="lbf-info">Kehadiran: <b>${ps == null ? (S.he === '' ? 'dihitung bila hari efektif diisi' : '—') : String(ps).replace('.', ',') + '%'}</b></div>`; }
+      }
+      if (S.tahfiz || (j.kode === 'PES' && (S.htt !== ''))) h += `<label>Hafalan (juz)</label><div class="lbf-g2"><div><label style="margin:0" class="lbf-hint">Target</label><input id="lbf-htg" inputmode="decimal" maxlength="4" value="${E(S.htg)}"></div><div><label style="margin:0" class="lbf-hint">Bertambah semester ini</label><input id="lbf-htb" inputmode="decimal" maxlength="4" value="${E(S.htb)}"></div><div><label style="margin:0" class="lbf-hint">Total hafalan</label><input id="lbf-htt" inputmode="decimal" maxlength="4" value="${E(S.htt)}"></div></div>`;
+    } else {
+      const ds = dokSet();
+      h += `<div class="lbf-hint">Maksimal ${K.aturan.maks_file} file per dokumen (JPG/PNG/PDF). Foto otomatis dikecilkan.</div>` + ds.wajib.concat(ds.opsional).map(d => `<div class="lbf-dok"><b>${E(K.aturan.dok_label[d])}</b> ${ds.wajib.includes(d) ? '<span style="color:#b42318">*</span>' : '<span class="lbf-hint">(opsional)</span>'}
+        <input type="file" multiple accept="image/*,application/pdf" data-dok="${d}" style="margin-top:6px"><div class="lbf-pv">${(S.dok[d] || []).map((f, i) => `<span>📎 ${E(f.nama || 'file ' + (i + 1))}</span>`).join('')}</div></div>`).join('');
+      h += `<label>Prestasi <span class="lbf-hint">(bila ada)</span></label><input id="lbf-pres" maxlength="300" value="${E(S.prestasi)}">
+        <label style="display:flex;gap:8px;font-weight:600"><input type="checkbox" id="lbf-izin"${S.izin ? ' checked' : ''} style="width:auto"> Kami mengizinkan BAZNAS menulis cerita singkat perkembangan ini (nama samaran, tanpa foto & nilai)</label>
+        ${S.izin ? `<textarea id="lbf-cer" maxlength="800" placeholder="Cerita singkat (opsional)">${E(S.cerita)}</textarea>` : ''}
+        <div class="lbf-info"><b>Ringkasan</b><div class="lbf-sum" style="margin-top:6px">${ringkasan().map(([a, b]) => `<div>${E(a)}</div><div>${E(b)}</div>`).join('')}</div></div>`;
+    }
+    h += `<div id="lbf-err"></div><div class="lbf-nav">${S.langkah > 1 ? '<button type="button" class="lbf-k" id="lbf-kem">← Kembali</button>' : ''}<button type="button" class="lbf-l" id="lbf-lan">${S.langkah < 4 ? 'Lanjut →' : 'Kirim Laporan'}</button></div></div>`;
+    box.innerHTML = h; pasang();
+  }
+  function ringkasan() {
+    const j = J(), c = C(), kv = konversi(), ps = persen(), out = [['Periode', S.periode + (S.susulan ? ' (susulan)' : '')], ['Jenjang', j ? j.label : ''], ['Posisi', j && j.tipe === 'pt' ? 'Semester ' + S.smt + ' · ' + S.prodi : S.kelas + ' — ' + (/^Cawu/.test(S.smt) ? S.smt : 'Semester ' + S.smt)], ['Hasil', c ? c.label + (c.t ? ' (ditinjau WK II)' : '') : '']];
+    if (S.tujuan && c && c.tujuan) out.push(['Tujuan', S.tujuan]);
+    if (nilaiDipakai() && S.skala) { out.push(['Nilai', S.skala === 'deskriptif' ? S.pk : S.skala === 'ipk' ? 'IPS ' + S.ips + ' · IPK ' + S.ipk + ' → ' + kv : S.na + ' → ' + kv]); out.push(['Kehadiran', j.tipe === 'pt' && S.tercantum === 'tidak' ? 'Tidak tercantum di KHS' : 'S ' + (S.s || 0) + ' · I ' + (S.i || 0) + ' · A ' + (S.a || 0) + (ps != null ? ' → ' + ps + '%' : '')]); }
+    if (S.htt !== '') out.push(['Hafalan', '+' + (S.htb || 0) + ' juz, total ' + S.htt + ' juz']);
+    out.push(['Dokumen', Object.keys(S.dok).map(d => K.aturan.dok_label[d].split(' (')[0] + ' (' + S.dok[d].length + ')').join('; ') || '—']);
+    return out;
+  }
+  function pasang() {
+    box.querySelectorAll('select,input,textarea').forEach(e => {
+      if (e.type === 'file') { e.addEventListener('change', async () => { const d = e.dataset.dok, fs = [...e.files].slice(0, K.aturan.maks_file), out = [];
+        const pv = e.parentElement.querySelector('.lbf-pv'); pv.innerHTML = '<span>Memproses…</span>';
+        try { for (const f of fs) { const k = await K.kompres(f); out.push({ mime: k.mime, base64: k.base64, nama: f.name }); } S.dok[d] = out; pv.innerHTML = out.map(f => `<span>📎 ${E(f.nama)}</span>`).join('') + (e.files.length > K.aturan.maks_file ? `<span style="color:#b42318">Hanya ${K.aturan.maks_file} file pertama yang dipakai</span>` : ''); }
+        catch (er) { pv.innerHTML = `<span style="color:#b42318">${E(er.message)}</span>`; e.value = ''; } }); return; }
+      const ulang = ['lbf-per', 'lbf-jen', 'lbf-kls', 'lbf-smt', 'lbf-skala', 'lbf-thf', 'lbf-tdk', 'lbf-izin', 'lbf-konf'].includes(e.id) || e.name === 'lbf-kd';
+      e.addEventListener(ulang ? 'change' : 'input', () => { const fk = document.activeElement && document.activeElement.id; baca();
+        if (e.id === 'lbf-jen') { S.kelas = ''; S.smt = ''; S.kondisi = ''; S.skala = ''; } if (['lbf-kls', 'lbf-smt', 'lbf-per'].includes(e.id)) S.kondisi = '';
+        if (ulang || ['lbf-na', 'lbf-ips', 'lbf-ipk', 'lbf-s', 'lbf-i', 'lbf-a', 'lbf-he'].includes(e.id)) { const pos = e.selectionStart; gambar(); const n = fk && box.querySelector('#' + fk); if (n && !ulang) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) { } } } });
+    });
+    const kem = box.querySelector('#lbf-kem'); if (kem) kem.onclick = () => { baca(); S.langkah--; if (S.langkah === 3 && !nilaiDipakai()) S.langkah = 2; gambar(); box.scrollIntoView({ block: 'start' }); };
+    box.querySelector('#lbf-lan').onclick = async () => {
+      baca(); const g = cek(S.langkah), er = box.querySelector('#lbf-err');
+      if (g.length) { er.innerHTML = `<div class="lbf-info bad"><b>Mohon lengkapi:</b> ${E(g.join(', '))}.</div>`; return; }
+      if (S.langkah < 4) { S.langkah++; if (S.langkah === 3 && !nilaiDipakai()) S.langkah = 4; gambar(); box.scrollIntoView({ block: 'start' }); return; }
+      const b = box.querySelector('#lbf-lan'); b.disabled = true; b.textContent = 'Mengirim…';
+      try { const r = await K.kirim(payload()); if (!r.ok) { er.innerHTML = `<div class="lbf-info bad">${E(r.pesan || 'Gagal mengirim.')}</div>`; return; }
+        box.innerHTML = `<div class="lbf"><div class="lbf-info ok">✅ ${E(r.pesan)}${r.id_laporan ? ' Nomor laporan: <b>' + E(r.id_laporan) + '</b>' : ''}</div></div>`; if (K.selesai) K.selesai(r); }
+      catch (x) { er.innerHTML = '<div class="lbf-info bad">Gagal terhubung ke server. Coba lagi.</div>'; }
+      finally { const b2 = box.querySelector('#lbf-lan'); if (b2) { b2.disabled = false; b2.textContent = 'Kirim Laporan'; } }
+    };
+  }
+  function payload() {
+    const j = J(), n = x => String(x == null ? '' : x).replace(',', '.'), pakai = nilaiDipakai() && S.skala;
+    const p = { periode: S.periode, jenjang_lapor: S.jenjang, kelas_tingkat: j.tipe === 'pt' ? '' : S.kelas, semester_ke: String(S.smt), prodi: S.prodi, periode_tipe: j.tipe === 'pesantren' && !/^Cawu/.test(S.smt) ? 'hijriah' : 'smt',
+      kondisi_kode: S.kondisi, keterangan: S.ket, sekolah_tujuan: C().tujuan ? S.tujuan : '', skala_nilai: pakai ? S.skala : '', prestasi: S.prestasi, izin_cerita: S.izin, cerita_singkat: S.izin ? S.cerita : '',
+      dokumen: Object.keys(S.dok).map(d => ({ jenis: d, files: S.dok[d].map(f => ({ mime: f.mime, base64: f.base64 })) })) };
+    if (pakai) { Object.assign(p, { nilai_asli: n(S.na), ips: n(S.ips), ipk: n(S.ipk), sks_lulus: S.sks, perkembangan_deskriptif: S.pk, perkembangan_catatan: S.pkc, kehadiran_tercantum: j.tipe === 'pt' ? S.tercantum : 'ya' });
+      if (!(j.tipe === 'pt' && S.tercantum === 'tidak')) Object.assign(p, { sakit: S.s, izin: S.i, alpa: S.a, hari_efektif: S.he }); }
+    if (j.kode === 'PES' && S.htt !== '') Object.assign(p, { hafalan_target: n(S.htg), hafalan_tambah: n(S.htb), hafalan_total: n(S.htt) });
+    return p;
+  }
+  /** Daftar periode yang bisa dilaporkan: semester belum lapor (terlama dulu) + laporan yang perlu diperbaiki + semester berjalan. */
+  function periodeUntuk(p, sekarang) {
+    const out = (p.belum || []).map(b => ({ label: b.label, terlambat: b.terlambat, catatan: b.terlambat ? 'terlambat ' + b.hari + ' hari' : b.wajib ? 'wajib, batas ' + b.batas.split('-').reverse().join('/') : '' }));
+    (p.laporan || []).forEach(l => { if (['Perlu dilengkapi', 'Menunggu rapor', 'Menunggu'].includes(l.status) && !out.some(o => o.label === l.semester)) out.push({ label: l.semester, catatan: 'perbarui (' + l.status.toLowerCase() + ')' }); });
+    if (sekarang && !out.some(o => o.label === sekarang) && !(p.laporan || []).some(l => l.semester === sekarang)) out.push({ label: sekarang, catatan: 'semester berjalan' });
+    return out;
+  }
+  return { buka, periodeUntuk };
+})();
+if (typeof module !== 'undefined') module.exports = { LBF };
 function lbErr(id,m){const e=document.getElementById(id);e.innerHTML=m;e.style.display=m?'block':'none';}
 async function lbMasuk(ulang){
   const id=ulang?LB.id:v('lb-mid'),tgl=ulang?LB.tgl:v('lb-tgl');lbErr('lb-err','');
@@ -1564,6 +1763,7 @@ function lbTampil(){
         '<div style="font-weight:800">'+esc(p.nama)+(p.saya?'<span class="kel-tag">Saya</span>':'')+'</div>'+
         '<div style="font-size:12.5px;color:var(--g500)">'+esc(p.jenjang||'-')+(p.kelas?' · kelas '+esc(p.kelas):'')+(p.semester_kuliah?' · semester '+esc(p.semester_kuliah):'')+' · '+esc(p.status_beasiswa)+'</div>'+
         '<div style="margin-top:4px">'+esc(r.periode_wajib)+': '+stLb(w?w.status:'Belum lapor')+(w&&w.catatan?' <span style="font-size:12px;color:var(--red)">'+esc(w.catatan)+'</span>':'')+'</div>'+
+        ((p.belum||[]).length?'<div style="margin-top:4px;font-size:12.5px">Belum lapor: '+p.belum.map(b=>'<b>'+esc(b.label)+'</b>'+(b.terlambat?' <span class="lb-st Perlu">terlambat '+b.hari+' hari</span>':b.wajib?' (wajib, batas '+tglPanjang(b.batas)+')':'')).join(', ')+'</div>':'')+
         htmlLaporanBea(p.laporan)+'</div></label>';
     }).join('');
   document.querySelectorAll('input[name=lb-p]').forEach(x=>x.addEventListener('change',()=>{LB.pilih=x.value;lbTampil();}));
@@ -1572,6 +1772,12 @@ function lbTampil(){
   const sel=document.getElementById('lb-periode'),lama=sel.value;
   sel.innerHTML=r.periode_pilihan.map(x=>'<option'+(x===(lama||r.periode_wajib)?' selected':'')+'>'+esc(x)+'</option>').join('');
   if(!v('lb-kelas'))document.getElementById('lb-kelas').value=p.kelas||(p.semester_kuliah?'Semester '+p.semester_kuliah:'');
+  // v260: form 4 langkah (kondisi per jenjang & semester, dokumen sesuai kondisi, laporan susulan)
+  if(r.aturan&&typeof LBF!=='undefined'){const pp=LBF.periodeUntuk(p,r.periode_sekarang);const w=document.getElementById('lb-wiz');
+    if(!pp.length){w.innerHTML='<div class="lbf-info ok" style="background:#e8f5e9;border-radius:9px;padding:10px 12px">✅ Semua laporan semester untuk '+esc(p.nama)+' sudah dikirim. Terima kasih.</div>';}
+    else LBF.buka(w,{aturan:r.aturan,penerima:p,pilihanPeriode:pp,kompres:kompres,
+      kirim:d=>api('lb_kirim',Object.assign(d,{mustahikId:LB.id,tanggalLahir:LB.tgl,penerima:LB.pilih,website:v('lb-website')})),
+      selesai:async res=>{await lbMasuk(true);const ok=document.getElementById('lb-ok');ok.innerHTML='<div style="background:var(--teal-light);border:1px solid #b2ddd6;color:var(--teal-dark);border-radius:9px;padding:10px 12px;margin-bottom:8px">✅ '+esc(res.pesan)+' Nomor laporan: <strong>'+esc(res.id_laporan)+'</strong></div>';ok.scrollIntoView({block:'center'});}});}
 }
 async function lbKirim(){
   lbErr('lb-err2','');
