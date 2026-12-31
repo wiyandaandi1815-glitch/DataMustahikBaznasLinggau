@@ -20496,6 +20496,82 @@ async function isbBuka(no) { const b = document.getElementById('tab-is-btn'); sw
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mulai);else mulai();
 })();
 
+// ═════════ v259 — Tampilan HP: halaman tidak boleh melebar dari layar (Pengajuan Masuk, modal, pesan muat) ═════════
+// Hanya CSS untuk layar ≤ 700 px (tampilan komputer tidak berubah) + urutan tombol footer modal Pengajuan di HP + alat cek ?debug=lebar.
+(function () {
+  if (typeof document === 'undefined') return;
+  const css = document.createElement('style'); css.id = 'hp-lebar-css';
+  css.textContent = `
+#muat-pesan{width:max-content;max-width:calc(100vw - 24px);white-space:normal;text-align:center;box-sizing:border-box}
+@media (max-width:700px){
+  html{overflow-x:hidden}
+  @supports (overflow:clip){html,body{overflow-x:clip}}
+  html,body{max-width:100%}
+  .main,.card,.tbl-scroll,.tab-pane{max-width:100%;min-width:0;box-sizing:border-box}
+  .tbl-scroll{overflow-x:auto!important;-webkit-overflow-scrolling:touch}
+  #t-pengajuan .tbl-scroll{overflow-x:clip!important}
+  /* bayangan kolom lengket tabel utama (8 px, position:absolute) ikut keluar dari wadah gulir semua tabel → matikan di HP */
+  thead th:nth-child(4)::after,tbody td:nth-child(4)::after,thead th:last-child::before,tbody td:last-child:not([data-l])::before{display:none!important}
+  #ast-grafik table.pj-tbl{min-width:0!important;width:100%}
+  #ast-grafik table th,#ast-grafik table td{white-space:normal!important;padding:6px!important}
+  #ast-grafik table .btn{white-space:normal;padding:4px 8px}
+  /* kartu Pengajuan Masuk */
+  #t-pengajuan table.pj-tbl tr{grid-template-columns:minmax(0,1fr) auto!important;max-width:100%;box-sizing:border-box}
+  #t-pengajuan table.pj-tbl tr td{min-width:0!important;max-width:100%;overflow-wrap:anywhere}
+  #t-pengajuan table.pj-tbl tr td.mono{white-space:nowrap;overflow-wrap:normal;min-width:7.5em!important}
+  #t-pengajuan table.pj-tbl tr:not(.pj-grup) td:nth-child(2){order:1}
+  #t-pengajuan table.pj-tbl tr:not(.pj-grup) td:nth-child(3){order:3}
+  #t-pengajuan table.pj-tbl tr:not(.pj-grup) td.pjr-a{order:4}
+  #t-pengajuan table.pj-tbl tr:not(.pj-grup) td:nth-child(4){display:contents}
+  #t-pengajuan table.pj-tbl tr:not(.pj-grup) td:nth-child(4)>:first-child{grid-column:2;grid-row:1;justify-self:end;align-self:start;max-width:45vw;white-space:normal;text-align:right}
+  #t-pengajuan table.pj-tbl tr:not(.pj-grup) td:nth-child(4)>:not(:first-child){grid-column:1/-1;order:2;margin-top:0!important;text-align:left;white-space:normal;overflow-wrap:anywhere}
+  #t-pengajuan table.pj-tbl .badge{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+  #t-pengajuan .pjr-aksi .btn{white-space:normal}
+  #t-pengajuan table.pj-tbl tr.pj-grup{max-width:100%}
+  #t-pengajuan table.pj-tbl tr.pj-grup td{white-space:normal!important;overflow-wrap:anywhere;display:block}
+  #t-pengajuan table.pj-tbl tr.pj-grup td span{display:block;font-size:11.5px;margin-top:2px}
+  /* semua modal di HP: pas layar, judul & tombol selalu terlihat */
+  .modal-overlay{padding:8px!important;left:0;right:0}
+  .modal-overlay .modal{width:100%!important;max-width:calc(100vw - 16px)!important;max-height:calc(100vh - 16px);margin:0 auto;box-sizing:border-box}
+  @supports (height:100dvh){.modal-overlay .modal{max-height:calc(100dvh - 16px)}}
+  .modal-overlay .modal-hdr{position:sticky;top:0;z-index:2;background:#fff;gap:8px}
+  .modal-overlay .modal-hdr h3{min-width:0;overflow-wrap:anywhere}
+  .modal-overlay .modal-hdr .x-btn{flex:none}
+  .modal-overlay .modal-body{overflow-x:hidden!important;overflow-wrap:anywhere;min-width:0;min-height:0}
+  .modal-overlay .modal-body table{display:block;max-width:100%;overflow-x:auto}
+  .modal-overlay .modal-ftr{position:sticky;bottom:0;z-index:2;background:#fff;flex-direction:column;align-items:stretch;gap:6px}
+  .modal-overlay .modal-ftr>*{width:100%;margin:0!important;white-space:normal}
+  #modal-pj .modal-ftr .pjf-1{order:1}#modal-pj .modal-ftr .pjf-2{order:2}#modal-pj .modal-ftr .pjf-3{order:3}#modal-pj .modal-ftr .pjf-4{order:4}#modal-pj .modal-ftr .pjf-5{order:5}#modal-pj .modal-ftr .pjf-9{order:9}
+}`;
+  document.head.appendChild(css);
+
+  // urutan tombol footer modal Pengajuan di HP: Lengkapi & Terima → Simpan Jadwal → Tidak Memenuhi Syarat → Surat Permohonan → (lain) → Tutup
+  const URUT = [[/Lengkapi|Terima/i, 1], [/Jadwal/i, 2], [/Tidak Memenuhi/i, 3], [/Surat Permohonan/i, 4], [/^\s*Tutup\s*$/i, 9]];
+  function urutFooter() {
+    const f = document.querySelector('#modal-pj .modal-ftr'); if (!f) return;
+    [...f.children].forEach(b => { const t = b.textContent || '', u = URUT.find(([r]) => r.test(t)); const k = 'pjf-' + (u ? u[1] : 5);
+      if (!b.classList.contains(k)) { b.classList.remove('pjf-1', 'pjf-2', 'pjf-3', 'pjf-4', 'pjf-5', 'pjf-9'); b.classList.add(k); } });
+  }
+  function pasang() {
+    const f = document.querySelector('#modal-pj .modal-ftr');
+    if (f && !f.dataset.urut) { f.dataset.urut = '1'; new MutationObserver(urutFooter).observe(f, { childList: true, subtree: true, characterData: true }); urutFooter(); }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang); else pasang();
+  setTimeout(pasang, 1500); document.addEventListener('click', () => setTimeout(pasang, 50), true);
+
+  // alat cek pengembang: ?debug=lebar → catat elemen yang meluber keluar layar
+  if (/[?&]debug=lebar\b/.test(location.search)) {
+    window.cekLebar = function () {
+      const W = document.documentElement.clientWidth, sw = document.documentElement.scrollWidth, L = [];
+      if (sw > W) document.querySelectorAll('body *').forEach(e => { const cs = getComputedStyle(e); if (cs.display === 'none' || cs.position === 'fixed') return;
+        const r = e.getBoundingClientRect(); if (r.right > W + 1 && r.width > 0 && ![...e.children].some(c => c.getBoundingClientRect().right > W + 1)) L.push({ el: e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).join('.') : ''), kanan: Math.round(r.right), teks: (e.textContent || '').trim().slice(0, 60) }); });
+      if (sw > W) console.warn('[debug=lebar] halaman ' + sw + ' px > layar ' + W + ' px', L); else console.log('[debug=lebar] OK ' + sw + ' px');
+      return { lebar: sw, layar: W, luber: L };
+    };
+    setInterval(() => { const d = document.documentElement; if (d.scrollWidth > d.clientWidth) window.cekLebar(); }, 3000);
+  }
+})();
+
 /* v97 — Alamat berjenjang (Provinsi → Kab/Kota → Kecamatan → Desa/Kelurahan) + Jalan/No, RT, RW.
    Data: Kepmendagri No. 300.2.2-2430 Tahun 2025 (cahyadsn/wilayah, MIT), file statis /wilayah/*.json di situs sendiri.
    Pakai: const w = Wil.pasang({ prov:'id', kota:'id', kec:'id', kel:'id', jalan:'id', kode:'id', rt:'id', rw:'id', pos:'id', bawaan:'16.73' });
@@ -24854,7 +24930,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.31-1353';
+const APP_VERSI='2026.12.31-1438';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
