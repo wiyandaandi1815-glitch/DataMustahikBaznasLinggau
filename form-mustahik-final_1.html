@@ -18444,6 +18444,417 @@ async function dtaTutup(id, aksi) { let al = ''; if (aksi === 'hapus') { al = pr
 .dta-n{font-variant-numeric:tabular-nums;color:#991b1b;font-weight:600}.dta-a{display:flex;gap:4px;align-items:flex-start;flex-shrink:0}.dta-f label{display:flex;flex-direction:column;font-size:12px;font-weight:600;gap:3px;margin-bottom:8px}.dta-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 @media(max-width:640px){.dta-i{flex-direction:column}.uam-k b{font-size:17px}}`; document.head.appendChild(c); })();
 
+// ═════════ v255 — 🏗 ASET & PENYUSUTAN (menu "segera" susut, kini aktif lewat KEU_AKTIF.susut) ═════════
+// Register aset tetap & aset kelolaan, impor ASET_TETAP Buku Bukti Kas, jadwal penyusutan, usulan jurnal penyusutan (tanpa dobel),
+// penghapusan (Ketua) + BA, inventarisasi tahunan lewat HP (label QR → #aset=<kode>).
+let astD = null, astInv = null, astTab = 'daftar', astPos = '', astCari = '';
+const astE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const astRp = n => (Number(n) < 0 ? '−' : '') + 'Rp ' + Math.round(Math.abs(Number(n) || 0)).toLocaleString('id-ID');
+const astTgl = t => t ? String(t).slice(0, 10).split('-').reverse().join('/') : '—';
+const astBlnNama = b => b ? new Date(b + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }) : '—';
+const astHari = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+const AST_ST = { aktif: ['Aktif', 'hijau'], inventaris: ['Inventaris', 'kuning'], hilang: ['Hilang', 'merah'], dihapus: ['Dihapus', 'abu'], dilelang: ['Dilelang', 'abu'], dihibahkan: ['Dihibahkan', 'abu'], dijual: ['Dijual', 'abu'] };
+const astAktif = a => !['dihapus', 'hilang', 'dilelang', 'dihibahkan', 'dijual'].includes(a.status);   // barang masih ada (termasuk inventaris)
+
+/** Baca sheet ASET_TETAP / ASET_KELOLAAN (array of arrays) → baris impor. Dipakai juga oleh uji server. */
+function astParseExcel(aoa, jenis) {
+  const xTgl = v => typeof v === 'number' ? new Date(Math.round((v - 25569) * 864e5)).toISOString().slice(0, 10) : (v instanceof Date ? new Date(v.getTime() + 7 * 36e5).toISOString().slice(0, 10) : String(v || '').slice(0, 10));
+  const h = aoa.findIndex(r => r.some(v => /^(Nama dan Jenis Barang|Jenis aset)$/i.test(String(v).trim()))); if (h < 0) return [];
+  const H = aoa[h].map(v => String(v).trim().toLowerCase()), c = (...n) => { for (const k of n) { const i = H.findIndex(x => x.startsWith(k.toLowerCase())); if (i >= 0) return i; } return -1; };
+  const C = jenis === 'kelolaan'
+    ? { no: c('no. inventaris'), nama: c('jenis aset'), tgl: c('tgl perolehan'), harga: c('harga perolehan'), masa: c('umur manfaat'), akun_aset: c('akun aset'), akun_akum: c('akun akumulasi'), akun_beban: c('akun penyaluran'),
+        sumber_dana: c('sumber dana'), kondisi: c('kondisi'), kelompok: c('kelompok'), id_mustahik: c('id mustahik'), nama_mustahik: c('nama mustahik') }
+    : { no: c('no'), nama: c('nama dan jenis'), tgl: c('tgl perolehan'), qty: c('qty'), satuan: c('satuan'), harga_satuan: c('harga satuan'), harga: c('harga perolehan'), kelompok: c('klp'), masa: c('masa manfaat'),
+        akun_aset: c('akun aset'), akun_akum: c('akun akumulasi'), sumber_dana: c('sumber dana'), lokasi: c('lokasi'), kondisi: c('kondisi'), akum_awal: c('akumulasi s.d.'), catatan: c('catatan'), akun_beban: c('akun beban') };
+  const g = (r, k) => C[k] >= 0 ? r[C[k]] : '';
+  return aoa.slice(h + 1).filter(r => String(g(r, 'nama')).trim() && Number(g(r, 'harga')) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(xTgl(g(r, 'tgl')))).map(r => {
+    const o = { jenis, no: String(g(r, 'no')).trim(), nama: String(g(r, 'nama')).trim(), tgl: xTgl(g(r, 'tgl')), qty: g(r, 'qty') || 1, satuan: g(r, 'satuan') || '', harga_satuan: g(r, 'harga_satuan') || '',
+      harga: g(r, 'harga'), kelompok: String(g(r, 'kelompok') || '').trim(), masa: g(r, 'masa') || '', akun_aset: String(g(r, 'akun_aset') || ''), akun_akum: String(g(r, 'akun_akum') || ''), akun_beban: String(g(r, 'akun_beban') || ''),
+      sumber_dana: g(r, 'sumber_dana') || '', lokasi: g(r, 'lokasi') || '', kondisi: g(r, 'kondisi') || '', catatan: g(r, 'catatan') || '' };
+    const aa = g(r, 'akum_awal'); if (aa !== '' && aa != null) o.akum_awal = aa;
+    if (jenis === 'kelolaan') { o.id_mustahik = g(r, 'id_mustahik') || ''; o.nama_mustahik = g(r, 'nama_mustahik') || ''; }
+    return o; });
+}
+if (typeof module !== 'undefined') module.exports = { astParseExcel };
+
+async function astMuat(segar) {
+  const el = document.getElementById('ast-isi'); if (!el) return; if (!astD || segar === false) el.innerHTML = '<div class="hint">Memuat…</div>';
+  const r = await dbApi('aset_daftar', { posisi: astPos || astHari().slice(0, 7) }).catch(e => ({ ok: false, pesan: e.message }));
+  if (!r.ok) { el.innerHTML = `<div class="hint" style="color:#b91c1c">${astE(r.pesan)}</div>`; return; }
+  astD = r; astPos = r.posisi; if (astTab === 'inventaris') await astMuatInv(); astGambar(); astDariHash();
+}
+async function astMuatInv() { const r = await dbApi('aset_inv_rekap', { tahun: astPos.slice(0, 4) }).catch(e => ({ ok: false, pesan: e.message })); astInv = r.ok ? r : null; }
+function astGaya() {
+  if (document.getElementById('ast-css')) return; const s = document.createElement('style'); s.id = 'ast-css';
+  s.textContent = `.ast-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0 0 12px}.ast-k{background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:10px 14px}
+.ast-k small{display:block;color:#64748b;font-size:11.5px}.ast-k b{font-size:17px}.ast-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}.ast-tabs button.on{background:var(--green,#0f766e);color:#fff}
+.ast-tbl td,.ast-tbl th{font-size:12.5px;white-space:nowrap}.ast-tbl td.w{white-space:normal;min-width:180px}.ast-tbl tr.ast-r{cursor:pointer}.ast-tbl tr.ast-r:hover{background:#f0fdf4}
+.ast-b{display:inline-block;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:700}.ast-b.hijau{background:#dcfce7;color:#166534}.ast-b.merah{background:#fee2e2;color:#991b1b}.ast-b.abu{background:#e2e8f0;color:#334155}.ast-b.kuning{background:#fef3c7;color:#92400e}
+.ast-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}.ast-bar input,.ast-bar select{width:auto;margin:0}.ast-pg{height:8px;background:#e2e8f0;border-radius:6px;overflow:hidden}.ast-pg i{display:block;height:100%;background:#16a34a}
+#modal-ast .modal-ftr{flex-wrap:wrap}.ast-dg{display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:14px}@media(max-width:600px){.ast-dg{grid-template-columns:1fr}}
+.ast-f{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 12px}.ast-f label{font-size:12px;margin:0}.ast-f input,.ast-f select,.ast-f textarea{margin:2px 0 0}`;
+  document.head.appendChild(s);
+}
+function astGambar() {
+  astGaya(); const el = document.getElementById('ast-isi'), d = astD; if (!el || !d) return;
+  const aktif = d.data.filter(astAktif), belumVer = d.data.filter(a => a.verif !== 'ya' && astAktif(a)).length, usulHps = d.hapus.filter(h => h.status === 'diusulkan').length;
+  const kartu = (j, v, k) => `<div class="ast-k"><small>${j}</small><b>${v}</b>${k ? `<small>${k}</small>` : ''}</div>`;
+  const tab = (k, t, n) => `<button class="btn btn-sm btn-outline${astTab === k ? ' on' : ''}" type="button" onclick="astPindah('${k}')">${t}${n ? ` <span class="ast-b kuning">${n}</span>` : ''}</button>`;
+  el.innerHTML = `<div class="ast-bar"><label style="margin:0">Posisi s.d. akhir</label><input type="month" id="ast-pos" value="${astE(d.posisi)}" onchange="astPos=this.value;astMuat(false)">
+      ${d.boleh_kelola ? '<button class="btn btn-primary btn-sm" type="button" onclick="astForm()">＋ Tambah aset</button>' : ''}
+      ${d.boleh_wk3 ? '<button class="btn btn-outline btn-sm" type="button" onclick="astImporForm()">⬆ Impor dari Buku Bukti Kas</button>' : ''}
+      ${d.boleh_ekspor ? '<button class="btn btn-outline btn-sm" type="button" onclick="astEkspor()">⬇ Ekspor CSV</button>' : ''}</div>
+    <div class="ast-grid">${kartu('Aset aktif', aktif.length + ' item', d.data.length - aktif.length ? (d.data.length - aktif.length) + ' sudah dihapus/hilang' : '')}${kartu('Harga perolehan', astRp(d.total.harga))}
+      ${kartu('Akumulasi penyusutan', astRp(d.total.akum), 's.d. ' + astBlnNama(d.posisi))}${kartu('Nilai buku', astRp(d.total.nb))}${kartu('Penyusutan bulan ini', astRp(d.total.susut), astBlnNama(d.posisi))}</div>
+    ${belumVer ? `<div class="hint" style="background:#fef3c7;padding:8px 12px;border-radius:8px;margin-bottom:10px">⚠️ ${belumVer} aset baru menunggu verifikasi nilai oleh WK III — belum ikut penyusutan.</div>` : ''}
+    <div class="ast-tabs">${tab('daftar', '📋 Daftar aset')}${tab('jurnal', '🧾 Jurnal penyusutan', d.bulan.filter(b => !b.cocok && b.periode < astHari().slice(0, 7)).length)}${tab('hapus', '🔁 Tindak lanjut', usulHps)}${tab('pajak', '💰 Penjualan & pajak')}${tab('inventaris', '📱 Inventarisasi')}${d.boleh_wk3 ? tab('atur', '⚙ Pengaturan') : ''}</div>
+    <div id="ast-bag"></div>`;
+  ({ daftar: astDaftar, jurnal: astJurnal, hapus: astHapus, inventaris: astInventaris, atur: astAtur, pajak: astPajak }[astTab] || astDaftar)();
+}
+async function astPindah(k) { astTab = k; if (k === 'inventaris' && !astInv) { await astMuatInv(); } astGambar(); }
+
+// ── daftar ──
+function astDaftar() {
+  const d = astD, b = document.getElementById('ast-bag');
+  b.innerHTML = `<div class="ast-bar"><input type="search" id="ast-cari" placeholder="🔍 Cari kode, nama, lokasi, pemegang…" style="min-width:260px" value="${astE(astCari)}" oninput="astCari=this.value;astSaring()">
+      <select id="ast-fk" onchange="astSaring()"><option value="">Semua kategori</option>${Object.keys(d.kategori).map(k => `<option value="${k}">${k} — ${astE(d.kategori[k])}</option>`).join('')}</select>
+      <select id="ast-fs" onchange="astSaring()"><option value="aktif">Aset aktif</option><option value="">Semua</option><option value="inv">Barang inventaris</option><option value="hapus">Sudah dihapus/hilang/dijual</option><option value="jalan">Masih disusutkan</option><option value="habis">Nilai buku nol</option></select>
+      <span class="hint" id="ast-n"></span></div>
+    <div style="overflow-x:auto"><table class="pj-tbl ast-tbl"><thead><tr><th>Kode</th><th>Nama</th><th>Perolehan</th><th style="text-align:right">Harga</th><th style="text-align:right">Akumulasi</th><th style="text-align:right">Nilai buku</th><th>Kondisi</th><th>Lokasi</th><th>Status</th></tr></thead>
+    <tbody>${d.data.map(a => { const s = AST_ST[a.status] || [a.status, 'abu'];
+      const cari = [a.id, a.nama, a.lokasi, a.pemegang, a.no_lama, a.nama_mustahik, a.sumber_dana, a.pemberi].join(' ').toLowerCase();
+      return `<tr class="ast-r" data-cari="${astE(cari)}" data-k="${a.kategori}" data-s="${!astAktif(a) ? 'hapus' : a.status === 'inventaris' ? 'inv' : 'aktif'}" data-j="${a.selesai ? 'habis' : 'jalan'}" onclick="astDetail('${astE(a.id)}')">
+        <td><b>${astE(a.id)}</b>${a.jenis === 'kelolaan' ? ' <span class="ast-b kuning">kelolaan</span>' : ''}</td><td class="w">${astE(a.nama)}${a.qty > 1 ? ` <small>(${a.qty} ${astE(a.satuan)})</small>` : ''}${a.verif !== 'ya' ? ' <span class="ast-b kuning">belum verifikasi</span>' : ''}${a.beda_awal ? ' <span class="ast-b merah" title="Akumulasi Excel s.d. 2025 berbeda dengan hitungan">≠ saldo awal</span>' : ''}${a.catatan ? ' <span title="' + astE(a.catatan) + '">📝</span>' : ''}</td>
+        <td>${astTgl(a.tgl_perolehan)}</td><td style="text-align:right">${astRp(a.harga)}</td><td style="text-align:right">${astRp(a.akum)}</td><td style="text-align:right">${astRp(a.nilai_buku)}</td>
+        <td>${astE(a.kondisi || '—')}</td><td>${astE(a.lokasi || '—')}</td><td><span class="ast-b ${s[1]}">${s[0]}</span></td></tr>`; }).join('')}</tbody></table></div>`;
+  astSaring();
+}
+function astSaring() {
+  const q = (document.getElementById('ast-cari') || {}).value || '', k = (document.getElementById('ast-fk') || {}).value || '', s = (document.getElementById('ast-fs') || {}).value;
+  const kata = q.toLowerCase().split(/\s+/).filter(Boolean); let n = 0, m = 0;
+  document.querySelectorAll('#ast-bag tr.ast-r').forEach(tr => { m++; const ok = kata.every(w => tr.dataset.cari.includes(w)) && (!k || tr.dataset.k === k)
+    && (!s || (s === 'aktif' && tr.dataset.s !== 'hapus') || (s === tr.dataset.s && s !== 'aktif') || (s === tr.dataset.j && tr.dataset.s === 'aktif')); tr.style.display = ok ? '' : 'none'; if (ok) n++; });
+  const e = document.getElementById('ast-n'); if (e) e.textContent = n + ' dari ' + m + ' aset';
+}
+function astModal(judul, isi, tombol, lebar) {
+  let m = document.getElementById('modal-ast');
+  if (!m) { m = document.createElement('div'); m.className = 'modal-overlay'; m.id = 'modal-ast';
+    m.innerHTML = '<div class="modal" id="ast-m"><div class="modal-hdr"><h3 id="ast-m-j"></h3><button class="x-btn" type="button" onclick="closeModal(\'modal-ast\')">×</button></div><div class="modal-body" id="ast-m-i"></div><div class="modal-ftr" id="ast-m-f"></div></div>';
+    document.body.appendChild(m); }
+  document.getElementById('ast-m').style.maxWidth = (lebar || 820) + 'px';
+  document.getElementById('ast-m-j').textContent = judul; document.getElementById('ast-m-i').innerHTML = '<div id="ast-galat" class="hint" style="color:var(--red);display:none;margin-bottom:8px;background:#fee2e2;padding:8px 12px;border-radius:8px"></div>' + isi;
+  document.getElementById('ast-m-f').innerHTML = `<button class="btn btn-outline" type="button" onclick="closeModal('modal-ast')">Tutup</button>` + (tombol || ''); openModal('modal-ast');
+}
+function astGalat(t) { const g = document.getElementById('ast-galat'); if (!g) return; g.textContent = t; g.style.display = t ? 'block' : 'none'; if (t) g.scrollIntoView({ block: 'nearest' }); }
+/** Jadwal penyusutan bulanan (sama dengan server: akumulasi eksak). */
+function astJadwal(a) {
+  const m0 = +a.tgl_perolehan.slice(0, 4) * 12 + +a.tgl_perolehan.slice(5, 7) - 1, L = []; let prev = 0;
+  for (let k = 1; k <= a.masa; k++) { const ak = Math.round(a.harga * k / a.masa), i = m0 + k - 1; L.push({ per: Math.floor(i / 12) + '-' + String(i % 12 + 1).padStart(2, '0'), susut: ak - prev, akum: ak, nb: a.harga - ak, th: Math.ceil(k / 12) }); prev = ak; }
+  return L;
+}
+async function astDetail(id) {
+  const a = astD.data.find(x => x.id === id); if (!a) return toast('Aset ' + id + ' tidak ditemukan.', true); const d = astD, s = AST_ST[a.status] || [a.status, 'abu'];
+  const baris = (k, v) => `<tr><td style="color:#64748b;width:38%">${k}</td><td>${v}</td></tr>`, J = astJadwal(a);
+  astModal(a.id + ' — ' + a.nama, `<div class="ast-dg"><table class="pj-tbl" style="font-size:13px">
+      ${baris('Kategori', astE(a.kategori + ' — ' + (d.kategori[a.kategori] || '')) + (a.jenis === 'kelolaan' ? ' · <b>aset kelolaan</b>' : ''))}${baris('Status', `<span class="ast-b ${s[1]}">${s[0]}</span>${a.tgl_status ? ' sejak ' + astTgl(a.tgl_status) : ''}`)}
+      ${baris('Tanggal perolehan', astTgl(a.tgl_perolehan))}${baris('Jumlah', astE(a.qty + ' ' + (a.satuan || '')) + (a.harga_satuan ? ' @ ' + astRp(a.harga_satuan) : ''))}${baris('Harga perolehan', '<b>' + astRp(a.harga) + '</b>')}
+      ${baris('Kelompok / umur', astE((a.kelompok || '—') + ' · ' + a.masa + ' bulan') + ' · garis lurus, nilai sisa 0')}${baris('Akumulasi s.d. ' + astBlnNama(d.posisi), astRp(a.akum) + (a.beda_awal ? ` <span class="ast-b merah">Excel s.d. 2025 beda ${astRp(a.beda_awal)}</span>` : ''))}
+      ${baris('Nilai buku', '<b>' + astRp(a.nilai_buku) + '</b>' + (a.selesai ? ' · selesai disusutkan' : ' · sisa ' + a.sisa_bulan + ' bulan'))}${baris('Akun aset / akumulasi / beban', astE([a.akun_aset, a.akun_akum, a.akun_beban].map(x => x || '—').join(' / ')) + (a.ikut_jurnal ? '' : ' <span class="ast-b kuning">tidak ikut jurnal</span>'))}
+      ${baris('Sumber dana', astE((a.huruf_dana || '') + ' — ' + (a.sumber_dana || '—')) + (a.pemberi ? ' · pemberi <b>' + astE(a.pemberi) + '</b>' : '') + (a.no_bast ? ' · BAST ' + astE(a.no_bast) : ''))}${baris('Lokasi · pemegang', astE((a.lokasi || '—') + ' · ' + (a.pemegang || '—')))}${baris('Kondisi', astE(a.kondisi || '—'))}
+      ${a.jenis === 'kelolaan' ? baris('Mustahik pemegang', astE((a.nama_mustahik || '—') + (a.id_mustahik ? ' (' + a.id_mustahik + ')' : ''))) : ''}${a.catatan ? baris('Catatan', astE(a.catatan)) : ''}</table>
+      <div style="text-align:center"><div id="ast-foto" class="hint">${a.ada_foto ? 'Memuat foto…' : 'Belum ada foto'}</div><div id="ast-qr" style="margin-top:10px"></div><small>${astE(a.id)}</small></div></div>
+    <details style="margin-top:12px"><summary><b>Jadwal penyusutan bulanan</b> (${J.length} bulan)</summary><div style="max-height:300px;overflow:auto"><table class="pj-tbl ast-tbl"><thead><tr><th>No</th><th>Periode</th><th style="text-align:right">Penyusutan</th><th style="text-align:right">Akumulasi</th><th style="text-align:right">Nilai buku</th><th>Tahun ke-</th></tr></thead>
+      <tbody>${J.map((j, i) => `<tr${j.per === d.posisi ? ' style="background:#fef9c3"' : ''}><td>${i + 1}</td><td>${astBlnNama(j.per)}</td><td style="text-align:right">${astRp(j.susut)}</td><td style="text-align:right">${astRp(j.akum)}</td><td style="text-align:right">${astRp(j.nb)}</td><td>${j.th}</td></tr>`).join('')}</tbody></table></div></details>
+    <details style="margin-top:8px" ontoggle="if(this.open)astRiwayat('${astE(a.id)}')"><summary><b>Riwayat & inventarisasi</b></summary><div id="ast-riw" class="hint">Memuat…</div></details>`,
+    (d.boleh_kelola && astAktif(a) ? `<button class="btn btn-outline" type="button" onclick="astInvForm('${astE(a.id)}')">📱 Periksa (inventarisasi)</button><button class="btn btn-outline" type="button" onclick="astForm('${astE(a.id)}')">✏️ Ubah</button><button class="btn btn-outline" type="button" onclick="astHapusForm('${astE(a.id)}')">🔁 Usul tindak lanjut</button>` : '')
+    + (d.boleh_wk3 && a.verif !== 'ya' ? `<button class="btn btn-primary" type="button" onclick="astVerif('${astE(a.id)}')">✅ Verifikasi nilai</button>` : '')
+    + `<button class="btn btn-outline" type="button" onclick="astLabel(['${astE(a.id)}'])">🏷 Cetak label QR</button>`);
+  if (await mzMuatQr()) { const q = document.getElementById('ast-qr'); if (q) q.innerHTML = mzQrSvg(astTautan(a.id), 3); }
+  if (a.ada_foto) { const f = await dbApi('aset_foto', { id: a.id }).catch(() => ({})); const e = document.getElementById('ast-foto'); if (e) e.innerHTML = f.ok ? `<img src="data:${f.mime};base64,${f.base64}" style="max-width:100%;border-radius:8px" alt="Foto ${astE(a.nama)}">` : 'Foto gagal dimuat'; }
+}
+const astTautan = id => (astD && astD.situs || location.origin) + '/form-mustahik-final_1.html#aset=' + encodeURIComponent(id);
+async function astRiwayat(id) {
+  const r = await dbApi('aset_log', { id }).catch(e => ({ ok: false, pesan: e.message })), e = document.getElementById('ast-riw'); if (!e) return;
+  if (!r.ok) { e.textContent = r.pesan; return; }
+  e.innerHTML = (r.inventaris.length ? '<b>Inventarisasi</b><ul>' + r.inventaris.map(i => `<li>${i.tahun} · ${astTgl(i.waktu)} · ${i.ada === 'tidak' ? '<b style="color:#b91c1c">tidak ditemukan</b>' : astE(i.kondisi + ' · ' + (i.lokasi || ''))} · ${astE(i.oleh)}${i.catatan ? ' — ' + astE(i.catatan) : ''}</li>`).join('') + '</ul>' : '')
+    + (r.log.length ? '<b>Riwayat</b><ul>' + r.log.map(l => `<li>${astTgl(l.waktu)} · ${astE(l.jenis)} · ${astE(l.isi)} · <i>${astE(l.oleh)}</i></li>`).join('') + '</ul>' : '<div>Belum ada riwayat.</div>');
+}
+async function astVerif(id) { const r = await dbApi('aset_verif', { id }); if (!r.ok) return astGalat(r.pesan); toast(r.pesan); closeModal('modal-ast'); astMuat(); }
+
+// ── tambah / ubah ──
+function astForm(id) {
+  const d = astD, a = id ? d.data.find(x => x.id === id) : null, wk3 = d.boleh_wk3, nilaiBoleh = wk3 || !a || a.verif !== 'ya';
+  const f = (k, label, v, tipe, ext) => `<label>${label}<input id="astf-${k}" type="${tipe || 'text'}" value="${astE(v == null ? '' : v)}" ${ext || ''}></label>`;
+  const dis = nilaiBoleh ? '' : 'disabled title="Hanya WK III"';
+  astModal(a ? 'Ubah ' + a.id : 'Tambah aset', `<div class="ast-f">
+      ${f('nama', 'Nama / jenis barang', a && a.nama)}${a ? '' : `<label>Jenis<select id="astf-jenis"><option value="tetap">Aset tetap</option><option value="kelolaan">Aset kelolaan (dipinjamkan ke mustahik)</option></select></label>
+      <label>Kategori<select id="astf-kategori"><option value="">Otomatis dari nama</option>${Object.keys(d.kategori).map(k => `<option value="${k}">${k} — ${astE(d.kategori[k])}</option>`).join('')}</select></label>`}
+      ${f('tgl_perolehan', 'Tanggal perolehan', a && a.tgl_perolehan, 'date', dis)}${f('qty', 'Jumlah', a ? a.qty : 1, 'number', dis + ' min="1"')}${f('satuan', 'Satuan', a ? a.satuan : 'Unit')}
+      ${f('harga_satuan', 'Harga satuan (Rp)', a && a.harga_satuan, 'number', dis)}${f('harga_perolehan', 'Harga perolehan total (Rp)', a && a.harga, 'number', dis)}
+      <label>Kelompok (PMK 72/2023)<select id="astf-kelompok" ${dis}>${Object.keys(d.kelompok).map(k => `<option value="${k}"${a && a.kelompok === k ? ' selected' : ''}>${k} — ${d.kelompok[k]} bulan</option>`).join('')}</select></label>
+      ${f('akun_aset', 'Akun aset', a ? a.akun_aset : '12010103', 'text', dis)}${f('akun_akum', 'Akun akumulasi', a ? a.akun_akum : '12020103', 'text', dis)}${f('akun_beban', 'Akun beban penyusutan', a ? a.akun_beban : '53060103', 'text', dis)}
+      <label>Sumber dana (huruf di kode)<select id="astf-sumber_dana" ${dis}>${Object.keys(d.dana_huruf).map(k => `<option value="${astE(d.dana_huruf[k])}"${(a ? a.huruf_dana : 'I') === k ? ' selected' : ''}>${k} — ${astE(d.dana_huruf[k])}</option>`).join('')}</select></label>${f('pemberi', 'Pemberi hibah / CSR (bila ada)', a && a.pemberi)}${f('no_bast', 'No. / tgl BAST hibah', a && a.no_bast)}${f('lokasi', 'Lokasi / ruang', a && a.lokasi)}${f('pemegang', 'Pemegang / penanggung jawab', a && a.pemegang)}
+      <label>Kondisi<select id="astf-kondisi">${d.kondisi.map(k => `<option${a && a.kondisi === k ? ' selected' : ''}>${k}</option>`).join('')}</select></label>
+      ${a && a.jenis === 'kelolaan' ? f('id_mustahik', 'ID mustahik pemegang', a.id_mustahik) + f('nama_mustahik', 'Nama mustahik', a.nama_mustahik) : ''}
+      <label>Foto (opsional)<input id="astf-foto" type="file" accept="image/*" capture="environment"></label></div>
+      <label style="display:block;margin-top:8px">Catatan<textarea id="astf-catatan" rows="2">${astE(a && a.catatan)}</textarea></label>
+      ${nilaiBoleh ? '' : '<p class="hint">Nilai perolehan, umur &amp; akun sudah diverifikasi — perubahan oleh WK III.</p>'}${!a && !wk3 ? '<p class="hint">Aset baru menunggu verifikasi nilai oleh WK III sebelum ikut penyusutan.</p>' : ''}`,
+    `<button class="btn btn-primary" type="button" id="astf-simpan" onclick="astSimpan(${a ? `'${astE(a.id)}'` : ''})">💾 Simpan</button>`);
+}
+async function astSimpan(id) {
+  const v = k => { const e = document.getElementById('astf-' + k); return e ? e.value : undefined; }, o = { id };
+  ['nama', 'satuan', 'lokasi', 'pemegang', 'kondisi', 'catatan', 'id_mustahik', 'nama_mustahik', 'pemberi', 'no_bast'].forEach(k => { if (v(k) !== undefined) o[k] = v(k); });
+  ['tgl_perolehan', 'qty', 'harga_satuan', 'harga_perolehan', 'kelompok', 'akun_aset', 'akun_akum', 'akun_beban', 'sumber_dana'].forEach(k => { const e = document.getElementById('astf-' + k); if (e && !e.disabled) o[k] = e.value; });
+  if (!id) { o.jenis = v('jenis'); o.kategori = v('kategori'); }
+  if (o.kelompok) o.masa_bulan = astD.kelompok[o.kelompok];
+  const ff = document.getElementById('astf-foto').files[0]; if (ff) { try { const k = await ktKompres(ff, 1280, 0.75); o.foto = { mime: k.mime, base64: k.base64 }; } catch (e) { return astGalat(e.message); } }
+  const b = document.getElementById('astf-simpan'); b.disabled = true; const r = await dbApi('aset_simpan', o).catch(e => ({ ok: false, pesan: e.message })); b.disabled = false;
+  if (!r.ok) return astGalat(r.pesan); toast(r.pesan); closeModal('modal-ast'); await astMuat(); if (r.id) astDetail(r.id);
+}
+
+// ── impor ──
+function astImporForm() {
+  astModal('Impor aset dari Buku Bukti Kas', `<p>Pilih file <b>Buku Bukti Kas (.xlsm/.xlsx)</b>. Dibaca sheet <b>ASET_TETAP</b> dan <b>ASET_KELOLAAN</b> (jika ada isinya). Aset yang sudah ada (No. &amp; nama sama) dilewati — data di aplikasi tidak ditimpa.</p>
+    <input type="file" id="ast-imp-file" accept=".xlsm,.xlsx"><div id="ast-imp-ket" class="hint" style="margin-top:8px"></div><div id="ast-imp-pra"></div>`,
+    `<button class="btn btn-outline" type="button" onclick="astImporBaca()">👁 Baca</button><button class="btn btn-primary" type="button" id="ast-imp-kirim" disabled onclick="astImporKirim()">⬆ Impor</button>`);
+}
+let astImpBaris = [];
+async function astImporBaca() {
+  const f = (document.getElementById('ast-imp-file').files || [])[0], ket = document.getElementById('ast-imp-ket'); if (!f) return astGalat('Pilih file.'); astGalat('');
+  if (typeof XLSX === 'undefined') return astGalat('Pustaka pembaca Excel belum termuat — muat ulang halaman.');
+  ket.textContent = 'Membaca…';
+  try {
+    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', sheets: ['ASET_TETAP', 'ASET_KELOLAAN'] }), aoa = n => wb.Sheets[n] ? XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }) : [];
+    astImpBaris = astParseExcel(aoa('ASET_TETAP'), 'tetap').concat(astParseExcel(aoa('ASET_KELOLAAN'), 'kelolaan'));
+    if (!astImpBaris.length) { ket.textContent = ''; return astGalat('Tidak ada baris aset di sheet ASET_TETAP / ASET_KELOLAAN.'); }
+    const tot = astImpBaris.reduce((s, b) => s + Number(b.harga || 0), 0);
+    ket.innerHTML = `<b>${astImpBaris.length}</b> aset · total harga perolehan <b>${astRp(tot)}</b>`;
+    document.getElementById('ast-imp-pra').innerHTML = `<div style="max-height:260px;overflow:auto;margin-top:8px"><table class="pj-tbl ast-tbl"><thead><tr><th>No</th><th>Nama</th><th>Tgl</th><th style="text-align:right">Harga</th><th>Klp</th><th>Akun</th><th>Kondisi</th></tr></thead><tbody>${astImpBaris.map(b => `<tr><td>${astE(b.no)}</td><td class="w">${astE(b.nama)}${b.jenis === 'kelolaan' ? ' <span class="ast-b kuning">kelolaan</span>' : ''}</td><td>${astTgl(b.tgl)}</td><td style="text-align:right">${astRp(b.harga)}</td><td>${astE(b.kelompok)}</td><td>${astE(b.akun_aset + '/' + b.akun_akum + '/' + (b.akun_beban || '—'))}</td><td>${astE(b.kondisi)}</td></tr>`).join('')}</tbody></table></div>`;
+    document.getElementById('ast-imp-kirim').disabled = false;
+  } catch (e) { ket.textContent = ''; astGalat('Gagal membaca: ' + e.message); }
+}
+async function astImporKirim() {
+  const b = document.getElementById('ast-imp-kirim'); b.disabled = true; const r = await dbApi('aset_impor', { baris: astImpBaris }).catch(e => ({ ok: false, pesan: e.message }));
+  if (!r.ok) { b.disabled = false; return astGalat(r.pesan); }
+  toast(r.pesan); if (r.lewat && r.lewat.length) astModal('Hasil impor', `<p>${astE(r.pesan)}</p><ul>${r.lewat.map(x => `<li>${astE(x)}</li>`).join('')}</ul>`); else closeModal('modal-ast'); astMuat();
+}
+
+// ── jurnal penyusutan ──
+function astJurnal() {
+  const d = astD, b = document.getElementById('ast-bag'), kini = astHari().slice(0, 7);
+  b.innerHTML = `<p class="hint">Beban penyusutan seharusnya (aset terverifikasi yang punya akun beban &amp; akumulasi) dibandingkan yang <b>sudah terjurnal</b> (termasuk impor Bukti Memorial Excel). Usulan hanya berisi selisihnya, jadi tidak tercatat dobel.
+      Usulan otomatis tiap awal bulan mulai <b>${astBlnNama(d.auto_mulai)}</b>; disetujui WK III di Jurnal Umum.</p>
+    <div style="overflow-x:auto"><table class="pj-tbl ast-tbl"><thead><tr><th>Bulan</th><th style="text-align:right">Seharusnya</th><th style="text-align:right">Sudah terjurnal</th><th style="text-align:right">Selisih</th><th></th></tr></thead><tbody>
+    ${d.bulan.map(x => { const sel = !x.cocok, lewat = x.periode < kini || (x.periode === kini && astHari() === new Date(+kini.slice(0, 4), +kini.slice(5, 7), 0, 12).toISOString().slice(0, 10));
+      return `<tr><td>${astBlnNama(x.periode)}${x.terkunci ? ' 🔒' : ''}</td><td style="text-align:right">${astRp(x.seharusnya)}</td><td style="text-align:right">${astRp(x.terjurnal)}</td><td style="text-align:right;${sel ? 'color:#b91c1c;font-weight:700' : ''}">${sel ? astRp(x.selisih) : '✓'}</td>
+      <td>${sel && d.boleh_wk3 && !x.terkunci && lewat ? `<button class="btn btn-primary btn-sm" type="button" onclick="astJurnalBuat('${x.periode}',this)">Buat usulan JU</button>` : sel && x.terkunci ? '<span class="hint">periode terkunci</span>' : sel && !lewat ? '<span class="hint">bulan belum berakhir</span>' : ''}</td></tr>`; }).join('')}
+    </tbody><tfoot><tr><th>Jumlah</th><th style="text-align:right">${astRp(d.bulan.reduce((s, x) => s + x.seharusnya, 0))}</th><th style="text-align:right">${astRp(d.bulan.reduce((s, x) => s + x.terjurnal, 0))}</th><th style="text-align:right">${astRp(d.bulan.reduce((s, x) => s + x.selisih, 0))}</th><th></th></tr></tfoot></table></div>`;
+}
+async function astJurnalBuat(per, btn) {
+  btn.disabled = true; const r = await dbApi('aset_jurnal', { periode: per }).catch(e => ({ ok: false, pesan: e.message })); btn.disabled = false;
+  toast(r.pesan || (r.ok ? 'Selesai.' : 'Gagal.'), !r.ok); if (r.ok) astMuat();
+}
+
+// ── tindak lanjut: jadikan inventaris · jual barang bekas · penghapusan (usulan sekaligus → Ketua → BA per jenis) ──
+const AST_TL = { inventaris: 'Jadikan inventaris', jual: 'Jual barang bekas', hilang: 'Hapus — hilang/tidak ditemukan', rusak_berat: 'Hapus — rusak berat', nb_nol: 'Hapus — tidak dipakai', hibah: 'Dihibahkan' };
+function astHapusForm(id) { astTlForm(id ? [id] : null); }
+/** Daftar calon: aset aktif bernilai buku nol, barang inventaris, dan hasil inventarisasi rusak berat / tidak ditemukan. */
+function astTlForm(pilih) {
+  const d = astD, inv = {}; ((astInv && astInv.data) || []).forEach(a => { if (a.cek) inv[a.id] = a.cek; });
+  let L = d.data.filter(a => astAktif(a) && (a.status === 'inventaris' || a.nilai_buku < 1 || (inv[a.id] && (inv[a.id].ada === 'tidak' || inv[a.id].kondisi === 'Rusak Berat')) || (pilih && pilih.includes(a.id))));
+  if (pilih) L = L.filter(a => pilih.includes(a.id)).concat(L.filter(a => !pilih.includes(a.id)));
+  const saran = a => { const c = inv[a.id]; if (pilih && pilih.includes(a.id) && pilih.length === 1) return ''; if (c && c.ada === 'tidak') return 'hilang'; if (c && c.kondisi === 'Rusak Berat') return 'jual'; return ''; };
+  const opsi = a => Object.keys(AST_TL).filter(k => !(k === 'inventaris' && (a.status === 'inventaris' || a.nilai_buku >= 1 || a.kondisi === 'Rusak Berat'))).map(k => `<option value="${k}"${saran(a) === k ? ' selected' : ''}>${AST_TL[k]}</option>`).join('');
+  astModal('Usulan tindak lanjut aset', `<p class="hint">Pilih tindakan per aset (kosongkan bila tidak diusulkan). <b>Jadikan inventaris</b> hanya untuk nilai buku nol yang layak pakai: keluar dari neraca tanpa laba-rugi, tetap tercatat &amp; ikut inventarisasi.
+      <b>Jual barang bekas</b> wajib harga taksiran &amp; pembanding harga pasar; setelah Ketua setuju, catat pembeli &amp; harga jual (kuitansi). <b>Hilang</b> dengan nilai buku &gt; 0 wajib lampiran laporan polisi/BA kehilangan.</p>
+    <div class="ast-bar"><input type="search" placeholder="🔍 Cari…" oninput="const q=this.value.toLowerCase();document.querySelectorAll('#astt-tbl tbody tr').forEach(t=>t.style.display=t.dataset.c.includes(q)?'':'none')"><span class="hint">${L.length} calon</span></div>
+    <div style="max-height:46vh;overflow:auto"><table class="pj-tbl ast-tbl" id="astt-tbl"><thead><tr><th>Aset</th><th>Kondisi / hasil cek</th><th style="text-align:right">Nilai buku</th><th>Tindakan</th><th>Taksiran &amp; pembanding (jual)</th></tr></thead><tbody>
+    ${L.map(a => { const c = inv[a.id]; return `<tr data-id="${astE(a.id)}" data-c="${astE((a.id + ' ' + a.nama).toLowerCase())}"><td class="w"><b>${astE(a.id)}</b><br>${astE(a.nama)}${a.status === 'inventaris' ? ' <span class="ast-b kuning">inventaris</span>' : ''}</td>
+      <td>${astE(a.kondisi || '—')}${c ? `<br><small>cek ${astE(astInv.tahun)}: ${c.ada === 'tidak' ? '<b style="color:#b91c1c">tidak ditemukan</b>' : astE(c.kondisi)}</small>` : ''}</td><td style="text-align:right">${astRp(a.nilai_buku)}</td>
+      <td><select class="astt-j" onchange="this.closest('tr').querySelectorAll('.astt-jual').forEach(e=>e.style.display=this.value==='jual'?'':'none')"><option value="">—</option>${opsi(a)}</select></td>
+      <td><span class="astt-jual" style="${saran(a) === 'jual' ? '' : 'display:none'}"><input class="astt-h" type="number" min="0" placeholder="Rp taksiran" style="width:120px;margin:0 0 4px"><input class="astt-p" placeholder="Pembanding harga pasar" style="width:200px;margin:0"></span></td></tr>`; }).join('')}
+    </tbody></table></div>
+    <div class="ast-f" style="margin-top:10px"><label>Tanggal<input type="date" id="astt-tgl" value="${astHari()}" max="${astHari()}"></label>
+      <label>Lampiran (BA inventarisasi / BA kehilangan / laporan polisi / foto) — JPG/PNG/PDF<input type="file" id="astt-lamp" accept="image/*,application/pdf"></label></div>
+    <label style="display:block;margin-top:6px">Alasan / dasar usulan<textarea id="astt-alasan" rows="2" placeholder="mis. hasil inventarisasi 2026: masih layak pakai / rusak berat tidak ekonomis diperbaiki / tidak ditemukan"></textarea></label>
+    <label style="display:block;margin-top:6px">Catatan tanggung jawab pemegang (untuk aset hilang bernilai buku &gt; 0)<input id="astt-tj"></label>`,
+    `<button class="btn btn-primary" type="button" id="astt-kirim" onclick="astTlKirim()">Kirim ke Ketua</button>`, 1040);
+  if (pilih && pilih.length === 1) { const s = document.querySelector('#astt-tbl tbody tr .astt-j'); if (s) s.focus(); }
+}
+async function astTlKirim() {
+  const items = [...document.querySelectorAll('#astt-tbl tbody tr')].map(tr => ({ id_aset: tr.dataset.id, jenis: tr.querySelector('.astt-j').value, harga_taksir: tr.querySelector('.astt-h').value, pembanding: tr.querySelector('.astt-p').value })).filter(i => i.jenis);
+  if (!items.length) return astGalat('Pilih tindakan untuk minimal satu aset.');
+  const o = { items, tanggal: document.getElementById('astt-tgl').value, alasan: document.getElementById('astt-alasan').value, tanggung_jawab: document.getElementById('astt-tj').value }, f = document.getElementById('astt-lamp').files[0];
+  if (f) { if (f.size > 4e6) return astGalat('Lampiran maksimal 4 MB.'); if (/^image\//.test(f.type)) { const k = await ktKompres(f, 1600, 0.8); o.lampiran = { mime: k.mime, base64: k.base64 }; } else o.lampiran = { mime: f.type, base64: await new Promise(res => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(f); }) }; }
+  const b = document.getElementById('astt-kirim'); b.disabled = true; const r = await dbApi('aset_hapus_usul', o).catch(e => ({ ok: false, pesan: e.message })); b.disabled = false;
+  if (!r.ok) return astGalat(r.pesan); toast(r.pesan); closeModal('modal-ast'); astTab = 'hapus'; astMuat();
+}
+function astHapus() {
+  const d = astD, b = document.getElementById('ast-bag'), nm = id => (d.data.find(a => a.id === id) || {}).nama || '';
+  const st = { diusulkan: ['Menunggu Ketua', 'kuning'], disetujui: ['Disetujui', 'hijau'], ditolak: ['Ditolak', 'merah'] }, G = {};
+  d.hapus.forEach(h => { const k = h.batch || h.id; (G[k] = G[k] || []).push(h); });
+  const ket = d.boleh_ketua, kunci = Object.keys(G).sort().reverse();
+  b.innerHTML = `<div class="ast-bar">${d.boleh_kelola ? '<button class="btn btn-primary btn-sm" type="button" onclick="astTlForm()">＋ Usulan sekaligus</button>' : ''}<span class="hint">Jadikan inventaris · jual barang bekas · hapus (hilang/rusak berat) — diputus Ketua, BA per jenis.</span></div>`
+    + (kunci.length ? kunci.map(k => { const H = G[k], tunggu = H.filter(h => h.status === 'diusulkan'), ba = [...new Set(H.filter(h => h.no_ba).map(h => h.no_ba + '|' + h.jenis))];
+      return `<div class="kr-kartu" style="max-width:none;margin-bottom:12px"><b>${astE(k)}</b> · ${astTgl(H[0].tanggal)} · diusulkan ${astE(H[0].diusulkan_oleh)} <small class="hint">— ${astE(H[0].alasan)}</small>
+      <div style="overflow-x:auto;margin-top:6px"><table class="pj-tbl ast-tbl"><thead><tr><th>Aset</th><th>Tindakan</th><th style="text-align:right">Nilai buku</th><th>Status</th><th></th></tr></thead><tbody>
+      ${H.map(h => { const s = st[h.status] || [h.status, 'abu']; return `<tr data-hid="${astE(h.id)}"><td class="w"><b>${astE(h.id_aset)}</b> ${astE(nm(h.id_aset))}</td><td>${astE(AST_TL[h.jenis] || h.jenis)}${h.jenis === 'jual' ? `<br><small>taksiran ${astRp(h.nilai_lelang)} · ${astE(h.pembanding)}</small>` : ''}</td>
+        <td style="text-align:right">${astRp(h.nilai_buku)}</td><td><span class="ast-b ${s[1]}">${s[0]}</span>${h.catatan_putus ? '<br><small>' + astE(h.catatan_putus) + '</small>' : ''}${h.tgl_jual ? `<br><small>terjual ${astTgl(h.tgl_jual)} · ${astRp(h.harga_jual)} · ${astE(h.pembeli)}</small>` : ''}${h.id_ju || h.id_ju_jual ? '<br><small>JU ' + astE([h.id_ju, h.id_ju_jual].filter(Boolean).join(', ')) + '</small>' : ''}</td>
+        <td>${h.status === 'diusulkan' && ket ? `<select class="astk-p"><option value="setuju">Setujui</option><option value="tolak">Tolak</option></select>` : ''}
+          ${h.jenis === 'jual' && h.status === 'disetujui' && !h.tgl_jual && d.boleh_kelola ? `<button class="btn btn-primary btn-sm" type="button" onclick="astJualForm('${astE(h.id)}')">💰 Catat penjualan</button>` : ''}
+          ${h.no_kuitansi ? `<button class="btn btn-outline btn-sm" type="button" onclick="astCetakKuitansi('${astE(h.id)}')">🧾 Kuitansi</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
+      <div class="ast-bar" style="margin-top:6px">${tunggu.length && ket ? `<input class="astk-c" placeholder="Catatan (wajib bila menolak)" style="min-width:240px"><button class="btn btn-primary btn-sm" type="button" onclick="astPutusBatch('${astE(k)}',this)">✅ Putuskan ${tunggu.length} butir</button>` : ''}
+        ${ba.map(x => { const [no, j] = x.split('|'); return `<button class="btn btn-outline btn-sm" type="button" onclick="astCetakBa('${astE(k)}','${astE(no)}')">🖨 ${astE(no)}</button>`; }).join('')}</div></div>`; }).join('')
+    : '<div class="hint">Belum ada usulan. Klik ＋ Usulan sekaligus, atau buka detail aset → 🗑 Usul tindak lanjut.</div>');
+}
+async function astPutusBatch(k, btn) {
+  const kartu = btn.closest('.kr-kartu'), cat = kartu.querySelector('.astk-c').value;
+  const putusan = [...kartu.querySelectorAll('tr[data-hid]')].filter(tr => tr.querySelector('.astk-p')).map(tr => ({ id: tr.dataset.hid, putus: tr.querySelector('.astk-p').value, catatan: cat }));
+  if (putusan.some(p => p.putus === 'tolak') && cat.trim().length < 5) return toast('Isi catatan alasan penolakan.', true);
+  btn.disabled = true; const r = await dbApi('aset_hapus_putus', { putusan }).catch(e => ({ ok: false, pesan: e.message })); btn.disabled = false; toast(r.pesan, !r.ok); if (r.ok) astMuat();
+}
+function astJualForm(id) {
+  window.astJualId = id; const h = astD.hapus.find(x => x.id === id), a = astD.data.find(x => x.id === h.id_aset) || {}, pkp = astD.pkp;
+  astModal('Catat penjualan ' + h.id_aset, `<p><b>${astE(a.nama)}</b> · taksiran ${astRp(h.nilai_lelang)} · BA ${astE(h.no_ba)}</p><div class="ast-f">
+      <label>Tanggal terjual<input type="date" id="astj-tgl" value="${astHari()}" max="${astHari()}"></label><label>Harga jual (Rp)<input type="number" id="astj-harga" min="0" value="${astE(h.nilai_lelang)}" oninput="astJualHitung()"></label>
+      <label>Nama pembeli<input id="astj-pembeli"></label><label>NIK / NPWP pembeli (bila ada)<input id="astj-pid" inputmode="numeric"></label>
+      <label>Diterima ke rekening/kas<select id="astj-akun">${astD.kas_bank.map(k => `<option value="${k.kode}">${k.kode} — ${astE(k.nama)}</option>`).join('')}</select></label></div>
+    <div id="astj-pajak" class="hint" style="margin-top:8px;background:#f1f5f9;padding:8px 12px;border-radius:8px"></div>`,
+    `<button class="btn btn-primary" type="button" id="astj-simpan" onclick="astJualSimpan('${astE(h.id)}')">💾 Simpan &amp; buat kuitansi</button>`, 640);
+  astJualHitung();
+}
+function astJualHitung() {
+  const hj = Number(document.getElementById('astj-harga').value) || 0, h = astD.hapus.find(x => x.id === window.astJualId) || {}, nb = Number(h.nilai_buku) || 0;
+  const ppn = astD.pkp ? Math.round(hj * 11 / 12 * 0.12) : 0, a = astD.data.find(x => x.id === h.id_aset) || {}, hd = a.huruf_dana || 'M', dana = astD.dana_huruf[hd] || hd;
+  document.getElementById('astj-pajak').innerHTML = `<b>Perpajakan:</b> ${astD.pkp ? `BAZNAS berstatus <b>PKP</b> → PPN Pasal 16D 12% × 11/12 = <b>${astRp(ppn)}</b> (dibayar pembeli; faktur pajak kode transaksi 09), total diterima ${astRp(hj + ppn)}.` : 'BAZNAS <b>bukan PKP</b> → tanpa PPN.'}
+    Keuntungan penjualan ${astRp(hj - nb)} (harga jual − nilai buku ${astRp(nb)}) masuk rekap <b>SPT Tahunan PPh Badan</b> sebagai penghasilan lain; pembeli tidak memotong pajak.
+    Hasil masuk akun ${astE(astD.akun_jual[hd] || astD.akun_jual.M)} (dana ${astE(dana)}).`;
+}
+async function astJualSimpan(id) {
+  const v = k => document.getElementById('astj-' + k).value, o = { id, tgl_jual: v('tgl'), harga_jual: v('harga'), pembeli: v('pembeli'), pembeli_id: v('pid'), akun_terima: v('akun') };
+  const b = document.getElementById('astj-simpan'); b.disabled = true; const r = await dbApi('aset_jual', o).catch(e => ({ ok: false, pesan: e.message })); b.disabled = false;
+  if (!r.ok) return astGalat(r.pesan); toast(r.pesan); closeModal('modal-ast'); await astMuat(); astCetakKuitansi(id);
+}
+function astTerbilang(n) {
+  const s = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'], f = x => x < 12 ? s[x] : x < 20 ? f(x - 10) + ' belas' : x < 100 ? f(Math.floor(x / 10)) + ' puluh ' + f(x % 10)
+    : x < 200 ? 'seratus ' + f(x - 100) : x < 1000 ? f(Math.floor(x / 100)) + ' ratus ' + f(x % 100) : x < 2000 ? 'seribu ' + f(x - 1000) : x < 1e6 ? f(Math.floor(x / 1000)) + ' ribu ' + f(x % 1000)
+    : x < 1e9 ? f(Math.floor(x / 1e6)) + ' juta ' + f(x % 1e6) : f(Math.floor(x / 1e9)) + ' miliar ' + f(x % 1e9);
+  return (f(Math.round(n)).replace(/\s+/g, ' ').trim() || 'nol') + ' rupiah';
+}
+function astCetakKuitansi(id) {
+  const h = astD.hapus.find(x => x.id === id); if (!h || !h.no_kuitansi) return; const a = astD.data.find(x => x.id === h.id_aset) || {}, hj = Number(h.harga_jual), ppn = Number(h.ppn) || 0;
+  const isi = `${dKop()}<h3 style="text-align:center;margin:4mm 0 0">KUITANSI PENJUALAN BARANG BEKAS</h3><div style="text-align:center;margin-bottom:5mm">Nomor: ${astE(h.no_kuitansi)}</div>
+    <table class="tbl"><tr><th style="width:35%">Telah diterima dari</th><td>${astE(h.pembeli)}${h.pembeli_id ? ' (NIK/NPWP ' + astE(h.pembeli_id) + ')' : ''}</td></tr>
+      <tr><th>Uang sejumlah</th><td><b>${astRp(hj + ppn)}</b><br><i>${astE(astTerbilang(hj + ppn))}</i></td></tr>
+      <tr><th>Untuk pembayaran</th><td>Pembelian barang bekas milik BAZNAS Kota Lubuklinggau: ${astE(a.nama)} (${astE(a.id)}), ${astE(a.qty)} ${astE(a.satuan)}, kondisi apa adanya, sesuai ${astE(h.no_ba)}</td></tr>
+      <tr><th>Rincian</th><td>Harga jual ${astRp(hj)}${ppn ? ` · PPN Pasal 16D ${astRp(ppn)} (faktur pajak kode 09)` : ' · BAZNAS bukan PKP, tidak dipungut PPN'}</td></tr></table>
+    ${dTtd([{ atas: 'Pembeli,', jabatan: '&nbsp;', nama: h.pembeli }, { atas: 'Lubuklinggau, ' + astTgl(h.tgl_jual) + '<br>Yang menerima,', jabatan: 'Bendahara', nama: '' }])}`;
+  mzBukaCetak('Kuitansi ' + h.no_kuitansi, isi, '');
+}
+function astCetakBa(batch, no) {
+  const d = astD, H = d.hapus.filter(h => (h.batch || h.id) === batch && h.no_ba === no); if (!H.length) return;
+  const j = H[0].jenis === 'inventaris' || H[0].jenis === 'jual' ? H[0].jenis : 'hapus', nm = id => d.data.find(a => a.id === id) || {};
+  const pembuka = { inventaris: 'aset tetap berikut yang telah habis nilai bukunya dan masih layak pakai dialihkan dari Daftar Aset Tetap menjadi <b>Barang Inventaris</b>. Barang tetap dicatat, diberi label, dan diperiksa dalam inventarisasi tahunan; tidak lagi disajikan di neraca:',
+    jual: 'barang berikut <b>disetujui untuk dijual sebagai barang bekas</b> dengan harga paling rendah sebesar taksiran, kepada penawar tertinggi. Hasil penjualan disetor ke rekening BAZNAS dan dicatat sesuai dana asal barang:',
+    hapus: 'aset berikut <b>dihapus</b> dari Daftar Aset BAZNAS Kota Lubuklinggau:' }[j];
+  const isi = `${dKop()}<h3 style="text-align:center;margin:4mm 0 0">${astE(d.ba_judul[j])}</h3><div style="text-align:center;margin-bottom:5mm">Nomor: ${astE(no)}</div>
+    <p>Pada hari ini, ${new Date(H[0].diputus_pada).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, berdasarkan usulan ${astE(batch)} tanggal ${astTgl(H[0].diusulkan_pada)} oleh ${astE(H[0].diusulkan_oleh)} dan persetujuan Ketua, ${pembuka}</p>
+    <table class="tbl"><tr><th>No</th><th>Kode</th><th>Nama barang</th><th>Perolehan</th><th>Harga perolehan</th><th>Nilai buku</th><th>${j === 'jual' ? 'Taksiran' : 'Keterangan'}</th></tr>
+    ${H.map((h, i) => { const a = nm(h.id_aset); return `<tr><td>${i + 1}</td><td>${astE(h.id_aset)}</td><td>${astE(a.nama)} (${astE(a.qty)} ${astE(a.satuan)})</td><td>${astTgl(a.tgl_perolehan)}${a.pemberi ? '<br><small>hibah ' + astE(a.pemberi) + '</small>' : ''}</td><td style="text-align:right">${astRp(h.harga)}</td><td style="text-align:right">${astRp(h.nilai_buku)}</td>
+      <td>${j === 'jual' ? astRp(h.nilai_lelang) + '<br><small>' + astE(h.pembanding) + '</small>' : astE(AST_TL[h.jenis] || h.jenis)}${h.tanggung_jawab ? '<br><small>Tanggung jawab: ' + astE(h.tanggung_jawab) + '</small>' : ''}</td></tr>`; }).join('')}</table>
+    <p>Dasar: ${astE(H[0].alasan)}.${j === 'jual' ? ' Aspek pajak: ' + (d.pkp ? 'BAZNAS berstatus PKP — penjualan dikenai PPN Pasal 16D (12% × 11/12 × harga jual) dengan faktur kode 09.' : 'BAZNAS bukan PKP — penjualan tidak dipungut PPN.') + ' Keuntungan penjualan dilaporkan dalam SPT Tahunan PPh Badan.' : ''}</p>
+    <p>Demikian Berita Acara ini dibuat untuk dipergunakan sebagaimana mestinya.</p>
+    ${dTtd([{ atas: 'Diusulkan oleh,', jabatan: 'Pengusul', nama: H[0].diusulkan_oleh }, { atas: 'Mengetahui,', jabatan: 'Wakil Ketua III', nama: 'Andi Wiyanda, S.E., Ak.' }, { atas: 'Lubuklinggau, ' + astTgl(H[0].diputus_pada) + '<br>Menyetujui,', jabatan: 'Ketua', nama: H[0].diputus_oleh }])}`;
+  mzBukaCetak(no, isi, '');
+}
+async function astCetakBaHapus(id) { const h = astD.hapus.find(x => x.id === id); if (h) astCetakBa(h.batch || h.id, h.no_ba); }
+// ── penjualan & pajak ──
+async function astPajak() {
+  const b = document.getElementById('ast-bag'); b.innerHTML = '<div class="hint">Memuat…</div>';
+  const r = await dbApi('aset_pajak', { tahun: astPos.slice(0, 4) }).catch(e => ({ ok: false, pesan: e.message })); if (!r.ok) { b.innerHTML = `<div class="hint">${astE(r.pesan)}</div>`; return; }
+  b.innerHTML = `<p class="hint">Status pajak: <b>${r.pkp ? 'PKP — PPN Pasal 16D atas penjualan aktiva (faktur kode 09)' : 'bukan PKP — penjualan tanpa PPN'}</b>. Keuntungan penjualan aset = penghasilan lain untuk SPT Tahunan PPh Badan ${astE(r.tahun)} (bukan zakat/infak).</p>
+    <div style="overflow-x:auto"><table class="pj-tbl ast-tbl"><thead><tr><th>Tanggal</th><th>Kuitansi</th><th>Aset</th><th>Pembeli</th><th style="text-align:right">Harga jual</th><th style="text-align:right">Nilai buku</th><th style="text-align:right">Keuntungan</th><th style="text-align:right">PPN</th><th>Dana</th></tr></thead><tbody>
+    ${r.data.map(o => `<tr><td>${astTgl(o.tgl)}</td><td>${astE(o.kuitansi)}</td><td class="w">${astE(o.id_aset)} ${astE(o.nama)}</td><td>${astE(o.pembeli)}${o.pembeli_id ? '<br><small>' + astE(o.pembeli_id) + '</small>' : ''}</td><td style="text-align:right">${astRp(o.harga_jual)}</td><td style="text-align:right">${astRp(o.nilai_buku)}</td><td style="text-align:right">${astRp(o.untung)}</td><td style="text-align:right">${astRp(o.ppn)}</td><td>${astE(o.dana)}</td></tr>`).join('') || '<tr><td colspan="9" class="hint">Belum ada penjualan tahun ini.</td></tr>'}
+    </tbody><tfoot><tr><th colspan="4">Jumlah ${astE(r.tahun)}</th><th style="text-align:right">${astRp(r.total.harga_jual)}</th><th style="text-align:right">${astRp(r.total.nilai_buku)}</th><th style="text-align:right">${astRp(r.total.untung)}</th><th style="text-align:right">${astRp(r.total.ppn)}</th><th></th></tr></tfoot></table></div>`;
+}
+// ── inventarisasi ──
+function astInventaris() {
+  const b = document.getElementById('ast-bag'), I = astInv, d = astD; if (!I) { b.innerHTML = '<div class="hint">Memuat…</div>'; astMuatInv().then(astGambar); return; }
+  const pct = I.data.length ? Math.round(I.sudah * 100 / I.data.length) : 0;
+  b.innerHTML = `<p class="hint">Inventarisasi tahunan: tempel <b>label QR</b> pada setiap aset, lalu pindai dengan kamera HP (sudah login) → isi kondisi, lokasi, pemegang &amp; foto. Bisa juga klik aset di daftar ini.</p>
+    <div class="ast-bar"><b>Tahun ${astE(I.tahun)}</b><span>${I.sudah} dari ${I.data.length} aset diperiksa (${pct}%)${I.tidak_ada ? ` · <b style="color:#b91c1c">${I.tidak_ada} tidak ditemukan</b>` : ''}</span>
+      <button class="btn btn-outline btn-sm" type="button" onclick="astLabel(astInv.data.map(a=>a.id))">🏷 Cetak semua label QR</button><button class="btn btn-outline btn-sm" type="button" onclick="astCetakBaInv()">🖨 BA Inventarisasi</button>${d.boleh_kelola && I.data.some(a => a.cek && (a.cek.ada === 'tidak' || a.cek.kondisi === 'Rusak Berat')) ? '<button class="btn btn-primary btn-sm" type="button" onclick="astTlForm()">🔁 Usulkan tindak lanjut (rusak berat / tidak ditemukan / nilai buku nol)</button>' : ''}</div>
+    <div class="ast-pg" style="margin-bottom:10px"><i style="width:${pct}%"></i></div>
+    <div style="overflow-x:auto"><table class="pj-tbl ast-tbl"><thead><tr><th>Kode</th><th>Nama</th><th>Lokasi tercatat</th><th>Hasil ${astE(I.tahun)}</th><th></th></tr></thead><tbody>
+    ${I.data.map(a => `<tr><td>${astE(a.id)}</td><td class="w">${astE(a.nama)}</td><td>${astE(a.lokasi || '—')}</td><td>${a.cek ? (a.cek.ada === 'tidak' ? '<span class="ast-b merah">Tidak ditemukan</span>' : `<span class="ast-b ${a.cek.kondisi === 'Baik' ? 'hijau' : a.cek.kondisi === 'Rusak Berat' ? 'merah' : 'kuning'}">${astE(a.cek.kondisi)}</span> ${astE(a.cek.lokasi || '')}`) + ` <small>${astTgl(a.cek.waktu)} · ${astE(a.cek.oleh)}</small>` : '<span class="ast-b abu">Belum</span>'}</td>
+      <td>${d.boleh_kelola ? `<button class="btn btn-outline btn-sm" type="button" onclick="astInvForm('${astE(a.id)}')">Periksa</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function astInvForm(id) {
+  const a = astD.data.find(x => x.id === id); if (!a) return;
+  astModal('Inventarisasi ' + a.id, `<p><b>${astE(a.nama)}</b>${a.qty > 1 ? ' · ' + astE(a.qty + ' ' + a.satuan) : ''}<br><small>Tercatat: ${astE(a.lokasi || '—')} · ${astE(a.kondisi || '—')} · ${astE(a.pemegang || '—')}</small></p>
+    <div class="ast-f"><label>Barang ditemukan?<select id="asti-ada" onchange="document.getElementById('asti-k').style.display=this.value==='ya'?'':'none'"><option value="ya">Ya, ada</option><option value="tidak">Tidak ditemukan</option></select></label>
+      <div id="asti-k"><label>Kondisi<select id="asti-kondisi">${astD.kondisi.map(k => `<option${a.kondisi === k ? ' selected' : ''}>${k}</option>`).join('')}</select></label></div>
+      <label>Lokasi / ruang<input id="asti-lokasi" value="${astE(a.lokasi)}"></label><label>Pemegang<input id="asti-pemegang" value="${astE(a.pemegang)}"></label>
+      <label>Foto<input id="asti-foto" type="file" accept="image/*" capture="environment"></label></div>
+    <label style="display:block;margin-top:8px">Catatan<textarea id="asti-catatan" rows="2"></textarea></label>`,
+    `<button class="btn btn-primary" type="button" id="asti-simpan" onclick="astInvSimpan('${astE(a.id)}')">💾 Simpan</button>`, 560);
+}
+async function astInvSimpan(id) {
+  const v = k => document.getElementById('asti-' + k).value, o = { id_aset: id, tahun: astPos.slice(0, 4), ada: v('ada'), kondisi: v('kondisi'), lokasi: v('lokasi'), pemegang: v('pemegang'), catatan: v('catatan') };
+  const f = document.getElementById('asti-foto').files[0]; if (f) { try { const k = await ktKompres(f, 1280, 0.75); o.foto = { mime: k.mime, base64: k.base64 }; } catch (e) { return astGalat(e.message); } }
+  const b = document.getElementById('asti-simpan'); b.disabled = true; const r = await dbApi('aset_inv_simpan', o).catch(e => ({ ok: false, pesan: e.message })); b.disabled = false;
+  if (!r.ok) return astGalat(r.pesan); toast(r.pesan); closeModal('modal-ast'); astInv = null; if (astTab === 'inventaris') await astMuatInv(); astMuat();
+}
+async function astLabel(ids) {
+  if (!await mzMuatQr()) return toast('Pustaka QR gagal dimuat.', true);
+  const L = ids.map(id => astD.data.find(a => a.id === id)).filter(Boolean);
+  const isi = `<div class="lbl-wrap">${L.map(a => `<div class="lbl"><div class="q">${mzQrSvg(astTautan(a.id), 2)}</div><div class="t"><b>BAZNAS KOTA LUBUKLINGGAU</b><div class="k">${astE(a.id)}</div><div>${astE(a.nama).slice(0, 60)}</div><small>Perolehan ${astE(String(a.tgl_perolehan).slice(0, 4))} · ${astE(a.sumber_dana || '')}${a.pemberi ? ' · ' + astE(a.pemberi) : ''}</small></div></div>`).join('')}</div>`;
+  mzBukaCetak('Label QR Aset', isi, `@page{size:A4;margin:8mm}.lbl-wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm}.lbl{border:1px dashed #666;border-radius:2mm;padding:2mm;display:flex;gap:2mm;align-items:center;font-size:7.5pt;break-inside:avoid;height:24mm;overflow:hidden}
+.lbl .q svg{width:20mm;height:20mm}.lbl .k{font-weight:700;font-size:8pt;margin:.5mm 0}`);
+}
+function astCetakBaInv() {
+  const I = astInv, n = I.data.length, kond = k => I.data.filter(a => a.cek && a.cek.ada === 'ya' && a.cek.kondisi === k).length;
+  const isi = `${dKop()}<h3 style="text-align:center;margin:4mm 0 0">BERITA ACARA INVENTARISASI ASET</h3><div style="text-align:center;margin-bottom:4mm">Tahun ${astE(I.tahun)}</div>
+    <p>Telah dilakukan inventarisasi fisik aset BAZNAS Kota Lubuklinggau tahun ${astE(I.tahun)} dengan hasil: ${I.sudah} dari ${n} aset diperiksa; Baik ${kond('Baik')}, Rusak Ringan ${kond('Rusak Ringan')}, Rusak Berat ${kond('Rusak Berat')}, tidak ditemukan ${I.tidak_ada}, belum diperiksa ${n - I.sudah}.</p>
+    <table class="tbl"><tr><th>No</th><th>Kode</th><th>Nama</th><th>Lokasi</th><th>Hasil</th><th>Catatan</th></tr>${I.data.map((a, i) => `<tr><td>${i + 1}</td><td>${astE(a.id)}</td><td>${astE(a.nama)}</td><td>${astE((a.cek && a.cek.lokasi) || a.lokasi || '')}</td><td>${a.cek ? (a.cek.ada === 'tidak' ? 'Tidak ditemukan' : astE(a.cek.kondisi)) : 'Belum diperiksa'}</td><td>${astE((a.cek && a.cek.catatan) || '')}</td></tr>`).join('')}</table>
+    <p>Aset rusak berat / tidak ditemukan ditindaklanjuti dengan usulan penghapusan kepada Ketua.</p>
+    ${dTtd([{ atas: 'Pelaksana inventarisasi,', jabatan: 'Bidang Administrasi, SDM &amp; Umum', nama: '' }, { atas: 'Mengetahui,', jabatan: 'Wakil Ketua IV', nama: 'Holison, S.E.' }, { atas: 'Lubuklinggau, ' + astTgl(astHari()) + '<br>Menyetujui,', jabatan: 'Ketua', nama: 'Marjianto, S.H., M.H.' }])}`;
+  mzBukaCetak('BA Inventarisasi Aset ' + I.tahun, isi, '');
+}
+
+// ── pengaturan (WK III) ──
+function astAtur() {
+  const d = astD; document.getElementById('ast-bag').innerHTML = `<div class="ast-f" style="max-width:760px">
+      <label>Status pajak BAZNAS<select id="asta-pkp"><option value="tidak"${d.pkp ? '' : ' selected'}>Bukan PKP — penjualan aset tanpa PPN</option><option value="ya"${d.pkp ? ' selected' : ''}>PKP — PPN Pasal 16D (12% × 11/12), faktur kode 09</option></select></label>
+      <label>Akun utang PPN (bila PKP)<input id="asta-ppn" value="${astE(d.akun_ppn)}"></label>
+      <label>Akun kerugian penghapusan aset (debet nilai buku saat aset dihapus)<input id="asta-rugi" value="${astE(d.akun_rugi)}" placeholder="kode akun CoA"></label>
+      <label>Usulan jurnal penyusutan otomatis mulai bulan<input type="month" id="asta-mulai" value="${astE(d.auto_mulai)}"></label></div>
+    <p style="margin:12px 0 4px"><b>Akun hasil penjualan barang bekas per sumber dana aset</b></p><div class="ast-f" style="max-width:760px">
+      ${Object.keys(d.akun_jual).map(k => `<label>${astE(k)} — ${astE(d.dana_huruf[k] || k)}<input class="asta-aj" data-k="${astE(k)}" value="${astE(d.akun_jual[k])}"></label>`).join('')}</div>
+    <button class="btn btn-primary btn-sm" type="button" style="margin-top:8px" onclick="astAturSimpan()">💾 Simpan</button>`;
+}
+async function astAturSimpan() {
+  const aj = {}; document.querySelectorAll('.asta-aj').forEach(e => { aj[e.dataset.k] = e.value; });
+  const r = await dbApi('aset_atur', { akun_rugi: document.getElementById('asta-rugi').value, auto_mulai: document.getElementById('asta-mulai').value, pkp: document.getElementById('asta-pkp').value, akun_ppn: document.getElementById('asta-ppn').value, akun_jual: aj }).catch(e => ({ ok: false, pesan: e.message }));
+  toast(r.pesan, !r.ok); if (r.ok) astMuat();
+}
+function astEkspor() {
+  const d = astD, kol = ['id', 'no_lama', 'nama', 'kategori', 'jenis', 'tgl_perolehan', 'qty', 'satuan', 'harga', 'kelompok', 'masa', 'akun_aset', 'akun_akum', 'akun_beban', 'sumber_dana', 'lokasi', 'pemegang', 'kondisi', 'status', 'akum', 'nilai_buku'];
+  const csv = [kol.join(';')].concat(d.data.map(a => kol.map(k => '"' + String(a[k] == null ? '' : a[k]).replace(/"/g, '""') + '"').join(';'))).join('\r\n');
+  const u = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' })), l = document.createElement('a'); l.href = u; l.download = 'Daftar_Aset_' + d.posisi + '.csv'; l.click(); setTimeout(() => URL.revokeObjectURL(u), 2000);
+}
+// ── tautan QR #aset=<kode> ──
+function astDariHash() {
+  const m = /#aset=([^&]+)/.exec(location.hash); if (!m || !astD) return; const id = decodeURIComponent(m[1]);
+  history.replaceState(null, '', location.pathname + location.search); astDetail(id);
+}
+(function () {
+  if (typeof document === 'undefined') return;
+  const buka = () => { if (!/#aset=/.test(location.hash)) return; const b = document.getElementById('tab-ast-btn'); if (b && b.offsetParent !== null) { b.click(); return true; } return false; };
+  window.addEventListener('hashchange', buka);
+  let n = 0; const t = setInterval(() => { if (buka() || ++n > 40) clearInterval(t); }, 1500);
+})();
+
 // ════════════════════════════════════════════
 // v136 — PETA MENU KEUANGAN, PELAPORAN & AKUNTANSI: seluruh menu yang direncanakan dipasang lebih dulu.
 // Menu yang belum dikerjakan bertanda "segera" dan bila diklik menampilkan catatan rencana (isi, tahap, status) — bukan halaman kosong.
@@ -18494,6 +18905,7 @@ const KEU_AKTIF = {
   rekening: { btn: 'tab-rek-btn', pane: 't-rek', isi: 'rek-isi', sub: 'Rekening bank &amp; kas per dana (dari CoA) · kas kecil imprest (plafon, pemegang, pengisian kembali) · kode transaksi untuk Klaim Operasional &amp; Kas Kecil', muat: () => rkkMuat() },   // v167 C1
   program: { btn: 'tab-dt-btn', pane: 't-dt', isi: 'dt-isi', sub: 'Kartu dana per kampanye: target → terkumpul → hak amil → dana program → tersalur → <b>sisa dana terikat</b> · dua sisi: pos RKAT pengumpulan &amp; Program Bantuan', muat: () => dtMuat() },   // v184
   laphakamil: { btn: 'tab-uam-btn', pane: 't-uam', isi: 'uam-isi', sub: 'Utang Dana Amil ke Dana Zakat &amp; Infak (tercatat + belum ditetapkan) · usulan jurnal otomatis (setujui beberapa sekaligus) · Mutasi 2025 ringkas · penetapan (BA) · cicilan 30% hak amil · pagu RAB hibah APBD &amp; talangan', muat: () => uamMuat() },   // v243
+  susut: { btn: 'tab-ast-btn', pane: 't-ast', isi: 'ast-isi', sub: 'Register aset tetap &amp; aset kelolaan · penyusutan garis lurus (PMK 72/2023) · usulan jurnal penyusutan tanpa dobel · penghapusan (Ketua) + BA · inventarisasi tahunan lewat label QR', muat: () => astMuat() },   // v255
   reversal: { btn: 'tab-rv-btn', pane: 't-rv', isi: 'rv-isi', sub: 'Diajukan Keuangan → disetujui WK3 → Jurnal Balik (jurnal asli tidak dihapus)', muat: () => rvMuat(typeof rvD !== 'undefined' && !!rvD) }
 };
 const KEU_TAHAP = { 2: 'Tahap 2 — mesin jurnal, saldo awal & pengaturan', 3: 'Tahap 3 — penerimaan & kas/bank harian', 4: 'Tahap 4 — laporan & dasbor', 5: 'Tahap 5 — aset, tutup buku & migrasi' };
@@ -18528,6 +18940,7 @@ const KEU_TAHAP = { 2: 'Tahap 2 — mesin jurnal, saldo awal & pengaturan', 3: '
       document.querySelectorAll('.kr-btn, .tab-bar .sb-sub').forEach(e => { e.style.display = lihat ? '' : 'none'; });
       const jb = document.querySelector('#tab-jurnal-btn'), boleh = !!jb && jb.style.display !== 'none' && !jb.hidden && !jb.classList.contains('hk-kunci');   // v148/v149: ikut hak menu jurnal
       document.querySelectorAll('.tab-bar .ku-aktif').forEach(e => { e.style.display = boleh ? '' : 'none'; });
+      const ab = document.getElementById('tab-ast-btn'); if (ab && typeof jabatanSaya === 'function' && ['WK3', 'WK4', 'KETUA', 'KABID_ADMINISTRASI', 'STAF_ADMINISTRASI'].includes(jabatanSaya())) ab.style.display = '';   // v255: Aset juga untuk WK IV, Ketua & Administrasi
       const lhJab = typeof jabatanSaya === 'function' && ['BENDAHARA', 'SEKRETARIS', 'WK3', 'KETUA'].includes(jabatanSaya());   // v194: Daily Cash/Bank hanya 4 jabatan
       ['tab-kh-btn', 'tab-bh-btn'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = lhJab ? '' : 'none'; }); };
     atur(); setInterval(atur, 1500);
@@ -19536,7 +19949,7 @@ async function isbBuka(no) { const b = document.getElementById('tab-is-btn'); sw
       '!Data','[onclick^="switchTab(\'t-daftar\'"]','#tab-lmb-btn','[onclick^="switchTab(\'t-form\'"]','!Program Khusus','#tab-lb-btn','#tab-bcn-btn','#tab-is-btn','!Referensi','#tab-prb-btn','#tab-io-btn']},   // Input/Edit: tombol di Daftar Mustahik (WK III)
     {ik:'📊',nama:'Keuangan, Pelaporan & Akuntansi',pendek:'Keuangan',isi:['!Perencanaan','#tab-rkat-btn',   // v136: peta menu lengkap; '#tab-r-*' = menu rencana (segera)
       '!Transaksi','#tab-bkm-btn','#tab-r-terima-btn','#tab-kh-btn','#tab-r-kas-btn','#tab-bh-btn','#tab-r-bank-btn','#tab-pc-btn','#tab-r-kaskecil-btn','#tab-bkk-btn','#tab-mut-btn','#tab-r-mutasi-btn','#tab-ju-btn','#tab-r-jurnal-btn','#tab-rv-btn','#tab-r-reversal-btn',   // v151: menu jadi B5/B6 di tempatnya
-      '!Proses','#tab-ham-btn','#tab-r-hakamil-btn','#tab-r-susut-btn','#tab-tp-btn','#tab-r-tutup-btn',
+      '!Proses','#tab-ham-btn','#tab-r-hakamil-btn','#tab-ast-btn','#tab-r-susut-btn','#tab-tp-btn','#tab-r-tutup-btn',
       '!Buku','#tab-bkb-btn','#tab-jurnal-btn','#tab-nr-btn','#tab-r-neraca-btn','#tab-rkn-btn','#tab-r-rekon-btn',
       '!Laporan','#tab-r-lapkeu-btn','#tab-uam-btn','#tab-r-laphakamil-btn','#tab-asl-btn','#tab-r-lapasnaf-btn','#tab-r-lapinfak-btn','#tab-r-lapupz-btn','#tab-r-rasio-btn',
       '!Pengaturan','#tab-coa-btn','#tab-saldoawal-btn','#tab-tarifamil-btn','#tab-nisab-btn','#tab-asp-btn','#tab-r-asnafpersen-btn','#tab-dt-btn','#tab-r-program-btn','#tab-rek-btn','#tab-r-rekening-btn','#tab-r-periode-btn','#tab-pnw-btn']},
@@ -24147,7 +24560,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.31-0108';
+const APP_VERSI='2026.12.31-0705';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
