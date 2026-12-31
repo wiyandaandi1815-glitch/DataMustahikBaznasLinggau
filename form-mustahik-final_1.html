@@ -18693,7 +18693,8 @@ function astDetTab(t) {
       ${Object.keys(th).map(y => `<tr style="background:#f8fafc;cursor:pointer" onclick="document.querySelectorAll('.ast-th-${y}').forEach(e=>e.style.display=e.style.display==='none'?'':'none')"><td><b>${y}</b> ▸</td><td style="text-align:right"><b>${astRp(th[y].s)}</b></td><td style="text-align:right">${astRp(th[y].akum)}</td><td style="text-align:right">${astRp(a.harga - th[y].akum)}</td></tr>
         ${th[y].L.map(j => `<tr class="ast-th-${y}" style="display:${j.per.slice(0, 4) === d.posisi.slice(0, 4) ? '' : 'none'}${j.per === d.posisi ? ';background:#fef9c3' : ''}"><td style="padding-left:18px">${astBlnNama(j.per)}</td><td style="text-align:right">${astRp(j.susut)}</td><td style="text-align:right">${astRp(j.akum)}</td><td style="text-align:right">${astRp(a.harga - j.akum)}</td></tr>`).join('')}`).join('')}
       </tbody></table></div>${d.boleh_keu ? '<p class="hint">Status jurnal per bulan untuk seluruh aset ada di tab 🧾 Jurnal penyusutan.</p>' : ''}
-      ${d.boleh_wk3 ? `<button class="btn btn-outline btn-sm" type="button" onclick="astMigrasiForm('${astE(a.id)}')">⚙ Saldo awal migrasi</button>` : ''}`; return;
+      ${a.tambah_nilai ? `<p class="hint">Penambahan nilai ${astRp(a.tambah_nilai)} per ${astTgl(a.tambah_tgl)} disusutkan sisa umur mulai bulan berikutnya.</p>` : ''}
+      ${d.boleh_wk3 ? `<button class="btn btn-outline btn-sm" type="button" onclick="astMigrasiForm('${astE(a.id)}')">⚙ Saldo awal migrasi</button>${a.tambah_nilai || !astAktif(a) || a.selesai ? '' : ` <button class="btn btn-outline btn-sm" type="button" onclick="astTambahForm('${astE(a.id)}')">＋ Penambahan nilai</button>`}` : ''}`; return;
   }
   if (t === 'koreksi') {
     if (!R) { el.innerHTML = tunggu; return; } const SJ = { terbuka: ['Terbuka', 'merah'], perlu_cek: ['Perlu dicek WK III', 'kuning'], selesai: ['Selesai', 'hijau'] };
@@ -18788,6 +18789,23 @@ async function astMigrasi(id, sim) {
     document.getElementById('astm-k').disabled = !!beda.length || !r.ok; }
   if (!sim) { toast(r.pesan || (r.ok ? 'Tersimpan' : 'Gagal'), !r.ok); if (r.ok) { await astMuat(); astDetail(id, 'koreksi'); } }
   else if (!r.ok && !r.simulasi) astGalat(r.pesan);
+}
+
+// ── v257: penambahan nilai (WK III): disusutkan sisa umur mulai bulan sesudah tanggalnya; penyusutan lalu tidak berubah ──
+function astTambahForm(id) {
+  document.getElementById('ast-det').innerHTML = `<p class="hint">Untuk nilai yang dikapitalisasi ke aset (mis. selisih harga, renovasi besar). Catat dulu jurnalnya (D akun aset), lalu isi di sini. Penyusutan sampai bulan tanggal ini <b>tidak berubah</b>; tambahan disusutkan rata selama sisa umur.</p>
+    <div class="ast-f"><label>Nilai tambahan (Rp)<input type="number" id="astn-n" min="1"></label><label>Tanggal<input type="date" id="astn-t" value="${astHari()}"></label><label>No. jurnal<input id="astn-ju" placeholder="JU-2026-…"></label></div>
+    <label style="display:block;margin-top:6px">Uraian<textarea id="astn-u" rows="2"></textarea></label>
+    <div style="margin-top:8px"><button class="btn btn-outline btn-sm" type="button" onclick="astTambah('${astE(id)}',true)">🔎 Simulasi</button> <button class="btn btn-primary btn-sm" type="button" id="astn-k" disabled onclick="astTambah('${astE(id)}',false)">💾 Simpan</button></div><div id="astn-h" style="margin-top:8px"></div>`;
+}
+async function astTambah(id, sim) {
+  const v = k => document.getElementById('astn-' + k).value, r = await dbApi('aset_tambah_nilai', { id, nilai: v('n'), tanggal: v('t'), no_ju: v('ju'), uraian: v('u'), simulasi: sim }).catch(e => ({ ok: false, pesan: e.message }));
+  if (!r.ok && !r.simulasi) return astGalat(r.pesan);
+  if (sim) { const S = r.simulasi.filter(x => x.sebelum !== x.sesudah);
+    document.getElementById('astn-h').innerHTML = `<div style="padding:8px 12px;border-radius:8px;background:${r.beda_lalu ? '#fee2e2' : '#dcfce7'}">${r.beda_lalu ? '⚠ Penyusutan bulan lalu berubah — tidak dapat disimpan.' : `✓ Penyusutan lalu tetap. Tambahan ${astRp(r.total_tambah)} disusutkan ${r.sisa_bulan} bulan; harga menjadi ${astRp(r.harga_baru)}.`}</div>
+      ${S.length ? `<div class="hint">Mulai ${astBlnNama(S[0].per)}: ${astRp(S[0].sebelum)} → <b>${astRp(S[0].sesudah)}</b>/bulan</div>` : ''}`;
+    document.getElementById('astn-k').disabled = !!r.beda_lalu; return; }
+  toast(r.pesan, !r.ok); if (r.ok) { await astMuat(); astDetail(id, 'koreksi'); }
 }
 
 // ── form tambah / ubah 3 langkah ──
@@ -24836,7 +24854,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.31-1109';
+const APP_VERSI='2026.12.31-1145';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
