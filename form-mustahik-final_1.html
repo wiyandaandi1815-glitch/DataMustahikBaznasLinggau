@@ -18736,10 +18736,10 @@ function uamGambar() {
           <div class="uam-baris"><input type="file" id="uam-bbk" accept=".xlsm,.xlsx"><button class="btn btn-outline btn-sm" type="button" id="uam-mut-baca" onclick="uamMutBaca(this)">Baca tabel Saldo Awal</button></div><div id="uam-mut"></div></li>
         <li><b>Impor Bukti Memorial Excel</b> — menu Buku Kas Keluar → 📥 Impor mutasi, kasbon &amp; memorial → posting.</li>
       </ol></div>
-    ${P.total === 0 ? `<div class="uam-bag uam-lunas">✅ ${P.lunas_pada ? `Utang Dana Amil <b>lunas per ${uamTgl(P.lunas_pada)}</b>.` : 'Tidak ada utang Dana Amil.'} Bagian penetapan &amp; cicilan muncul lagi otomatis bila Dana Amil kembali memakai kas dana lain (di atas ${uamRp(P.toleransi)}).</div>` : `<div class="uam-bag"><h3>📌 Penetapan utang (Berita Acara)</h3>
+    ${P.total === 0 ? `<div class="uam-bag uam-lunas">✅ ${P.lunas_pada ? `Utang Dana Amil <b>lunas per ${uamTgl(P.lunas_pada)}</b>.` : 'Tidak ada utang Dana Amil.'} Bagian penetapan &amp; cicilan muncul lagi otomatis bila Dana Amil kembali memakai kas dana lain (di atas ${uamRp(P.toleransi)}).</div>` : `<div class="uam-bag" id="uam-bauda"><div class="hint">Memuat Berita Acara…</div></div><details class="uam-bag"><summary style="cursor:pointer"><b>Cara lama: usulan penetapan dengan nomor BA manual</b> <small>(BA dibuat di luar aplikasi)</small></summary>
       <div class="uam-baris"><label>Tanggal<input type="date" id="uam-tg" value="${uamHari()}" max="${uamHari()}"></label><label>Nomor Berita Acara<input id="uam-ba" placeholder="mis. BA/…/XII/2026"></label>
         <button class="btn btn-primary btn-sm" type="button" id="uam-tetap" onclick="uamTetap(this)" ${P.belum_ditetapkan.jumlah > 0 ? '' : 'disabled data-mati'}>Buat usulan penetapan ${uamRp(P.belum_ditetapkan.jumlah)}</button></div>
-      <div class="hint">Dicatat Piutang Antardana (dana Zakat/Infak) ↔ Utang Dana Amil (21990901/02). Lakukan setelah semua transaksi Desember diinput.</div></div>
+      <div class="hint">Dicatat Piutang Antardana (dana Zakat/Infak) ↔ Utang Dana Amil (21990901/02). Lakukan setelah semua transaksi Desember diinput.</div></details>
     <div class="uam-bag"><h3>💸 Cicilan pelunasan</h3>
       <div style="overflow-x:auto"><table class="pj-tbl"><thead><tr><th>Bulan</th><th style="text-align:right">Hak amil BAZNAS</th><th style="text-align:right">${P.persen}% cicilan</th></tr></thead><tbody>
       ${d.bulanan.map(b => `<tr><td>${uamBln(b.bulan)}</td><td style="text-align:right">${uamRp(b.hak_amil)}</td><td style="text-align:right">${uamRp(b.cicilan)}</td></tr>`).join('')}</tbody></table></div>
@@ -18864,6 +18864,118 @@ async function dtaTutup(id, aksi) { let al = ''; if (aksi === 'hapus') { al = pr
 .dta-i{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #eef2f7;padding:8px 2px 8px 8px;border-left:4px solid #f59e0b}.dta-merah{border-left-color:#dc2626}.dta-u small{display:block;font-size:12px;color:#64748b}.dta-r{color:#475569!important}
 .dta-n{font-variant-numeric:tabular-nums;color:#991b1b;font-weight:600}.dta-a{display:flex;gap:4px;align-items:flex-start;flex-shrink:0}.dta-f label{display:flex;flex-direction:column;font-size:12px;font-weight:600;gap:3px;margin-bottom:8px}.dta-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 @media(max-width:640px){.dta-i{flex-direction:column}.uam-k b{font-size:17px}}`; document.head.appendChild(c); })();
+
+// ═════════ v262 — 📄 BERITA ACARA PENETAPAN UTANG DANA AMIL (Rapat Pleno) ═════════
+// Disusun WK III → diajukan (nomor otomatis NNN/BA-UDA/…) → disetujui Ketua & Wakil Ketua I, II, IV di aplikasi (nama & waktu tercetak)
+// → usulan Jurnal Umum penetapan otomatis. Cetak BA + Lampiran I (asal utang per bulan) + Lampiran II (jadwal cicilan). Unggah scan TTD basah.
+(function () {
+  if (typeof document === 'undefined') return;
+  let BA = null, PRA = null, SIBUK = false;
+  const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const Rp = n => 'Rp' + Math.round(Number(n) || 0).toLocaleString('id-ID'), Bl = b => b ? new Date(b + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }) : '—';
+  const Tg = t => t ? new Date(String(t).slice(0, 10) + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '—';
+  const Wk = t => t ? new Date(t).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) : '';
+  const ST = { draf: ['Draf', 'abu'], diajukan: ['Menunggu persetujuan pleno', 'kuning'], disetujui: ['Disetujui pleno', 'hijau'], batal: ['Batal', 'abu'] };
+  const api = (a, d) => dbApi(a, d || {}).catch(() => ({ ok: false, pesan: 'Gagal terhubung ke server.' }));
+  const css = document.createElement('style');
+  css.textContent = `.bau-t{width:100%;border-collapse:collapse;font-size:13px}.bau-t th,.bau-t td{border-bottom:1px solid var(--g100);padding:6px;text-align:left;vertical-align:top}.bau-t td.r,.bau-t th.r{text-align:right}
+.bau-ttd{display:flex;flex-wrap:wrap;gap:4px}.bau-ttd span{font-size:11.5px;border-radius:9px;padding:1px 7px;background:#f1f5f9;color:#64748b}.bau-ttd span.ok{background:#d1fae5;color:#065f46}
+.bau-ban{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:8500;background:#fff7e6;border:1px solid #f5c26b;border-radius:12px;padding:10px 14px;box-shadow:0 6px 24px rgba(0,0,0,.18);display:flex;gap:10px;align-items:center;max-width:calc(100vw - 20px);flex-wrap:wrap;font-size:13.5px}
+.bau-mod{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9000;display:flex;align-items:flex-start;justify-content:center;padding:20px 10px;overflow:auto}.bau-mod>div{background:#fff;border-radius:14px;max-width:820px;width:100%;padding:14px}
+@media(max-width:700px){.bau-t thead{display:none}.bau-t tr{display:block;border-bottom:1px solid var(--g200);padding:6px 0}.bau-t td{display:block;border:0;padding:2px 4px}.bau-t td.r{text-align:left}}`;
+  document.head.appendChild(css);
+  async function muat(pratinjau) { const tg = (document.getElementById('bau-tg') || {}).value; const r = await api('bauda_daftar', { tanggal: tg, pratinjau: !!pratinjau }); if (!r.ok) return r; BA = r; if (pratinjau) PRA = r; return r; }
+  window.baudaMuat = async function () { const el = document.getElementById('uam-bauda'); if (!el) return; const r = await muat(false); if (!r.ok) { el.innerHTML = `<div class="hint">${E(r.pesan)}</div>`; return; } gambar(); };
+  function ttd(o) { return `<span class="bau-ttd">${BA.pimpinan.map(p => `<span class="${o.setuju[p[0]] ? 'ok' : ''}" title="${E(o.setuju[p[0]] ? o.setuju[p[0]].nama + ' · ' + Wk(o.setuju[p[0]].waktu) : 'belum')}">${o.setuju[p[0]] ? '✓' : '⏳'} ${E(p[1].replace('Wakil Ketua', 'WK'))}</span>`).join('')}</span>`; }
+  function tombol(o) {
+    const b = [`<button class="btn btn-outline btn-sm" type="button" onclick="baudaCetak('${E(o.id)}')">🖨 ${o.status === 'draf' ? 'Pratinjau' : 'Cetak'}</button>`];
+    if (BA.boleh_susun) { if (o.status === 'draf') b.push(`<button class="btn btn-primary btn-sm" type="button" onclick="baudaAksi('ajukan','${E(o.id)}',this)">📨 Ajukan ke pleno</button>`);
+      if (['draf', 'diajukan'].includes(o.status)) b.push(`<button class="btn btn-outline btn-sm" type="button" onclick="baudaAksi('batal','${E(o.id)}',this)">Batalkan</button>`);
+      if (['diajukan', 'disetujui'].includes(o.status)) b.push(`<label class="btn btn-outline btn-sm" style="cursor:pointer">📎 ${o.scan_file ? 'Ganti' : 'Unggah'} scan TTD<input type="file" accept="image/*,application/pdf" hidden onchange="baudaScan('${E(o.id)}',this)"></label>`);
+      if (o.status === 'disetujui' && !o.ju_id) b.push(`<button class="btn btn-primary btn-sm" type="button" onclick="baudaAksi('jurnal','${E(o.id)}',this)">Buat ulang usulan jurnal</button>`); }
+    if (o.status === 'diajukan' && BA.boleh_setuju && !o.setuju[BA.jabatan_saya]) b.push(`<button class="btn btn-primary btn-sm" type="button" onclick="baudaAksi('setujui','${E(o.id)}',this)">✅ Setujui</button><button class="btn btn-outline btn-sm" type="button" onclick="baudaAksi('kembalikan','${E(o.id)}',this)">Kembalikan</button>`);
+    if (o.scan_file) b.push(`<button class="btn btn-outline btn-sm" type="button" onclick="baudaScanLihat('${E(o.id)}',this)">👁 Scan TTD</button>`);
+    return b.join(' ');
+  }
+  function gambar() {
+    const el = document.getElementById('uam-bauda'); if (!el || !BA) return; const aktif = BA.data.some(o => ['draf', 'diajukan'].includes(o.status));
+    el.innerHTML = `<h3>📄 Berita Acara Penetapan Utang Dana Amil (Rapat Pleno)</h3>
+      <div class="hint">Disusun Wakil Ketua III → disetujui Ketua & Wakil Ketua I, II, IV di aplikasi → usulan jurnal penetapan dibuat otomatis. Untuk posisi akhir tahun, lakukan <b>sebelum Tutup Bulan Desember</b>.</div>
+      ${BA.boleh_susun && !aktif ? `<div class="uam-baris"><label>Tanggal posisi<input type="date" id="bau-tg" value="${E(BA.tanggal)}" max="${E(uamHari())}"></label>
+        <button class="btn btn-outline btn-sm" type="button" onclick="baudaPratinjau(this)">🔎 Hitung</button><button class="btn btn-primary btn-sm" type="button" onclick="baudaSusun(this)">📝 Susun draf BA</button></div><div id="bau-pra"></div>` : ''}
+      <div style="overflow-x:auto"><table class="bau-t"><thead><tr><th>Nomor</th><th>Posisi</th><th class="r">Total utang</th><th class="r">Ditetapkan BA ini</th><th>Status & persetujuan</th><th></th></tr></thead><tbody>
+      ${BA.data.map(o => { const s = ST[o.status] || [o.status, 'abu'], P = o.posisi || {}; return `<tr><td><b>${E(o.nomor || '(nomor saat diajukan)')}</b><br><small>${E(o.id)}</small></td><td>${Tg(o.tanggal)}</td><td class="r">${Rp(P.total)}</td><td class="r">${Rp((P.belum_ditetapkan || {}).jumlah)}</td>
+        <td><span class="uam-st uam-${s[1]}">${s[0]}</span>${o.status !== 'batal' ? '<div style="margin-top:4px">' + ttd(o) + '</div>' : ''}${o.kembali_alasan && o.status === 'draf' ? `<div class="hint" style="color:#b42318">Dikembalikan ${E(o.kembali_oleh)}: ${E(o.kembali_alasan)}</div>` : ''}${o.ju_id ? `<div class="hint">Usulan jurnal: <b>${E(o.ju_id)}</b></div>` : ''}</td>
+        <td style="white-space:normal">${tombol(o)}</td></tr>`; }).join('') || '<tr><td colspan="6" class="hint">Belum ada Berita Acara.</td></tr>'}</tbody></table></div>`;
+  }
+  function pratinjauHtml(r) { const P = r.pratinjau; return `<div class="uam-kecil" style="margin-top:8px">Per <b>${Tg(r.tanggal)}</b>: utang tercatat ${Rp(P.tercatat.jumlah)} + <b>ditetapkan BA ini ${Rp(P.belum_ditetapkan.jumlah)}</b> (Zakat ${Rp(P.belum_ditetapkan.zakat)}, Infak/Sedekah ${Rp(P.belum_ditetapkan.infak)}) = <b>total ${Rp(P.total)}</b>.
+    Cicilan ${P.persen}% × rata hak amil ${Rp(P.rata_hak_amil_bulan)} = ${Rp(P.cicilan_bulan)}/bulan${r.jadwal && r.jadwal.length ? ` → perkiraan lunas <b>${Bl(r.jadwal.slice(-1)[0].bulan)}</b> (${r.jadwal.length} bulan)` : ' (hak amil belum ada — jadwal belum bisa diproyeksikan)'}.</div>`; }
+  window.baudaPratinjau = async btn => { if (SIBUK) return; SIBUK = true; btn.disabled = true; btn.textContent = '⏳ Menghitung…'; const r = await muat(true); SIBUK = false; btn.disabled = false; btn.textContent = '🔎 Hitung';
+    const el = document.getElementById('bau-pra'); if (el) el.innerHTML = r.ok ? pratinjauHtml(r) : `<div class="hint" style="color:#b42318">${E(r.pesan)}</div>`; };
+  window.baudaSusun = async btn => { if (SIBUK) return; const tg = document.getElementById('bau-tg').value; if (!confirm('Susun draf Berita Acara dengan posisi per ' + Tg(tg) + '?')) return;
+    SIBUK = true; btn.disabled = true; btn.textContent = '⏳ Menyusun…'; const r = await api('bauda_susun', { tanggal: tg }); SIBUK = false; toast(r.pesan, !r.ok); await baudaMuat(); if (r.ok) baudaCetak(r.id); };
+  window.baudaAksi = async (aksi, id, btn) => { if (SIBUK) return; let d = { id }, nama = 'bauda_ajukan';
+    if (aksi === 'batal' || aksi === 'kembalikan') { const al = prompt(aksi === 'batal' ? 'Alasan membatalkan BA:' : 'Alasan mengembalikan BA ke Wakil Ketua III:'); if (al === null) return; d.aksi = aksi; d.alasan = al; if (aksi === 'kembalikan') nama = 'bauda_setujui'; }
+    else if (aksi === 'setujui') { if (!confirm('Setujui Berita Acara penetapan utang Dana Amil ini? Nama dan waktu persetujuan Anda akan tercetak di BA.')) return; nama = 'bauda_setujui'; }
+    else if (aksi === 'ajukan') { if (!confirm('Ajukan BA ke Rapat Pleno? Angka dihitung ulang dan nomor BA diberikan sekarang.')) return; }
+    else if (aksi === 'jurnal') d.aksi = 'jurnal';
+    SIBUK = true; const t = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Memproses…'; const r = await api(nama, d); SIBUK = false; btn.disabled = false; btn.textContent = t;
+    toast(r.pesan, !r.ok); await baudaMuat(); if (typeof uamMuat === 'function' && (r.ju_id || aksi === 'jurnal')) uamMuat(); baudaBanner(); };
+  window.baudaScan = (id, inp) => { const f = inp.files[0]; if (!f) return; if (f.size > 8e6) return toast('Maksimal 8 MB.', true);
+    const rd = new FileReader(); rd.onload = async () => { const r = await api('bauda_scan', { id, file: { mime: f.type, base64: String(rd.result).split(',')[1] } }); toast(r.pesan, !r.ok); baudaMuat(); }; rd.readAsDataURL(f); };
+  window.baudaScanLihat = async (id, btn) => { btn.disabled = true; const r = await api('bauda_scan_lihat', { id }); btn.disabled = false; if (!r.ok) return toast(r.pesan, true);
+    const u8 = Uint8Array.from(atob(r.base64), c => c.charCodeAt(0)), url = URL.createObjectURL(new Blob([u8], { type: r.mime })); window.open(url, '_blank'); setTimeout(() => URL.revokeObjectURL(url), 60000); };
+  // ───────── Cetak BA + lampiran ─────────
+  window.baudaCetak = id => {
+    const o = BA.data.find(x => x.id === id); if (!o) return; const P = o.posisi, b = P.belum_ditetapkan, t = P.tercatat, N = BA.nama_pimpinan || {};
+    const d = new Date(o.tanggal + 'T00:00:00'), hari = d.toLocaleDateString('id-ID', { weekday: 'long' }), jd = o.jadwal || [], akhir = jd.length ? jd.slice(-1)[0].bulan : '';
+    const sah = o.status === 'disetujui', draf = o.status === 'draf';
+    const ttdBox = p => { const s = o.setuju[p[0]]; return `<td style="width:20%;text-align:center;vertical-align:top;border:1px solid #000;padding:6px">${E(p[1])}<div style="height:54px;font-size:9pt;color:#065f46;padding-top:6px">${s ? '✓ Disetujui di aplikasi<br>' + E(Wk(s.waktu)) : ''}</div><b><u>${E((s && s.nama) || N[p[0]] || '………………………')}</u></b></td>`; };
+    const jadwalRows = (jd.length > 60 ? jd.slice(0, 36).concat([null]).concat(jd.slice(-12)) : jd).map(j => j ? `<tr><td style="text-align:center">${j.ke}</td><td>${Bl(j.bulan)}</td><td class="r">${Math.round(j.zakat).toLocaleString('id-ID')}</td><td class="r">${Math.round(j.infak).toLocaleString('id-ID')}</td><td class="r">${Math.round(j.zakat + j.infak).toLocaleString('id-ID')}</td><td class="r">${Math.round(j.sisa_zakat + j.sisa_infak).toLocaleString('id-ID')}</td></tr>` : '<tr><td colspan="6" style="text-align:center">…</td></tr>').join('');
+    klmCetakHtml(klmKop('BA ' + (o.nomor || o.id)) + `${draf ? '<div style="border:2px dashed #b42318;color:#b42318;text-align:center;padding:4px;margin-bottom:6px;font-weight:700">DRAF — BELUM DIAJUKAN KE RAPAT PLENO</div>' : ''}
+      <h1>BERITA ACARA RAPAT PLENO<br>PENETAPAN UTANG DANA AMIL</h1><p style="text-align:center;margin:0 0 12px">Nomor: ${E(o.nomor || '……/BA-UDA/BAZNAS-LLG/……/……')}</p>
+      <p style="text-align:justify">Pada hari ini <b>${E(hari)}</b>, tanggal <b>${Tg(o.tanggal)}</b>, Pimpinan Badan Amil Zakat Nasional (BAZNAS) Kota Lubuk Linggau dalam Rapat Pleno telah membahas posisi penggunaan kas Dana Zakat dan Dana Infak/Sedekah oleh Dana Amil, dengan memperhatikan:</p>
+      <ol style="text-align:justify;margin-top:0">${BA.dasar.map(x => `<li>${E(x)}</li>`).join('')}</ol>
+      <p style="margin-bottom:4px">dengan posisi per <b>${Tg(o.tanggal)}</b> sebagai berikut:</p>
+      <table class="grid"><thead><tr><th>Uraian</th><th style="width:22%">Dana Zakat</th><th style="width:22%">Dana Infak/Sedekah</th><th style="width:22%">Jumlah</th></tr></thead><tbody>
+        <tr><td>Utang Dana Amil yang telah tercatat (termasuk hasil audit LK 2024)</td><td class="r">${Math.round(t.zakat).toLocaleString('id-ID')}</td><td class="r">${Math.round(t.infak).toLocaleString('id-ID')}</td><td class="r">${Math.round(t.jumlah).toLocaleString('id-ID')}</td></tr>
+        <tr><td>Kas dana yang terpakai Dana Amil dan <b>ditetapkan dengan Berita Acara ini</b></td><td class="r">${Math.round(b.zakat).toLocaleString('id-ID')}</td><td class="r">${Math.round(b.infak).toLocaleString('id-ID')}</td><td class="r">${Math.round(b.jumlah).toLocaleString('id-ID')}</td></tr>
+        <tr><td><b>Jumlah utang Dana Amil</b></td><td class="r"><b>${Math.round(t.zakat + b.zakat).toLocaleString('id-ID')}</b></td><td class="r"><b>${Math.round(t.infak + b.infak).toLocaleString('id-ID')}</b></td><td class="r"><b>${Math.round(P.total).toLocaleString('id-ID')}</b></td></tr></tbody></table>
+      <p style="margin:4px 0 10px"><i>Terbilang: ${E(terbilang(P.total))}</i></p>
+      <p style="margin-bottom:4px"><b>MEMUTUSKAN / MENETAPKAN:</b></p>
+      <ol style="text-align:justify;margin-top:0">
+        <li>Menetapkan utang Dana Amil kepada Dana Zakat sebesar <b>${Rp(t.zakat + b.zakat)}</b> dan kepada Dana Infak/Sedekah sebesar <b>${Rp(t.infak + b.infak)}</b>, seluruhnya <b>${Rp(P.total)}</b> per ${Tg(o.tanggal)}.</li>
+        <li>Bagian yang ditetapkan dengan Berita Acara ini (${Rp(b.jumlah)}) dicatat sebagai Piutang Dana Zakat/Infak pada Dana Amil (11990101/11990102) dan Utang Dana Amil (21990901/21990902) sesuai PSAK 109, melalui Jurnal Umum yang disetujui sesuai wewenang.</li>
+        <li>Utang dilunasi dari hak amil BAZNAS sebesar <b>${P.persen}%</b> per bulan${P.persen_dasar ? ' (dasar: ' + E(P.persen_dasar) + ')' : ''}, diperkirakan ${Rp(P.cicilan_bulan)} per bulan; <b>Dana Zakat didahulukan</b>${akhir ? `, dengan perkiraan lunas ${Bl(akhir)}` : ''} sebagaimana Lampiran II.</li>
+        <li>Dana Zakat dan Dana Infak/Sedekah tidak boleh lagi dipakai untuk membiayai operasional amil. Kekurangan Dana Amil berikutnya wajib dilaporkan dan ditetapkan dalam Rapat Pleno.</li>
+        <li>Utang Dana Amil dan rencana pelunasannya diungkapkan dalam Catatan atas Laporan Keuangan BAZNAS Kota Lubuk Linggau.</li>
+        <li>Berita Acara ini berlaku sejak tanggal ditetapkan. Apabila di kemudian hari terdapat kekeliruan, akan diperbaiki sebagaimana mestinya.</li></ol>
+      <p>Demikian Berita Acara ini dibuat untuk dipergunakan sebagaimana mestinya.</p>
+      <p style="margin-bottom:4px">Lubuk Linggau, ${Tg(o.tanggal)}<br><b>PIMPINAN BAZNAS KOTA LUBUK LINGGAU</b></p>
+      <table style="page-break-inside:avoid"><tr>${BA.pimpinan.map(ttdBox).join('')}</tr></table>
+      <p style="font-size:9pt;color:#555">Disusun oleh ${E(o.dibuat_oleh)} (Wakil Ketua III). ${sah ? 'Seluruh pimpinan telah menyetujui melalui aplikasi Data Mustahik.' : 'Persetujuan pimpinan belum lengkap.'}${o.ju_id ? ' Usulan jurnal: ' + E(o.ju_id) + '.' : ''}</p>
+      <div style="page-break-before:always"></div><h3 style="margin:0 0 4px">LAMPIRAN I — Asal utang Dana Amil per bulan</h3><p style="margin:0 0 6px;font-size:10pt">BA ${E(o.nomor || o.id)} · posisi ${Tg(o.tanggal)}. Nilai = total utang (tercatat + kas dana lain yang terpakai Dana Amil) pada akhir bulan.</p>
+      <table class="grid"><thead><tr><th>Bulan</th><th style="width:28%">Perubahan</th><th style="width:28%">Total akhir bulan</th></tr></thead><tbody>
+      ${(o.rincian || []).map(x => `<tr><td>${Bl(x.bulan)}${x.awal ? ' (saldo awal buku)' : ''}</td><td class="r">${Math.round(x.tambah).toLocaleString('id-ID')}</td><td class="r">${Math.round(x.total).toLocaleString('id-ID')}</td></tr>`).join('')}</tbody></table>
+      <h3 style="margin:14px 0 4px">LAMPIRAN II — Proyeksi jadwal cicilan (${P.persen}% hak amil, Dana Zakat didahulukan)</h3>
+      ${jd.length ? `<table class="grid"><thead><tr><th style="width:40px">Ke</th><th>Bulan</th><th>Ke Dana Zakat</th><th>Ke Dana Infak</th><th>Jumlah</th><th>Sisa utang</th></tr></thead><tbody>${jadwalRows}</tbody></table>
+        <p style="font-size:10pt">Cicilan sebenarnya mengikuti hak amil BAZNAS bulan berjalan (${P.persen}%), sehingga jadwal ini dapat bergeser.</p>` : '<p>Hak amil 12 bulan terakhir belum ada, jadwal belum dapat diproyeksikan.</p>'}`);
+  };
+  // ───────── Pengingat untuk pimpinan yang belum menyetujui ─────────
+  async function baudaBanner() {
+    document.querySelectorAll('.bau-ban').forEach(e => e.remove());
+    if (typeof HK === 'undefined' || !HK) return; const jab = (HK.jabatan || [])[0]; if (!['KETUA', 'WK1', 'WK2', 'WK4'].includes(jab)) return;
+    const f = (typeof dshAsli === 'function' && dshAsli) || dbApi;   // pengingat dimuat di latar, tidak menunggu gerbang Dashboard
+    const r = await f('bauda_daftar', {}).catch(() => ({ ok: false })); if (!r || !r.ok) return; BA = r; const o = r.data.find(x => x.status === 'diajukan' && !x.setuju[jab]); if (!o) return;
+    const b = document.createElement('div'); b.className = 'bau-ban'; b.innerHTML = `📄 <span>Berita Acara <b>${E(o.nomor)}</b> (utang Dana Amil ${Rp(o.posisi.total)}) menunggu persetujuan Anda.</span>
+      <button class="btn btn-primary btn-sm" type="button" onclick="baudaCetak('${E(o.id)}')">Baca BA</button><button class="btn btn-primary btn-sm" type="button" onclick="baudaAksi('setujui','${E(o.id)}',this)">✅ Setujui</button><button class="btn btn-outline btn-sm" type="button" onclick="baudaAksi('kembalikan','${E(o.id)}',this)">Kembalikan</button><button class="btn btn-outline btn-sm" type="button" onclick="this.parentElement.remove()">Nanti</button>`;
+    document.body.appendChild(b);
+  }
+  window.baudaBanner = baudaBanner;
+  let sudah = false; setInterval(() => { if (!sudah && typeof HK !== 'undefined' && HK) { sudah = true; baudaBanner(); } if (typeof HK !== 'undefined' && !HK) sudah = false; }, 1500);
+  // sisipkan ke halaman Laporan Hak Amil & Utang Dana Amil
+  const asli = window.uamGambar; if (typeof asli === 'function') window.uamGambar = uamGambar = function () { asli(); baudaMuat(); };
+})();
 
 // ═════════ v255 — 🏗 ASET & PENYUSUTAN (menu "segera" susut, kini aktif lewat KEU_AKTIF.susut) ═════════
 // v256: tampilan baru — kartu ringkasan, grafik & rencana, daftar kartu per kategori / tabel, detail bertab (Riwayat Koreksi, Dokumen),
@@ -25725,7 +25837,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2027.01.01-0034';
+const APP_VERSI='2027.01.01-1421';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
