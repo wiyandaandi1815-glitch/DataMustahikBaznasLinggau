@@ -9983,6 +9983,7 @@ var AKSES_AKSI = [
   [/^lapum_data$/, ['keu.pc.lap.oum_sum', 'keu.pc.lap.oum_det', 'keu.pc.lap.kartu_um'], 1],   // v263
   [/^lapupz_data$/, ['keu.lap.upz'], 1],
   [/^lapupz_peta$/, ['keu.lap.upz'], 1], [/^lapupz_peta_usul$/, ['keu.lap.upz'], 2], [/^lapupz_peta_putus$/, ['keu.lap.upz'], 3],   // v264
+  [/^lapupz_koreksi_pratinjau$/, ['keu.lap.upz'], 1], [/^lapupz_koreksi_jurnal$/, ['keu.lap.upz'], 3], [/^tarifupz_daftar$/, ['keu.atur.tarifamil'], 1], [/^tarifupz_(simpan|aktifkan|batal)$/, ['keu.atur.tarifamil'], 3],   // v267
   [/^(aturan_jurnal_daftar|peta_kesehatan_data)$/, ['keu.atur.coa', 'keu.buku.bukubesar'], 1], [/^bkk_tertunda_pratinjau$/, ['keu.trx.bkk'], 1], [/^bkk_tertunda_jurnal$/, ['keu.trx.bkk'], 3],   // v266
   [/^lapinfak_data$/, ['keu.lap.infak'], 1], [/^lapkeu_data$/, ['keu.lap.psak109'], 1], [/^laprasio_data$/, ['keu.lap.rasio'], 1],
   [/^um_piutang_bayar$/, ['keu.pc.piutang'], 2],
@@ -12606,7 +12607,7 @@ function taGambar() {
     <div class="ns-kartu abu"><small>Tidak dikenakan hak amil</small><b style="font-size:15px">${nol.length ? nsE(nol.join(', ')) : '—'}</b><span>tarif 0%</span></div>
     <div class="ns-kartu emas"><small>Hak UPZ / Mitra</small><b style="font-size:15px">Dibayar BAZNAS</b><span>dicatat utang ${nsE(a.akun_utang_upz)} → dibayar lewat BKK</span></div>`
     : `<div class="ns-kartu abu" style="grid-column:1/-1"><small>Belum ada tarif berlaku</small><b>Penerimaan belum dapat dijurnal hak amilnya</b><span>Buat penetapan (bawaan dari Buku Bukti Kas) lalu aktifkan.</span></div>`;
-  const tabs = [['tarif', '％ Tarif'], ['akun', '🧾 Akun Jurnal'], ['simulasi', '🧮 Simulasi Jurnal'], ['riwayat', '🕘 Riwayat', taD.penetapan.length]];
+  const tabs = [['tarif', '％ Tarif'], ['upz', '🏢 Hak UPZ per Jenis UPZ'], ['akun', '🧾 Akun Jurnal'], ['simulasi', '🧮 Simulasi Jurnal'], ['riwayat', '🕘 Riwayat', taD.penetapan.length]];
   document.getElementById('ta-tab').innerHTML = tabs.map(t => `<button type="button" class="${taTab === t[0] ? 'on' : ''}" onclick="taTab='${t[0]}';taGambar()">${t[1]}${t[2] != null ? `<small>${t[2]}</small>` : ''}</button>`).join('');
   document.getElementById('ta-aksi-atas').innerHTML = `<button class="btn btn-outline btn-sm" type="button" onclick="taMuat()">↻ Muat ulang</button>`
     + (K ? (d ? `<button class="btn btn-primary" type="button" onclick="taForm('${nsE(d.id)}')">✏️ Lanjutkan draf ${nsE(d.id)}</button>` : `<button class="btn btn-primary" type="button" onclick="taForm()">+ Penetapan baru</button>`) : '');
@@ -12618,6 +12619,7 @@ function taGambar() {
       ${K ? `<div class="ns-aksi"><button class="btn btn-outline btn-sm" type="button" onclick="taLihat('${nsE(d.id)}')">👁 Pratinjau</button><button class="btn btn-outline btn-sm" type="button" onclick="taForm('${nsE(d.id)}')">✏️ Ubah</button>
         <button class="btn btn-outline btn-sm" type="button" style="color:var(--red)" onclick="taBatal('${nsE(d.id)}',this)">✖ Batalkan draf</button>
         <button class="btn btn-primary btn-sm" type="button" ${kurang.length ? 'disabled title="Lengkapi dulu"' : ''} onclick="taAktifkan('${nsE(d.id)}',this)">✅ Aktifkan</button></div>` : ''}</div>`; }
+  if (taTab === 'upz') { isi.innerHTML = '<div id="tupz-isi"><div class="hint">Memuat tarif hak UPZ…</div></div>'; tupzMuat(); return; }   // v267
   if (taTab === 'riwayat') { isi.innerHTML = h + taRiwayat(); return; }
   if (taTab === 'simulasi') { isi.innerHTML = h; isi.insertAdjacentHTML('beforeend', '<div id="ta-sim"></div>'); taSimulasi(); return; }
   const p = a || d;
@@ -19084,81 +19086,7 @@ async function lapUmEkspor(k, btn) {
   else if (r.kartu) { const K = r.kartu; aoa.push(['Pegawai', K.pegawai, 'Tahun', K.tahun], []); aoa.push(['Tanggal', 'No. UM', 'Uraian', 'Debet', 'Kredit', 'Saldo']); aoa.push([K.tahun + '-01-01', '', 'Saldo awal', '', '', K.saldo_awal]); K.gerak.forEach(g => aoa.push([g.tgl, g.no_um, g.ket, g.debet, g.kredit, g.saldo])); }
   const ws = XLSX.utils.aoa_to_sheet(aoa), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, LU_JUDUL[k].slice(0, 30).replace(/[\\/?*[\]:]/g, '')); XLSX.writeFile(wb, `${k}-${r.posisi}.xlsx`);
 }
-// ───────── Laporan UPZ ─────────
-async function lupzMuat(ulang) {
-  const el = document.getElementById('lupz-isi'); if (!el) return; if (!lzPos) lzPos = lpHari();
-  if (!lzD || ulang) { el.innerHTML = '<div class="hint">Menyusun laporan UPZ…</div>'; const r = await lpApi('lapupz_data', { posisi: lzPos }); if (!r.ok) { el.innerHTML = `<div class="ns-kosong">${lpE(r.pesan)}</div>`; return; } lzD = r; }
-  const d = lzD, T = d.total, P = d.periode, blnNm = new Date(d.posisi + 'T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
-  const tumbuh = T.l.setoran ? Math.round((T.s.setoran - T.l.setoran) / T.l.setoran * 1000) / 10 : null;
-  el.innerHTML = `<div class="lp-bar"><div class="field"><label>Posisi per tanggal</label><input type="date" id="lz-pos" value="${lpE(lzPos)}" max="${lpHari()}"></div>
-      <button class="btn btn-outline btn-sm" type="button" onclick="lzPos=document.getElementById('lz-pos').value||lpHari();lupzMuat(true)">Tampilkan</button>
-      <button class="btn btn-outline btn-sm" type="button" onclick="lupzCetak()">🖨 Cetak A4</button>${d.boleh_ekspor ? '<button class="btn btn-outline btn-sm" type="button" onclick="lupzEkspor(this)">⬇ Excel</button>' : ''}</div>
-    <div class="lp-kpi"><div><small>Setoran ${lpE(blnNm)}</small><b>${lpRp(T.b.setoran)}</b><small>${T.b.n} BKM</small></div><div><small>Setoran s.d. ${lpTg(P.s[1])}</small><b>${lpRp(T.s.setoran)}</b><small>${T.aktif} UPZ menyetor dari ${d.data.length}</small></div>
-      <div><small>Periode sama tahun lalu</small><b>${lpRp(T.l.setoran)}</b><small>${tumbuh === null ? '—' : (tumbuh >= 0 ? '▲ ' : '▼ ') + Math.abs(tumbuh) + '%'}</small></div>
-      <div><small>Hak UPZ s.d. ${lpTg(P.s[1])}</small><b>${lpRp(T.s.hak_upz)}</b><small>dibayar ${lpRp(T.s.dibayar)}</small></div><div class="${T.sisa ? 'mrh' : ''}"><small>Sisa hak UPZ belum dibayar</small><b>${lpRp(T.sisa)}</b><small>seluruh periode</small></div></div>
-    ${lupzPetaBanner(d)}
-    <div class="lp-wrap"><table class="lp-t lp-hp"><thead><tr><th class="r">#</th><th>UPZ</th><th class="r">Bulan ini</th><th class="r">s.d. bulan ini</th><th class="r">Zakat</th><th class="r">Infak/Sedekah</th><th class="r">Tahun lalu</th><th class="r">Tumbuh</th><th class="r">Hak UPZ</th><th class="r">Dibayar</th><th class="r">Sisa</th><th>Setor terakhir</th></tr></thead><tbody>
-    ${d.data.map(g => `<tr${g.s.n ? '' : ' style="opacity:.7"'}><td class="r" data-l="Peringkat">${g.peringkat || '—'}</td><td data-l="UPZ"><b>${lpE(g.lain ? g.nama : g.kunci)}</b> ${lpE(!g.lain && g.nama !== g.kunci ? g.nama : '')}<div class="lp-m">${lpE(g.kategori || '')}${g.terdaftar ? '' : g.lain ? ' <span class="lp-tag">penyetor lain</span>' : ' <span class="lp-tag kng">belum dipetakan</span>'}</div></td>
-      <td class="r" data-l="Bulan ini">${lpN(g.b.setoran)}</td><td class="r" data-l="s.d. bulan ini"><b>${lpN(g.s.setoran)}</b></td><td class="r" data-l="Zakat">${lpN(g.s.zakat + g.s.fitrah)}</td><td class="r" data-l="Infak/Sedekah">${lpN(g.s.infak)}</td>
-      <td class="r" data-l="Tahun lalu">${lpN(g.l.setoran)}</td><td class="r" data-l="Tumbuh">${g.tumbuh === null ? '—' : g.tumbuh + '%'}</td><td class="r" data-l="Hak UPZ">${lpN(g.s.hak_upz)}</td><td class="r" data-l="Dibayar">${lpN(g.s.dibayar)}</td>
-      <td class="r" data-l="Sisa">${g.sisa ? `<span class="lp-tag mrh">${lpN(g.sisa)}</span>` : '0'}</td><td data-l="Setor terakhir">${g.terakhir ? lpTg(g.terakhir) : '<span class="lp-m">belum pernah</span>'}</td></tr>`).join('') || '<tr><td colspan="12" class="hint">Belum ada UPZ.</td></tr>'}</tbody>
-    <tfoot><tr><td></td><td>JUMLAH</td><td class="r">${lpN(T.b.setoran)}</td><td class="r">${lpN(T.s.setoran)}</td><td class="r">${lpN(T.s.zakat + T.s.fitrah)}</td><td class="r">${lpN(T.s.infak)}</td><td class="r">${lpN(T.l.setoran)}</td><td class="r">${tumbuh === null ? '—' : tumbuh + '%'}</td><td class="r">${lpN(T.s.hak_upz)}</td><td class="r">${lpN(T.s.dibayar)}</td><td class="r">${lpN(T.sisa)}</td><td></td></tr></tfoot></table></div>
-    <div class="hint" style="margin-top:10px">Setoran diambil dari Bukti Kas Masuk terposting yang berkolom UPZ. Hak UPZ dibayar = pembayaran Hak UPZ berstatus Selesai. Tahun lalu = 1 Jan s.d. tanggal yang sama tahun lalu.</div>`;
-}
-function lupzCetak() {
-  const d = lzD; if (!d) return; const T = d.total;
-  lapCetak('Laporan UPZ', `Posisi per ${lpTgP(d.posisi)} · pembanding s.d. ${lpTgP(d.periode.l[1])}`, `<table class="grid"><thead><tr><th>#</th><th>UPZ</th><th>Bulan ini</th><th>s.d. bulan ini</th><th>Zakat</th><th>Infak/Sedekah</th><th>Tahun lalu</th><th>Hak UPZ</th><th>Dibayar</th><th>Sisa</th></tr></thead><tbody>
-    ${d.data.map(g => `<tr><td style="text-align:center">${g.peringkat || '—'}</td><td>${lpE(g.kunci)} ${lpE(g.nama !== g.kunci ? g.nama : '')}</td><td class="r">${lpN(g.b.setoran)}</td><td class="r">${lpN(g.s.setoran)}</td><td class="r">${lpN(g.s.zakat + g.s.fitrah)}</td><td class="r">${lpN(g.s.infak)}</td><td class="r">${lpN(g.l.setoran)}</td><td class="r">${lpN(g.s.hak_upz)}</td><td class="r">${lpN(g.s.dibayar)}</td><td class="r">${lpN(g.sisa)}</td></tr>`).join('')}
-    <tr><td colspan="2"><b>JUMLAH</b></td><td class="r"><b>${lpN(T.b.setoran)}</b></td><td class="r"><b>${lpN(T.s.setoran)}</b></td><td class="r"><b>${lpN(T.s.zakat + T.s.fitrah)}</b></td><td class="r"><b>${lpN(T.s.infak)}</b></td><td class="r"><b>${lpN(T.l.setoran)}</b></td><td class="r"><b>${lpN(T.s.hak_upz)}</b></td><td class="r"><b>${lpN(T.s.dibayar)}</b></td><td class="r"><b>${lpN(T.sisa)}</b></td></tr></tbody></table>`, true);
-}
-async function lupzEkspor(btn) {
-  if (typeof XLSX === 'undefined') return toast('Pustaka Excel belum termuat, coba lagi.', true);
-  btn.disabled = true; const r = await lpApi('lapupz_data', { posisi: lzPos, ekspor: true }); btn.disabled = false; if (!r.ok) return toast(r.pesan, true);
-  const aoa = [['LAPORAN UPZ — BAZNAS KOTA LUBUK LINGGAU'], ['Posisi per ' + r.posisi], [], ['Peringkat', 'Kode', 'Nama UPZ', 'Kategori', 'Bulan ini', 's.d. bulan ini', 'Zakat', 'Zakat fitrah', 'Infak/Sedekah', 'Lainnya', 'Jml BKM', 'Tahun lalu', 'Tumbuh %', 'Hak UPZ', 'Dibayar', 'Sisa hak UPZ (seluruh)', 'Setor terakhir']];
-  r.data.forEach(g => aoa.push([g.peringkat || '', g.kunci, g.nama, g.kategori, g.b.setoran, g.s.setoran, g.s.zakat, g.s.fitrah, g.s.infak, g.s.lain, g.s.n, g.l.setoran, g.tumbuh, g.s.hak_upz, g.s.dibayar, g.sisa, g.terakhir]));
-  const ws = XLSX.utils.aoa_to_sheet(aoa), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Laporan UPZ'); XLSX.writeFile(wb, `laporan-upz-${r.posisi}.xlsx`);
-}
-// ═════════ v264 — 🔗 Pemetaan nama setoran → kode UPZ (di halaman Laporan UPZ) ═════════
-let lzpD = null;
-function lupzPetaBanner(d) {
-  const n = d.total.belum_peta || 0;
-  return `<div class="pc-antre" style="margin:6px 0 10px">${n ? `⚠ <b>${n} nama setoran belum dipetakan</b> ke kode UPZ, sehingga tampil terpisah dari UPZ terdaftar.` : '🔗 Pemetaan nama setoran ke kode UPZ.'}
-    <button class="btn btn-outline btn-sm" type="button" onclick="lupzPetaBuka()" style="margin-left:6px">🔗 Pemetaan nama setoran</button></div><div id="lz-peta"></div>`;
-}
-async function lupzPetaBuka() {
-  const el = document.getElementById('lz-peta'); if (!el || el.dataset.muat === '1') return;
-  el.dataset.muat = '1'; el.innerHTML = '<div class="hint">Memuat daftar nama setoran…</div>';
-  const r = await lpApi('lapupz_peta', {}); el.dataset.muat = ''; if (!r.ok) { el.innerHTML = `<div class="ns-kosong">${lpE(r.pesan)}</div>`; return; } lzpD = r; lupzPetaGambar();
-}
-function lupzPetaGambar() {
-  const el = document.getElementById('lz-peta'), d = lzpD; if (!el || !d) return;
-  const opsi = sel => `<option value="LAIN"${sel === 'LAIN' ? ' selected' : ''}>— Penyetor lain (bukan UPZ terdaftar) —</option>` + d.upz.map(u => `<option value="${lpE(u.kode)}"${u.kode === sel ? ' selected' : ''}>${lpE(u.kode)} · ${lpE(u.nama)}</option>`).join('');
-  const st = p => !p ? '<span class="lp-tag kng">belum</span>' : p.status === 'disetujui' ? `<span class="lp-tag">✓ disetujui</span><div class="lp-m">${lpE(p.setuju_oleh)}</div>` : p.status === 'usul' ? `<span class="lp-tag kng">menunggu WK III</span><div class="lp-m">usul ${lpE(p.usul_oleh)}</div>` : `<span class="lp-tag mrh">ditolak</span><div class="lp-m">${lpE(p.catatan)}</div>`;
-  el.innerHTML = `<div class="kr-kartu" style="max-width:none;margin-bottom:12px"><b>🔗 Pemetaan nama setoran → kode UPZ</b>
-    <div class="hint" style="margin:4px 0 8px">${d.jumlah.semua} nama · ${d.jumlah.disetujui || 0} disetujui · ${d.jumlah.usul || 0} menunggu WK III · ${d.jumlah.belum} belum. Usulan otomatis dari kemiripan nama (singkatan OPD dikenali); periksa sebelum diajukan. Data BKM asli tidak diubah.</div>
-    <div class="lp-bar"><label style="display:flex;gap:4px;align-items:center;font-size:13px"><input type="checkbox" id="lzp-semua" onchange="document.querySelectorAll('.lzp-c').forEach(c=>c.checked=this.checked)"> pilih semua</label>
-      ${d.boleh_usul ? '<button class="btn btn-primary btn-sm" type="button" onclick="lupzPetaUsul(this)">📨 Ajukan usulan terpilih</button>' : ''}
-      ${d.boleh_setuju ? '<button class="btn btn-primary btn-sm" type="button" onclick="lupzPetaPutus(\'setuju\',this)">✅ Setujui terpilih</button><button class="btn btn-outline btn-sm" type="button" onclick="lupzPetaPutus(\'tolak\',this)">Tolak terpilih</button>' : ''}</div>
-    <div class="lp-wrap"><table class="lp-t lp-hp" id="lzp-t"><thead><tr><th></th><th>Nama di BKM</th><th class="r">BKM</th><th class="r">Nilai</th><th>Kode UPZ</th><th>Status</th></tr></thead><tbody>
-    ${d.data.map((g, i) => { const kini = g.peta && g.peta.status !== 'ditolak' ? g.peta.kode_upz : g.usulan;
-      return `<tr data-i="${i}"><td data-l="Pilih"><input type="checkbox" class="lzp-c" data-i="${i}"></td><td data-l="Nama"><b>${lpE(g.nama)}</b>${!g.peta ? `<div class="lp-m">usulan otomatis ${g.usulan === 'LAIN' ? '(penyetor lain)' : ''} · kemiripan ${Math.round(g.skor * 100)}%</div>` : ''}</td>
-        <td class="r" data-l="BKM">${g.n}</td><td class="r" data-l="Nilai">${lpN(g.nilai)}</td>
-        <td data-l="Kode UPZ"><select class="lzp-k" data-i="${i}" style="max-width:280px"${d.boleh_usul ? '' : ' disabled'}>${opsi(kini)}</select></td><td data-l="Status">${st(g.peta)}</td></tr>`; }).join('') || '<tr><td colspan="6" class="hint">Semua setoran sudah memakai kode UPZ.</td></tr>'}</tbody></table></div></div>`;
-}
-const lzpPilih = () => [...document.querySelectorAll('.lzp-c:checked')].map(c => +c.dataset.i);
-async function lupzPetaUsul(btn) {
-  const P = lzpPilih(); if (!P.length) return toast('Pilih nama yang akan diajukan.', true);
-  const baris = P.map(i => ({ nama: lzpD.data[i].nama, kode_upz: document.querySelector(`.lzp-k[data-i="${i}"]`).value }));
-  btn.disabled = true; const r = await lpApi('lapupz_peta_usul', { baris }); btn.disabled = false; toast(r.pesan, !r.ok); if (r.ok) { lzpD = null; lupzPetaBuka(); }
-}
-async function lupzPetaPutus(kep, btn) {
-  const P = lzpPilih().filter(i => lzpD.data[i].peta && lzpD.data[i].peta.status === 'usul'); if (!P.length) return toast('Pilih nama yang berstatus menunggu WK III.', true);
-  let alasan = ''; if (kep === 'tolak') { alasan = prompt('Alasan menolak pemetaan:'); if (alasan === null) return; }
-  else if (!confirm('Setujui ' + P.length + ' pemetaan? Laporan UPZ akan langsung memakai kode UPZ ini.')) return;
-  btn.disabled = true; const r = await lpApi('lapupz_peta_putus', { nama: P.map(i => lzpD.data[i].nama), keputusan: kep, alasan }); btn.disabled = false; toast(r.pesan, !r.ok);
-  if (r.ok) { lzpD = null; lzD = null; await lupzMuat(true); lupzPetaBuka(); }
-}
-// ═════════ v264 — 🤝 Laporan Infak/Sedekah Terikat & Tidak Terikat ═════════
+// ───────── Laporan UPZ: dipindah ke upzlap-block.js (v267) ─────────
 let liD = null, liPos = '';
 async function linfMuat(ulang) {
   const el = document.getElementById('linf-isi'); if (!el) return; if (!liPos) liPos = lpHari();
@@ -19391,6 +19319,214 @@ async function intAturMuat() {
   el.className = ''; el.innerHTML = `<div class="lp-wrap"><table class="lp-t lp-hp" style="margin-top:6px"><thead><tr><th>Kode</th><th>Sumber</th><th>Pemicu</th><th>Debet</th><th>Kredit</th><th>Dimensi</th><th>Status</th></tr></thead><tbody>
     ${isAtur.map(a => `<tr><td data-l="Kode"><b>${isE(a.kode)}</b></td><td data-l="Sumber">${isE(a.sumber)}</td><td data-l="Pemicu">${isE(a.pemicu)}</td><td data-l="Debet">${isE(a.debet)}</td><td data-l="Kredit">${isE(a.kredit)}</td><td data-l="Dimensi">${isE(a.dimensi)}</td><td data-l="Status">${isE(a.status)}</td></tr>`).join('')}</tbody></table></div>
     <div class="hint" style="margin-top:6px">Peran akun diterjemahkan ke kode lewat CoA, Pemetaan Kas/Bank, pos RKAT (KKeu), dan Program Bantuan. Semua menu memakai satu mesin jurnal.</div>`;
+}
+
+// ═════════ v267 — 🏢 LAPORAN UPZ (perbaikan): Laporan per kelompok · Pemetaan · Koreksi Hak UPZ · Grafik · Tarif hak UPZ per jenis UPZ ═════════
+// Server: upzlap.gs. Data BKM asli tidak diubah; koreksi hak UPZ lewat jurnal (WK III). Tampilan per tab, ramah HP.
+let lzTab = 'lap', lzK = null, lzpD = null, tupzD = null;
+const LZ_KEAKTIFAN = { aktif: ['Aktif', ''], terlambat: ['Terlambat > 1 bln', 'kng'], tidak_aktif: ['Tidak aktif > 3 bln', 'mrh'], belum: ['Belum pernah', 'kng'] };
+const LZ_BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+(function () {
+  if (typeof document === 'undefined') return;
+  const c = document.createElement('style');
+  c.textContent = `.lz-tab{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}.lz-tab button{border:1px solid var(--g200);background:#fff;border-radius:18px;padding:5px 12px;font-size:13px;cursor:pointer}
+.lz-tab button.on{background:var(--green,#0f766e);color:#fff;border-color:transparent}.lz-tab small{margin-left:4px;opacity:.8}
+.lz-cek{border-radius:10px;padding:8px 12px;margin:0 0 6px;font-size:13px}.lz-cek.merah{background:#fee2e2;color:#7f1d1d}.lz-cek.kuning{background:#fef3c7;color:#78350f}
+.lz-cek details{margin-top:4px}.lz-cek summary{cursor:pointer;font-size:12px}.lz-grp td{background:#eef7f4;font-weight:700;font-size:12.5px}
+.lz-bar{display:flex;align-items:flex-end;gap:4px;height:150px;padding:6px 4px;background:#fff;border-radius:10px;box-shadow:var(--shadow)}.lz-bar>div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:10px;color:var(--g500)}
+.lz-bar i{display:block;width:100%;max-width:34px;background:var(--green,#0f766e);border-radius:4px 4px 0 0}
+@media(max-width:700px){.lz-tab button{flex:1 1 45%}}`;
+  document.head.appendChild(c);
+})();
+function lzTarifTeks(g) { return g.kelompok === 'upz' ? `${lpN(g.tarif.zakat)}% / ${String(g.tarif.infak).replace('.', ',')}%` : '—'; }
+async function lupzMuat(ulang) {
+  const el = document.getElementById('lupz-isi'); if (!el) return;
+  if (!lzD || ulang) { el.innerHTML = '<div class="hint">Menyusun laporan UPZ…</div>'; const r = await lpApi('lapupz_data', lzPos ? { posisi: lzPos } : {}); if (!r.ok) { el.innerHTML = `<div class="ns-kosong">${lpE(r.pesan)}</div>`; return; } lzD = r; lzPos = r.posisi; }
+  const d = lzD, T = d.total;
+  const tabs = [['lap', '📊 Laporan'], ['peta', '🔗 Pemetaan', T.belum_peta || null], ['kor', '⚖️ Koreksi Hak UPZ', Math.abs(T.koreksi_tunda) >= 1 ? '!' : null], ['graf', '📈 Grafik']];
+  el.innerHTML = `<div class="lp-bar"><div class="field"><label>Posisi per tanggal</label><input type="date" id="lz-pos" value="${lpE(d.posisi)}" max="${lpHari()}"></div>
+      <button class="btn btn-outline btn-sm" type="button" onclick="lzPos=document.getElementById('lz-pos').value;lzK=null;lupzMuat(true)">Tampilkan</button>
+      <button class="btn btn-outline btn-sm" type="button" onclick="lupzCetak()">🖨 Cetak A4</button>${d.boleh_ekspor ? '<button class="btn btn-outline btn-sm" type="button" onclick="lupzEkspor(this)">⬇ Excel</button>' : ''}
+      <span class="lp-tag ${d.tutup ? '' : 'kng'}" style="align-self:center">${d.tutup ? '✓ bulan sudah tutup buku' : 'bulan ini belum tutup buku'}</span></div>
+    <div class="lz-tab">${tabs.map(t => `<button type="button" class="${lzTab === t[0] ? 'on' : ''}" onclick="lzTab='${t[0]}';lupzMuat()">${t[1]}${t[2] != null ? `<small>${t[2]}</small>` : ''}</button>`).join('')}</div><div id="lz-isi2"></div>`;
+  const isi = document.getElementById('lz-isi2');
+  if (lzTab === 'peta') { isi.innerHTML = '<div id="lz-peta"></div>'; return lupzPetaBuka(); }
+  if (lzTab === 'kor') return lupzKorMuat(isi);
+  if (lzTab === 'graf') { isi.innerHTML = lupzGrafik(d); return; }
+  isi.innerHTML = lupzLaporan(d);
+}
+function lupzCekHtml(d) {
+  return (d.cek || []).map(c => `<div class="lz-cek ${c.tingkat}">${c.tingkat === 'merah' ? '⛔' : '⚠️'} ${lpE(c.pesan)}${c.rinci && c.rinci.length ? `<details><summary>rincian (${c.rinci.length})</summary>${c.rinci.map(x => `<div>• ${lpE(x)}</div>`).join('')}</details>` : ''}
+    ${c.kode === 'PETA' ? ' <a href="#" onclick="lzTab=\'peta\';lupzMuat();return false">→ Pemetaan</a>' : c.kode === 'KOREKSI' ? ' <a href="#" onclick="lzTab=\'kor\';lupzMuat();return false">→ Koreksi</a>' : ''}</div>`).join('');
+}
+function lupzBaris(g, no) {
+  const ka = LZ_KEAKTIFAN[g.keaktifan], lj = g.kelompok === 'bukan' ? (lzD.lain_jenis[g.lain_jenis] || 'Lainnya') : '';
+  const nama = g.kelompok === 'upz' ? `<b>${lpE(g.kunci)}</b> ${lpE(g.nama)}<div class="lp-m">${lpE(g.jenis_nama)}${g.sk && g.sk.nomor ? ' · SK ' + lpE(g.sk.nomor) + ' (' + lpTg(g.sk.tanggal) + (g.sk.sampai ? ' s.d. ' + lpTg(g.sk.sampai) : '') + ')' : ' · <span class="lp-tag mrh">belum ber-SK</span>'}</div>`
+    : g.kelompok === 'bukan' ? `<b>${lpE(g.nama)}</b><div class="lp-m"><span class="lp-tag">${lpE(lj)}</span> tidak berhak hak UPZ</div>`
+    : g.kelompok === 'belum' ? `<b>${lpE(g.nama)}</b><div class="lp-m"><span class="lp-tag kng">belum dipetakan</span></div>` : `<b>${lpE(g.nama)}</b>`;
+  return `<tr${g.s.n || g.kelompok === 'bayar' ? '' : ' style="opacity:.72"'}><td class="r" data-l="No">${no}</td><td data-l="UPZ">${nama}</td>
+    <td class="r" data-l="Bulan ini">${lpN(g.b.setoran)}</td><td class="r" data-l="s.d. bulan ini"><b>${lpN(g.s.setoran)}</b></td><td class="r" data-l="Tahun lalu">${g.l.setoran ? lpN(g.l.setoran) : '—'}</td><td class="r" data-l="Tumbuh">${g.tumbuh === null ? '—' : g.tumbuh + '%'}</td>
+    <td class="r" data-l="Zakat">${lpN(g.s.zakat + g.s.fitrah)}</td><td class="r" data-l="Infak/Sedekah">${lpN(g.s.infak)}</td><td class="r" data-l="Penyetor">${g.muzaki || '—'}</td>
+    <td class="r" data-l="Tarif Z/I">${lzTarifTeks(g)}</td><td class="r" data-l="Hak UPZ">${lpN(g.kewajiban_total)}${Math.abs(g.koreksi_tunda) >= 1 ? `<div class="lp-m" style="color:#b45309">koreksi ${lpN(g.koreksi_tunda)}</div>` : ''}</td><td class="r" data-l="Dibayar">${lpN(g.dibayar_total)}</td>
+    <td class="r" data-l="Sisa">${g.sisa ? `<span class="lp-tag ${g.sisa > 0 ? 'mrh' : ''}">${lpN(g.sisa)}</span>` : '0'}</td><td data-l="Setor terakhir">${g.terakhir ? lpTg(g.terakhir) : '—'}</td>
+    <td data-l="Status">${ka ? `<span class="lp-tag ${ka[1]}">${ka[0]}</span>` : ''}${g.kelompok === 'upz' ? ` <button class="btn btn-outline btn-sm" type="button" title="Laporan 1 halaman untuk UPZ" onclick="lupzCetakSatu('${lpE(g.kunci)}')">📄</button>` : ''}</td></tr>`;
+}
+function lupzLaporan(d) {
+  const T = d.total, P = d.periode, blnNm = new Date(d.posisi + 'T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+  const tumbuh = T.l.setoran ? Math.round((T.s.setoran - T.l.setoran) / T.l.setoran * 1000) / 10 : null;
+  const grp = (judul, L, awal) => L.length ? `<tr class="lz-grp"><td colspan="15">${judul} · ${L.length} · s.d. bulan ini ${lpRp(L.reduce((s, g) => s + g.s.setoran, 0))}</td></tr>` + L.map((g, i) => lupzBaris(g, g.peringkat || (awal ? '—' : i + 1))).join('') : '';
+  let rows = '';
+  d.jenis_nama.forEach(([k, nm]) => { if (k === 'BUKAN' || k === 'BELUM') return; rows += grp('UPZ terdaftar — ' + nm, d.data.filter(g => g.kelompok === 'upz' && g.jenis === k), true); });
+  rows += grp('Belum dipetakan ke UPZ', d.data.filter(g => g.kelompok === 'belum')) + grp('Bukan UPZ (tidak berhak hak UPZ)', d.data.filter(g => g.kelompok === 'bukan')) + grp('Pembayaran hak UPZ belum dialokasikan', d.data.filter(g => g.kelompok === 'bayar'));
+  return `${lupzCekHtml(d)}
+    <div class="lp-kpi"><div><small>Setoran ${lpE(blnNm)}</small><b>${lpRp(T.b.setoran)}</b><small>${T.b.n} BKM</small></div><div><small>Setoran s.d. ${lpTg(P.s[1])}</small><b>${lpRp(T.s.setoran)}</b><small>${T.aktif} dari ${T.terdaftar} UPZ terdaftar menyetor</small></div>
+      <div><small>Periode sama tahun lalu</small><b>${T.l.setoran ? lpRp(T.l.setoran) : '—'}</b><small>${tumbuh === null ? 'belum ada data pembanding' : (tumbuh >= 0 ? '▲ ' : '▼ ') + Math.abs(tumbuh) + '%'}</small></div>
+      <div><small>Hak UPZ terbentuk (seluruh)</small><b>${lpRp(T.kewajiban)}</b><small>dibayar ${lpRp(T.dibayar)}${Math.abs(T.koreksi_tunda) >= 1 ? ' · koreksi ' + lpRp(T.koreksi_tunda) : ''}</small></div>
+      <div class="${T.sisa > 0 ? 'mrh' : ''}"><small>Utang Hak UPZ</small><b>${lpRp(T.sisa)}</b><small>akun ${lpE(d.utang.akun)}: ${lpRp(d.utang.saldo)}</small></div></div>
+    <div class="hint" style="margin:-4px 0 8px">Tarif hak UPZ: ${d.tarif ? `${lpE(d.tarif.id)} (${lpE(d.tarif.sk)}) berlaku ${lpTg(d.tarif.mulai)} · hak dihitung ${d.tarif.hak_sejak === 'awal_tahun_sk' ? 'sejak awal tahun SK UPZ' : 'sejak tanggal SK UPZ'}` : 'belum ada penetapan per jenis UPZ — memakai % UPZ di Tarif Hak Amil, hak dihitung sejak tanggal SK UPZ'}. Hanya UPZ terdaftar ber-SK yang berhak.</div>
+    <div class="lp-wrap"><table class="lp-t lp-hp"><thead><tr><th class="r">No</th><th>UPZ · jenis · SK</th><th class="r">Bulan ini</th><th class="r">s.d. bulan ini</th><th class="r">Tahun lalu</th><th class="r">Tumbuh</th><th class="r">Zakat</th><th class="r">Infak/Sedekah</th><th class="r">Penyetor</th><th class="r">Tarif hak UPZ (Z/I)</th><th class="r">Hak UPZ terbentuk</th><th class="r">Dibayar</th><th class="r">Sisa</th><th>Setor terakhir</th><th>Status</th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="15" class="hint">Belum ada data.</td></tr>'}</tbody>
+    <tfoot><tr><td></td><td>JUMLAH</td><td class="r">${lpN(T.b.setoran)}</td><td class="r">${lpN(T.s.setoran)}</td><td class="r">${lpN(T.l.setoran)}</td><td class="r">${tumbuh === null ? '—' : tumbuh + '%'}</td><td class="r">${lpN(T.s.zakat + T.s.fitrah)}</td><td class="r">${lpN(T.s.infak)}</td><td></td><td></td><td class="r">${lpN(T.kewajiban)}</td><td class="r">${lpN(T.dibayar)}</td><td class="r">${lpN(T.sisa)}</td><td></td><td></td></tr></tfoot></table></div>
+    <div class="hint" style="margin-top:10px">Setoran = BKM terposting berkolom UPZ. Hak UPZ terbentuk = hak tercatat di BKM + jurnal koreksi. Dibayar = jurnal pembayaran (debet akun Utang Hak UPZ). Status: aktif = menyetor dalam 1 bulan terakhir, terlambat = 2–3 bulan, tidak aktif = lebih dari 3 bulan.</div>`;
+}
+function lupzGrafik(d) {
+  const mx = Math.max(1, ...d.bulan), th = d.posisi.slice(0, 4);
+  const bar = `<div class="lz-bar">${d.bulan.map((v, i) => `<div title="${LZ_BLN[i]} ${lpRp(v)}"><span>${v ? (v / 1e6).toFixed(1).replace('.', ',') : ''}</span><i style="height:${Math.round(v / mx * 110)}px"></i>${LZ_BLN[i]}</div>`).join('')}</div>`;
+  const J = d.jenis_nama.filter(([k]) => d.bulan_jenis[k]);
+  return `<div class="hint" style="margin-bottom:6px">Setoran via UPZ per bulan tahun ${th} (juta rupiah)</div>${bar}
+    <div class="lp-wrap" style="margin-top:12px"><table class="lp-t"><thead><tr><th>Jenis</th>${LZ_BLN.map(b => `<th class="r">${b}</th>`).join('')}<th class="r">Jumlah</th></tr></thead><tbody>
+    ${J.map(([k, nm]) => { const a = d.bulan_jenis[k]; return `<tr><td>${lpE(nm)}</td>${a.map(v => `<td class="r">${v ? lpN(v) : ''}</td>`).join('')}<td class="r"><b>${lpN(a.reduce((s, v) => s + v, 0))}</b></td></tr>`; }).join('')}
+    </tbody><tfoot><tr><td>Jumlah</td>${d.bulan.map(v => `<td class="r">${lpN(v)}</td>`).join('')}<td class="r">${lpN(d.bulan.reduce((s, v) => s + v, 0))}</td></tr></tfoot></table></div>`;
+}
+function lupzCetak() {
+  const d = lzD; if (!d) return; const T = d.total;
+  const baris = g => `<tr><td style="text-align:center">${g.peringkat || ''}</td><td>${g.kelompok === 'upz' ? lpE(g.kunci) + ' ' : ''}${lpE(g.nama)}${g.kelompok === 'bukan' ? ' (Bukan UPZ)' : g.kelompok === 'belum' ? ' (belum dipetakan)' : ''}</td><td>${lpE(g.jenis_nama || '')}</td><td class="r">${lpN(g.b.setoran)}</td><td class="r">${lpN(g.s.setoran)}</td><td class="r">${lpN(g.s.zakat + g.s.fitrah)}</td><td class="r">${lpN(g.s.infak)}</td><td class="r">${lpN(g.l.setoran)}</td><td class="r">${lzTarifTeks(g)}</td><td class="r">${lpN(g.kewajiban_total)}</td><td class="r">${lpN(g.dibayar_total)}</td><td class="r">${lpN(g.sisa)}</td><td>${g.keaktifan ? LZ_KEAKTIFAN[g.keaktifan][0] : ''}</td></tr>`;
+  lapCetak('Laporan UPZ', `Posisi per ${lpTgP(d.posisi)}${d.tutup ? '' : ' (bulan belum tutup buku)'} · pembanding s.d. ${lpTgP(d.periode.l[1])}`, `<table class="grid"><thead><tr><th>#</th><th>UPZ</th><th>Jenis</th><th>Bulan ini</th><th>s.d. bulan ini</th><th>Zakat</th><th>Infak/Sedekah</th><th>Tahun lalu</th><th>Tarif Z/I</th><th>Hak UPZ</th><th>Dibayar</th><th>Sisa</th><th>Status</th></tr></thead><tbody>
+    ${d.data.map(baris).join('')}
+    <tr><td colspan="3"><b>JUMLAH</b></td><td class="r"><b>${lpN(T.b.setoran)}</b></td><td class="r"><b>${lpN(T.s.setoran)}</b></td><td class="r"><b>${lpN(T.s.zakat + T.s.fitrah)}</b></td><td class="r"><b>${lpN(T.s.infak)}</b></td><td class="r"><b>${lpN(T.l.setoran)}</b></td><td></td><td class="r"><b>${lpN(T.kewajiban)}</b></td><td class="r"><b>${lpN(T.dibayar)}</b></td><td class="r"><b>${lpN(T.sisa)}</b></td><td></td></tr></tbody></table>
+    ${(d.cek || []).length ? `<p style="font-size:9pt;margin-top:8px"><b>Catatan pemeriksaan:</b><br>${d.cek.map(c => '• ' + lpE(c.pesan)).join('<br>')}</p>` : ''}`, true);
+}
+function lupzCetakSatu(k) {
+  const d = lzD, g = d && d.data.find(x => x.kunci === k); if (!g) return; const th = d.posisi.slice(0, 4), pj = d.pejabat || {};
+  const rows = LZ_BLN.map((b, i) => g.bulan[i] ? `<tr><td>${b} ${th}</td><td class="r">${lpN(g.bulan_z[i])}</td><td class="r">${lpN(g.bulan_i[i])}</td><td class="r">${lpN(g.bulan[i])}</td></tr>` : '').join('');
+  const isi = `<table style="width:100%;font-size:10.5pt;margin-bottom:10px"><tr><td style="width:28%">Kode / Nama UPZ</td><td>: <b>${lpE(g.kunci)} — ${lpE(g.nama)}</b></td></tr><tr><td>Jenis UPZ</td><td>: ${lpE(g.jenis_nama)}</td></tr>
+      <tr><td>SK pembentukan</td><td>: ${g.sk && g.sk.nomor ? lpE(g.sk.nomor) + ' tanggal ' + lpTgP(g.sk.tanggal) : '—'}</td></tr><tr><td>Periode</td><td>: 1 Januari s.d. ${lpTgP(d.posisi)}</td></tr></table>
+    <table class="grid"><thead><tr><th>Bulan</th><th>Zakat</th><th>Infak/Sedekah</th><th>Jumlah setoran</th></tr></thead><tbody>${rows || '<tr><td colspan="4" style="text-align:center">Belum ada setoran</td></tr>'}
+      <tr><td><b>JUMLAH</b></td><td class="r"><b>${lpN(g.s.zakat + g.s.fitrah)}</b></td><td class="r"><b>${lpN(g.s.infak)}</b></td><td class="r"><b>${lpN(g.s.setoran)}</b></td></tr></tbody></table>
+    <table class="grid" style="margin-top:10px"><tbody><tr><td>Tarif hak UPZ (zakat / infak)</td><td class="r">${lzTarifTeks(g)}</td></tr><tr><td>Hak UPZ terbentuk (seluruh periode)</td><td class="r">${lpRp(g.kewajiban_total)}</td></tr>
+      <tr><td>Hak UPZ sudah dibayar</td><td class="r">${lpRp(g.dibayar_total)}</td></tr><tr><td><b>Sisa hak UPZ</b></td><td class="r"><b>${lpRp(g.sisa)}</b></td></tr></tbody></table>
+    <p style="font-size:10.5pt;margin-top:12px;text-align:justify">Terima kasih atas amanah dan kepercayaan ${lpE(g.nama)} menyalurkan zakat, infak, dan sedekah melalui BAZNAS Kota Lubuk Linggau. Semoga Allah SWT memberikan pahala atas apa yang diberikan, menjadikannya berkah, dan menjadikan harta yang tersisa sebagai kesucian.</p>`;
+  const kop = klmKop('Laporan Setoran UPZ').replace('</head>', '<style>@page{size:A4 portrait;margin:14mm}table.grid td,table.grid th{font-size:10pt}</style></head>');
+  klmCetakHtml(kop + `<h1>LAPORAN SETORAN UPZ</h1>${isi}<table style="margin-top:22px;width:100%;page-break-inside:avoid"><tr><td style="width:50%;text-align:center">Kepala Bidang Pengumpulan<div style="height:60px"></div><b>${lpE(pj.kabid || '(……………………………)')}</b></td>
+    <td style="text-align:center">Lubuk Linggau, ${lpTgP(d.posisi)}<br>Wakil Ketua I<div style="height:60px"></div><b>${lpE(pj.wk1 || '(……………………………)')}</b></td></tr></table></body></html>`);
+}
+async function lupzEkspor(btn) {
+  if (typeof XLSX === 'undefined') return toast('Pustaka Excel belum termuat, coba lagi.', true);
+  btn.disabled = true; const r = await lpApi('lapupz_data', { posisi: lzPos, ekspor: true }); btn.disabled = false; if (!r.ok) return toast(r.pesan, true);
+  const aoa = [['LAPORAN UPZ — BAZNAS KOTA LUBUK LINGGAU'], ['Posisi per ' + r.posisi + (r.tutup ? '' : ' (belum tutup buku)')], [], ['Kelompok', 'Peringkat', 'Kode', 'Nama', 'Jenis', 'No. SK', 'Tgl SK', 'Bulan ini', 's.d. bulan ini', 'Zakat', 'Zakat fitrah', 'Infak/Sedekah', 'Lainnya', 'Jml BKM', 'Penyetor', 'Tahun lalu', 'Tumbuh %', 'Tarif zakat %', 'Tarif infak %', 'Hak UPZ terbentuk', 'Koreksi tertunda', 'Dibayar', 'Sisa', 'Setor terakhir', 'Status']];
+  const KEL = { upz: 'UPZ terdaftar', belum: 'Belum dipetakan', bukan: 'Bukan UPZ', bayar: 'Pembayaran belum dialokasikan' };
+  r.data.forEach(g => aoa.push([KEL[g.kelompok], g.peringkat || '', g.kelompok === 'upz' ? g.kunci : '', g.nama, g.jenis_nama || (g.kelompok === 'bukan' ? r.lain_jenis[g.lain_jenis] : ''), g.sk ? g.sk.nomor : '', g.sk ? g.sk.tanggal : '', g.b.setoran, g.s.setoran, g.s.zakat, g.s.fitrah, g.s.infak, g.s.lain, g.s.n, g.muzaki, g.l.setoran, g.tumbuh, g.kelompok === 'upz' ? g.tarif.zakat : '', g.kelompok === 'upz' ? g.tarif.infak : '', g.kewajiban_total, g.koreksi_tunda, g.dibayar_total, g.sisa, g.terakhir, g.keaktifan ? LZ_KEAKTIFAN[g.keaktifan][0] : '']));
+  const ws = XLSX.utils.aoa_to_sheet(aoa), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Laporan UPZ');
+  const aob = [['Jenis'].concat(LZ_BLN).concat(['Jumlah'])]; r.jenis_nama.forEach(([k, nm]) => { const a = r.bulan_jenis[k]; if (a) aob.push([nm].concat(a).concat([a.reduce((s, v) => s + v, 0)])); });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aob), 'Per bulan'); XLSX.writeFile(wb, `laporan-upz-${r.posisi}.xlsx`);
+}
+// ───────── Pemetaan ─────────
+async function lupzPetaBuka() {
+  const el = document.getElementById('lz-peta'); if (!el) return; el.innerHTML = '<div class="hint">Memuat daftar nama setoran…</div>';
+  const r = await lpApi('lapupz_peta', {}); if (!r.ok) { el.innerHTML = `<div class="ns-kosong">${lpE(r.pesan)}</div>`; return; } lzpD = r; lupzPetaGambar();
+}
+function lzpNilai(g) { const p = g.peta && g.peta.status !== 'ditolak' ? g.peta : null; if (p) return p.kode_upz === 'LAIN' ? 'LAIN:' + (p.lain_jenis || 'lainnya') : p.kode_upz; return g.usulan === 'LAIN' ? 'LAIN:' + (g.lain_tebak || 'lainnya') : g.usulan; }
+function lupzPetaGambar() {
+  const el = document.getElementById('lz-peta'), d = lzpD; if (!el || !d) return;
+  const opsi = sel => Object.keys(d.lain_jenis).map(k => `<option value="LAIN:${k}"${sel === 'LAIN:' + k ? ' selected' : ''}>— Bukan UPZ: ${lpE(d.lain_jenis[k])} —</option>`).join('') + d.upz.map(u => `<option value="${lpE(u.kode)}"${u.kode === sel ? ' selected' : ''}>${lpE(u.kode)} · ${lpE(u.nama)}</option>`).join('');
+  const st = p => !p ? '<span class="lp-tag kng">belum</span>' : p.status === 'disetujui' ? `<span class="lp-tag">✓ dipetakan</span><div class="lp-m">${lpE(p.setuju_oleh)}</div>` : p.status === 'usul' ? `<span class="lp-tag kng">menunggu WK III</span><div class="lp-m">usul ${lpE(p.usul_oleh)}</div>` : `<span class="lp-tag mrh">ditolak</span><div class="lp-m">${lpE(p.catatan)}</div>`;
+  const nUsul = d.data.filter(g => !g.peta && g.usulan !== 'LAIN').length;
+  el.innerHTML = `<div class="hint" style="margin:0 0 8px">${d.jumlah.semua} nama · ${d.jumlah.disetujui || 0} dipetakan · ${d.jumlah.usul || 0} menunggu WK III · ${d.jumlah.belum} belum. Diurutkan dari nilai terbesar. Pemetaan berlaku ke semua BKM lama & baru dengan nama itu; data BKM asli tidak diubah.</div>
+    <div class="lp-bar"><label style="display:flex;gap:4px;align-items:center;font-size:13px"><input type="checkbox" onchange="document.querySelectorAll('.lzp-c').forEach(c=>c.checked=this.checked)"> pilih semua</label>
+      ${d.boleh_usul ? `<button class="btn btn-primary btn-sm" type="button" onclick="lupzPetaUsul(this)">${d.boleh_setuju ? '🔗 Petakan terpilih' : '📨 Ajukan terpilih'}</button>
+        <button class="btn btn-outline btn-sm" type="button" onclick="lupzPetaSemuaUsulan(this)" ${nUsul ? '' : 'disabled'}>⚡ Petakan semua usulan (${nUsul})</button>` : ''}
+      ${d.boleh_setuju && d.jumlah.usul ? '<button class="btn btn-primary btn-sm" type="button" onclick="lupzPetaPutus(\'setuju\',this)">✅ Setujui usulan terpilih</button><button class="btn btn-outline btn-sm" type="button" onclick="lupzPetaPutus(\'tolak\',this)">Tolak terpilih</button>' : ''}</div>
+    <div class="lp-wrap"><table class="lp-t lp-hp" id="lzp-t"><thead><tr><th></th><th>Nama di BKM</th><th class="r">BKM</th><th class="r">Nilai</th><th>Petakan ke</th><th>Status</th></tr></thead><tbody>
+    ${d.data.map((g, i) => `<tr><td data-l="Pilih"><input type="checkbox" class="lzp-c" data-i="${i}"></td><td data-l="Nama"><b>${lpE(g.nama)}</b>${!g.peta ? `<div class="lp-m">usulan otomatis · kemiripan ${Math.round(g.skor * 100)}%</div>` : ''}
+        ${g.saran_daftar && d.boleh_usul ? `<div><button class="btn btn-outline btn-sm" type="button" style="margin-top:3px" onclick="lupzDaftarUpz(${i})">＋ Daftarkan sebagai UPZ</button></div>` : ''}</td>
+        <td class="r" data-l="BKM">${g.n}</td><td class="r" data-l="Nilai">${lpN(g.nilai)}</td>
+        <td data-l="Petakan ke"><select class="lzp-k" data-i="${i}" style="max-width:290px"${d.boleh_usul ? '' : ' disabled'}>${opsi(lzpNilai(g))}</select></td><td data-l="Status">${st(g.peta)}</td></tr>`).join('') || '<tr><td colspan="6" class="hint">Semua setoran sudah memakai kode UPZ.</td></tr>'}</tbody></table></div>`;
+}
+const lzpPilih = () => [...document.querySelectorAll('.lzp-c:checked')].map(c => +c.dataset.i);
+function lzpBaris(i, v) { v = v || document.querySelector(`.lzp-k[data-i="${i}"]`).value; const g = lzpD.data[i]; return /^LAIN:/.test(v) ? { nama: g.nama, kode_upz: 'LAIN', lain_jenis: v.slice(5) } : { nama: g.nama, kode_upz: v }; }
+async function lupzPetaKirim(baris, btn) {
+  btn.disabled = true; const r = await lpApi('lapupz_peta_usul', { baris, langsung: !!lzpD.boleh_setuju }); btn.disabled = false; toast(r.pesan, !r.ok);
+  if (r.ok) { lzD = null; lzK = null; await lupzMuat(true); }
+}
+async function lupzPetaUsul(btn) { const P = lzpPilih(); if (!P.length) return toast('Pilih nama yang akan dipetakan.', true); lupzPetaKirim(P.map(i => lzpBaris(i)), btn); }
+async function lupzPetaSemuaUsulan(btn) {
+  const P = lzpD.data.map((g, i) => !g.peta && g.usulan !== 'LAIN' ? i : -1).filter(i => i >= 0); if (!P.length) return;
+  if (!confirm(`Petakan ${P.length} nama sesuai usulan otomatis (UPZ terdaftar)?`)) return; lupzPetaKirim(P.map(i => lzpBaris(i, lzpD.data[i].usulan)), btn);
+}
+async function lupzPetaPutus(kep, btn) {
+  const P = lzpPilih().filter(i => lzpD.data[i].peta && lzpD.data[i].peta.status === 'usul'); if (!P.length) return toast('Pilih nama yang berstatus menunggu WK III.', true);
+  let alasan = ''; if (kep === 'tolak') { alasan = prompt('Alasan penolakan:') || ''; if (alasan.trim().length < 5) return toast('Tuliskan alasan (min. 5 huruf).', true); }
+  btn.disabled = true; const r = await lpApi('lapupz_peta_putus', { nama: P.map(i => lzpD.data[i].nama), keputusan: kep, alasan }); btn.disabled = false; toast(r.pesan, !r.ok);
+  if (r.ok) { lzD = null; await lupzMuat(true); }
+}
+async function lupzDaftarUpz(i) {
+  const g = lzpD.data[i]; if (typeof upzGMasterBuka !== 'function' || typeof upzGForm !== 'function') return toast('Buka menu Master UPZ lalu tambahkan "' + g.nama + '".', true);
+  await upzGMasterBuka(); upzGForm(); setTimeout(() => { const n = document.getElementById('uf-nama'); if (n && !n.value) n.value = g.nama; }, 150);
+}
+// ───────── Koreksi Hak UPZ ─────────
+async function lupzKorMuat(isi) {
+  if (!lzK) { isi.innerHTML = '<div class="hint">Menghitung hak UPZ seharusnya…</div>'; const r = await lpApi('lapupz_koreksi_pratinjau', { posisi: lzPos }); if (!r.ok) { isi.innerHTML = `<div class="ns-kosong">${lpE(r.pesan)}</div>`; return; } lzK = r; }
+  const k = lzK;
+  if (!k.n) { isi.innerHTML = `<div class="ns-kosong"><div style="font-size:32px">✓</div><b>Hak UPZ tercatat sudah sesuai tarif</b><p>${k.belum_peta_bkm ? k.belum_peta_bkm + ' BKM dari nama yang belum dipetakan belum diperiksa — petakan dulu.' : ''}</p></div>`; return; }
+  isi.innerHTML = `<div class="lz-cek kuning">Pratinjau — belum ada jurnal yang dibuat. Hak UPZ dihitung ulang: hanya UPZ terdaftar ber-SK, tarif ${k.tarif ? lpE(k.tarif.id) + ' (hak ' + (k.tarif.hak_sejak === 'awal_tahun_sk' ? 'sejak awal tahun SK' : 'sejak tanggal SK') + ')' : 'Tarif Hak Amil (hak sejak tanggal SK)'}; kelompok Bukan UPZ = 0.${k.belum_peta_bkm ? ` ${k.belum_peta_bkm} BKM dari nama yang belum dipetakan tidak ikut dihitung.` : ''}</div>
+    <div class="lp-kpi"><div><small>BKM dikoreksi</small><b>${k.n}</b></div><div><small>Hak UPZ turun</small><b>${lpRp(k.turun)}</b></div><div><small>Hak UPZ naik</small><b>${lpRp(k.naik)}</b></div><div class="${k.bersih < 0 ? '' : 'mrh'}"><small>Bersih</small><b>${lpRp(k.bersih)}</b><small>${k.bersih < 0 ? 'Dr ' + lpE(k.akun.utang) + ' / Cr ' + lpE(k.akun.beban) : 'Dr ' + lpE(k.akun.beban) + ' / Cr ' + lpE(k.akun.utang)}</small></div></div>
+    <div class="lp-wrap"><table class="lp-t lp-hp"><thead><tr><th>UPZ / penyetor</th><th class="r">BKM</th><th class="r">Terbentuk</th><th class="r">Seharusnya</th><th class="r">Koreksi</th><th>Alasan</th></tr></thead><tbody>
+    ${k.grup.map(g => `<tr><td data-l="UPZ"><b>${lpE(g.kelompok === 'upz' ? g.kunci + ' ' : '')}${lpE(g.nama)}</b>${g.kelompok === 'bukan' ? ' <span class="lp-tag">Bukan UPZ</span>' : ''}
+        <details><summary class="lp-m">rincian BKM</summary>${g.bkm.map(b => `<div class="lp-m">${lpE(b.no)} · ${lpTg(b.tanggal)} · ${lpN(b.nilai)} → ${lpN(b.terbentuk)} ⇒ ${lpN(b.seharusnya)} (${lpE(b.alasan)})</div>`).join('')}</details></td>
+      <td class="r" data-l="BKM">${g.n}</td><td class="r" data-l="Terbentuk">${lpN(g.terbentuk)}</td><td class="r" data-l="Seharusnya">${lpN(g.seharusnya)}</td><td class="r" data-l="Koreksi"><b>${lpN(g.selisih)}</b></td><td data-l="Alasan" class="lp-m">${lpE(g.alasan.join('; '))}</td></tr>`).join('')}</tbody></table></div>
+    ${k.boleh_jurnal ? `<div class="lp-bar" style="margin-top:10px"><div class="field"><label>Tanggal jurnal koreksi</label><input type="date" id="lzk-tgl" value="${lpE(k.tanggal_jurnal)}"></div>
+      <button class="btn btn-primary btn-sm" type="button" onclick="lupzKorJurnal(this)">🧾 Setujui &amp; buat jurnal koreksi</button></div>` : '<div class="hint" style="margin-top:8px">Jurnal koreksi dibuat oleh Wakil Ketua III.</div>'}`;
+}
+async function lupzKorJurnal(btn) {
+  const k = lzK, tg = document.getElementById('lzk-tgl').value;
+  if (!confirm(`Buat jurnal koreksi hak UPZ ${k.n} BKM, bersih ${lpRp(k.bersih)}, tanggal ${tg}? Data BKM asli tidak diubah.`)) return;
+  btn.disabled = true; const r = await lpApi('lapupz_koreksi_jurnal', { posisi: lzPos, tanggal: tg }); btn.disabled = false; toast(r.pesan, !r.ok);
+  if (r.ok) { lzK = null; lzD = null; lupzMuat(true); }
+}
+// ───────── Tarif hak UPZ per jenis UPZ (tab di menu Tarif Hak Amil) ─────────
+async function tupzMuat() {
+  const el = document.getElementById('tupz-isi'); if (!el) return; const r = await lpApi('tarifupz_daftar', {}); if (!r.ok) { el.innerHTML = `<div class="ns-kosong">${lpE(r.pesan)}</div>`; return; } tupzD = r; tupzGambar();
+}
+function tupzGambar() {
+  const el = document.getElementById('tupz-isi'), d = tupzD; if (!el || !d) return; const a = d.berlaku, dr = d.penetapan.find(p => p.status === 'draf');
+  const tabel = p => `<div class="lp-wrap"><table class="lp-t"><thead><tr><th>Jenis UPZ</th><th class="r">UPZ (ber-SK)</th><th class="r">Hak UPZ zakat</th><th class="r">Hak UPZ infak</th></tr></thead><tbody>
+    ${d.jenis.map(j => { const q = p ? p.rinci[j.kode] || {} : {}; return `<tr><td>${lpE(j.nama)}</td><td class="r">${j.upz} (${j.ber_sk})</td><td class="r">${p ? String(q.zakat).replace('.', ',') + '%' : String(d.bawaan.zakat).replace('.', ',') + '% (bawaan)'}</td><td class="r">${p ? String(q.infak).replace('.', ',') + '%' : String(d.bawaan.infak).replace('.', ',') + '% (bawaan)'}</td></tr>`; }).join('')}</tbody></table></div>`;
+  el.innerHTML = `<div class="hint" style="margin-bottom:8px">Hak UPZ dibayar dari bagian hak amil; sisanya milik BAZNAS (total hak amil tetap: zakat ≤ ${d.batas.zakat}%, infak ≤ ${d.batas.infak}%). Hanya UPZ terdaftar ber-SK yang berhak; kelompok Bukan UPZ tidak berhak. Tarif berlaku per tanggal.</div>
+    <b>${a ? `Berlaku: ${lpE(a.id)} · sejak ${lpTg(a.mulai_berlaku)} · ${lpE(a.sk_nomor)} · hak dihitung ${a.hak_sejak === 'awal_tahun_sk' ? 'sejak awal tahun SK UPZ' : 'sejak tanggal SK UPZ'}` : 'Belum ada penetapan — memakai % UPZ di Tarif Hak Amil untuk semua jenis UPZ'}</b>${tabel(a)}
+    ${dr ? `<div class="ns-draf" style="margin-top:10px"><div><b>📝 Draf ${lpE(dr.id)}</b> mulai ${lpTg(dr.mulai_berlaku)} · ${lpE(dr.sk_nomor || 'SK belum diisi')}</div>${tabel(dr)}
+      ${d.boleh_kelola ? `<div class="ns-aksi"><button class="btn btn-outline btn-sm" type="button" onclick="tupzForm('${lpE(dr.id)}')">✏️ Ubah</button><button class="btn btn-outline btn-sm" type="button" onclick="tupzAksi('tarifupz_batal','${lpE(dr.id)}',this)">✖ Batalkan</button><button class="btn btn-primary btn-sm" type="button" onclick="tupzAksi('tarifupz_aktifkan','${lpE(dr.id)}',this)">✅ Aktifkan</button></div>` : ''}</div>` : ''}
+    ${d.boleh_kelola && !dr ? '<div style="margin-top:10px"><button class="btn btn-primary btn-sm" type="button" onclick="tupzForm()">+ Penetapan tarif hak UPZ</button></div>' : ''}
+    ${d.penetapan.filter(p => p.status !== 'draf').length ? `<details style="margin-top:10px"><summary>Riwayat (${d.penetapan.filter(p => p.status !== 'draf').length})</summary>${d.penetapan.filter(p => p.status !== 'draf').map(p => `<div class="lp-m">${lpE(p.id)} · ${lpE(p.status)} · mulai ${lpTg(p.mulai_berlaku)} · ${lpE(p.sk_nomor)}</div>`).join('')}</details>` : ''}
+    <div id="tupz-form"></div>`;
+}
+function tupzForm(id) {
+  const d = tupzD, p = id ? d.penetapan.find(x => x.id === id) : (d.berlaku || null), el = document.getElementById('tupz-form');
+  const v = (j, k) => p ? (p.rinci[j] || {})[k] : d.bawaan[k];
+  el.innerHTML = `<div class="kr-kartu" style="max-width:none;margin-top:12px"><b>${id ? 'Ubah draf ' + lpE(id) : 'Penetapan baru tarif hak UPZ'}</b>
+    <div class="grid g2" style="margin-top:8px"><div class="field"><label>Mulai berlaku</label><input type="date" id="tupz-mulai" value="${lpE(id && p ? p.mulai_berlaku : '')}"></div><div class="field"><label>Nomor SK / dasar</label><input id="tupz-sk" value="${lpE(id && p ? p.sk_nomor : '')}"></div>
+    <div class="field"><label>Tanggal SK</label><input type="date" id="tupz-skt" value="${lpE(id && p ? p.sk_tanggal : '')}"></div><div class="field"><label>Hak UPZ dihitung</label><select id="tupz-sejak"><option value="sk">sejak tanggal SK UPZ</option><option value="awal_tahun_sk"${p && p.hak_sejak === 'awal_tahun_sk' ? ' selected' : ''}>sejak awal tahun SK UPZ</option></select></div></div>
+    <table class="lp-t"><thead><tr><th>Jenis UPZ</th><th class="r">Zakat %</th><th class="r">Infak %</th></tr></thead><tbody>${d.jenis.map(j => `<tr><td>${lpE(j.nama)}</td><td class="r"><input type="number" step="0.5" min="0" max="${d.batas.zakat}" class="tupz-z" data-k="${j.kode}" value="${lpE(v(j.kode, 'zakat'))}" style="width:80px"></td><td class="r"><input type="number" step="0.5" min="0" max="${d.batas.infak}" class="tupz-i" data-k="${j.kode}" value="${lpE(v(j.kode, 'infak'))}" style="width:80px"></td></tr>`).join('')}</tbody></table>
+    <div class="ns-aksi" style="margin-top:8px"><button class="btn btn-outline btn-sm" type="button" onclick="document.getElementById('tupz-form').innerHTML=''">Batal</button><button class="btn btn-primary btn-sm" type="button" onclick="tupzSimpan('${lpE(id || '')}',this)">💾 Simpan draf</button></div></div>`;
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+async function tupzSimpan(id, btn) {
+  const rinci = {}; document.querySelectorAll('.tupz-z').forEach(x => { rinci[x.dataset.k] = { zakat: x.value }; }); document.querySelectorAll('.tupz-i').forEach(x => { rinci[x.dataset.k].infak = x.value; });
+  btn.disabled = true; const r = await lpApi('tarifupz_simpan', { id: id || undefined, mulai_berlaku: document.getElementById('tupz-mulai').value, sk_nomor: document.getElementById('tupz-sk').value, sk_tanggal: document.getElementById('tupz-skt').value, hak_sejak: document.getElementById('tupz-sejak').value, rinci });
+  btn.disabled = false; toast(r.pesan, !r.ok); if (r.ok) tupzMuat();
+}
+async function tupzAksi(a, id, btn) {
+  if (a === 'tarifupz_aktifkan' && !confirm('Aktifkan tarif hak UPZ ' + id + '? Penerimaan via UPZ sejak tanggal mulai berlaku memakai tarif ini; hak UPZ lama dikoreksi lewat Laporan UPZ → Koreksi Hak UPZ.')) return;
+  btn.disabled = true; const r = await lpApi(a, { id }); btn.disabled = false; toast(r.pesan, !r.ok); if (r.ok) { lzD = null; lzK = null; tupzMuat(); }
 }
 
 // ═════════ v255 — 🏗 ASET & PENYUSUTAN (menu "segera" susut, kini aktif lewat KEU_AKTIF.susut) ═════════
@@ -20152,7 +20288,7 @@ const KEU_AKTIF = {
   lapkeu: { btn: 'tab-lk-btn', pane: 't-lk', isi: 'lk-isi', sub: 'Posisi Keuangan · Perubahan Dana · Perubahan Aset Kelolaan · Arus Kas (langsung) · data CaLK — dari jurnal, pembanding tahun lalu, kontrol otomatis (DRAF bila belum lolos)', muat: () => lkMuat() },   // v265
   lapinfak: { btn: 'tab-linf-btn', pane: 't-linf', isi: 'linf-isi', sub: 'Tidak terikat &amp; terikat per program/akad (kurban, fidyah, CSR, DSKL…) dari jurnal PSAK 109 · saldo 1 Jan, penerimaan, hak amil, penyaluran, sisa wajib salur · bulan ini · tahun lalu', muat: () => linfMuat() },   // v264
   rasio: { btn: 'tab-lrs-btn', pane: 't-lrs', isi: 'lrs-isi', sub: 'Cek kepatuhan (hak amil 12,5%/20%, ACR standar BAZNAS, biaya operasional, Dana Non-Halal, utang Dana Amil) · 12 rasio kinerja · tren bulanan', muat: () => lrsMuat() },   // v264
-  lapupz: { btn: 'tab-lupz-btn', pane: 't-lupz', isi: 'lupz-isi', sub: 'Setoran per UPZ (BKM terposting) bulan ini · s.d. bulan ini · tahun lalu · zakat/infak · hak UPZ terbentuk, dibayar, sisa · peringkat', muat: () => lupzMuat() },   // v263
+  lapupz: { btn: 'tab-lupz-btn', pane: 't-lupz', isi: 'lupz-isi', sub: 'Setoran per UPZ terdaftar & Bukan UPZ · pemetaan nama setoran · tarif & koreksi hak UPZ · utang hak UPZ · status keaktifan · grafik', muat: () => lupzMuat() },   // v263
   reversal: { btn: 'tab-rv-btn', pane: 't-rv', isi: 'rv-isi', sub: 'Diajukan Keuangan → disetujui WK3 → Jurnal Balik (jurnal asli tidak dihapus)', muat: () => rvMuat(typeof rvD !== 'undefined' && !!rvD) }
 };
 const KEU_TAHAP = { 2: 'Tahap 2 — mesin jurnal, saldo awal & pengaturan', 3: 'Tahap 3 — penerimaan & kas/bank harian', 4: 'Tahap 4 — laporan & dasbor', 5: 'Tahap 5 — aset, tutup buku & migrasi' };
@@ -26257,7 +26393,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2027.01.01-1744';
+const APP_VERSI='2027.01.01-1843';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
