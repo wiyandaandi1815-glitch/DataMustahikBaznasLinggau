@@ -8827,7 +8827,7 @@ function pgwForm() {
     ${inp('nia', 'NIA – Nomor Induk Amil (12 digit — kosongkan agar dibuat otomatis)', 'inputmode="numeric" maxlength="12" oninput="this.value=this.value.replace(/\\D/g,\'\').slice(0,12)"')}
     ${sel('jabatan', 'Jabatan *', P.jabatan, pgwJab)}${sel('bidang', 'Bidang/unit kerja *', P.bidang)}
     <details style="grid-column:1/-1"${String(e.jabatan_rangkap || '') ? ' open' : ''}><summary>Jabatan rangkap (opsional — memberi hak menu & hak aksi jabatan itu selama masa berlaku; gaji tetap ikut jabatan utama)</summary>
-      <div class="at-cek">${P.jabatan.map(o => `<label><input type="checkbox" name="pgw-rangkap" value="${pgwE(o)}"${String(e.jabatan_rangkap || '').split(',').includes(o) ? ' checked' : ''}>${pgwE(pgwJab(o))}</label>`).join('')}</div>
+      <div class="at-cek">${P.jabatan.concat(P.jabatan_rangkap_saja || []).map(o => `<label><input type="checkbox" name="pgw-rangkap" value="${pgwE(o)}"${String(e.jabatan_rangkap || '').split(',').includes(o) ? ' checked' : ''}>${pgwE(pgwJab(o))}</label>`).join('')}</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:8px">
         <div class="field"><label>Rangkap mulai</label><input type="date" id="pgw-rangkap_mulai" value="${pgwE(e.rangkap_mulai || '')}"></div>
         <div class="field"><label>Rangkap selesai</label><input type="date" id="pgw-rangkap_selesai" value="${pgwE(e.rangkap_selesai || '')}"></div>
@@ -9866,6 +9866,426 @@ function hkGrupKepala(M) { const G = []; M.forEach((m, i) => { if (hkAwalGrup(M,
 (function () { if (typeof document === 'undefined') return; const c = document.createElement('style');
   c.textContent = `.hk-tbl .hk-grup{text-align:center;font-size:12px;background:#ecfdf5;color:#065f46;white-space:nowrap}.hk-tbl .hk-gw1{background:#f8fafc}.hk-tbl th.hk-grup.hk-gw1{background:#eff6ff;color:#1e3a8a}
 .hk-tbl .hk-g1{border-left:2px solid #94a3b8}.hk-tbl .hk-jab{position:sticky;left:0;background:#fff;z-index:2}.hk-tbl input:disabled{opacity:.75;cursor:not-allowed}`; document.head.appendChild(c); })();
+
+// ═════════ v261 — MENU_REGISTRY: satu daftar menu untuk sidebar & Hak Akses (dipakai server dan klien) ═════════
+// k: kode stabil · l: label · i: induk (kosong = grup puncak) · g: 1 = baris grup · t: tingkat tersedia (L=Lihat, I=Input & ubah, S=Setujui)
+// lama: hak menu v91 asal (migrasi). 'id' = tingkat tertinggi menu ini; 'id:2' = tingkat tertentu; '*' = semua jabatan.
+// sel: selektor tombol sidebar · seg: menu "segera hadir" · tgl: tanggal ditambah · p: 1 = butuh penyetuju selain WK III · w3: penyetuju memang khusus WK III
+// buat: {id, onclick} → tombol dibuat otomatis di sidebar bila belum ada (menu baru cukup didaftarkan di sini).
+// File ini ES5 murni: ikut dibangun ke Code.gs dan ke halaman admin (apply.py).
+var MENU_REGISTRY = [
+  { k: 'dsh', l: 'Dashboard', i: '', t: 'L', lama: ['*:1'], sel: '#tab-dsh-btn' },
+  { k: 'kum', l: 'Pengumpulan', i: '', g: 1 },
+  { k: 'kum.muzaki', l: 'Muzaki/Donatur', i: 'kum', t: 'LI', lama: ['muzaki'], sel: '#tab-mz-btn' },
+  { k: 'kum.online', l: 'Transaksi Online', i: 'kum', t: 'LIS', lama: ['online'], sel: '#tab-ol-btn' },
+  { k: 'kum.penggalang', l: 'Penggalang & UPZ', i: 'kum', t: 'LIS', lama: ['penggalang'], sel: '#tab-pg-btn' },
+  { k: 'kum.kabar', l: 'Publikasi & Kampanye', i: 'kum', t: 'LIS', lama: ['kabar'], sel: '#tab-kt-btn' },
+  { k: 'kum.highlight', l: 'Highlight Kabar', i: 'kum', t: 'LI', lama: ['highlight'], sel: '#tab-hl-btn' },
+  { k: 'kum.qurban', l: 'Program Qurban', i: 'kum', t: 'LIS', lama: ['qurban', 'qurban_setor'], sel: '#tab-qb-btn' },
+  { k: 'kum.rekpub', l: 'Rekening & QRIS Publik', i: 'kum', t: 'LI', lama: ['rekpub'], sel: '#tab-rp-btn' },
+  { k: 'kum.dam', l: 'DAM Haji', i: 'kum', t: 'LIS', lama: ['dam', 'dam_keu'], sel: '#tab-dam-btn' },
+  { k: 'sal', l: 'Penyaluran', i: '', g: 1 },
+  { k: 'sal.alur', l: 'Alur Bantuan', i: 'sal', g: 1 },
+  { k: 'sal.alur.tugas', l: 'Tugas saya', i: 'sal.alur', t: 'L', lama: ['pengajuan:1', 'usulan:1', 'survei:1', 'monitoring:1'], sel: '#tab-alur-btn' },
+  { k: 'sal.alur.pengajuan', l: '1 · Pengajuan & Berkas', i: 'sal.alur', t: 'LI', lama: ['pengajuan'], sel: '#tab-pj-btn' },
+  { k: 'sal.alur.survei', l: '2 · Survei', i: 'sal.alur', t: 'LI', lama: ['survei'], sel: 'a.tab-btn[href="survei.html"]' },
+  { k: 'sal.alur.usulan', l: '3 · Usulan & Persetujuan', i: 'sal.alur', t: 'LIS', lama: ['usulan'], sel: '#tab-us-btn', p: 1 },
+  { k: 'sal.alur.serah', l: '4 · Serah Terima', i: 'sal.alur', t: 'LI', lama: ['usulan'], sel: '#tab-serah-btn' },
+  { k: 'sal.alur.monitoring', l: '5 · Monitoring & Dampak', i: 'sal.alur', t: 'LI', lama: ['monitoring'], sel: 'a.tab-btn[href="survei.html#monitoring"]' },
+  { k: 'sal.data', l: 'Data', i: 'sal', g: 1 },
+  { k: 'sal.data.mustahik', l: 'Daftar Mustahik', i: 'sal.data', t: 'LI', lama: ['mustahik_daftar'], sel: '[onclick^="switchTab(\'t-daftar\'"]' },
+  { k: 'sal.data.lembaga', l: 'Penerima Lembaga', i: 'sal.data', t: 'LIS', lama: ['lembaga'], sel: '#tab-lmb-btn' },
+  { k: 'sal.data.input', l: 'Input Mustahik', i: 'sal.data', t: 'I', lama: ['mustahik_input'], sel: '[onclick^="switchTab(\'t-form\'"]' },
+  { k: 'sal.khusus', l: 'Program Khusus', i: 'sal', g: 1 },
+  { k: 'sal.khusus.beasiswa', l: 'Beasiswa Binaan', i: 'sal.khusus', t: 'LIS', lama: ['beasiswa'], sel: '#tab-lb-btn', p: 1 },
+  { k: 'sal.khusus.bencana', l: 'Tanggap Bencana', i: 'sal.khusus', t: 'LIS', lama: ['bencana'], sel: '#tab-bcn-btn' },
+  { k: 'sal.khusus.ibnusabil', l: 'Ibnu Sabil', i: 'sal.khusus', t: 'LIS', lama: ['pengajuan', 'usulan', 'bencana'], sel: '#tab-is-btn' },
+  { k: 'sal.ref', l: 'Referensi', i: 'sal', g: 1 },
+  { k: 'sal.ref.program', l: 'Program Bantuan', i: 'sal.ref', t: 'LI', lama: ['pengaturan', 'mustahik_daftar:1'], sel: '#tab-prb-btn' },
+  { k: 'sal.ref.indikator', l: 'Indikator Output', i: 'sal.ref', t: 'LI', lama: ['indikator'], sel: '#tab-io-btn' },
+  { k: 'keu', l: 'Keuangan', i: '', g: 1 },
+  { k: 'keu.ren', l: 'Perencanaan', i: 'keu', g: 1 },
+  { k: 'keu.ren.rkat', l: 'RKAT & Anggaran', i: 'keu.ren', t: 'LIS', lama: ['rkat'], sel: '#tab-rkat-btn' },
+  { k: 'keu.trx', l: 'Transaksi', i: 'keu', g: 1 },
+  { k: 'keu.trx.penerimaan', l: 'Penerimaan ZIS & DSKL', i: 'keu.trx', t: 'LIS', lama: ['jurnal'], sel: '#tab-bkm-btn' },
+  { k: 'keu.trx.daily_cash', l: 'Daily Cash', i: 'keu.trx', t: 'LI', lama: ['jurnal'], sel: '#tab-kh-btn' },
+  { k: 'keu.trx.daily_bank', l: 'Daily Bank', i: 'keu.trx', t: 'LI', lama: ['jurnal'], sel: '#tab-bh-btn' },
+  { k: 'keu.pc', l: 'Kas Kecil (Petty Cash)', i: 'keu.trx', g: 1, sel: '#tab-pc-btn' },
+  { k: 'keu.pc.trx', l: 'Transaksi Petty Cash', i: 'keu.pc', t: 'LI', lama: ['bkk'], sel: '#pcm-pt' },
+  { k: 'keu.pc.ca', l: 'Cash Advance', i: 'keu.pc', g: 1 },
+  { k: 'keu.pc.ca.dp', l: 'Creation (DP)', i: 'keu.pc.ca', t: 'LIS', lama: ['bkk'], sel: '#pcm-cdp' },
+  { k: 'keu.pc.ca.stl', l: 'Expense/Settlement', i: 'keu.pc.ca', t: 'LIS', lama: ['bkk'], sel: '#pcm-stl' },
+  { k: 'keu.pc.ca.um', l: 'Daftar Uang Muka', i: 'keu.pc.ca', t: 'LI', lama: ['bkk'], sel: '#pcm-um' },
+  { k: 'keu.pc.piutang', l: 'Piutang Pegawai', i: 'keu.pc', t: 'LI', lama: ['bkk'], sel: '#pcm-pp' },
+  { k: 'keu.pc.isi', l: 'Pengisian Kembali', i: 'keu.pc', t: 'LIS', lama: ['bkk'], sel: '#pcm-isi', p: 1 },
+  { k: 'keu.pc.opname', l: 'Opname', i: 'keu.pc', t: 'LI', lama: ['bkk'], sel: '#pcm-opname', w3: 1 },
+  { k: 'keu.pc.lap', l: 'Laporan Petty Cash', i: 'keu.pc', g: 1 },
+  { k: 'keu.pc.lap.sum', l: 'Petty Cash – Summary', i: 'keu.pc.lap', t: 'L', lama: ['bkk'], sel: '#pcm-sum' },
+  { k: 'keu.pc.lap.det', l: 'Petty Cash – Details', i: 'keu.pc.lap', t: 'L', lama: ['bkk'], sel: '#pcm-det' },
+  { k: 'keu.pc.lap.bak', l: 'BA Koreksi Salah Akun', i: 'keu.pc.lap', t: 'LIS', lama: ['bkk'], sel: '#pcm-bak' },
+  { k: 'keu.pc.lap.oum_sum', l: 'Outstanding UM – Summary', i: 'keu.pc.lap', t: 'L', lama: ['bkk'], seg: 1 },
+  { k: 'keu.pc.lap.oum_det', l: 'Outstanding UM – Details', i: 'keu.pc.lap', t: 'L', lama: ['bkk'], seg: 1 },
+  { k: 'keu.pc.lap.kartu_um', l: 'Kartu Uang Muka per Pegawai', i: 'keu.pc.lap', t: 'L', lama: ['bkk'], seg: 1 },
+  { k: 'keu.trx.bkk', l: 'Buku Kas Keluar', i: 'keu.trx', t: 'LI', lama: ['bkk'], sel: '#tab-bkk-btn' },
+  { k: 'keu.trx.mutasi', l: 'Mutasi Kas/Bank', i: 'keu.trx', t: 'LIS', lama: ['jurnal'], sel: '#tab-mut-btn' },
+  { k: 'keu.trx.ju', l: 'Jurnal Umum (Memorial)', i: 'keu.trx', t: 'LIS', lama: ['jurnal'], sel: '#tab-ju-btn', w3: 1 },
+  { k: 'keu.trx.reversal', l: 'Reversal Transaksi', i: 'keu.trx', t: 'LIS', lama: ['jurnal'], sel: '#tab-rv-btn', w3: 1 },
+  { k: 'keu.proses', l: 'Proses', i: 'keu', g: 1 },
+  { k: 'keu.proses.hakamil', l: 'Hak Amil & Hak UPZ', i: 'keu.proses', t: 'LIS', lama: ['jurnal'], sel: '#tab-ham-btn' },
+  { k: 'keu.proses.aset', l: 'Aset & Penyusutan', i: 'keu.proses', t: 'LIS', lama: ['aset'], sel: '#tab-ast-btn' },
+  { k: 'keu.proses.tutup', l: 'Tutup Periode & Tutup Buku', i: 'keu.proses', t: 'LIS', lama: ['jurnal'], sel: '#tab-tp-btn', w3: 1 },
+  { k: 'keu.buku', l: 'Buku', i: 'keu', g: 1 },
+  { k: 'keu.buku.kasbank', l: 'Buku Kas & Bank', i: 'keu.buku', t: 'L', lama: ['jurnal'], sel: '#tab-bkb-btn' },
+  { k: 'keu.buku.bukubesar', l: 'Jurnal & Buku Besar', i: 'keu.buku', t: 'L', lama: ['jurnal'], sel: '#tab-jurnal-btn' },
+  { k: 'keu.buku.neraca', l: 'Neraca Saldo', i: 'keu.buku', t: 'L', lama: ['jurnal'], sel: '#tab-nr-btn' },
+  { k: 'keu.buku.rekon', l: 'Rekonsiliasi Bank', i: 'keu.buku', t: 'LIS', lama: ['jurnal'], sel: '#tab-rkn-btn' },
+  { k: 'keu.lap', l: 'Laporan', i: 'keu', g: 1 },
+  { k: 'keu.lap.psak109', l: 'Laporan Keuangan PSAK 109', i: 'keu.lap', t: 'L', lama: ['jurnal'], sel: '#tab-r-lapkeu-btn', seg: 1 },
+  { k: 'keu.lap.hakamil', l: 'Laporan Hak Amil & Utang Dana Amil', i: 'keu.lap', t: 'L', lama: ['jurnal'], sel: '#tab-uam-btn' },
+  { k: 'keu.lap.asnaf', l: 'Alokasi Zakat 8 Asnaf', i: 'keu.lap', t: 'L', lama: ['jurnal'], sel: '#tab-asl-btn' },
+  { k: 'keu.lap.infak', l: 'Infak/Sedekah Terikat & Tidak Terikat', i: 'keu.lap', t: 'L', lama: ['jurnal'], sel: '#tab-r-lapinfak-btn', seg: 1 },
+  { k: 'keu.lap.upz', l: 'Laporan UPZ', i: 'keu.lap', t: 'L', lama: ['jurnal'], sel: '#tab-r-lapupz-btn', seg: 1 },
+  { k: 'keu.lap.rasio', l: 'Rasio Kepatuhan & Dasbor', i: 'keu.lap', t: 'L', lama: ['jurnal'], sel: '#tab-r-rasio-btn', seg: 1 },
+  { k: 'keu.atur', l: 'Pengaturan Keuangan', i: 'keu', g: 1 },
+  { k: 'keu.atur.coa', l: 'CoA & Peta Akun', i: 'keu.atur', t: 'LI', lama: ['coa'], sel: '#tab-coa-btn' },
+  { k: 'keu.atur.saldoawal', l: 'Saldo Awal', i: 'keu.atur', t: 'LIS', lama: ['saldoawal'], sel: '#tab-saldoawal-btn' },
+  { k: 'keu.atur.tarifamil', l: 'Tarif Hak Amil & Hak UPZ', i: 'keu.atur', t: 'LIS', lama: ['tarifamil'], sel: '#tab-tarifamil-btn' },
+  { k: 'keu.atur.nisab', l: 'Nisab & Jenis Zakat', i: 'keu.atur', t: 'LIS', lama: ['nisab'], sel: '#tab-nisab-btn' },
+  { k: 'keu.atur.asnaf', l: 'Alokasi 8 Asnaf', i: 'keu.atur', t: 'LIS', lama: ['jurnal'], sel: '#tab-asp-btn' },
+  { k: 'keu.atur.infak', l: 'Program Infak Terikat', i: 'keu.atur', t: 'LI', lama: ['jurnal', 'rkat'], sel: '#tab-dt-btn' },
+  { k: 'keu.atur.rekening', l: 'Rekening & Kas', i: 'keu.atur', t: 'LI', lama: ['jurnal'], sel: '#tab-rek-btn' },
+  { k: 'keu.atur.pcmaster', l: 'Master Petty Cash', i: 'keu.atur', t: 'LI', lama: ['bkk'], sel: '#tab-ptm-btn' },
+  { k: 'keu.atur.periode', l: 'Periode, Penomoran & Wewenang', i: 'keu.atur', t: 'LI', lama: ['jurnal'], sel: '#tab-pnw-btn' },
+  { k: 'adm', l: 'Administrasi & SDM', i: '', g: 1 },
+  { k: 'adm.ppid', l: 'PPID', i: 'adm', t: 'LIS', lama: ['ppid'], sel: '#tab-ppid-btn' },
+  { k: 'adm.pegawai', l: 'Data Pegawai', i: 'adm', t: 'LIS', lama: ['pegawai'], sel: '#tab-pegawai-btn' },
+  { k: 'adm.gaji', l: 'Gaji', i: 'adm', t: 'LIS', lama: ['gaji'], sel: '#tab-gaji-btn' },
+  { k: 'adm.kasbon', l: 'Kasbon & Piutang', i: 'adm', t: 'LIS', lama: ['kasbon'], sel: '#tab-kasbon-btn' },
+  { k: 'adm.klaim', l: 'Klaim Operasional', i: 'adm', t: 'LIS', lama: ['*:2', 'bkk', 'jurnal'], sel: '#tab-klm-btn', p: 1 },
+  { k: 'sis', l: 'Sistem', i: '', g: 1 },
+  { k: 'sis.import', l: 'Import / Rollback', i: 'sis', t: 'I', lama: ['import'], sel: '#tab-import-btn', w3: 1 },
+  { k: 'sis.atur', l: 'Pengaturan', i: 'sis', t: 'LI', lama: ['pengaturan'], sel: '#tab-atur-btn', w3: 1 }
+];
+// Aksi server yang dijaga per menu baru (melengkapi HAK_AKSI lama). [pola, menu yang cukup salah satu, tingkat (kosong = ditebak dari nama aksi)]
+var AKSES_AKSI = [
+  [/^pt_atur$/, ['keu.atur.pcmaster'], 2],
+  [/^pt_data$/, ['keu.pc.trx', 'keu.pc.lap.sum', 'keu.pc.lap.det', 'keu.atur.pcmaster', 'keu.pc.ca.dp', 'keu.pc.ca.stl'], 1],
+  [/^pt_/, ['keu.pc.trx']],
+  [/^pc_daftar$/, ['keu.pc.trx', 'keu.pc.ca.um', 'keu.pc.piutang', 'keu.pc.isi', 'keu.pc.opname', 'keu.pc.lap.sum', 'keu.pc.lap.det', 'keu.pc.lap.bak', 'adm.klaim'], 1],
+  [/^pc_isi$/, ['keu.pc.isi']],
+  [/^pc_opname$/, ['keu.pc.opname'], 2],
+  [/^pc_ba_data$/, ['keu.pc.lap.bak']],
+  [/^pc_(keluar|setor_lebih|batal|berkas)$/, ['keu.pc.trx']],
+  [/^pc_um$/, ['keu.pc.ca.dp', 'keu.pc.ca.um']],
+  [/^ca_set_/, ['keu.pc.ca.stl']],
+  [/^ca_data$/, ['keu.pc.ca.dp', 'keu.pc.ca.stl', 'keu.pc.ca.um'], 1],
+  [/^ca_/, ['keu.pc.ca.dp']],
+  [/^um_piutang_bayar$/, ['keu.pc.piutang'], 2],
+  [/^um_/, ['keu.pc.ca.um']],
+  [/^klaim_(daftar|berkas)$/, ['adm.klaim', 'keu.pc.isi'], 1],
+  [/^klaim_(disposisi|verif|ketua)$/, ['adm.klaim'], 3],
+  [/^klaim_bayar$/, ['adm.klaim'], 3],
+  [/^klaim_/, ['adm.klaim'], 2],
+  [/^bkm_/, ['keu.trx.penerimaan']],
+  [/^kh_/, ['keu.trx.daily_cash', 'keu.buku.kasbank']],
+  [/^lh_/, ['keu.trx.daily_cash', 'keu.trx.daily_bank']],
+  [/^mut_/, ['keu.trx.mutasi']],
+  [/^rk_/, ['keu.buku.rekon']],
+  [/^hku_/, ['keu.proses.hakamil']],
+  [/^(bkk_(impor|posting|draf_hapus)|bbk_lain_)/, ['keu.trx.bkk']],
+  [/^aset_/, ['keu.proses.aset']],
+  [/^ju_/, ['keu.trx.ju']],
+  [/^rv_/, ['keu.trx.reversal']],
+  [/^(tp_|tt_)/, ['keu.proses.tutup']],
+  [/^neraca_saldo$/, ['keu.buku.neraca'], 1],
+  [/^jurnal_(daftar|bukubesar)$/, ['keu.buku.bukubesar', 'keu.buku.kasbank', 'keu.buku.neraca', 'keu.trx.ju', 'keu.lap.hakamil', 'keu.lap.asnaf'], 1],
+  [/^jurnal_bkk_tertunda$/, ['keu.trx.bkk', 'keu.buku.bukubesar'], 1],
+  [/^asnaf_(laporan|daftar)$/, ['keu.lap.asnaf', 'keu.atur.asnaf'], 1],
+  [/^asnaf_/, ['keu.atur.asnaf']],
+  [/^(periode_daftar|nomor_atur|wewenang_simpan)$/, ['keu.atur.periode']],
+  [/^kasbank_daftar$/, ['keu.atur.rekening', 'keu.trx.daily_cash', 'keu.trx.daily_bank', 'keu.buku.kasbank', 'keu.trx.mutasi', 'keu.buku.rekon'], 1],
+  [/^(kasbank_|kodetrx_simpan)/, ['keu.atur.rekening']],
+  [/^dana_terikat$/, ['keu.atur.infak', 'keu.ren.rkat']],
+  [/^(ua_|hibah_rab_|talangan_)/, ['keu.lap.hakamil', 'keu.proses.hakamil']]
+];
+var AKSES_TK = { L: 1, I: 2, S: 3 };
+var AKSES_TK_NAMA = ['Tidak', 'Lihat', 'Input & ubah', 'Setujui'];
+function aksesDaun_() { return MENU_REGISTRY.filter(function (m) { return !m.g; }); }
+function aksesTkMaks_(m) { var t = String(m.t || 'L'); return t.indexOf('S') >= 0 ? 3 : t.indexOf('I') >= 0 ? 2 : 1; }
+/** Tingkat yang tersedia untuk menu: [0, ...]. Menu tanpa L (mis. Import) tetap bisa 0 / I. */
+function aksesTkAda_(m) { var o = [0]; String(m.t || 'L').split('').forEach(function (c) { if (AKSES_TK[c]) o.push(AKSES_TK[c]); }); return o; }
+/** Paskan tingkat ke yang tersedia: turun ke tingkat terdekat di bawahnya, atau Tidak. */
+function aksesTkPas_(m, v) {
+  v = Math.max(0, Math.min(3, Number(v) || 0)); var a = aksesTkAda_(m); if (a.indexOf(v) >= 0) return v; if (v === 0) return 0;
+  var bawah = a.filter(function (x) { return x > 0 && x < v; }); return bawah.length ? bawah[bawah.length - 1] : 0;   // tidak pernah dinaikkan
+}
+/** Tingkat yang dibutuhkan aksi menurut namanya: lihat 1, setujui 3, selain itu 2. */
+function aksesTkAksi_(aksi) {
+  var a = String(aksi || '');
+  if (/(^|_)(setuju|setujui|setujui_banyak|tolak|putus|tetapkan|posting|kunci|buka_setujui|disposisi|verif|verifikasi|ketua|bayar|ba_setuju|cair)$/.test(a)) return 3;
+  if (/(^|_)(daftar|data|baca|lihat|cari|laporan|cetak|ekspor|detail|info|dasbor|rekap|riwayat|cek|file|berkas|foto|dok|dok_buka|unduh|pratinjau|tampil|status|peta|pilih|simulasi|saldo|neraca_saldo|bukubesar|tertunda|buku|ringkas|log|hitung|bkk_tertunda|foto_lihat|lap_muat|siklus_daftar|jurnal_info|keu_info|ba_data|ba_pdf|lampiran|ocr|ba_scan_lihat|kontak_daftar|usulan_daftar|log_cetak|serah_lihat|aturan|lpj_admin|foto_fid|fid)$/.test(a)) return 1;
+  return 2;
+}
+
+// ═════════ v261 — HAK AKSES BARU: sidebar dari MENU_REGISTRY, tingkat Tidak/Lihat/Input/Setujui, Profil Akses, pengecualian, Lihat sebagai ═════════
+// Mode "lama" tetap memakai matriks v91 (hak-block.js) sampai WK III menyetujui laporan perbandingan. Hak akses hanya gerbang:
+// aturan alur di server tetap berlaku. Tombol disembunyikan untuk tingkat Lihat/Input mulai dari menu Keuangan, Kas Kecil & Klaim.
+(function () {
+  if (typeof document === 'undefined' || typeof MENU_REGISTRY === 'undefined') return;
+  const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const TKN = ['Tidak', 'Lihat', 'Input', 'Setujui'], TKH = ['T', 'L', 'I', 'S'];
+  const REG = MENU_REGISTRY, DAUN = REG.filter(m => !m.g), BYK = {}; REG.forEach(m => { BYK[m.k] = m; });
+  const anak = k => REG.filter(m => m.i === k), turunan = k => { const o = []; const j = x => anak(x).forEach(m => { if (m.g) j(m.k); else o.push(m); }); j(k); return o; };
+  const css = document.createElement('style');
+  css.textContent = `.ak{font-size:13.5px}.ak *{box-sizing:border-box}.ak-grid{display:grid;grid-template-columns:minmax(240px,300px) minmax(0,1fr);gap:12px;align-items:start}
+.ak-kiri{border:1px solid var(--g200);border-radius:12px;background:#fff;padding:10px;position:sticky;top:8px;max-height:calc(100vh - 40px);overflow:auto}
+.ak-kiri input[type=search]{width:100%;padding:8px 10px;border:1px solid var(--g300);border-radius:8px;margin-bottom:8px}
+.ak-sek{font-size:11.5px;font-weight:800;color:var(--g500);text-transform:uppercase;margin:10px 0 4px;letter-spacing:.03em}
+.ak-it{display:block;width:100%;text-align:left;border:1px solid transparent;background:none;border-radius:9px;padding:7px 9px;cursor:pointer;color:inherit;font:inherit}
+.ak-it:hover{background:var(--g100)}.ak-it.on{background:#e6f4f1;border-color:#9fd4c9}.ak-it b{display:block;font-size:13px}.ak-it small{color:var(--g500);font-size:11.5px}
+.ak-kanan{border:1px solid var(--g200);border-radius:12px;background:#fff;padding:12px;min-width:0}
+.ak-hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.ak-hd h3{margin:0;font-size:16px;flex:1;min-width:180px}
+.ak-ring{font-size:12.5px;color:var(--g600);margin:4px 0 8px}.ak-bar{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.ak-bar .btn{font-size:12px;padding:6px 10px}.ak-f{display:inline-flex;border:1px solid var(--g300);border-radius:8px;overflow:hidden}.ak-f button{border:0;background:#fff;padding:5px 9px;font-size:12px;cursor:pointer}.ak-f button.on{background:#0f6e56;color:#fff}
+.ak-r{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--g100);min-width:0}.ak-r.ak-g{background:#f8fafc;font-weight:800}
+.ak-r .ak-l{flex:1;min-width:0;overflow-wrap:anywhere}.ak-r .ak-l small{display:block;font-weight:400;color:var(--g500);font-size:11.5px}
+.ak-tg{border:0;background:none;cursor:pointer;font-size:12px;width:18px;padding:0}
+.ak-seg{display:inline-flex;border:1px solid var(--g300);border-radius:9px;overflow:hidden;flex-shrink:0}
+.ak-seg button{border:0;border-left:1px solid var(--g200);background:#fff;min-width:44px;min-height:34px;padding:0 8px;font-size:12px;font-weight:700;cursor:pointer;color:var(--g600)}
+.ak-seg button:first-child{border-left:0}.ak-seg button.on[data-v="0"]{background:#e2e8f0;color:#334155}.ak-seg button.on[data-v="1"]{background:#dbeafe;color:#1e3a8a}
+.ak-seg button.on[data-v="2"]{background:#d1fae5;color:#065f46}.ak-seg button.on[data-v="3"]{background:#0f6e56;color:#fff}.ak-seg button:disabled{opacity:.35;cursor:not-allowed}
+.ak-tag{display:inline-block;font-size:10.5px;font-weight:800;border-radius:9px;padding:1px 7px;margin-left:4px;vertical-align:middle}
+.ak-tag.baru{background:#fff4d6;color:#92400e}.ak-tag.seg{background:#f1f5f9;color:#64748b}.ak-tag.cam{background:#fef3c7;color:#92400e}.ak-tag.ub{background:#ede9fe;color:#5b21b6}.ak-tag.pk{background:#fee2e2;color:#991b1b}
+.ak-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#f59e0b;margin-left:4px}
+.ak-simpan{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--g200);padding:10px 0 4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;z-index:3}
+.ak-ban{border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:13px}.ak-ban.lama{background:#fff7e6;border:1px solid #f5d48a}.ak-ban.baru{background:#e8f5e9;border:1px solid #a5d6a7}.ak-ban.peri{background:#fdecea;border:1px solid #f5b7b1}
+.ak-mod{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9000;display:flex;align-items:flex-start;justify-content:center;padding:20px 10px;overflow:auto}
+.ak-mod>div{background:#fff;border-radius:14px;max-width:980px;width:100%;padding:14px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.ak-tbl{width:100%;border-collapse:collapse;font-size:12.5px}.ak-tbl th,.ak-tbl td{border-bottom:1px solid var(--g100);padding:5px 6px;text-align:left;vertical-align:top}
+.ak-pv{columns:2 240px;font-size:12.5px}.ak-pv div{break-inside:avoid;margin-bottom:6px}
+.ak-kembali{display:none}
+@media(max-width:800px){.ak-grid{grid-template-columns:minmax(0,1fr)}.ak-kiri{position:static;max-height:none}.ak.l2 .ak-kiri{display:none}.ak:not(.l2) .ak-kanan{display:none}.ak-kembali{display:inline-flex}
+.ak-r{flex-wrap:wrap}.ak-r .ak-l{flex-basis:calc(100% - 30px)}.ak-seg{margin-left:26px}.ak-seg button{min-width:0;flex:1}.ak-seg{display:flex;width:calc(100% - 26px)}}
+[data-tk-sembunyi]{display:none!important}`;
+  document.head.appendChild(css);
+
+  // ───────── 1. Sidebar mengikuti tingkat hak (mode baru) + pemeriksaan registry ─────────
+  window.AKS = { tidakTerdaftar: [], tk: null };
+  const tkSaya = k => !HK || !HK.tk ? null : (HK.tk[k] || 0);
+  function buatMenuBaru() {
+    REG.forEach(m => { if (!m.buat || !m.sel || document.querySelector(m.sel)) return;
+      const induk = BYK[m.i] && BYK[m.i].sel ? document.querySelector(BYK[m.i].sel) : null, sib = REG.filter(x => x.i === m.i && x.sel && x !== m).map(x => document.querySelector(x.sel)).filter(Boolean).pop();
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'tab-btn'; b.id = m.buat.id || ''; b.textContent = m.l; if (m.buat.onclick) b.setAttribute('onclick', m.buat.onclick);
+      if (sib) sib.after(b); else if (induk) induk.after(b); });
+  }
+  function periksaRegistry() {
+    const bar = document.querySelector('nav.tab-bar'); if (!bar) return [];
+    const kenal = new Set(); REG.forEach(m => { if (m.sel) document.querySelectorAll(m.sel).forEach(el => kenal.add(el)); });
+    const tdk = [...bar.querySelectorAll('.tab-btn')].filter(b => !kenal.has(b) && !b.classList.contains('sb-segera') && b.offsetParent !== null).map(b => (b.innerText || b.id || '').split('\n')[0].trim());
+    if (tdk.length) console.warn('[Hak Akses] Menu sidebar belum terdaftar di MENU_REGISTRY:', tdk);
+    AKS.tidakTerdaftar = tdk; return tdk;
+  }
+  function terapSidebar() {
+    if (typeof HK === 'undefined' || !HK) return; buatMenuBaru();
+    const baru = HK.mode === 'baru' && HK.tk && !HK.wk3;
+    DAUN.forEach(m => { if (!m.sel) return; const v = baru ? (HK.tk[m.k] || 0) : 1;
+      document.querySelectorAll(m.sel).forEach(el => { if (!el.classList.contains('tab-btn')) return;
+        if (baru && v === 0) { el.style.display = 'none'; el.setAttribute('data-ak-tutup', ''); el.setAttribute('data-hk-kunci', ''); }
+        else if (el.hasAttribute('data-ak-tutup')) { el.style.display = ''; el.removeAttribute('data-ak-tutup'); el.removeAttribute('data-hk-kunci'); el.classList.remove('hk-kunci'); } }); });
+    // grup kosong ikut disembunyikan
+    REG.filter(m => m.g && m.sel).forEach(g => { const el = document.querySelector(g.sel); if (!el) return; const t = turunan(g.k).filter(x => x.sel && !x.seg);
+      const tutup = baru && t.length && t.every(x => !(HK.tk[x.k] > 0)); el.style.display = tutup ? 'none' : ''; });
+    document.querySelectorAll('nav.tab-bar .sb-g').forEach(g => { if (!baru) { g.style.display = ''; return; } const bs = [...g.querySelectorAll('.tab-btn')]; g.style.display = bs.length && bs.every(b => b.hasAttribute('data-ak-tutup') || b.classList.contains('sb-segera')) ? 'none' : ''; });
+    if (HK.wk3) periksaRegistry();
+  }
+  window.akTerapSidebar = terapSidebar;
+  (function () { const bar = document.querySelector('nav.tab-bar'); if (!bar || !window.MutationObserver) return; let t = 0, jalan = false;
+    new MutationObserver(() => { if (jalan) return; clearTimeout(t); t = setTimeout(() => { jalan = true; try { terapSidebar(); } finally { setTimeout(() => { jalan = false; }, 0); } }, 80); }).observe(bar, { childList: true, subtree: true }); })();   // submenu yang dibuat belakangan (mis. Kas Kecil) ikut diterapkan
+  const asliTerap = window.hkTerap;
+  if (typeof asliTerap === 'function') window.hkTerap = hkTerap = function () { asliTerap(); terapSidebar(); };
+
+  // ───────── 2. Tingkat Lihat / Input: sembunyikan tombol (Keuangan, Kas Kecil, Klaim) ─────────
+  let aktifK = null;
+  const kodeDari = el => { for (const m of DAUN) if (m.sel && el.matches && el.matches(m.sel)) return m.k; return null; };
+  document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('nav.tab-bar .tab-btn'); if (!b) return; const k = kodeDari(b); if (k) { aktifK = k; setTimeout(sembunyi, 60); setTimeout(sembunyi, 900); } }, true);
+  const POLA_UBAH = /(^|\s)(\+|＋|➕|💾|✏️?|🗑|⬆|📥)|Tambah|Simpan|Ubah|Hapus|Impor|Import|Unggah|Ajukan|Kirim|Batalkan|Buat |Catat|Input|Submit|Isi |Koreksi|Reset|Kunci/i;
+  const POLA_SETUJU = /Setujui|Tolak|Disposisi|Tetapkan|Posting|Verifikasi|Otorisasi|Bayar|Cairkan|ACC/i;
+  const POLA_AMAN = /Cetak|Ekspor|Export|Unduh|Lihat|Buka|Tutup|Muat|Cari|Saring|Filter|Kembali|Detail|Pratinjau|Salin|Batal$|×|✕/i;
+  function sembunyi() {
+    document.querySelectorAll('[data-tk-sembunyi]').forEach(el => el.removeAttribute('data-tk-sembunyi'));
+    if (typeof HK === 'undefined' || !HK || HK.mode !== 'baru' || !HK.tk || HK.wk3 || !aktifK) return;
+    if (!/^(keu\.|adm\.klaim)/.test(aktifK)) return;
+    const v = HK.tk[aktifK] || 0; if (v >= 3) return;
+    const pane = document.querySelector('.tab-pane.active'); if (!pane) return;
+    pane.querySelectorAll('button, .btn, a.btn, label.btn').forEach(b => { const t = (b.innerText || b.title || '').trim(); if (!t || POLA_AMAN.test(t) && !POLA_SETUJU.test(t)) return;
+      if (POLA_SETUJU.test(t) || (v < 2 && POLA_UBAH.test(t))) b.setAttribute('data-tk-sembunyi', ''); });
+    if (v < 2) pane.querySelectorAll('input[type=file]').forEach(i => i.setAttribute('data-tk-sembunyi', ''));
+  }
+  window.akSembunyi = sembunyi;
+  if (window.MutationObserver) { let t = 0; new MutationObserver(() => { clearTimeout(t); t = setTimeout(sembunyi, 120); }).observe(document.body, { childList: true, subtree: true }); }
+
+  // ───────── 3. Halaman Pengaturan › 🔐 Hak Akses (WK III) ─────────
+  let AK = null, SEL = null, DRAF = {}, SIMP = {}, FIL = 'semua', CARI = '', SEMUA_JAB = false, BUKA = {}, ORG = null;
+  const api = (a, d) => dbApi(a, d || {}).catch(() => ({ ok: false, pesan: 'Gagal terhubung ke server.' }));
+  window.hkMatriksLamaMuat = window.hkMatriksMuat;
+  window.hkMatriksMuat = async function () {   // menggantikan matriks lama (tetap tersedia lewat tombol)
+    const isi = document.getElementById('at-isi'); isi.innerHTML = '<div class="hint">Memuat hak akses…</div>';
+    const r = await api('akses_data'); if (!r.ok) { isi.innerHTML = `<div class="hint" style="color:#c0392b">${E(r.pesan)}</div>`; return; }
+    AK = r; if (!SEL) SEL = { jenis: 'profil', kode: (r.profil[0] || {}).kode }; muatSel(); gambar();
+  };
+  const profil = k => AK.profil.find(p => p.kode === k), jab = k => AK.jabatan.find(j => j.kode === k);
+  function petaSel() { if (!SEL) return {}; if (SEL.jenis === 'profil') return Object.assign({}, (profil(SEL.kode) || {}).peta || {}); if (SEL.jenis === 'jabatan') return Object.assign({}, (jab(SEL.kode) || {}).peta || {}); return {}; }
+  function muatSel() { SIMP = petaSel(); DRAF = Object.assign({}, SIMP); if (SEL && SEL.jenis === 'jabatan') { const j = jab(SEL.kode); SEL.profil = j ? j.profil : ''; SEL.profilAsal = SEL.profil; } }
+  const nUbah = () => DAUN.filter(m => (DRAF[m.k] || 0) !== (SIMP[m.k] || 0)).length + (SEL && SEL.jenis === 'jabatan' && (SEL.profil || '') !== (SEL.profilAsal || '') ? 1 : 0);
+  const jabTampil = () => AK.jabatan.filter(j => SEMUA_JAB || j.orang.length);
+  function hitung(peta) { let b = 0, i = 0, s = 0; Object.values(peta).forEach(v => { if (v > 0) b++; if (v === 2) i++; if (v === 3) s++; }); return { b, i, s }; }
+  function pindah(s) { if (nUbah() && !confirm('Ada ' + nUbah() + ' perubahan belum disimpan. Tinggalkan?')) return; SEL = s; ORG = null; muatSel(); gambar(true); if (s.jenis === 'orang') muatOrang(); }
+  window.akPilih = (j, k) => pindah({ jenis: j, kode: k });
+  function kiri() {
+    const q = CARI.toLowerCase(), cocok = t => !q || t.toLowerCase().includes(q);
+    const pr = AK.profil.filter(p => p.aktif && cocok(p.nama)).map(p => { const js = AK.jabatan.filter(j => j.profil === p.kode), org = js.reduce((s, j) => s + j.orang.length, 0), h = hitung(p.peta);
+      return `<button type="button" class="ak-it${SEL.jenis === 'profil' && SEL.kode === p.kode ? ' on' : ''}" onclick="akPilih('profil','${E(p.kode)}')"><b>${E(p.nama)}${p.draf ? ' <span class="ak-tag seg">draf</span>' : ''}</b><small>${js.length} jabatan · ${org} orang · ${h.b} menu</small></button>`; }).join('');
+    const jb = jabTampil().filter(j => cocok(j.label + ' ' + j.orang.map(o => o.nama).join(' '))).map(j => { const p = profil(j.profil), h = hitung(j.peta);
+      return `<button type="button" class="ak-it${SEL.jenis === 'jabatan' && SEL.kode === j.kode ? ' on' : ''}" onclick="akPilih('jabatan','${E(j.kode)}')"><b>${E(j.label)}${j.rangkap_saja ? ' <span class="ak-tag ub">rangkap</span>' : ''}</b><small>${p ? 'Profil ' + E(p.nama) : j.lama ? 'Hak lama' : j.usul_profil && profil(j.usul_profil) ? 'Profil ' + E(profil(j.usul_profil).nama) + ' (bawaan)' : 'Tanpa profil'} · ${j.orang.length} orang · ${h.b} menu</small></button>`; }).join('');
+    const og = AK.pegawai.filter(p => p.akun && cocok(p.nama + ' ' + p.jabatan_label)).map(p => { const n = AK.pengecualian.filter(x => x.aktif && x.email === p.email).length;
+      return `<button type="button" class="ak-it${SEL.jenis === 'orang' && SEL.kode === p.email ? ' on' : ''}" onclick="akPilih('orang','${E(p.email)}')"><b>${E(p.nama)}</b><small>${E(p.jabatan_label)}${p.rangkap.length ? ' + rangkap' : ''}${n ? ' · ' + n + ' pengecualian' : ''}</small></button>`; }).join('');
+    return `<input type="search" placeholder="Cari profil, jabatan, nama…" value="${E(CARI)}" oninput="akCari(this.value)">
+      <div class="ak-sek">Profil akses <button type="button" class="btn btn-outline btn-sm" style="float:right;padding:2px 8px;font-size:11px" onclick="akProfilBaru()">+ Profil</button></div>${pr || '<div class="hint">—</div>'}
+      <div class="ak-sek">Jabatan <label style="float:right;font-weight:600;text-transform:none;font-size:11px"><input type="checkbox" ${SEMUA_JAB ? 'checked' : ''} onchange="akSemuaJab(this.checked)" style="width:auto"> semua jabatan</label></div>${jb || '<div class="hint">—</div>'}
+      <div class="ak-sek">Pengecualian per orang</div>${og || '<div class="hint">—</div>'}
+      <div class="ak-sek">Lainnya</div><div class="ak-bar"><button type="button" class="btn btn-outline btn-sm" onclick="akMigrasi()">📋 Laporan perbandingan</button><button type="button" class="btn btn-outline btn-sm" onclick="akRiwayat()">🕘 Riwayat</button><button type="button" class="btn btn-outline btn-sm" onclick="akCetak()">🖨 Matriks per profil</button><button type="button" class="btn btn-outline btn-sm" onclick="akMatriksLama()">Matriks lama (v91)</button></div>`;
+  }
+  window.akCari = v => { CARI = v; const k = document.querySelector('.ak-kiri'); const pos = k.querySelector('input').selectionStart; k.innerHTML = kiri(); const i = k.querySelector('input'); i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) { } };
+  window.akSemuaJab = v => { SEMUA_JAB = v; document.querySelector('.ak-kiri').innerHTML = kiri(); };
+  function seg(k, v, ada, grup) {
+    return `<span class="ak-seg" role="group">${[0, 1, 2, 3].filter(x => grup || ada.includes(x)).map(x => `<button type="button" data-v="${x}" class="${v === x ? 'on' : ''}" onclick="akSet('${E(k)}',${x})" aria-pressed="${v === x}">${TKN[x]}</button>`).join('')}</span>`;
+  }
+  function baris(m, d) {
+    const pad = 'padding-left:' + (4 + d * 16) + 'px';
+    if (m.g) { const t = turunan(m.k); if (!t.length) return ''; const vs = [...new Set(t.map(x => DRAF[x.k] || 0))], buka = BUKA[m.k] !== false;
+      const isi = anak(m.k).map(x => baris(x, d + 1)).join('');
+      return `<div class="ak-r ak-g" style="${pad}"><button type="button" class="ak-tg" onclick="akLipat('${E(m.k)}')">${buka ? '▾' : '▸'}</button><span class="ak-l">${E(m.l)} <small>${t.length} menu</small></span>${vs.length > 1 ? '<span class="ak-tag cam">Campuran</span>' : ''}${SEL.jenis === 'orang' ? '' : seg('g:' + m.k, vs.length === 1 ? vs[0] : -1, [0, 1, 2, 3], true)}</div>${buka ? isi : ''}`; }
+    const v = DRAF[m.k] || 0, sv = SIMP[m.k] || 0, ada = [0].concat(String(m.t || 'L').split('').map(c => ({ L: 1, I: 2, S: 3 })[c]).filter(Boolean));
+    if (FIL === 'dibuka' && !(v > 0)) return ''; if (FIL === 'tertutup' && v > 0) return ''; if (FIL === 'baru' && !AK.menu_baru.includes(m.k)) return '';
+    let info = ''; if (SEL.jenis === 'jabatan') { const j = jab(SEL.kode), p = profil(SEL.profil); if (p && (p.peta[m.k] || 0) !== v) info = '<span class="ak-tag ub">diubah di jabatan</span>'; if (j && j.wajib && j.wajib[m.k]) info += '<span class="ak-tag seg">wajib</span>'; }
+    if (SEL.jenis === 'orang' && ORG) { const s = ORG.src[m.k] || ''; info = s ? `<small>${E(s)}</small>` : ''; const pk = AK.pengecualian.find(x => x.aktif && x.email === SEL.kode && x.menu === m.k); if (pk) info += `<span class="ak-tag pk">pengecualian${pk.sampai ? ' s.d. ' + E(pk.sampai) : ''}</span>`; }
+    const kanan = SEL.jenis === 'orang' ? `<span class="ak-tag ${v ? 'ub' : 'seg'}" style="min-width:60px;text-align:center">${TKN[v]}</span><button type="button" class="btn btn-outline btn-sm" onclick="akPkc('${E(m.k)}')">Ubah untuk orang ini</button>` : seg(m.k, v, ada);
+    return `<div class="ak-r" style="${pad}" data-k="${E(m.k)}"><span class="ak-tg"></span><span class="ak-l">${E(m.l)}${AK.menu_baru.includes(m.k) ? '<span class="ak-tag baru">Baru</span>' : ''}${m.seg ? '<span class="ak-tag seg">segera</span>' : ''}${v !== sv ? '<span class="ak-dot" title="Belum disimpan"></span>' : ''}${info}</span>${kanan}</div>`;
+  }
+  function kanan() {
+    const n = nUbah(), h = hitung(DRAF);
+    let judul = '', alat = '';
+    if (SEL.jenis === 'profil') { const p = profil(SEL.kode) || {}; judul = 'Profil: ' + E(p.nama || SEL.kode);
+      alat = `<span class="hint" style="margin:0">${E(p.ket || '')}</span>`; }
+    if (SEL.jenis === 'jabatan') { const j = jab(SEL.kode) || {}; judul = 'Jabatan: ' + E(j.label);
+      alat = `<label style="font-size:12.5px">Profil <select onchange="akProfilJab(this.value)"><option value="">${j.lama ? '— hak lama (belum memakai profil) —' : '— tanpa profil —'}</option>${AK.profil.filter(p => p.aktif).map(p => `<option value="${E(p.kode)}"${SEL.profil === p.kode ? ' selected' : ''}>${E(p.nama)}</option>`).join('')}</select></label>
+        ${j.usul_profil && !SEL.profil ? `<button type="button" class="btn btn-outline btn-sm" onclick="akProfilJab('${E(j.usul_profil)}',1)">Pakai profil usulan: ${E((profil(j.usul_profil) || {}).nama || '')} (hak lama dipertahankan)</button>` : ''}
+        <span class="hint" style="margin:0">${j.orang.length ? 'Dipakai: ' + j.orang.map(o => E(o.nama) + (o.rangkap ? ' (rangkap)' : '')).join(', ') : 'Belum ada pegawai'}</span>`; }
+    if (SEL.jenis === 'orang') { const p = AK.pegawai.find(x => x.email === SEL.kode) || {}; judul = 'Orang: ' + E(p.nama);
+      alat = `<span class="hint" style="margin:0">Hak efektif = jabatan utama (${E(p.jabatan_label)})${p.rangkap.length ? ' + rangkap ' + p.rangkap.map(r => E(r)).join(', ') : ''} + pengecualian. Ubah di baris menu: alasan wajib, masa berlaku opsional.</span>`; }
+    const pkc = SEL.jenis === 'orang' ? AK.pengecualian.filter(x => x.aktif && x.email === SEL.kode) : [];
+    return `<div class="ak-hd"><button type="button" class="btn btn-outline btn-sm ak-kembali" onclick="akKembali()">← Daftar</button><h3>${judul}</h3>
+      ${SEL.jenis !== 'orang' ? `<button type="button" class="btn btn-outline btn-sm" onclick="akLihatSebagai()">👁 Lihat sebagai</button>` : `<button type="button" class="btn btn-outline btn-sm" onclick="akLihatSebagai()">👁 Lihat sebagai</button>`}</div>
+      <div class="ak-bar">${alat}</div>
+      ${SEL.jenis === 'orang' && pkc.length ? `<div class="ak-ban lama"><b>Pengecualian aktif</b>${pkc.map(x => `<div>• ${E((BYK[x.menu] || {}).l || x.menu)} → <b>${TKN[x.tingkat]}</b> — ${E(x.alasan)}${x.sampai ? ' (s.d. ' + E(x.sampai) + ')' : ''}${x.segera_habis ? ' <span class="ak-tag pk">kedaluwarsa ≤ 7 hari</span>' : ''} <button type="button" class="btn btn-outline btn-sm" onclick="akCabut('${E(x.id)}')">Cabut</button></div>`).join('')}</div>` : ''}
+      <div class="ak-ring"><b>${h.b}</b> menu dibuka · <b>${h.i}</b> Input · <b>${h.s}</b> Setujui
+        <span class="ak-f" style="margin-left:8px">${['semua', 'dibuka', 'tertutup', 'baru'].map(f => `<button type="button" class="${FIL === f ? 'on' : ''}" onclick="akFil('${f}')">${f[0].toUpperCase() + f.slice(1)}</button>`).join('')}</span></div>
+      ${SEL.jenis !== 'orang' ? `<div class="ak-bar"><label style="font-size:12.5px">Salin dari <select onchange="akSalin(this.value);this.value=''"><option value="">— pilih —</option><optgroup label="Profil">${AK.profil.filter(p => p.aktif).map(p => `<option value="p:${E(p.kode)}">${E(p.nama)}</option>`).join('')}</optgroup><optgroup label="Jabatan">${jabTampil().map(j => `<option value="j:${E(j.kode)}">${E(j.label)}</option>`).join('')}</optgroup></select></label>
+        <button type="button" class="btn btn-outline btn-sm" onclick="akSemuaLihat()">Buka semua Lihat</button><button type="button" class="btn btn-outline btn-sm" onclick="akKosong()">Kosongkan</button>
+        ${SEL.jenis === 'profil' && (profil(SEL.kode) || {}).kode ? `<button type="button" class="btn btn-outline btn-sm" onclick="akProfilHapus()">Hapus profil</button>` : ''}</div>` : ''}
+      <div class="ak-pohon">${SEL.jenis === 'orang' && !ORG ? '<div class="hint">Memuat hak efektif…</div>' : REG.filter(m => !m.i).map(m => baris(m, 0)).join('')}</div>
+      ${SEL.jenis !== 'orang' ? `<div class="ak-simpan"${n ? '' : ' style="position:static;border-top:0"'}><button type="button" class="btn btn-primary" id="ak-simpan" ${n ? '' : 'disabled'} onclick="akSimpan()">💾 ${n ? 'Simpan ' + n + ' perubahan' : 'Tidak ada perubahan'}</button><span id="ak-pesan" class="hint" style="margin:0"></span></div>` : ''}`;
+  }
+  function banner() {
+    const tdk = periksaRegistry(), baruM = AK.menu_baru.map(k => (BYK[k] || {}).l || k), kunci = Object.keys(AK.penyetuju || {}).filter(k => !AK.penyetuju[k]).map(k => BYK[k].l);
+    return (AK.mode === 'baru' ? `<div class="ak-ban baru">✅ <b>Hak akses baru aktif.</b> Tingkat Tidak/Lihat/Input/Setujui berlaku di sidebar & server; aturan alur di setiap menu tetap berjalan. <button type="button" class="btn btn-outline btn-sm" onclick="akMode('lama')">↺ Kembalikan ke pengaturan lama</button></div>`
+      : `<div class="ak-ban lama">⏳ <b>Mode lama masih aktif</b> (matriks v91). Pengaturan di halaman ini mulai berlaku setelah Anda memeriksa & menyetujui <a href="#" onclick="akMigrasi();return false">laporan perbandingan sebelum/sesudah</a>. Usulan profil masih draf — setiap jabatan memakai hak lamanya.</div>`)
+      + (baruM.length ? `<div class="ak-ban lama">🆕 <b>Perlu diatur:</b> ${baruM.map(E).join(', ')} — tertutup bagi semua jabatan (kecuali WK III) sampai diatur.</div>` : '')
+      + (tdk.length ? `<div class="ak-ban peri">⚠️ Menu sidebar belum terdaftar di registry: ${tdk.map(E).join(', ')}</div>` : '')
+      + (kunci.length ? `<div class="ak-ban peri">⚠️ Belum ada penyetuju (selain WK III) di: ${kunci.map(E).join(', ')}</div>` : '');
+  }
+  function gambar(geser) {
+    const isi = document.getElementById('at-isi'); if (!isi || !AK) return;
+    isi.innerHTML = `<div class="ak${geser && innerWidth <= 800 ? ' l2' : ''}">${banner()}<div class="ak-grid"><div class="ak-kiri">${kiri()}</div><div class="ak-kanan">${kanan()}</div></div></div>`;
+  }
+  const gambarKanan = () => { const k = document.querySelector('.ak-kanan'); if (k) k.innerHTML = kanan(); };
+  window.akKembali = () => { document.querySelector('.ak').classList.remove('l2'); scrollTo(0, 0); };
+  window.akLipat = k => { BUKA[k] = BUKA[k] === false; gambarKanan(); };
+  window.akFil = f => { FIL = f; gambarKanan(); };
+  window.akSet = (k, v) => { if (k.startsWith('g:')) turunan(k.slice(2)).forEach(m => { DRAF[m.k] = aksesTkPas_(m, v); }); else DRAF[k] = v; gambarKanan(); };
+  window.akSemuaLihat = () => { DAUN.forEach(m => { DRAF[m.k] = String(m.t || 'L').includes('L') ? 1 : 0; }); gambarKanan(); };
+  window.akKosong = () => { DAUN.forEach(m => { DRAF[m.k] = 0; }); gambarKanan(); };
+  window.akSalin = v => { if (!v) return; const [t, k] = [v[0], v.slice(2)], src = t === 'p' ? (profil(k) || {}).peta : (jab(k) || {}).peta; DRAF = {}; DAUN.forEach(m => { DRAF[m.k] = (src || {})[m.k] || 0; }); gambarKanan(); };
+  window.akProfilJab = (k, pertahankan) => { SEL.profil = k; const p = profil(k); if (p) { const lama = Object.assign({}, DRAF); DRAF = {}; DAUN.forEach(m => { DRAF[m.k] = p.peta[m.k] || 0; if (pertahankan && (lama[m.k] || 0) > DRAF[m.k]) DRAF[m.k] = lama[m.k]; }); } gambarKanan(); };
+  window.akSimpan = async () => {
+    const b = document.getElementById('ak-simpan'), ps = document.getElementById('ak-pesan'); b.disabled = true; ps.textContent = '⏳ Menyimpan…';
+    const peta = {}; DAUN.forEach(m => { if (DRAF[m.k]) peta[m.k] = DRAF[m.k]; });
+    const d = SEL.jenis === 'profil' ? { jenis: 'profil', kode: SEL.kode, nama: (profil(SEL.kode) || {}).nama || SEL.nama, ket: (profil(SEL.kode) || {}).ket || '', peta } : { jenis: 'jabatan', kode: SEL.kode, profil: SEL.profil || '', peta };
+    const r = await api('akses_simpan', d);
+    if (!r.ok) { b.disabled = false; ps.innerHTML = `<span style="color:#c0392b">${E(r.pesan)}</span>`; return; }
+    toast(r.pesan); const s = SEL; await hkMatriksMuat(); SEL = s; muatSel(); gambar(true);
+  };
+  window.akProfilBaru = async () => { const nm = prompt('Nama profil baru:'); if (!nm) return; const kode = nm.toUpperCase().replace(/[^A-Z0-9]+/g, '_').slice(0, 30);
+    const r = await api('akses_simpan', { jenis: 'profil', kode, nama: nm, peta: { dsh: 1 } }); toast(r.pesan, !r.ok); if (r.ok) { SEL = { jenis: 'profil', kode }; await hkMatriksMuat(); } };
+  window.akProfilHapus = async () => { if (!confirm('Hapus profil ini? (disembunyikan, riwayat tetap)')) return; const r = await api('akses_simpan', { jenis: 'profil', kode: SEL.kode, hapus: true }); toast(r.pesan, !r.ok); if (r.ok) { SEL = null; await hkMatriksMuat(); } };
+  async function muatOrang() { const r = await api('akses_efektif', { email: SEL.kode }); if (!r.ok) { toast(r.pesan, true); return; } ORG = r; SIMP = Object.assign({}, r.tk); DRAF = Object.assign({}, r.tk); gambarKanan(); }
+  function modal(html) { const m = document.createElement('div'); m.className = 'ak-mod'; m.innerHTML = `<div>${html}</div>`; m.addEventListener('click', e => { if (e.target === m) m.remove(); }); document.body.appendChild(m); return m; }
+  window.akTutupModal = el => el.closest('.ak-mod').remove();
+  window.akPkc = k => { const m = BYK[k], v = DRAF[k] || 0, ada = [0].concat(String(m.t || 'L').split('').map(c => ({ L: 1, I: 2, S: 3 })[c]).filter(Boolean));
+    const md = modal(`<h3 style="margin:0 0 6px">Pengecualian: ${E(m.l)}</h3><div class="hint">Untuk ${E((AK.pegawai.find(p => p.email === SEL.kode) || {}).nama)} — sekarang <b>${TKN[v]}</b> (${E((ORG.src || {})[k] || 'tidak dibuka')})</div>
+      <div class="field"><label>Tingkat baru</label><select id="ak-pk-t">${ada.map(x => `<option value="${x}"${x === v ? ' selected' : ''}>${TKN[x]}</option>`).join('')}</select></div>
+      <div class="field"><label>Alasan (wajib)</label><input id="ak-pk-a" maxlength="200" placeholder="mis. selama Bendahara definitif dalam bimbingan"></div>
+      <div class="field"><label>Berlaku sampai (opsional)</label><input id="ak-pk-s" type="date"></div>
+      <div class="ak-bar"><button type="button" class="btn btn-outline" onclick="akTutupModal(this)">Batal</button><button type="button" class="btn btn-primary" id="ak-pk-ok">Simpan pengecualian</button></div><div id="ak-pk-e"></div>`);
+    md.querySelector('#ak-pk-ok').onclick = async () => { const r = await api('akses_pengecualian', { aksi: 'simpan', email: SEL.kode, menu: k, tingkat: Number(md.querySelector('#ak-pk-t').value), alasan: md.querySelector('#ak-pk-a').value, berlaku_sampai: md.querySelector('#ak-pk-s').value });
+      if (!r.ok) { md.querySelector('#ak-pk-e').innerHTML = `<div class="ak-ban peri">${E(r.pesan)}</div>`; return; } md.remove(); toast(r.pesan); const s = SEL; await hkMatriksMuat(); SEL = s; ORG = null; gambar(true); muatOrang(); }; };
+  window.akCabut = async id => { const al = prompt('Alasan mencabut pengecualian:'); if (al === null) return; const r = await api('akses_pengecualian', { aksi: 'cabut', id, alasan: al }); toast(r.pesan, !r.ok); if (r.ok) { const s = SEL; await hkMatriksMuat(); SEL = s; ORG = null; gambar(true); muatOrang(); } };
+  window.akLihatSebagai = async () => {
+    let tk = DRAF, nama = '';
+    if (SEL.jenis === 'orang') { nama = (AK.pegawai.find(p => p.email === SEL.kode) || {}).nama; }
+    else if (SEL.jenis === 'jabatan') nama = (jab(SEL.kode) || {}).label; else nama = 'profil ' + ((profil(SEL.kode) || {}).nama || '');
+    const blok = REG.filter(m => !m.i).map(g => { if (!g.g) return (tk[g.k] || 0) > 0 ? `<div><b>${E(g.l)}</b> <span class="ak-tag ub">${TKN[tk[g.k]]}</span></div>` : '';
+      const t = turunan(g.k).filter(m => (tk[m.k] || 0) > 0); if (!t.length) return '';
+      return `<div><b>${E(g.l)}</b>${t.map(m => `<div style="padding-left:12px">${E(m.l)} <span class="ak-tag ${tk[m.k] === 3 ? 'ub' : 'seg'}">${TKN[tk[m.k]]}</span></div>`).join('')}</div>`; }).join('');
+    modal(`<h3 style="margin:0 0 6px">👁 Sidebar sebagai ${E(nama)}</h3><div class="hint">Menu bertanda Tidak tidak tampil di sidebar dan tidak bisa dibuka. ${AK.mode === 'lama' ? '<b>Mode lama masih aktif</b> — ini yang akan dilihat setelah hak akses baru diaktifkan.' : ''}</div>
+      <div class="ak-pv">${blok || '<div class="hint">Tidak ada menu.</div>'}</div><div class="ak-bar"><button type="button" class="btn btn-outline" onclick="akTutupModal(this)">Tutup</button></div>`);
+  };
+  window.akMigrasi = async () => {
+    const r = await api('akses_migrasi'); if (!r.ok) { toast(r.pesan, true); return; }
+    const isi = r.baris.filter(b => b.orang || b.lama.length).map(b => `<tr><td><b>${E(b.label)}</b><div class="hint" style="margin:0">${b.orang} orang · ${b.profil ? 'profil ' + E(b.profil) : 'hak lama'}</div></td><td>${b.lama.length} menu<div class="hint" style="margin:0;font-size:11px">${b.lama.map(E).join(', ')}</div></td>
+      <td>${b.lihat} Lihat · ${b.input} Input · ${b.setujui} Setujui</td><td>${b.hilang.length ? `<b style="color:#b42318">${b.hilang.map(E).join(', ')}</b>` : '✓ tidak ada'}</td><td>${b.tambah.map(E).join(', ') || '—'}</td></tr>`).join('');
+    const usul = {}; AK.jabatan.filter(j => j.lama && j.usul_profil && j.orang.length).forEach(j => { usul[j.kode] = j.usul_profil; });
+    const md = modal(`<h3 style="margin:0 0 6px">📋 Laporan perbandingan hak lama → hak baru</h3>
+      <div class="hint">Centang lama diubah ke tingkat tertinggi menu yang sama (bila menu punya Setujui → Setujui, agar penyetuju yang sudah ada tidak terkunci; turunkan di sini bila perlu). Kolom "Hilang" harus kosong.</div>
+      <div style="overflow:auto"><table class="ak-tbl"><thead><tr><th>Jabatan</th><th>Hak lama (v91)</th><th>Hak baru</th><th>Hilang</th><th>Tambahan</th></tr></thead><tbody>${isi}</tbody></table></div>
+      <div class="ak-ban ${r.hilang_total ? 'peri' : 'baru'}">${r.hilang_total ? '⚠️ Ada ' + r.hilang_total + ' menu yang akan hilang.' : '✓ Tidak ada menu yang hilang.'}</div>
+      ${Object.keys(usul).length ? `<div class="ak-bar"><button type="button" class="btn btn-outline" id="ak-terap">Terapkan profil usulan ke ${Object.keys(usul).length} jabatan berpegawai (hak lama dipertahankan)</button></div>` : ''}
+      ${r.mode === 'lama' ? `<label style="display:flex;gap:8px;margin:8px 0"><input type="checkbox" id="ak-setuju" style="width:auto"> Saya sudah memeriksa laporan ini dan menyetujui hak akses baru diaktifkan.</label>` : ''}
+      <div class="ak-bar"><button type="button" class="btn btn-outline" onclick="akTutupModal(this)">Tutup</button>${r.mode === 'lama' ? `<button type="button" class="btn btn-primary" id="ak-aktif">✅ Aktifkan hak akses baru</button>` : ''}</div>`);
+    const t = md.querySelector('#ak-terap'); if (t) t.onclick = async () => { t.disabled = true; const x = await api('akses_terapkan', { peta: usul, pertahankan: true }); toast(x.pesan, !x.ok); md.remove(); await hkMatriksMuat(); akMigrasi(); };
+    const a = md.querySelector('#ak-aktif'); if (a) a.onclick = async () => { if (!md.querySelector('#ak-setuju').checked) { toast('Centang persetujuan dulu.', true); return; } if (r.hilang_total && !confirm('Masih ada menu yang hilang. Tetap aktifkan?')) return;
+      const x = await api('akses_mode', { mode: 'baru', setuju: true, alasan: 'Laporan perbandingan disetujui' }); toast(x.pesan, !x.ok); md.remove(); await hkMatriksMuat(); akHkSegar(); };
+  };
+  window.akMode = async m => { if (!confirm(m === 'lama' ? 'Kembalikan ke pengaturan hak akses lama (matriks v91)?' : 'Aktifkan hak akses baru?')) return; const al = m === 'lama' ? prompt('Alasan:') || '' : ''; const r = await api('akses_mode', { mode: m, alasan: al, setuju: m === 'baru' }); toast(r.pesan, !r.ok); await hkMatriksMuat(); akHkSegar(); };
+  window.akRiwayat = async () => {
+    const md = modal(`<h3 style="margin:0 0 6px">🕘 Riwayat hak akses</h3><div class="ak-bar"><input id="ak-rw-q" placeholder="Cari (nama, jabatan, menu…)" style="flex:1;min-width:160px;padding:7px 9px;border:1px solid var(--g300);border-radius:8px"><select id="ak-rw-j"><option value="">Semua jenis</option><option value="profil">Profil</option><option value="jabatan">Jabatan</option><option value="pengecualian">Pengecualian</option><option value="mode">Mode</option></select><button type="button" class="btn btn-outline btn-sm" id="ak-rw-c">Cari</button></div><div id="ak-rw"></div><div class="ak-bar"><button type="button" class="btn btn-outline" onclick="akTutupModal(this)">Tutup</button></div>`);
+    const muat = async () => { const r = await api('akses_riwayat', { cari: md.querySelector('#ak-rw-q').value, jenis: md.querySelector('#ak-rw-j').value }); const tk = v => /^\d$/.test(v) ? TKN[v] : E(v);
+      md.querySelector('#ak-rw').innerHTML = r.ok ? `<div style="overflow:auto;max-height:60vh"><table class="ak-tbl"><thead><tr><th>Waktu</th><th>Oleh</th><th>Jenis</th><th>Profil/jabatan/orang</th><th>Menu</th><th>Lama → Baru</th><th>Alasan</th></tr></thead><tbody>${r.data.map(x => `<tr><td>${E(String(x.waktu).replace('T', ' ').slice(0, 16))}</td><td>${E(x.oleh)}</td><td>${E(x.jenis)}</td><td>${E(x.kunci)}</td><td>${E((BYK[x.menu] || {}).l || x.menu)}</td><td>${tk(x.lama)} → <b>${tk(x.baru)}</b></td><td>${E(x.alasan)}</td></tr>`).join('') || '<tr><td colspan="7">Belum ada.</td></tr>'}</tbody></table></div>` : E(r.pesan); };
+    md.querySelector('#ak-rw-c').onclick = muat; muat();
+  };
+  window.akCetak = () => {
+    const P = AK.profil.filter(p => p.aktif), w = window.open('', '_blank'); if (!w) { toast('Izinkan jendela baru untuk mencetak.', true); return; }
+    const rows = REG.map(m => m.g ? `<tr><th colspan="${P.length + 1}" style="background:#eef2f5;text-align:left">${E(m.l)}</th></tr>` : `<tr><td>${E(m.l)}</td>${P.map(p => `<td style="text-align:center">${TKH[p.peta[m.k] || 0]}</td>`).join('')}</tr>`).join('');
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Matriks hak akses per profil</title><style>body{font-family:Arial,sans-serif;font-size:10.5px;margin:1cm}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:3px 5px}thead th{background:#0f6e56;color:#fff}@media print{button{display:none}}</style></head><body>
+      <h2 style="margin:0">Matriks Hak Akses per Profil — BAZNAS Kota Lubuklinggau</h2><p>Per ${E(AK.hari)} · mode ${E(AK.mode)} · T = Tidak, L = Lihat, I = Input & ubah, S = Setujui. Wakil Ketua III selalu memiliki semua hak. Aturan alur (pemisahan pembuat & penyetuju) tetap berlaku.</p>
+      <table><thead><tr><th>Menu</th>${P.map(p => `<th>${E(p.nama)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
+      <h3>Pemetaan jabatan → profil</h3><table><tbody>${AK.jabatan.filter(j => j.orang.length).map(j => `<tr><td>${E(j.label)}</td><td>${E((profil(j.profil) || {}).nama || (j.lama ? 'Hak lama' : '—'))}</td><td>${j.orang.map(o => E(o.nama)).join(', ')}</td></tr>`).join('')}</tbody></table>
+      <p><button onclick="print()">Cetak</button></p></body></html>`); w.document.close();
+  };
+  async function akHkSegar() { const r = await api('hak_saya'); if (r && r.ok) { HK = r; if (typeof hkTerap === 'function') hkTerap(); } }
+  window.akHkSegar = akHkSegar;
+  window.akMatriksLama = () => { if (nUbah() && !confirm('Ada perubahan belum disimpan. Tinggalkan?')) return; hkMatriksLamaMuat(); };
+})();
 
 
 // ═════════ v93 — Pengaturan › 📊 Desil & Kelayakan (acuan bervarian per tanggal berlaku) ═════════
@@ -14926,6 +15346,7 @@ function ioCetak() {
   w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 700);
 }
 
+const RKF_PJ = { PEMEGANG_KK_UMUM: 'Pemegang Kas Kecil Umum & RT', PEMEGANG_KK_ZAKAT: 'Pemegang Kas Kecil Dana Zakat' };   // v261
 // ═════════ v167 — 🏦 C1 REKENING & KAS (menu "segera" yang sudah ada, kini aktif lewat KEU_AKTIF.rekening) ═════════
 // Rekening bank & kas per dana (diturunkan dari CoA, diperiksa WK III), kas kecil imprest (plafon, pemegang, batas peringatan, pengisian kembali),
 // kode transaksi (akun beban + dana & kas yang boleh) untuk Klaim Operasional & Kas Kecil. Helper: nsE, nsModal, nsF, nsRpIn, nsGalat.
@@ -14966,7 +15387,7 @@ function rkkKas() {
   document.getElementById('rkk-sub-isi').innerHTML = `<h4 style="margin:4px 0 8px;font-size:14px">Kas kecil (imprest)</h4>
     <div class="rkk-kk">${kk.map(o => { const p = o.plafon ? Math.min(100, Math.max(0, Math.round(o.saldo / o.plafon * 100))) : 0, w = !o.plafon ? '#94a3b8' : p < o.batas_persen ? '#dc2626' : p < 50 ? '#d97706' : '#0d7c66';
       return `<div data-akun="${o.akun}"><div style="display:flex;justify-content:space-between;gap:6px;align-items:center"><b>${nsE(o.nama)}</b>${rkkDana(o.dana)}</div>
-        <div class="rkk-m">${nsE(o.akun)} · pemegang: <b>${nsE(o.pemegang || '—')}</b> · peringatan &lt; ${o.batas_persen}%</div>
+        <div class="rkk-m">${nsE(o.akun)} · pemegang: <b>${nsE(RKF_PJ[o.pemegang] || o.pemegang || '—')}</b> · peringatan &lt; ${o.batas_persen}%</div>
         <div style="display:flex;justify-content:space-between;margin-top:8px"><span>Saldo <b>${rkkRp(o.saldo)}</b></span><span>Plafon ${o.plafon ? rkkRp(o.plafon) : '—'}</span></div>
         <div class="rkk-bar"><div style="width:${p}%;background:${w}"></div></div>
         ${o.plafon ? `<div class="rkk-m">Pengisian kembali: <b>${rkkRp(o.isi_kembali)}</b></div>` : ''}${rkkCek(o)}
@@ -15001,7 +15422,7 @@ function rkkForm(akun) {
     ${nsF('Jenis', sel('rkf-jenis', d.jenis, o.jenis), true)}${nsF('Dana', `<select id="rkf-dana">${d.dana.map(x => `<option ${x === o.dana ? 'selected' : ''}>${nsE(x)}</option>`).join('')}</select>`, true, o.dana_coa ? 'Dana di CoA: ' + nsE(o.dana_coa) : '')}
     ${nsF('Nama tampil', `<input id="rkf-nama" value="${nsE(o.nama)}">`)}${nsF('Atas nama', `<input id="rkf-an" value="${nsE(o.atas_nama || '')}">`)}
     <div class="field rkf-bank">${'<label>Bank <span style="color:var(--red)">*</span></label>'}<input id="rkf-bank" value="${nsE(o.bank || '')}"></div><div class="field rkf-bank"><label>No. rekening <span style="color:var(--red)">*</span></label><input id="rkf-rek" value="${nsE(o.no_rek || '')}"></div>
-    <div class="field rkf-kk"><label>Plafon <span style="color:var(--red)">*</span></label>${nsRpIn('rkf-plafon', o.plafon || 0)}</div><div class="field rkf-kk"><label>Pemegang kas <span style="color:var(--red)">*</span></label><input id="rkf-pemegang" value="${nsE(o.pemegang || '')}"></div>
+    <div class="field rkf-kk"><label>Plafon <span style="color:var(--red)">*</span></label>${nsRpIn('rkf-plafon', o.plafon || 0)}</div><div class="field rkf-kk"><label>Pemegang kas <span style="color:var(--red)">*</span></label><select id="rkf-pem-jab" onchange="document.getElementById('rkf-pemegang').style.display=this.value?'none':''"><option value="">Nama orang / jabatan (ketik)</option>${Object.keys(RKF_PJ).map(k => `<option value="${k}"${o.pemegang === k ? ' selected' : ''}>${nsE(RKF_PJ[k])} — jabatan rangkap di Data Pegawai</option>`).join('')}</select><input id="rkf-pemegang" style="margin-top:4px${RKF_PJ[o.pemegang] ? ';display:none' : ''}" value="${nsE(RKF_PJ[o.pemegang] ? '' : o.pemegang || '')}"><div class="hint" style="font-size:11.5px">Disarankan memilih jabatan rangkap: pemegang diganti cukup di 👤 Data Pegawai (bermasa berlaku), tanpa mengubah kas ini.</div></div>
     <div class="field rkf-kk"><label>Peringatan bila saldo &lt; (% plafon)</label><input id="rkf-batas" type="number" min="5" max="90" value="${o.batas_persen}"></div>
     ${nsF('Penerima donasi online', `<label style="font-weight:400;display:flex;gap:6px"><input type="checkbox" id="rkf-online" style="width:auto" ${o.online ? 'checked' : ''}> ditampilkan sebagai rekening penerima online</label>`)}
     ${nsF('Status', `<label style="font-weight:400;display:flex;gap:6px"><input type="checkbox" id="rkf-aktif" style="width:auto" ${o.aktif !== false ? 'checked' : ''}> aktif dipakai</label>`)}
@@ -15013,7 +15434,7 @@ function rkkFormJenis() { const j = (document.getElementById('rkf-jenis') || {})
 async function rkkSimpan(akun) {
   const v = id => ((document.getElementById(id) || {}).value || '').trim(), c = id => !!(document.getElementById(id) || {}).checked;
   const r = await dbApi('kasbank_simpan', { akun, jenis: v('rkf-jenis'), dana: v('rkf-dana'), nama: v('rkf-nama'), atas_nama: v('rkf-an'), bank: v('rkf-bank'), no_rek: v('rkf-rek'), plafon: v('rkf-plafon'),
-    pemegang: v('rkf-pemegang'), batas_persen: v('rkf-batas'), online: c('rkf-online'), aktif: c('rkf-aktif'), catatan: v('rkf-cat') });
+    pemegang: v('rkf-pem-jab') || v('rkf-pemegang'), batas_persen: v('rkf-batas'), online: c('rkf-online'), aktif: c('rkf-aktif'), catatan: v('rkf-cat') });
   if (!r.ok) return nsGalat(r.pesan); closeModal('modal-nsb'); toast(r.pesan); rkkMuat();
 }
 async function rkkKasZakat() {
@@ -25304,7 +25725,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2026.12.31-1525';
+const APP_VERSI='2027.01.01-0034';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
