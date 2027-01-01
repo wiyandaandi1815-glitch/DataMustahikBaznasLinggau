@@ -9940,7 +9940,7 @@ var MENU_REGISTRY = [
   { k: 'keu.buku.neraca', l: 'Neraca Saldo', i: 'keu.buku', t: 'L', lama: ['jurnal'], sel: '#tab-nr-btn' },
   { k: 'keu.buku.rekon', l: 'Rekonsiliasi Bank', i: 'keu.buku', t: 'LIS', lama: ['jurnal'], sel: '#tab-rkn-btn' },
   { k: 'keu.lap', l: 'Laporan', i: 'keu', g: 1 },
-  { k: 'keu.lap.psak109', l: 'Laporan Keuangan PSAK 109', i: 'keu.lap', t: 'L', lama: ['jurnal'], sel: '#tab-r-lapkeu-btn', seg: 1 },
+  { k: 'keu.lap.psak109', l: 'Laporan Keuangan PSAK 109', i: 'keu.lap', t: 'L', lama: ['jurnal'], sel: '#tab-lk-btn' },
   { k: 'keu.lap.hakamil', l: 'Laporan Hak Amil & Utang Dana Amil', i: 'keu.lap', t: 'L', lama: ['jurnal'], sel: '#tab-uam-btn' },
   { k: 'keu.lap.asnaf', l: 'Alokasi Zakat 8 Asnaf', i: 'keu.lap', t: 'L', lama: ['jurnal'], sel: '#tab-asl-btn' },
   { k: 'keu.lap.infak', l: 'Infak/Sedekah Terikat & Tidak Terikat', i: 'keu.lap', t: 'L', lama: ['jurnal'], sel: '#tab-linf-btn' },
@@ -9983,7 +9983,7 @@ var AKSES_AKSI = [
   [/^lapum_data$/, ['keu.pc.lap.oum_sum', 'keu.pc.lap.oum_det', 'keu.pc.lap.kartu_um'], 1],   // v263
   [/^lapupz_data$/, ['keu.lap.upz'], 1],
   [/^lapupz_peta$/, ['keu.lap.upz'], 1], [/^lapupz_peta_usul$/, ['keu.lap.upz'], 2], [/^lapupz_peta_putus$/, ['keu.lap.upz'], 3],   // v264
-  [/^lapinfak_data$/, ['keu.lap.infak'], 1], [/^laprasio_data$/, ['keu.lap.rasio'], 1],
+  [/^lapinfak_data$/, ['keu.lap.infak'], 1], [/^lapkeu_data$/, ['keu.lap.psak109'], 1], [/^laprasio_data$/, ['keu.lap.rasio'], 1],
   [/^um_piutang_bayar$/, ['keu.pc.piutang'], 2],
   [/^um_/, ['keu.pc.ca.um']],
   [/^klaim_(daftar|berkas)$/, ['adm.klaim', 'keu.pc.isi'], 1],
@@ -19232,6 +19232,121 @@ function lrsCetak() {
     ${d.tren.map(t => `<tr><td>${t.bulan}</td><td class="r">${lpN(t.kumpul)}</td><td class="r">${lpN(t.salur)}</td><td class="r">${t.acr_kum == null ? '—' : t.acr_kum + '%'}</td><td class="r">${t.hak_zakat == null ? '—' : t.hak_zakat + '%'}</td><td class="r">${t.hak_infak == null ? '—' : t.hak_infak + '%'}</td></tr>`).join('')}</tbody></table>`, false);
 }
 
+// ═════════ v265 — 📑 LAPORAN KEUANGAN PSAK 109 (menu "segera" kini aktif lewat KEU_AKTIF.lapkeu) ═════════
+// Posisi Keuangan · Perubahan Dana · Perubahan Aset Kelolaan · Arus Kas (langsung) · data CaLK · kontrol otomatis (DRAF bila ada selisih/periode terbuka).
+let lkD = null, lkTab = 'pos', lkPil = null;
+const lkN = v => { v = Math.round(Number(v) || 0); const s = Math.abs(v).toLocaleString('id-ID'); return v < 0 ? '(' + s + ')' : s; };
+const lkE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LK_TAB = [['pos', 'Posisi Keuangan'], ['dana', 'Perubahan Dana'], ['kelola', 'Aset Kelolaan'], ['kas', 'Arus Kas'], ['calk', 'Data CaLK'], ['cek', 'Kontrol']];
+(function () {
+  if (typeof document === 'undefined') return;
+  const c = document.createElement('style');
+  c.textContent = `.lk-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 10px}.lk-tabs button{border:1px solid var(--g200);background:#fff;border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer}
+.lk-tabs button.on{background:var(--primary,#0d7c66);color:#fff;border-color:transparent}.lk-draf{background:#fee2e2;color:#b42318;border:1px solid #fca5a5;border-radius:10px;padding:8px 12px;margin:6px 0 10px;font-size:13.5px}
+.lk-ok{background:#d1fae5;color:#065f46;border-radius:10px;padding:8px 12px;margin:6px 0 10px;font-size:13.5px}.lk-t{width:100%;border-collapse:collapse;font-size:13px;background:#fff}
+.lk-t td,.lk-t th{padding:5px 8px;border-bottom:1px solid var(--g100);text-align:left}.lk-t td.r,.lk-t th.r{text-align:right;white-space:nowrap}.lk-t tr.h td{font-weight:700;background:var(--g50)}.lk-t tr.t td{font-weight:700;border-top:1px solid var(--g300)}
+.lk-t tr.tt td{font-weight:800;border-top:2px solid var(--g400);border-bottom:3px double var(--g400)}.lk-t td.i1{padding-left:22px}.lk-t td.i2{padding-left:36px}.lk-wrap{overflow-x:auto;max-width:860px}`;
+  document.head.appendChild(c);
+})();
+function lkPilihan() { if (!lkPil) { const d = new Date(Date.now() + 7 * 36e5), th = d.getUTCFullYear() - (d.getUTCMonth() === 0 ? 1 : 0); lkPil = { tahun: String(th), jenis: 'tahun', ke: 1 }; } return lkPil; }
+async function lkMuat(ulang) {
+  const el = document.getElementById('lk-isi'); if (!el) return; const P = lkPilihan();
+  if (!lkD || ulang) { el.innerHTML = '<div class="hint">Menyusun laporan keuangan dari jurnal…</div>';
+    let r; try { r = await dbApi('lapkeu_data', P); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; }
+    if (!r.ok) { el.innerHTML = `<div class="ns-kosong">${lkE(r.pesan)}</div>`; return; } lkD = r; }
+  lkGambar();
+}
+function lkGambar() {
+  const el = document.getElementById('lk-isi'), d = lkD, P = lkPilihan(), n = { bulan: 12, triwulan: 4, semester: 2, tahun: 1 }[P.jenis];
+  const thIni = new Date(Date.now() + 7 * 36e5).getUTCFullYear(), th = []; for (let y = thIni; y >= 2024; y--) th.push(y);
+  const keNama = { bulan: ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'], triwulan: ['I', 'II', 'III', 'IV'], semester: ['I', 'II'], tahun: ['—'] }[P.jenis];
+  const gagal = d.cek.filter(c => !c.ok);
+  el.innerHTML = `<div class="lp-bar"><div class="field"><label>Tahun</label><select id="lk-th">${th.map(y => `<option${String(y) === P.tahun ? ' selected' : ''}>${y}</option>`).join('')}</select></div>
+      <div class="field"><label>Periode</label><select id="lk-jn">${['tahun', 'semester', 'triwulan', 'bulan'].map(j => `<option value="${j}"${j === P.jenis ? ' selected' : ''}>${j[0].toUpperCase() + j.slice(1)}an</option>`).join('')}</select></div>
+      ${n > 1 ? `<div class="field"><label>Ke</label><select id="lk-ke">${keNama.map((k, i) => `<option value="${i + 1}"${i + 1 === +P.ke ? ' selected' : ''}>${k}</option>`).join('')}</select></div>` : ''}
+      <button class="btn btn-outline btn-sm" type="button" onclick="lkTerap()">Tampilkan</button><button class="btn btn-outline btn-sm" type="button" onclick="lkCetak()">🖨 Cetak A4 (5 laporan)</button>
+      ${d.boleh_ekspor ? '<button class="btn btn-outline btn-sm" type="button" onclick="lkEkspor(this)">⬇ Excel</button>' : ''}</div>
+    ${d.draf ? `<div class="lk-draf">⚠ <b>DRAF</b> — ${gagal.map(c => lkE(c.nama) + (c.kode === 'TUTUP' ? ' (' + c.rinci.length + ' bulan belum ditutup)' : ' (selisih ' + lkN(c.nilai) + ')')).join(' · ')}</div>` : '<div class="lk-ok">✅ Semua kontrol lolos dan periode sudah ditutup — laporan siap ditandatangani.</div>'}
+    <div class="hint">${lkE(d.periode.label)}: ${d.periode.dari.split('-').reverse().join('/')} s.d. ${d.periode.sampai.split('-').reverse().join('/')} · pembanding ${lkE(d.pembanding.label)}${d.pembanding.sampai < d.mulai_buku ? ' (posisi dari Saldo Awal)' : ''}</div>
+    <div class="lk-tabs">${LK_TAB.map(([k, t]) => `<button type="button" class="${k === lkTab ? 'on' : ''}" onclick="lkTab='${k}';lkGambar()">${t}</button>`).join('')}</div>
+    <div class="lk-wrap">${({ pos: lkPosHtml, dana: lkDanaHtml, kelola: lkKelolaHtml, kas: lkKasHtml, calk: lkCalkHtml, cek: lkCekHtml }[lkTab] || lkPosHtml)(d)}</div>`;
+}
+function lkTerap() { const P = lkPilihan(); P.tahun = document.getElementById('lk-th').value; const j = document.getElementById('lk-jn').value; if (j !== P.jenis) { P.jenis = j; P.ke = 1; } else { const k = document.getElementById('lk-ke'); P.ke = k ? +k.value : 1; } lkMuat(true); }
+const lkKol = d => `<th class="r">${lkE(d.periode.sampai.split('-').reverse().join('/'))}</th><th class="r">${lkE(d.pembanding.sampai.split('-').reverse().join('/'))}</th>`;
+function lkGab(A, B) { const m = {}; (A || []).forEach(o => { m[o.kode] = { kode: o.kode, nama: o.nama, a: o.nilai, b: 0 }; }); (B || []).forEach(o => { (m[o.kode] = m[o.kode] || { kode: o.kode, nama: o.nama, a: 0 }).b = o.nilai; }); return Object.values(m).sort((x, y) => x.kode < y.kode ? -1 : 1); }
+const lkBr = (nama, a, b, cls, ind) => `<tr class="${cls || ''}"><td class="${ind || ''}">${nama}</td><td class="r">${a == null ? '' : lkN(a)}</td><td class="r">${b == null ? '' : lkN(b)}</td></tr>`;
+function lkPosHtml(d) {
+  const A = d.lk.posisi, B = d.lalu.posisi, rows = (x, y) => lkGab(x, y).map(o => lkBr(lkE(o.nama) + ` <span class="lp-m">${o.kode}</span>`, o.a, o.b, '', 'i2')).join('');
+  const dana = lkGab(A.dana.map(o => ({ kode: o.kode, nama: o.nama, nilai: o.nilai })), B.dana.map(o => ({ kode: o.kode, nama: o.nama, nilai: o.nilai })));
+  return `<table class="lk-t"><thead><tr><th>LAPORAN POSISI KEUANGAN</th>${lkKol(d)}</tr></thead><tbody>
+    ${lkBr('ASET', null, null, 'h')}${lkBr('Aset lancar', null, null, '', 'i1')}${rows(A.aset_lancar, B.aset_lancar)}${lkBr('Jumlah aset lancar', A.total_aset_lancar, B.total_aset_lancar, 't', 'i1')}
+    ${lkBr('Aset tidak lancar', null, null, '', 'i1')}${rows(A.aset_tidak_lancar, B.aset_tidak_lancar)}${lkBr('Jumlah aset tidak lancar', A.total_aset_tidak_lancar, B.total_aset_tidak_lancar, 't', 'i1')}${lkBr('JUMLAH ASET', A.total_aset, B.total_aset, 'tt')}
+    ${lkBr('KEWAJIBAN', null, null, 'h')}${rows(A.kewajiban_pendek, B.kewajiban_pendek)}${rows(A.kewajiban_panjang, B.kewajiban_panjang)}${lkBr('Jumlah kewajiban', A.total_kewajiban, B.total_kewajiban, 't', 'i1')}
+    ${lkBr('SALDO DANA', null, null, 'h')}${dana.map(o => lkBr(lkE(o.nama), o.a, o.b, '', 'i2')).join('')}${lkBr('Jumlah saldo dana', A.total_dana, B.total_dana, 't', 'i1')}
+    ${lkBr('JUMLAH KEWAJIBAN DAN SALDO DANA', A.total_kewajiban_dana, B.total_kewajiban_dana, 'tt')}</tbody></table>`;
+}
+function lkDanaHtml(d) {
+  return d.lk.perubahan_dana.map((f, i) => { const g = d.lalu.perubahan_dana[i], rows = (x, y) => lkGab(x, y).map(o => lkBr(lkE(o.nama), o.a, o.b, '', 'i2')).join('');
+    return `<table class="lk-t" style="margin-bottom:14px"><thead><tr><th>${lkE(f.nama).toUpperCase()}</th>${lkKol(d)}</tr></thead><tbody>
+      ${lkBr('Penerimaan', null, null, 'h')}${rows(f.penerimaan, g.penerimaan)}${lkBr('Jumlah penerimaan', f.total_penerimaan, g.total_penerimaan, 't', 'i1')}
+      ${lkBr('Penyaluran / penggunaan', null, null, 'h')}${rows(f.penyaluran, g.penyaluran)}${lkBr('Jumlah penyaluran', f.total_penyaluran, g.total_penyaluran, 't', 'i1')}
+      ${lkBr('Surplus (defisit)', f.surplus, g.surplus, 't')}${f.penyesuaian || g.penyesuaian ? lkBr('Penyesuaian saldo dana (saldo awal/koreksi)', f.penyesuaian, g.penyesuaian, '', 'i1') : ''}
+      ${lkBr('Saldo awal', f.saldo_awal, g.saldo_awal)}${lkBr('SALDO AKHIR', f.saldo_akhir, g.saldo_akhir, 'tt')}</tbody></table>`; }).join('') +
+    `<table class="lk-t"><thead><tr><th>${lkE(d.lk.non_halal.nama).toUpperCase()}</th>${lkKol(d)}</tr></thead><tbody>${lkBr('Saldo awal', d.lk.non_halal.saldo_awal, d.lalu.non_halal.saldo_awal)}
+      ${lkBr('Penerimaan dana non-halal', d.lk.non_halal.penerimaan, d.lalu.non_halal.penerimaan, '', 'i1')}${lkBr('Penyaluran untuk kepentingan umum', d.lk.non_halal.penyaluran, d.lalu.non_halal.penyaluran, '', 'i1')}
+      ${lkBr('SALDO AKHIR', d.lk.non_halal.saldo_akhir, d.lalu.non_halal.saldo_akhir, 'tt')}</tbody></table>`;
+}
+function lkKelolaHtml(d) {
+  return `<table class="lk-t"><thead><tr><th>LAPORAN PERUBAHAN ASET KELOLAAN</th><th class="r">Saldo awal</th><th class="r">Penambahan</th><th class="r">Pengurangan</th><th class="r">Saldo akhir</th></tr></thead><tbody>
+    ${d.lk.aset_kelolaan.map(a => `<tr class="h"><td colspan="5">${lkE(a.nama)}</td></tr><tr><td class="i1">Harga perolehan</td><td class="r">${lkN(a.perolehan_awal)}</td><td class="r">${lkN(a.tambah)}</td><td class="r">${lkN(a.kurang)}</td><td class="r">${lkN(a.perolehan_akhir)}</td></tr>
+      <tr><td class="i1">Akumulasi penyusutan</td><td class="r">${lkN(-a.akum_awal)}</td><td class="r">${lkN(-a.penyusutan)}</td><td class="r">${lkN(a.akum_kurang)}</td><td class="r">${lkN(-a.akum_akhir)}</td></tr>
+      <tr class="t"><td class="i1">Nilai buku</td><td class="r">${lkN(a.nilai_buku_awal)}</td><td></td><td></td><td class="r">${lkN(a.nilai_buku_akhir)}</td></tr>`).join('')}</tbody></table>
+    <div class="hint" style="margin-top:6px">Aset kelolaan = aset dari dana zakat/infak yang dikelola untuk mustahik (mis. Z-Chicken, Z-Auto). Penyusutannya dicatat sebagai alokasi pemanfaatan aset kelolaan.</div>`;
+}
+function lkKasHtml(d) {
+  const A = d.lk.arus_kas, B = d.lalu.arus_kas;
+  return `<table class="lk-t"><thead><tr><th>LAPORAN ARUS KAS (METODE LANGSUNG)</th>${lkKol(d)}</tr></thead><tbody>
+    ${A.kelompok.map((k, i) => { const l = B.kelompok[i], m = {}; k.baris.forEach(b => m[b.uraian] = { a: b.nilai, b: 0 }); l.baris.forEach(b => (m[b.uraian] = m[b.uraian] || { a: 0 }).b = b.nilai);
+      return lkBr(k.nama, null, null, 'h') + Object.keys(m).map(u => lkBr(lkE(u), m[u].a, m[u].b, '', 'i1')).join('') + lkBr('Kas bersih ' + k.nama.replace('Arus kas ', ''), k.total, l.total, 't', 'i1'); }).join('')}
+    ${lkBr('Kenaikan (penurunan) kas & setara kas', A.kenaikan, B.kenaikan, 't')}${lkBr('Kas & setara kas awal periode', A.kas_awal, B.kas_awal)}${lkBr('KAS & SETARA KAS AKHIR PERIODE', A.kas_akhir_hitung, B.kas_akhir_hitung, 'tt')}</tbody></table>
+    <div class="hint" style="margin-top:6px">Disusun dari jurnal yang menyentuh akun kas & bank (1101). Pindah buku antarrekening tidak dihitung sebagai arus kas. Kas akhir di neraca: ${lkN(A.kas_akhir_neraca)}${A.selisih ? ` — <b style="color:#b42318">selisih ${lkN(A.selisih)}</b>` : ' (cocok)'}.</div>`;
+}
+function lkCalkHtml(d) {
+  const C = d.lk.calk, tb = (j, L) => `<table class="lk-t" style="margin-bottom:12px"><thead><tr><th>${j}</th><th class="r">Nilai</th></tr></thead><tbody>${L.map(o => `<tr><td>${lkE(o.akun || o.kode)} · ${lkE(String(o.nama).split('>').pop().trim())}</td><td class="r">${lkN(o.nilai)}</td></tr>`).join('') || '<tr><td colspan="2" class="hint">Nihil</td></tr>'}
+    <tr class="t"><td>Jumlah</td><td class="r">${lkN(L.reduce((s, o) => s + o.nilai, 0))}</td></tr></tbody></table>`;
+  const h = C.hak_amil, pz = h.penerimaan_zakat ? Math.round(h.zakat / h.penerimaan_zakat * 1000) / 10 : 0, pi = h.penerimaan_infak ? Math.round(h.infak / h.penerimaan_infak * 1000) / 10 : 0;
+  return `<div class="kr-kartu" style="max-width:none;margin-bottom:12px"><b>Kebijakan akuntansi (ringkas)</b><ul><li>Laporan disusun berdasarkan PSAK 109 (Akuntansi Zakat, Infak/Sedekah) dengan basis akrual, kecuali Laporan Arus Kas.</li>
+    <li>Hak amil diakui pada saat penerimaan: zakat ${pz}% (batas 12,5%) dan infak/sedekah ${pi}% (batas 20%) periode ini.</li><li>Dana non-halal (jasa giro/bunga bank konvensional) dicatat terpisah dan hanya untuk kepentingan umum.</li>
+    <li>Aset tetap disusutkan garis lurus (PMK 72/2023); aset kelolaan disajikan terpisah dari aset operasional amil.</li>${d.utang_amil && d.utang_amil.total ? `<li>Utang Dana Amil kepada Dana Zakat & Infak per ${d.periode.sampai.split('-').reverse().join('/')}: ${lkN(d.utang_amil.total)} (tercatat ${lkN(d.utang_amil.tercatat)}${d.utang_amil.belum ? ', belum ditetapkan ' + lkN(d.utang_amil.belum) : ''}).</li>` : ''}</ul></div>
+    ${tb('Rincian kas & setara kas', C.kas)}${tb('Piutang, uang muka & aset lancar lain', C.piutang)}${tb('Aset tidak lancar (per akun)', C.aset_tetap)}${tb('Kewajiban (per akun)', C.kewajiban)}${tb('Penyaluran zakat per asnaf (periode ini)', C.asnaf)}`;
+}
+function lkCekHtml(d) {
+  return `<table class="lk-t"><thead><tr><th>Kontrol</th><th class="r">Hasil</th></tr></thead><tbody>${d.cek.map(c => `<tr><td>${lkE(c.nama)}${c.kode === 'TUTUP' && c.rinci.length ? `<div class="lp-m">Belum ditutup: ${c.rinci.join(', ')}</div>` : ''}</td>
+    <td class="r">${c.ok ? '<span class="lp-tag">✓ sesuai</span>' : `<span class="lp-tag mrh">✗ ${c.kode === 'TUTUP' ? c.nilai + ' bulan' : 'selisih ' + lkN(c.nilai)}</span>`}</td></tr>`).join('')}</tbody></table>
+    <div class="hint" style="margin-top:6px">Laporan bertanda DRAF sampai semua kontrol lolos. Tutup bulan lewat menu 🔒 Tutup Periode &amp; Tutup Buku.</div>`;
+}
+function lkCetak() {
+  const d = lkD; if (!d) return; const pj = d.pejabat || {}, sub = `${lkE(d.periode.label)} (${d.periode.dari.split('-').reverse().join('/')} s.d. ${d.periode.sampai.split('-').reverse().join('/')}) · pembanding ${lkE(d.pembanding.label)}`;
+  const pecah = h => h.replace(/class="lk-t"/g, 'class="grid"').replace(/<span class="lp-m">[^<]*<\/span>/g, '');
+  const bag = (j, h) => `<div style="page-break-before:always"></div><h1>${j}</h1><p style="text-align:center;margin:0 0 8px">${sub}</p>${pecah(h)}`;
+  const kop = klmKop('Laporan Keuangan PSAK 109').replace('</head>', `<style>@page{size:A4;margin:12mm}table.grid td,table.grid th{font-size:9.5pt}tr.h td{font-weight:700}tr.t td,tr.tt td{font-weight:700}td.i1{padding-left:14px}td.i2{padding-left:24px}
+    ${d.draf ? 'body::before{content:"DRAF";position:fixed;top:40%;left:18%;font-size:120pt;color:rgba(200,0,0,.12);transform:rotate(-30deg);z-index:0}' : ''}</style></head>`);
+  const ttd = `<table style="margin-top:22px;width:100%;page-break-inside:avoid"><tr><td style="width:50%;text-align:center">Wakil Ketua III<br>Bidang Perencanaan, Keuangan &amp; Pelaporan<div style="height:60px"></div><b><u>${lkE(pj.wk3 || '……………………')}</u></b></td>
+    <td style="text-align:center">Lubuk Linggau, ${new Date(d.periode.sampai + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}<br>Ketua<div style="height:60px"></div><b><u>${lkE(pj.ketua || '……………………')}</u></b></td></tr></table>`;
+  klmCetakHtml(kop + `<h1>LAPORAN KEUANGAN<br>BAZNAS KOTA LUBUK LINGGAU</h1><p style="text-align:center">${sub}</p>${d.draf ? '<p style="text-align:center;color:#b42318;font-weight:700">DRAF — belum semua kontrol lolos / periode belum ditutup</p>' : ''}
+    <ol><li>Laporan Posisi Keuangan</li><li>Laporan Perubahan Dana</li><li>Laporan Perubahan Aset Kelolaan</li><li>Laporan Arus Kas</li><li>Data pendukung Catatan atas Laporan Keuangan</li></ol>${ttd}
+    ${bag('LAPORAN POSISI KEUANGAN', lkPosHtml(d))}${ttd}${bag('LAPORAN PERUBAHAN DANA', lkDanaHtml(d))}${bag('LAPORAN PERUBAHAN ASET KELOLAAN', lkKelolaHtml(d))}${bag('LAPORAN ARUS KAS', lkKasHtml(d))}${bag('DATA PENDUKUNG CaLK', lkCalkHtml(d))}`);
+}
+async function lkEkspor(btn) {
+  if (typeof XLSX === 'undefined') return toast('Pustaka Excel belum termuat, coba lagi.', true);
+  btn.disabled = true; let r; try { r = await dbApi('lapkeu_data', Object.assign({ ekspor: true }, lkPilihan())); } catch (e) { r = { ok: false, pesan: 'Gagal terhubung ke server.' }; } btn.disabled = false; if (!r.ok) return toast(r.pesan, true);
+  const wb = XLSX.utils.book_new(), tab = html => { const t = document.createElement('div'); t.innerHTML = html; return [...t.querySelectorAll('tr')].map(tr => [...tr.children].map(td => { const s = td.textContent.trim(), n = s.replace(/[().]/g, ''); return /^\(?[\d.]+\)?$/.test(s) && n ? (s[0] === '(' ? -1 : 1) * Number(n) : s; })); };
+  [['Posisi Keuangan', lkPosHtml], ['Perubahan Dana', lkDanaHtml], ['Aset Kelolaan', lkKelolaHtml], ['Arus Kas', lkKasHtml], ['Data CaLK', lkCalkHtml], ['Kontrol', lkCekHtml]].forEach(([n, f]) => {
+    const aoa = [['BAZNAS KOTA LUBUK LINGGAU — ' + n.toUpperCase()], [r.periode.label + ' (pembanding ' + r.pembanding.label + ')' + (r.draf ? ' — DRAF' : '')], []].concat(tab(f(r)));
+    const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [{ wch: 56 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 18 }]; XLSX.utils.book_append_sheet(wb, ws, n); });
+  XLSX.writeFile(wb, `LK-PSAK109-${r.periode.sampai}.xlsx`);
+}
+
 // ═════════ v255 — 🏗 ASET & PENYUSUTAN (menu "segera" susut, kini aktif lewat KEU_AKTIF.susut) ═════════
 // v256: tampilan baru — kartu ringkasan, grafik & rencana, daftar kartu per kategori / tabel, detail bertab (Riwayat Koreksi, Dokumen),
 // form 3 langkah, saldo awal migrasi, Perlu dicek, tab per peran (data keuangan tidak dikirim server ke Bagian Umum).
@@ -19988,6 +20103,7 @@ const KEU_AKTIF = {
   program: { btn: 'tab-dt-btn', pane: 't-dt', isi: 'dt-isi', sub: 'Kartu dana per kampanye: target → terkumpul → hak amil → dana program → tersalur → <b>sisa dana terikat</b> · dua sisi: pos RKAT pengumpulan &amp; Program Bantuan', muat: () => dtMuat() },   // v184
   laphakamil: { btn: 'tab-uam-btn', pane: 't-uam', isi: 'uam-isi', sub: 'Utang Dana Amil ke Dana Zakat &amp; Infak (tercatat + belum ditetapkan) · usulan jurnal otomatis (setujui beberapa sekaligus) · Mutasi 2025 ringkas · penetapan (BA) · cicilan 30% hak amil · pagu RAB hibah APBD &amp; talangan', muat: () => uamMuat() },   // v243
   susut: { btn: 'tab-ast-btn', pane: 't-ast', isi: 'ast-isi', sub: 'Register aset tetap &amp; aset kelolaan · penyusutan garis lurus (PMK 72/2023) · usulan jurnal penyusutan tanpa dobel · penghapusan (Ketua) + BA · inventarisasi tahunan lewat label QR', muat: () => astMuat() },   // v255
+  lapkeu: { btn: 'tab-lk-btn', pane: 't-lk', isi: 'lk-isi', sub: 'Posisi Keuangan · Perubahan Dana · Perubahan Aset Kelolaan · Arus Kas (langsung) · data CaLK — dari jurnal, pembanding tahun lalu, kontrol otomatis (DRAF bila belum lolos)', muat: () => lkMuat() },   // v265
   lapinfak: { btn: 'tab-linf-btn', pane: 't-linf', isi: 'linf-isi', sub: 'Tidak terikat &amp; terikat per program/akad (kurban, fidyah, CSR, DSKL…) dari jurnal PSAK 109 · saldo 1 Jan, penerimaan, hak amil, penyaluran, sisa wajib salur · bulan ini · tahun lalu', muat: () => linfMuat() },   // v264
   rasio: { btn: 'tab-lrs-btn', pane: 't-lrs', isi: 'lrs-isi', sub: 'Cek kepatuhan (hak amil 12,5%/20%, ACR standar BAZNAS, biaya operasional, Dana Non-Halal, utang Dana Amil) · 12 rasio kinerja · tren bulanan', muat: () => lrsMuat() },   // v264
   lapupz: { btn: 'tab-lupz-btn', pane: 't-lupz', isi: 'lupz-isi', sub: 'Setoran per UPZ (BKM terposting) bulan ini · s.d. bulan ini · tahun lalu · zakat/infak · hak UPZ terbentuk, dibayar, sisa · peringkat', muat: () => lupzMuat() },   // v263
@@ -21036,7 +21152,7 @@ async function isbBuka(no) { const b = document.getElementById('tab-is-btn'); sw
       '!Transaksi','#tab-bkm-btn','#tab-r-terima-btn','#tab-kh-btn','#tab-r-kas-btn','#tab-bh-btn','#tab-r-bank-btn','#tab-pc-btn','#tab-r-kaskecil-btn','#tab-bkk-btn','#tab-mut-btn','#tab-r-mutasi-btn','#tab-ju-btn','#tab-r-jurnal-btn','#tab-rv-btn','#tab-r-reversal-btn',   // v151: menu jadi B5/B6 di tempatnya
       '!Proses','#tab-ham-btn','#tab-r-hakamil-btn','#tab-ast-btn','#tab-r-susut-btn','#tab-tp-btn','#tab-r-tutup-btn',
       '!Buku','#tab-bkb-btn','#tab-jurnal-btn','#tab-nr-btn','#tab-r-neraca-btn','#tab-rkn-btn','#tab-r-rekon-btn',
-      '!Laporan','#tab-r-lapkeu-btn','#tab-uam-btn','#tab-r-laphakamil-btn','#tab-asl-btn','#tab-r-lapasnaf-btn','#tab-linf-btn','#tab-r-lapinfak-btn','#tab-lupz-btn','#tab-r-lapupz-btn','#tab-lrs-btn','#tab-r-rasio-btn',
+      '!Laporan','#tab-lk-btn','#tab-r-lapkeu-btn','#tab-uam-btn','#tab-r-laphakamil-btn','#tab-asl-btn','#tab-r-lapasnaf-btn','#tab-linf-btn','#tab-r-lapinfak-btn','#tab-lupz-btn','#tab-r-lapupz-btn','#tab-lrs-btn','#tab-r-rasio-btn',
       '!Pengaturan','#tab-coa-btn','#tab-saldoawal-btn','#tab-tarifamil-btn','#tab-nisab-btn','#tab-asp-btn','#tab-r-asnafpersen-btn','#tab-dt-btn','#tab-r-program-btn','#tab-rek-btn','#tab-r-rekening-btn','#tab-r-periode-btn','#tab-pnw-btn']},
     {ik:'🗂',nama:'Administrasi, SDM, Umum & Komunikasi',pendek:'Administrasi & SDM',isi:['#tab-ppid-btn','#tab-pegawai-btn','#tab-gaji-btn','#tab-kasbon-btn','#tab-klm-btn']},
     {ik:'🛠',nama:'Sistem & Pengaturan',pendek:'Sistem',isi:['#tab-import-btn','#tab-atur-btn']}   // v156: terpisah dari Administrasi
@@ -26095,7 +26211,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2027.01.01-1515';
+const APP_VERSI='2027.01.01-1622';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
