@@ -9983,6 +9983,7 @@ var AKSES_AKSI = [
   [/^lapum_data$/, ['keu.pc.lap.oum_sum', 'keu.pc.lap.oum_det', 'keu.pc.lap.kartu_um'], 1],   // v263
   [/^lapupz_data$/, ['keu.lap.upz'], 1],
   [/^lapupz_peta$/, ['keu.lap.upz'], 1], [/^lapupz_peta_usul$/, ['keu.lap.upz'], 2], [/^lapupz_peta_putus$/, ['keu.lap.upz'], 3],   // v264
+  [/^(aturan_jurnal_daftar|peta_kesehatan_data)$/, ['keu.atur.coa', 'keu.buku.bukubesar'], 1], [/^bkk_tertunda_pratinjau$/, ['keu.trx.bkk'], 1], [/^bkk_tertunda_jurnal$/, ['keu.trx.bkk'], 3],   // v266
   [/^lapinfak_data$/, ['keu.lap.infak'], 1], [/^lapkeu_data$/, ['keu.lap.psak109'], 1], [/^laprasio_data$/, ['keu.lap.rasio'], 1],
   [/^um_piutang_bayar$/, ['keu.pc.piutang'], 2],
   [/^um_/, ['keu.pc.ca.um']],
@@ -11429,7 +11430,7 @@ const coSaldoTampil = n => coNormal(n) === 'D' ? n.saldo : -n.saldo;
 const coStatus = n => n.akun ? (n.akun.aktif === 'FALSE' ? 'Nonaktif' : 'Aktif') : (n.hdr && n.hdr.aktif === false) ? 'Nonaktif' : (n.aktif > 0 || !n.jml ? 'Aktif' : 'Nonaktif');
 function caGambar() {
   const r = caData, kelola = r.boleh_kelola, tab = (id, lbl, n) => `<button type="button" class="${caTab === id ? 'on' : ''}" onclick="caTab='${id}';caGambar()">${lbl}${n != null ? `<small>(${n})</small>` : ''}</button>`;
-  document.getElementById('ca-atas').innerHTML = `<div class="co-tab">${tab('akun', '🌳 Daftar Akun', r.akun.length)}${tab('peta', '🔀 Peta Transaksi', r.peta.length)}${tab('kas', '🏦 Pemetaan Kas/Bank')}${tab('rkat', '🎯 Kode RKAT', r.keg_n || 0)}</div>
+  document.getElementById('ca-atas').innerHTML = `<div class="co-tab">${tab('akun', '🌳 Daftar Akun', r.akun.length)}${tab('peta', '🔀 Peta Transaksi', r.peta.length)}${tab('kas', '🏦 Pemetaan Kas/Bank')}${tab('rkat', '🎯 Kode RKAT', r.keg_n || 0)}${tab('sehat', '🩺 Kesehatan Pemetaan')}</div>
     ${kelola ? `<button class="btn btn-primary btn-sm" type="button" onclick="coForm({})">+ Tambah Akun</button><button class="btn btn-outline btn-sm" type="button" onclick="coValidasi()">✓ Validasi Struktur</button>` : ''}
     <button class="btn btn-outline btn-sm" type="button" title="Muat ulang" onclick="coKeg=null;coPkb=null;caMuat()">↻</button>
     <div class="co-lain"><button class="btn btn-outline btn-sm" type="button" onclick="document.getElementById('co-lain-m').classList.toggle('buka')">⋯ Lainnya</button>
@@ -11441,6 +11442,7 @@ function caGambar() {
   if (caTab === 'peta') return coPetaGambar();
   if (caTab === 'kas') return coPkbGambar();
   if (caTab === 'rkat') return coKegGambar();
+  if (caTab === 'sehat') return intSehatGambar();   // v266
   const sak = `<div class="co-sak"><button type="button" class="${coTampil === 'pohon' ? 'on' : ''}" onclick="coSetTampil('pohon')">🌳 Pohon</button><button type="button" class="${coTampil === 'tabel' ? 'on' : ''}" onclick="coSetTampil('tabel')">📋 Tabel</button></div>`;
   if (coTampil === 'tabel') return coTabelGambar(sak);
   isi.innerHTML = `<div class="co-sar">${sak}<input type="search" id="ca-cari" value="${caE(caCari)}" placeholder="Cari kode (boleh bertitik, mis. 5.3.04) atau nama akun" oninput="caCari=this.value;clearTimeout(window._caT);window._caT=setTimeout(coPohonGambar,250)">
@@ -19347,6 +19349,50 @@ async function lkEkspor(btn) {
   XLSX.writeFile(wb, `LK-PSAK109-${r.periode.sampai}.xlsx`);
 }
 
+// ═════════ v266 — 🩺 KESEHATAN PEMETAAN & INTEGRASI JURNAL (tab di CoA & Peta Akun) ═════════
+// Daftar pemetaan yang belum lengkap, ATURAN_JURNAL per sumber, dan pembersihan BKK tertunda (pratinjau → WK III menjurnalkan massal + biaya transfer).
+let isD = null, isBkk = null, isAtur = null;
+const isE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const isN = v => Math.round(Number(v) || 0).toLocaleString('id-ID');
+async function isApi(a, d) { try { return await dbApi(a, d || {}); } catch (e) { return { ok: false, pesan: 'Gagal terhubung ke server.' }; } }
+async function intSehatGambar(ulang) {
+  const el = document.getElementById('ca-isi'); if (!el) return;
+  if (!isD || ulang) { el.innerHTML = '<div class="hint">Memeriksa pemetaan &amp; transaksi tanpa jurnal…</div>';
+    const [a, b] = await Promise.all([isApi('peta_kesehatan_data'), isApi('bkk_tertunda_pratinjau')]); if (!a.ok) { el.innerHTML = `<div class="ns-kosong">${isE(a.pesan)}</div>`; return; } isD = a; isBkk = b.ok ? b : null; }
+  const d = isD, B = isBkk, grup = {}; d.data.forEach(o => (grup[o.grup] = grup[o.grup] || []).push(o));
+  el.innerHTML = `<div class="${d.sehat ? 'lk-ok' : 'lk-draf'}" style="margin-bottom:10px">${d.sehat ? '✅ Semua pemetaan lengkap dan tidak ada transaksi tanpa jurnal.' : `⚠ ${d.data.length} hal perlu dilengkapi: ${Object.keys(d.ringkas).map(k => isE(k) + ' ' + d.ringkas[k]).join(' · ')}`}
+      <button class="btn btn-outline btn-sm" type="button" style="margin-left:8px" onclick="intSehatGambar(true)">↻ Periksa ulang</button></div>
+    ${Object.keys(grup).map(g => `<details class="kr-kartu" style="max-width:none;margin-bottom:8px"${/Transaksi/.test(g) ? ' open' : ''}><summary style="cursor:pointer"><b>${isE(g)}</b> <span class="lp-m">(${grup[g].length})</span></summary>
+      <table class="lp-t" style="margin-top:6px"><tbody>${grup[g].map(o => `<tr><td>${isE(o.nama)}</td><td>${isE(o.masalah)}</td></tr>`).join('')}</tbody></table></details>`).join('')}
+    ${B && B.jumlah ? intBkkHtml(B) : ''}
+    <details class="kr-kartu" style="max-width:none;margin-top:8px" id="is-atur" ontoggle="if(this.open)intAturMuat()"><summary style="cursor:pointer"><b>📘 Aturan jurnal per sumber (ATURAN_JURNAL)</b></summary><div id="is-atur-isi" class="hint">Memuat…</div></details>`;
+}
+function intBkkHtml(B) {
+  return `<div class="kr-kartu" style="max-width:none;margin:8px 0"><b>🧾 BKK tanpa jurnal — ${B.jumlah} BKK · Rp${isN(B.nilai)}</b>
+    <div class="hint" style="margin:4px 0 8px">${B.siap} BKK (Rp${isN(B.nilai_siap)}) siap dijurnal: akun kas/bank diambil dari jenis dana akun debet + rekening. Biaya transfer yang ditanggung BAZNAS dijurnal terpisah ke ${isE(B.akun_biaya)}: <b>Rp${isN(B.biaya)}</b>.
+      ${B.biaya_rekon && B.biaya_rekon.n ? `<br><b style="color:#b42318">Perhatian:</b> ditemukan ${B.biaya_rekon.n} jurnal biaya bank lain (Rp${isN(B.biaya_rekon.nilai)}) pada tanggal yang sama — periksa rekening koran agar biaya transfer tidak dicatat dua kali.` : ''}</div>
+    ${B.boleh_jurnal ? `<div class="lp-bar"><label style="display:flex;gap:4px;align-items:center;font-size:13px"><input type="checkbox" id="is-semua" checked onchange="document.querySelectorAll('.is-c:not(:disabled)').forEach(c=>c.checked=this.checked)"> pilih semua yang siap</label>
+      <label style="display:flex;gap:4px;align-items:center;font-size:13px"><input type="checkbox" id="is-biaya" checked> jurnalkan juga biaya transfer</label>
+      <button class="btn btn-primary btn-sm" type="button" onclick="intBkkJurnal(this)">⚡ Jurnalkan terpilih</button></div>` : ''}
+    <div class="lp-wrap" style="max-height:420px;overflow:auto"><table class="lp-t lp-hp"><thead><tr><th></th><th>No. BKK</th><th>Tanggal</th><th>Penerima</th><th class="r">Nilai</th><th>Debet</th><th>Kredit (kas/bank)</th><th class="r">Biaya trf</th></tr></thead><tbody>
+    ${B.data.map(o => `<tr><td data-l="Pilih"><input type="checkbox" class="is-c" data-no="${isE(o.no_bkk)}"${o.siap ? ' checked' : ' disabled'}></td><td data-l="No. BKK"><b>${isE(o.no_bkk)}</b><div class="lp-m">${isE(o.sumber)} · ${isE(o.ref)}</div></td>
+      <td data-l="Tanggal">${isE(o.tanggal)}</td><td data-l="Penerima">${isE(o.penerima)}</td><td class="r" data-l="Nilai">${isN(o.nilai)}</td><td data-l="Debet">${isE(o.nama_debit)}</td>
+      <td data-l="Kredit">${isE(o.nama_kredit)}${o.isi_kredit ? ' <span class="lp-tag kng">dilengkapi</span>' : ''}</td><td class="r" data-l="Biaya trf">${o.biaya ? isN(o.biaya) + (o.biaya_sudah ? ' ✓' : '') : o.biaya_tanggung === 'Penerima' ? '<span class="lp-m">ditanggung penerima</span>' : '—'}</td></tr>`).join('')}</tbody></table></div></div>`;
+}
+async function intBkkJurnal(btn) {
+  const no = [...document.querySelectorAll('.is-c:checked')].map(c => c.dataset.no); if (!no.length) return toast('Pilih BKK yang siap.', true);
+  const biaya = document.getElementById('is-biaya').checked;
+  if (!confirm(`Jurnalkan ${no.length} BKK${biaya ? ' beserta biaya transfer' : ''}? Tanggal jurnal = tanggal BKK. Hanya akun yang kosong yang dilengkapi.`)) return;
+  btn.disabled = true; btn.textContent = '⏳ Menjurnal…'; const r = await isApi('bkk_tertunda_jurnal', { no_bkk: no, biaya }); btn.disabled = false; btn.textContent = '⚡ Jurnalkan terpilih';
+  toast(r.pesan, !r.ok); if (r.ok) intSehatGambar(true);
+}
+async function intAturMuat() {
+  const el = document.getElementById('is-atur-isi'); if (!el) return; if (!isAtur) { const r = await isApi('aturan_jurnal_daftar'); if (!r.ok) { el.textContent = r.pesan; return; } isAtur = r.data; }
+  el.className = ''; el.innerHTML = `<div class="lp-wrap"><table class="lp-t lp-hp" style="margin-top:6px"><thead><tr><th>Kode</th><th>Sumber</th><th>Pemicu</th><th>Debet</th><th>Kredit</th><th>Dimensi</th><th>Status</th></tr></thead><tbody>
+    ${isAtur.map(a => `<tr><td data-l="Kode"><b>${isE(a.kode)}</b></td><td data-l="Sumber">${isE(a.sumber)}</td><td data-l="Pemicu">${isE(a.pemicu)}</td><td data-l="Debet">${isE(a.debet)}</td><td data-l="Kredit">${isE(a.kredit)}</td><td data-l="Dimensi">${isE(a.dimensi)}</td><td data-l="Status">${isE(a.status)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="hint" style="margin-top:6px">Peran akun diterjemahkan ke kode lewat CoA, Pemetaan Kas/Bank, pos RKAT (KKeu), dan Program Bantuan. Semua menu memakai satu mesin jurnal.</div>`;
+}
+
 // ═════════ v255 — 🏗 ASET & PENYUSUTAN (menu "segera" susut, kini aktif lewat KEU_AKTIF.susut) ═════════
 // v256: tampilan baru — kartu ringkasan, grafik & rencana, daftar kartu per kategori / tabel, detail bertab (Riwayat Koreksi, Dokumen),
 // form 3 langkah, saldo awal migrasi, Perlu dicek, tab per peran (data keuangan tidak dikirim server ke Bagian Umum).
@@ -26211,7 +26257,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2027.01.01-1622';
+const APP_VERSI='2027.01.01-1744';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
