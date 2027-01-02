@@ -411,3 +411,56 @@ body.kb-beranda.kb-mode-detail #kabar-app{max-width:none;margin:0}
 .kb-petugas-tombol{display:flex;gap:10px;margin-top:16px}
 .kb-petugas-tombol>*{flex:1;justify-content:center;text-align:center;min-height:48px}
 .kb-petugas-tombol [data-pq=batal]{background:#fff;color:#0a6654;border:2px solid #0a6654}
+/* ── v268: tata letak & widget ── */
+.kb-beranda .lp-hero{padding-bottom:72px}
+.tl-baris{padding:0 0 24px;background:#fff}
+.lp-hero+.tl-baris{padding-top:32px}
+.lp-sec+.tl-baris{padding-top:56px}
+.tl-baris:has(+.lp-sec){padding-bottom:72px}
+.kb-beranda .tl-baris .kb-slider{margin:0}
+.tl-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:24px}
+.tl-w{grid-column:span var(--tl,6);container-type:inline-size;display:grid;min-width:0}
+.tl-w>*{min-width:0}
+.tl-w h2{margin:0;font-size:22px;line-height:1.25;text-wrap:balance}
+.tl-w p{margin:0}
+/* angka dampak */
+.tl-dampak{border:1px solid var(--lp-line);border-radius:24px;background:#fff;padding:24px;display:grid;gap:20px;align-content:center}
+.tl-djudul p{font-size:14px;color:var(--lp-muted);margin-top:6px;max-width:46ch}
+.tl-dangka{display:grid;grid-template-columns:1fr 1fr;gap:18px 20px}
+.tl-dangka>div{border-top:2px solid var(--lp-emas);padding-top:10px;min-width:0}
+.tl-dangka b{display:block;font:800 clamp(22px,8cqi,30px)/1.1 var(--lp-h);color:var(--lp-em-d);letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tl-dangka span{display:block;font-size:14px;line-height:1.4;color:var(--lp-body);margin-top:4px}
+.tl-dangka i{display:block;font-style:normal;font-weight:700;color:var(--lp-em-l)}
+.tl-dangka [data-upz]{cursor:pointer}.tl-dangka [data-upz]:hover i{text-decoration:underline}
+@container (min-width:860px){.tl-dampak{grid-template-columns:minmax(0,1fr) minmax(0,2.2fr);gap:40px;padding:32px;align-items:center}.tl-dangka{grid-template-columns:repeat(4,minmax(0,1fr))}.tl-dangka b{font-size:clamp(24px,2.9cqi,34px)}}
+/* kampanye unggulan */
+.tl-ung{border:1px solid var(--lp-line);border-radius:24px;background:#fff;overflow:hidden;display:flex;flex-direction:column}
+.tl-ufoto{display:grid;place-items:center;aspect-ratio:16/9;background:var(--lp-mint);overflow:hidden;font-size:48px}
+.tl-ufoto img{width:100%;height:100%;object-fit:cover;display:block}
+.tl-uisi{padding:20px 22px 24px;display:flex;flex-direction:column;gap:10px;flex:1}
+.tl-tanda{font:700 13px/1.3 var(--lp-h);color:var(--lp-emas-tinta)}
+.tl-uisi h2 a{color:inherit;text-decoration:none}.tl-uisi h2 a:hover{color:var(--lp-em)}
+.tl-uisi>p{font-size:15px;line-height:1.55;color:var(--lp-body);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tl-uprog{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;font-size:14px;margin-top:auto}
+.tl-uprog .kb-bar{flex:1 0 100%}.tl-uprog b{color:var(--lp-em-d)}
+.tl-uaksi{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-top:6px}
+.tl-uaksi a{font-weight:700;font-size:15px;color:var(--lp-em);min-height:44px;display:inline-flex;align-items:center}
+@container (min-width:860px){.tl-ung{flex-direction:row}.tl-ufoto{flex:0 0 46%;aspect-ratio:auto;min-height:340px}.tl-uisi{padding:32px;justify-content:center}.tl-uprog{margin-top:8px}.tl-w .tl-uisi h2{font-size:28px}}
+/* hitung mundur */
+.tl-hit{border-radius:24px;padding:28px 24px;color:#fff;background:linear-gradient(165deg,#0B6B3E,#044E2B 60%,#022C18);display:flex;flex-direction:column;justify-content:center;gap:20px;position:relative;overflow:hidden;isolation:isolate}
+.tl-hit::before{content:"";position:absolute;inset:0;background:var(--lp-star);opacity:.14;z-index:-1}
+.tl-hangka{display:flex;align-items:baseline;gap:12px;flex:none}
+.tl-hangka b{font:800 clamp(72px,26cqi,128px)/.9 var(--lp-h);letter-spacing:-.05em;color:#F7B733;font-variant-numeric:tabular-nums}
+.tl-hangka b.kini{font-size:clamp(36px,12cqi,56px);letter-spacing:-.03em}
+.tl-hangka span{font:700 18px/1.2 var(--lp-h)}
+.kb-beranda .tl-hisi h2{color:#fff}
+.tl-hisi p{font-size:15px;color:#DCEBE2;margin-top:4px}.tl-hisi .tl-hajak{margin-top:10px;max-width:42ch}
+.tl-hisi .lp-btn{margin-top:18px}
+@container (min-width:860px){.tl-hit{flex-direction:row;align-items:center;justify-content:flex-start;gap:48px;padding:32px 40px}.tl-hangka b{font-size:112px}}
+/* beasiswa ringkas saat belum ada kabar penyaluran */
+.tl-bea{display:grid;gap:24px;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);align-items:center}
+.tl-bea>div:first-child b{display:block;font:800 72px/1 var(--lp-h);color:var(--lp-em-d);letter-spacing:-.04em}
+@media(max-width:760px){.tl-grid{gap:16px}.tl-w{grid-column:1/-1}.tl-baris{padding-bottom:16px}.tl-baris:has(+.lp-sec){padding-bottom:48px}.kb-beranda .lp-hero{padding-bottom:48px}.tl-bea{grid-template-columns:1fr}}
+/* pratinjau di aplikasi admin: hanya dilihat */
+.tl-pra body>*{pointer-events:none}.tl-pra .kb-cta-hp{display:none}.tl-pra .lp-rv{opacity:1;transform:none;transition:none}
+@media(min-width:900px){.kb-beranda .kb-steks .kb-hjudul{color:#fff}}

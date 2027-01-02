@@ -369,7 +369,7 @@
   const waKonfirm = (jenis, nominal) => 'https://wa.me/' + (C.wa || '6281271448282') + '?text=' + encodeURIComponent(`Assalamu'alaikum BAZNAS Kota Lubuklinggau.\nSaya ingin konfirmasi transfer:\n- Jenis: ${jenis}\n- Nominal: ${nominal ? rp(nominal) : ''}\n- Nama: \n- Bank pengirim: \nBukti transfer saya lampirkan. Mohon diterbitkan Bukti Setor Zakat (BSZ). Terima kasih.`);
   function lpToast(m) { const t = document.getElementById('lp-toast'); if (!t) return; t.textContent = m; t.classList.add('tampil'); clearTimeout(lpToast.t); lpToast.t = setTimeout(() => t.classList.remove('tampil'), 2400); }
   function lpHero(tayang) {
-    const ol = data && data.online_umum, x = data.kabar.find(z => z.foto), k = tayang.find(z => z.foto);
+    const dm = tlDampak(), ol = data && data.online_umum, x = data.kabar.find(z => z.foto), k = tayang.find(z => z.foto);
     const foto = x ? { id: x.id, f: x.foto, alt: 'Dokumentasi: ' + x.judul } : k ? { id: k.id, f: k.foto, alt: 'Kampanye: ' + k.judul } : null;
     const upz = +data.upz_aktif || 0;
     return `<section class="lp-hero" id="beranda"><div class="lp-wrap lp-hero-isi">
@@ -392,10 +392,10 @@
             <path d="M-10 282 C 70 262, 130 300, 210 280 S 340 258, 410 276 S 480 288, 510 272" fill="none" stroke="#7FD1A6" stroke-width="2.5" stroke-linecap="round" opacity=".55"/></svg>
         </div>
         <div class="lp-float lp-juara"><img src="linggau-juara.webp" alt="Logo Linggau Juara" width="40" height="39"><span>Bersinergi dengan<i>Pemerintah Kota Lubuklinggau</i></span></div>
-        <div class="lp-float lp-impact"><h4>Ringkasan dampak ${esc(data.dampak.tahun)}</h4>
-          <div class="lp-row"><span>Mustahik terbantu</span><b>${data.dampak.penerima.toLocaleString('id-ID')}</b></div>
+        <div class="lp-float lp-impact"><h4>${dm.penerima ? 'Ringkasan dampak ' + esc(dm.tahun) : 'Layanan kami'}</h4>
+          ${dm.penerima ? `<div class="lp-row"><span>Mustahik terbantu</span><b>${dm.penerima.toLocaleString('id-ID')}</b></div>` : ''}
           <div class="lp-row"><span>Kampanye aktif</span><b>${tayang.length}</b></div>
-          ${upz ? `<button type="button" class="lp-row lp-row-btn" data-upz title="Lihat daftar UPZ"><span>UPZ bersinergi</span><b>${upz.toLocaleString('id-ID')} ›</b></button>` : `<div class="lp-row"><span>Dana tersalurkan</span><b>${rpRingkas(data.dampak.tersalurkan)}</b></div>`}</div>
+          ${upz ? `<button type="button" class="lp-row lp-row-btn" data-upz title="Lihat daftar UPZ"><span>UPZ bersinergi</span><b>${upz.toLocaleString('id-ID')} ›</b></button>` : `<div class="lp-row"><span>Dana tersalurkan</span><b>${rpRingkas(dm.tersalurkan)}</b></div>`}</div>
       </div></div></section>`;
   }
   // v154: dialog daftar UPZ bersinergi (nama lembaga, kategori, wilayah; tanpa kontak/rekening). Penggalang perorangan: angka saja.
@@ -420,18 +420,6 @@
       <p class="kb-upz-cat">${U.perorangan ? `Ditambah <b>${U.perorangan.toLocaleString('id-ID')} penggalang perorangan</b> terverifikasi — namanya tidak ditampilkan untuk melindungi data pribadi. ` : ''}Lembaga Anda ingin menjadi UPZ? <a href="penggalang.html">Daftar di sini</a>.</p>`;
     d.dataset.kat = ''; isi(); if (d.showModal) d.showModal(); else d.setAttribute('open', '');
   }
-  function lpTrust(tayang) {
-    const upz = +data.upz_aktif || 0, bln = new Date(data.bulan_ini.bulan + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long' });
-    const kartu = (ik, angka, ket, kls, atr) => `<div class="lp-tcard lp-rv${kls ? ' ' + kls : ''}"${atr || ''}><div class="lp-ti">${ikonSvg(ik)}</div><div class="lp-num">${angka}</div><p>${ket}</p></div>`;
-    return `<section class="lp-trust kb-dampak" aria-label="Ringkasan penghimpunan & penyaluran"><div class="lp-wrap"><div class="lp-tgrid">
-      ${kartu('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 20a6.5 6.5 0 0 0-2-4.7"/>', `<strong data-hitung="${data.dampak.penerima}">${data.dampak.penerima.toLocaleString('id-ID')}</strong>`, `Penerima manfaat (mustahik) terbantu tahun ${esc(data.dampak.tahun)}`)}
-      ${kartu('<path d="M3 7h18v13H3z"/><path d="M16 13h2M3 10h18M7 3h10l2 4H5z"/>', `<strong>${rpRingkas(data.dampak.tersalurkan)}</strong>`, `Dana zakat, infak &amp; sedekah tersalurkan tahun ${esc(data.dampak.tahun)}`)}
-      ${upz ? kartu('<path d="M3 21h18M5 21V10l7-6 7 6v11M10 21v-6h4v6"/>', `<strong data-hitung="${upz}">${upz.toLocaleString('id-ID')}</strong>`, 'UPZ masjid, sekolah &amp; instansi bersinergi se-Kota Lubuklinggau <span class="lp-lihat">Lihat daftar ›</span>', 'lp-tcard-klik', ' data-upz role="button" tabindex="0" aria-label="Lihat daftar UPZ bersinergi"')
-        : kartu('<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>', `<strong>${tayang.length}</strong>`, 'Kampanye kebaikan sedang berjalan')}
-      ${data.himpun_bulan_ini && +data.himpun_bulan_ini.nilai ? kartu('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/>', `<strong>${rpRingkas(+data.himpun_bulan_ini.nilai)}</strong>`, `Donasi online bulan ${esc(bln)} · ${(+data.himpun_bulan_ini.transaksi || 0).toLocaleString('id-ID')} transaksi`, 'kb-himpun')
-        : kartu('<path d="M12 21s-7-6.3-7-11.5A7 7 0 0 1 19 9.5C19 14.7 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', '<strong>8</strong>', 'Kecamatan di Kota Lubuklinggau dilayani penyaluran')}
-    </div><p class="kb-cap lp-cap">Data langsung dari pembukuan BAZNAS Kota Lubuklinggau · diperbarui otomatis</p></div></section>`;
-  }
   function lpProgram() {
     const pc = Object.assign({ makmur: 50, cerdas: 25, peduli: 15, sehat: 10 }, C.pilar || {});
     return `<section class="lp-sec" id="program"><div class="lp-wrap">
@@ -448,12 +436,10 @@
     </div></section>`;
   }
   function lpKampanye(tayang, selesai) {
-    const hl = (data.highlight || []).length ? slider([]) : '';
     const ada = KAT_KMP.filter(([k]) => !k || tayang.some(x => kelasKmp(x) === k));
     return `<section class="lp-sec lp-lunak" id="kampanye"><div class="lp-wrap">
       <div class="lp-head lp-rv"><span class="lp-alis">Kabar Kebaikan</span><h2>Kampanye ZIS &amp; DSKL yang sedang berjalan</h2>
         <p>Pilih kampanye yang menyentuh hati Anda. Setiap donasi dicatat dan dilaporkan penyalurannya.</p></div>
-      ${hl}
       ${tayang.length ? `${ada.length > 2 ? `<div class="lp-pills" role="group" aria-label="Saring kampanye">${ada.map(([k, l]) => `<button type="button" class="lp-pill" data-fkmp="${k}" aria-pressed="${fKmp === k}">${l}</button>`).join('')}</div>` : ''}
         <div class="lp-rail" id="lp-rail" tabindex="0" aria-label="Daftar kampanye, geser ke samping"></div>`
         : '<div class="kb-kosong">Belum ada kampanye yang berjalan. Pantau terus halaman ini.</div>'}
@@ -468,6 +454,12 @@
     pasangFoto(box); animasiBar(box);
   }
   function lpJejak(bln) {
+    if (!data.kabar.length) {   // v268: belum ada kabar → bagian ini disembunyikan, kecuali ada data beasiswa untuk ditampilkan
+      const b = data.beasiswa; if (!b || !b.binaan_aktif) return '';
+      const J = b.per_jenjang.filter(j => !/belum dicatat/i.test(j.jenjang)), nil = j => typeof j.jumlah === 'number' ? j.jumlah : 2, mk = Math.max(1, ...J.map(nil));
+      return `<section class="lp-sec" id="kabar"><div class="lp-wrap tl-bea"><div class="lp-rv"><b>${esc(b.binaan_aktif)}</b><h2>penerima beasiswa aktif</h2><p>Kabar penyaluran akan tampil di sini setelah ditayangkan.</p></div>
+        ${J.length ? `<div class="lp-rv"><h3>Jenjang yang sudah tercatat</h3>${J.map(j => `<div class="kb-jen"><span>${esc(j.jenjang)}</span><div class="kb-bar"><i data-w="${Math.round(nil(j) / mk * 100)}"></i></div><b>${esc(j.jumlah)}</b></div>`).join('')}</div>` : ''}</div></section>`;
+    }
     return `<section class="lp-sec" id="kabar"><div class="lp-wrap">
       <div class="lp-head lp-rv"><span class="lp-alis">Jejak Kebaikan</span><h2>Kabar terbaru penyaluran zakat Anda</h2>
         <p>Dokumentasi program yang telah sampai ke tangan mustahik di Kota Lubuklinggau.</p></div>
@@ -476,8 +468,8 @@
         ${data.beasiswa ? `<button role="tab" aria-selected="${tabAktif === 'beasiswa'}" data-tab="beasiswa" id="beasiswa">Perkembangan Beasiswa</button>` : ''}
       </div>
       <div id="kb-panel">${tabAktif === 'beasiswa' ? panelBeasiswa()
-        : `<div class="kb-ringkas"><div class="h"><strong data-hitung="${data.bulan_ini.penerima}">${data.bulan_ini.penerima}</strong><small>Penerima bulan ${esc(bln)}</small></div>
-           <div class="e"><strong>${rpRingkas(data.bulan_ini.tersalurkan)}</strong><small>Disalurkan bulan ${esc(bln)}</small></div></div>` +
+        : (!data.bulan_ini.penerima && !data.bulan_ini.tersalurkan ? '' : `<div class="kb-ringkas"><div class="h"><strong data-hitung="${data.bulan_ini.penerima}">${data.bulan_ini.penerima}</strong><small>Penerima bulan ${esc(bln)}</small></div>
+           <div class="e"><strong>${rpRingkas(data.bulan_ini.tersalurkan)}</strong><small>Disalurkan bulan ${esc(bln)}</small></div></div>`) +
           (data.kabar.length ? filterKabar() + '<div class="kb-judul-bag">Kabar penyaluran terbaru · <span id="kb-jml"></span></div><div class="kb-grid lp-ngrid" id="kb-kabar-grid"></div>' : '<div class="kb-kosong">Belum ada kabar penyaluran.</div>')}</div>
     </div></section>`;
   }
@@ -835,6 +827,90 @@
     if (h === 'infak') { if (data && data.online_umum) { setTimeout(() => { OL.x = { id: '', umum: 'infak', judul: UMUM.infak.judul }; OL.d = OL.d.x === 'umum' ? OL.d : { x: 'umum' }; olForm(); }, 80); return 'zakat'; } return 'rekening'; }
     return h === 'beasiswa' ? 'kabar' : h;
   }
+  // ── v268: TATA LETAK — urutan, tampil/sembunyi, dan ukuran bagian diatur dari aplikasi admin (menu Highlight Kabar › Tata letak).
+  // Server lama / belum diatur → susunan bawaan di bawah. Pratinjau admin: kabar.html?pratinjau=1 (susunan dari localStorage, tidak bisa diklik).
+  const TL_BAWAAN = [['beranda'], ['banner'], ['dampak', 'penuh'], ['unggulan', 'setengah'], ['hitung', 'setengah'], ['kabar'], ['kampanye'], ['zakat'], ['qurban'], ['rekening'], ['program'], ['alur'], ['transparansi']];
+  const TL_WAJIB = ['beranda', 'zakat', 'rekening'], TL_KOLOM = { penuh: 6, setengah: 3, sepertiga: 2 };
+  const tlPra = /[?&]pratinjau=1(&|$)/.test(location.search);
+  function tlAtur() {
+    let t = data && data.tata_letak;
+    if (tlPra) { try { t = JSON.parse(localStorage.getItem('tl_pratinjau')) || t; } catch (e) { } }
+    const peta = new Map(TL_BAWAAN), out = [], ada = new Set();
+    const tambah = (id, x) => { if (ada.has(id)) return; ada.add(id); const w = peta.get(id); out.push({ id, tampil: TL_WAJIB.includes(id) || !(x && x.tampil === false), ukuran: w ? (x && TL_KOLOM[x.ukuran] ? x.ukuran : w) : '' }); };
+    tambah('beranda');
+    ((t && Array.isArray(t.susunan)) ? t.susunan : []).forEach(x => { if (x && peta.has(x.id)) tambah(x.id, x); });
+    TL_BAWAAN.forEach(([id]) => tambah(id));
+    return { susunan: out, opsi: (t && t.opsi) || {} };
+  }
+  const tlHariIni = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);   // WIB
+  const tlSelisih = t => Math.round((Date.parse(t + 'T00:00:00Z') - Date.parse(tlHariIni() + 'T00:00:00Z')) / 864e5);
+  /** Angka dampak: tahun berjalan; selama masih nol dipakai capaian tahun lalu dengan label tahunnya. */
+  function tlDampak() { const d = data.dampak, l = data.dampak_lalu; return !d.penerima && !d.tersalurkan && l && (l.penerima || l.tersalurkan) ? l : d; }
+  function tlUnggulan(tayang, o) { return tayang.find(k => k.id === o.kampanye_id) || tayang[0] || null; }
+
+  function wDampak(tayang) {
+    const d = tlDampak(), upz = +data.upz_aktif || 0, hb = data.himpun_bulan_ini || {}, bln = new Date(data.bulan_ini.bulan + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long' });
+    const K = [];
+    if (d.penerima) K.push([`<b data-hitung="${+d.penerima}">${(+d.penerima).toLocaleString('id-ID')}</b>`, 'mustahik terbantu']);
+    if (d.tersalurkan) K.push([`<b>${rpRingkas(d.tersalurkan)}</b>`, 'dana tersalurkan']);
+    if (+hb.nilai) K.push([`<b>${rpRingkas(+hb.nilai)}</b>`, 'donasi online ' + esc(bln)]);
+    if (upz) K.push([`<b data-hitung="${upz}">${upz.toLocaleString('id-ID')}</b>`, 'UPZ bersinergi <i>Lihat daftar</i>', ' data-upz role="button" tabindex="0" aria-label="Lihat daftar UPZ bersinergi"']);
+    if (K.length < 4) K.push(['<b>8</b>', 'kecamatan dilayani']);
+    if (K.length < 4 && tayang.length) K.push([`<b>${tayang.length}</b>`, 'kampanye berjalan']);
+    const angka = d.penerima || d.tersalurkan;
+    return `<div class="tl-dampak"><div class="tl-djudul"><h2>${angka ? 'Dampak zakat Anda tahun ' + esc(d.tahun) : 'Jangkauan layanan kami'}</h2><p>Langsung dari pembukuan BAZNAS Kota Lubuklinggau.${angka && d !== data.dampak ? ` Angka ${esc(data.dampak.tahun)} tampil setelah penyaluran pertama dicatat.` : ''}</p></div>
+      <div class="tl-dangka">${K.slice(0, 4).map(x => `<div${x[2] || ''}>${x[0]}<span>${x[1]}</span></div>`).join('')}</div></div>`;
+  }
+  function wUnggulan(k) {
+    if (!k) return '';
+    return `<article class="tl-ung"><a class="tl-ufoto" href="#${esc(k.id)}" tabindex="-1" aria-hidden="true">${k.foto ? `<img data-id="${esc(k.id)}" data-f="${esc(k.foto)}" alt="" loading="lazy">` : `<span class="kb-ph">${ikon[programKelas(k.program)]}</span>`}</a>
+      <div class="tl-uisi"><span class="tl-tanda">Kampanye unggulan</span><h2><a href="#${esc(k.id)}">${esc(k.judul)}</a></h2><p>${esc(k.ringkas)}</p>
+        <div class="tl-uprog"><div class="kb-bar" role="progressbar" aria-valuenow="${+k.persen || 0}" aria-valuemin="0" aria-valuemax="100" aria-label="Tercapai ${+k.persen || 0}%"><i data-w="${Math.min(100, +k.persen || 0)}"></i></div>
+          <span><b>${rp(k.terkumpul)}</b> dari ${rpRingkas(k.target)}</span><span>${k.sisa_hari ? 'Sisa ' + k.sisa_hari + ' hari' : 'Hari terakhir'}</span></div>
+        <div class="tl-uaksi"><button class="lp-btn lp-emas" type="button" data-donasi="${esc(k.id)}">Donasi sekarang</button><a href="#${esc(k.id)}">Lihat detail</a></div></div></article>`;
+  }
+  /** Tujuan hitung mundur. Pilihan admin yang sudah lewat/kosong → otomatis: acara terdekat, lalu batas kampanye unggulan. */
+  function tlTujuan(o, ung) {
+    const h = o.hitung || {}, q = data.qurban, sah = t => /^\d{4}-\d{2}-\d{2}$/.test(t || '') && tlSelisih(t) >= 0;
+    const idul = q && sah(q.iduladha) ? { judul: 'Iduladha', tgl: q.iduladha, kira: !q.iduladha_tetap, ajak: 'Siapkan qurban Anda dari sekarang, tunai atau menabung.', aksi: qbInfo() ? '<a class="lp-btn lp-emas" href="#qurban">Lihat pilihan qurban</a>' : '' } : null;
+    const kmp = ung && sah(ung.tanggal_berakhir) ? { judul: 'penutupan kampanye', tgl: ung.tanggal_berakhir, ajak: ung.judul, aksi: `<button class="lp-btn lp-emas" type="button" data-donasi="${esc(ung.id)}">Donasi sebelum ditutup</button>` } : null;
+    const u = urlAman(h.tombol_url), khs = h.jenis === 'khusus' && h.judul && sah(h.tanggal) ? { judul: h.judul, tgl: h.tanggal, kira: !!h.perkiraan, ajak: '', aksi: u ? `<a class="lp-btn lp-emas" href="${esc(u)}"${/^https:/.test(u) ? ' target="_blank" rel="noopener noreferrer"' : ''}>${esc(h.tombol_teks || 'Selengkapnya')}</a>` : '' } : null;
+    return { iduladha: idul, kampanye: kmp, khusus: khs }[h.jenis] || idul || kmp;
+  }
+  function wHitung(x) {
+    if (!x) return '';
+    const n = tlSelisih(x.tgl);
+    return `<div class="tl-hit"><div class="tl-hangka">${n ? `<b>${n}</b><span>hari lagi</span>` : '<b class="kini">Hari ini</b>'}</div>
+      <div class="tl-hisi"><h2>${n ? 'Menuju ' : ''}${esc(x.judul)}</h2><p>${tgl(x.tgl)}${x.kira ? ' (perkiraan)' : ''}</p>${x.ajak ? `<p class="tl-hajak">${esc(x.ajak)}</p>` : ''}${x.aksi}</div></div>`;
+  }
+  /** Banner: slide dari admin, sisanya kampanye berjalan selain yang sudah menjadi unggulan. */
+  function wBanner(tayang, ung) { return slider(tayang.filter(k => !ung || k.id !== ung.id)); }
+
+  function tlRangkai(tayang, selesai, bln) {
+    const A = tlAtur(), o = A.opsi, tampil = id => A.susunan.some(x => x.id === id && x.tampil), ung = tlUnggulan(tayang, o);
+    const isi = { beranda: () => lpHero(tayang), banner: () => wBanner(tayang, tampil('unggulan') ? ung : null), dampak: () => wDampak(tayang), unggulan: () => wUnggulan(ung), hitung: () => wHitung(tlTujuan(o, ung)),
+      kabar: () => lpJejak(bln), kampanye: () => lpKampanye(tayang, selesai), zakat: lpKalk, qurban: lpQurban, rekening: lpRekening, program: lpProgram, alur: lpAlur, transparansi: () => lpBencana() + lpTransparansi() };
+    let html = '', baris = [], jml = 0;
+    const tutup = () => {   // satu baris = 6 kolom; baris yang tidak penuh dibagi rata agar tidak ada ruang kosong
+      if (baris.length) html += `<div class="tl-baris"><div class="lp-wrap tl-grid">${baris.map(b => `<section class="tl-w lp-rv" data-tl="${b.id}" style="--tl:${jml < 6 ? 6 / baris.length : b.k}">${b.h}</section>`).join('')}</div></div>`;
+      baris = []; jml = 0;
+    };
+    A.susunan.forEach(x => {
+      if (!x.tampil) { if (x.id === 'qurban') document.querySelectorAll('[data-qb-nav]').forEach(a => { a.hidden = true; }); if (x.id === 'transparansi') { tutup(); html += lpBencana(); } return; }
+      const h = isi[x.id](); if (!h) return;
+      if (x.ukuran) { const k = TL_KOLOM[x.ukuran]; if (jml + k > 6) tutup(); baris.push({ id: x.id, h, k }); jml += k; }
+      else { tutup(); html += x.id === 'banner' ? `<div class="tl-baris"><div class="lp-wrap">${h}</div></div>` : h; }
+    });
+    tutup(); return html;
+  }
+  /** Setelah render: latar selang-seling mengikuti urutan, dan tautan menu ke bagian yang tidak tampil disembunyikan. */
+  function tlRapikan() {
+    let n = 0;
+    [...app.children].forEach(e => { if (e.classList.contains('tl-baris')) n = 0; else if (e.classList.contains('lp-sec') && !e.hidden) e.classList.toggle('lp-lunak', n++ % 2 === 0); });
+    ['program', 'kampanye', 'kabar'].forEach(id => document.querySelectorAll(`nav a[href="#${id}"],.lp-nav a[href="#${id}"]`).forEach(a => { a.hidden = !document.getElementById(id); }));
+  }
+  if (tlPra) { document.documentElement.classList.add('tl-pra'); addEventListener('storage', e => { if (e.key === 'tl_pratinjau' && data) { const y = scrollY; render(); scrollTo(0, y); } }); }
+
   function render() {
     if (!data) return;
     const h = decodeURIComponent(location.hash.slice(1));
@@ -844,7 +920,7 @@
     const tayang = data.kampanye.filter(k => k.status === 'Tayang'), selesai = data.kampanye.filter(k => k.status === 'Berakhir');
     const bln = new Date(data.bulan_ini.bulan + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long' });
     document.body.classList.remove('kb-mode-detail');
-    app.innerHTML = lpHero(tayang) + lpTrust(tayang) + lpProgram() + lpKampanye(tayang, selesai) + lpJejak(bln) + lpKalk() + lpQurban() + lpRekening() + lpAlur() + lpBencana() + lpTransparansi();
+    app.innerHTML = tlRangkai(tayang, selesai, bln); tlRapikan();
     isiKmp(); isiKabar(); isiBencana();
     pasangFoto(app); animasiBar(app); slMulai(); lpReveal(app);
     document.title = 'BAZNAS Kota Lubuklinggau — Sucikan Harta, Sejahterakan Umat';
@@ -1067,7 +1143,7 @@
     const a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a) return; const h = a.getAttribute('href').slice(1);
     if (['fitrah', 'fidyah', 'zakat', 'infak'].includes(h) && location.hash === '#' + h) { e.preventDefault(); kbKeSeksi(h); }
   });
-  function lpKalkUlang(gulir) { const s = document.querySelector('section#zakat'); if (!s) return; s.outerHTML = lpKalk(); const n = document.querySelector('section#zakat'); lpReveal(n); n.querySelectorAll('.lp-rv').forEach(e => e.classList.add('lp-in')); if (gulir) lpGulir('zakat'); }
+  function lpKalkUlang(gulir) { const s = document.querySelector('section#zakat'); if (!s) return; s.outerHTML = lpKalk(); const n = document.querySelector('section#zakat'); tlRapikan(); lpReveal(n); n.querySelectorAll('.lp-rv').forEach(e => e.classList.add('lp-in')); if (gulir) lpGulir('zakat'); }
   // v141: bayangan menu saat digulir & tahun di kaki halaman
   addEventListener('scroll', () => { const n = document.getElementById('lp-nav'); if (n) n.classList.toggle('lp-gulir', scrollY > 8); }, { passive: true });
   (function () { const th = document.getElementById('lp-th'); if (th) th.textContent = new Date().getFullYear(); })();
