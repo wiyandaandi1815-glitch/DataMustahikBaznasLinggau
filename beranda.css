@@ -464,3 +464,31 @@ body.kb-beranda.kb-mode-detail #kabar-app{max-width:none;margin:0}
 /* pratinjau di aplikasi admin: hanya dilihat */
 .tl-pra body>*{pointer-events:none}.tl-pra .kb-cta-hp{display:none}.tl-pra .lp-rv{opacity:1;transform:none;transition:none}
 @media(min-width:900px){.kb-beranda .kb-steks .kb-hjudul{color:#fff}}
+
+/* ── v269: tiga logo di header ── */
+.lp-logos{display:flex;align-items:center;gap:10px}
+.lp-logos [hidden]{display:none}
+.lp-lg{display:grid;place-items:center;height:46px;flex:none}
+.lp-lg img{display:block;height:44px;width:auto;max-width:64px;object-fit:contain}
+.lp-tile.ganti{background:none;box-shadow:none}.lp-tile.ganti img{width:46px;height:46px;object-fit:contain}
+@media(min-width:1081px) and (max-width:1240px){.lp-logos+.lp-nama small{display:none}.lp-logos{gap:7px}}
+@media(max-width:560px){.lp-logos+.lp-nama{display:none}.lp-logos{gap:8px}.lp-logos .lp-tile{width:42px;height:42px;border-radius:12px}.lp-logos .lp-tile img{width:34px}.lp-lg{height:42px}.lp-lg img{height:40px;max-width:52px}}
+@media(max-width:359px){.lp-logos{gap:5px}.lp-logos .lp-tile{width:36px;height:36px}.lp-logos .lp-tile img{width:29px}.lp-lg img{height:34px;max-width:40px}}
+/* ── v269: bingkai banner persis seukuran gambar (komputer 12:5, HP 1:1 / 12:5) ── */
+.kb-beranda .kb-sfoto{aspect-ratio:12/5}
+.kb-beranda .hp1 .kb-sfoto{aspect-ratio:1}
+.kb-beranda .kb-sfoto.utuh img{object-fit:contain}
+.kb-beranda .kb-sfoto.utuh{background:linear-gradient(135deg,#0B6B3E,#022C18)}
+@media(max-width:899px){.kb-beranda .kb-slider:not(.hp1) .kb-slide:not(.gbr) .kb-sfoto.utuh{aspect-ratio:16/10}}
+.kb-gtaut{position:absolute;inset:0;z-index:2}.kb-gtaut:focus-visible{outline:3px solid #F7B733;outline-offset:-4px}
+.kb-slide.gbr{position:relative}
+@media(min-width:900px){
+  .kb-beranda .kb-slides{height:auto;aspect-ratio:12/5}
+  .kb-beranda .kb-slide.gbr{position:absolute}
+  .kb-beranda .kb-sfoto{aspect-ratio:auto}
+  .kb-beranda .gbr .kb-sfoto::after{display:none}
+  .kb-beranda .kb-slide:not(.gbr) .kb-sfoto.utuh img{position:absolute;right:0;top:0;width:52%;height:100%}
+  .kb-beranda .kb-slide:not(.gbr) .kb-sfoto.utuh::after{display:none}
+  .kb-beranda .kb-steks{width:min(520px,42%)}
+  .kb-beranda .kb-slider:has(.gbr.aktif) .kb-snav{background:rgba(2,44,24,.62);border-radius:99px;padding:5px 8px}
+}

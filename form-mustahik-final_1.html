@@ -5712,7 +5712,7 @@ const hlE=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
     const ref=document.getElementById('tab-kt-btn');if(ref)ref.after(b);else bar.appendChild(b);
     const p=document.createElement('div');p.id='t-highlight';p.className='tab-pane';
     p.innerHTML=`<div class="main"><div class="pg-title">Highlight Kabar</div>
-      <div class="pg-sub">Banner geser di bagian atas <a href="kabar.html" target="_blank" rel="noopener noreferrer"><b>kabar.html</b></a>. Tayang maks. 5 slide: slide di sini (urut) lalu kampanye berjalan otomatis. Foto mendatar, minimal 1600×700 px; bagian kiri foto tertutup teks.</div>
+      <div class="pg-sub">Banner geser di bagian atas <a href="kabar.html" target="_blank" rel="noopener noreferrer"><b>kabar.html</b></a>. Tayang maks. 5 slide: slide di sini (urut) lalu kampanye berjalan otomatis. Ukuran gambar ada di bawah.</div>
       <div id="hl-atas" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px"></div>
       <div id="hl-daftar" class="hl-grid"><div class="hint">Memuat…</div></div></div>`;
     const imp=document.getElementById('t-import');(imp?imp.parentNode:document.body).insertBefore(p,imp||null);
@@ -5724,74 +5724,123 @@ const hlE=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 .hl-foto small{font-size:10px;border:1px solid rgba(255,255,255,.7);border-radius:99px;padding:1px 8px;align-self:flex-start;margin-bottom:4px}
 .hl-foto b{font-size:15px;line-height:1.2}.hl-isi{padding:10px 14px;font-size:12.5px;color:var(--g500);display:flex;flex-direction:column;gap:4px;flex:1}
 .hl-isi .hl-baris{display:flex;justify-content:space-between;gap:8px;align-items:center}
-.hl-pra{aspect-ratio:16/7;border-radius:10px;background:var(--g100) center/cover no-repeat;margin-top:6px}`;
+.hl-h{grid-column:1/-1;margin:8px 0 0;font-size:16px}
+.hl-uk{grid-column:1/-1;background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:14px 18px;display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center;font-size:13.5px}.hl-uk>b{flex:1 0 100%;font-size:14.5px}.hl-uk dl{display:flex;flex-wrap:wrap;gap:8px 28px;margin:0}.hl-uk dl div{display:flex;gap:8px;align-items:baseline}.hl-uk dt{color:var(--g500)}.hl-uk dd{margin:0;font-weight:700;font-size:17px;color:#00593b;font-variant-numeric:tabular-nums}
+.hl-dua{display:grid;grid-template-columns:2.4fr 1fr;gap:8px;padding:10px 10px 0;align-items:start}.hl-dua2{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px;align-items:start;margin:10px 0}
+.hl-bk{margin:0;min-width:0}.hl-bk figcaption{font-size:12px;color:var(--g500);margin-top:4px;line-height:1.35}.hl-bg{position:relative;overflow:hidden;border-radius:8px;background:linear-gradient(135deg,#0B6B3E,#022C18);aspect-ratio:1}.hl-bk.pc .hl-bg{aspect-ratio:12/5}
+.hl-bg img{width:100%;height:100%;object-fit:cover;display:block;position:absolute;inset:0}.hl-bg.utuh img{object-fit:contain}.hl-bg.utuh:has(.hl-tk) img{left:auto;right:0;width:52%}
+.hl-tk{position:absolute;inset:0;color:#fff;padding:0 5%;display:flex;flex-direction:column;justify-content:center;gap:4px;background:linear-gradient(90deg,rgba(0,89,59,.96),rgba(0,89,59,.88) 34%,rgba(0,89,59,.35) 58%,transparent 75%)}.hl-bg.utuh .hl-tk{background:none}
+.hl-tk b{max-width:44%;font-size:13px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.hl-tk small{font-size:9px;border:1px solid rgba(255,255,255,.7);border-radius:99px;padding:1px 7px;align-self:flex-start;max-width:44%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ingat{color:#8a5a00!important;font-weight:600}.hl-jd{font-size:14.5px;color:var(--g900,#1d2b25);line-height:1.3}.hl-no{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#00593b;color:#fff;font-size:13px}.hl-ak{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.hl-tp{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px 20px;font-size:13.5px}.hl-tp legend{font-weight:600;margin-bottom:4px}.hl-tp label{display:flex;gap:7px;align-items:center;font-weight:400}.hl-tp input{width:auto;margin:0}.hl-up>label{display:block;margin-bottom:6px}.hl-up input[type=file]{max-width:100%;margin-bottom:8px}
+@media(max-width:620px){.hl-dua2{grid-template-columns:1fr}.hl-up.hp .hl-bk{max-width:220px}}`;
     document.head.appendChild(st);
   };
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',pasang);else pasang();
 })();
 function hlStatus(h){const t=new Date(Date.now()+7*36e5).toISOString().slice(0,10);
   if(!h.aktif)return['Nonaktif','b-gray'];if(h.mulai&&h.mulai>t)return['Terjadwal','b-gold'];if(h.selesai&&h.selesai<t)return['Berakhir','b-gray'];return['Tayang','b-green'];}
-async function hlFoto(fid,el){if(!fid||!el)return;
-  if(!hlFotoCache[fid]){try{const r=await dbApi('highlight_foto',{foto:fid});if(r.ok)hlFotoCache[fid]='data:'+r.mime+';base64,'+r.base64;}catch(e){}}
-  if(hlFotoCache[fid])el.style.backgroundImage='url("'+hlFotoCache[fid]+'")';}
+// v269: tab Banner = semua gambar yang sedang tayang (slide buatan admin + kampanye), dengan pratinjau komputer & HP seukuran bingkai aslinya.
+const HL_UK={foto:{n:'Komputer',w:1920,h:800},foto_hp:{n:'HP',w:1080,h:1080}};let hlBaru={};
+const hlUkTeks=k=>HL_UK[k].w+' × '+HL_UK[k].h+' px';
+async function hlSrc(fid){if(!fid)return'';if(!hlFotoCache[fid]){try{const r=await dbApi('highlight_foto',{foto:fid});if(r.ok)hlFotoCache[fid]='data:'+r.mime+';base64,'+r.base64;}catch(e){}}return hlFotoCache[fid]||'';}
+const hlKmpSrc=k=>k.foto_asli?'/api/foto?id='+encodeURIComponent(k.id)+'&f='+encodeURIComponent(k.foto_asli):'';
+/** Bingkai pratinjau. Gambar yang rasionya tidak pas ditampilkan utuh, sama seperti di situs. */
+function hlBingkai(k,o){return `<figure class="hl-bk ${k==='foto'?'pc':'hp'}"><div class="hl-bg" data-k="${k}" data-fid="${hlE(o.fid||'')}" data-src="${hlE(o.src||'')}" data-pinjam="${o.pinjam?1:''}">${o.teks?'<div class="hl-tk">'+(o.label?'<small>'+hlE(o.label)+'</small>':'')+'<b>'+hlE(o.teks)+'</b></div>':''}</div><figcaption><b>${HL_UK[k].n}</b> <span>memuat…</span></figcaption></figure>`;}
+async function hlIsiBingkai(el,src){const k=el.dataset.k,u=HL_UK[k],c=el.parentNode.querySelector('figcaption span');src=src||el.dataset.src||await hlSrc(el.dataset.fid);
+  const lama=el.querySelector('img');if(lama)lama.remove();if(!src){c.textContent='belum ada gambar';return;}
+  const im=new Image();im.alt='';im.onload=()=>{const pas=Math.abs(im.naturalWidth/im.naturalHeight/(u.w/u.h)-1)<=.03;el.classList.toggle('utuh',!pas);
+    c.textContent=el.dataset.pinjam?'memakai gambar komputer':im.naturalWidth+' × '+im.naturalHeight+' px'+(pas?', pas':', belum pas');c.className=pas||el.dataset.pinjam?'':'ingat';};
+  im.onerror=()=>{c.textContent='gambar tidak dapat dimuat';};im.src=src;el.prepend(im);}
+function hlDua(o){return `<div class="hl-dua">${hlBingkai('foto',{fid:o.foto_id,src:o.asli,teks:o.gambar?'':o.judul,label:o.label})}${hlBingkai('foto_hp',o.foto_hp_id?{fid:o.foto_hp_id}:{fid:o.foto_id,src:o.asli,pinjam:true})}</div>`;}
+function hlTayangSekarang(r){return r.data.filter(h=>h.tayang).slice(0,r.maks_publik).map(h=>({h})).concat((r.kampanye||[]).filter(k=>k.tampil&&(!k.unggulan||k.foto_id)).map(k=>({k}))).slice(0,r.maks_publik);}
+function hlKartuSlide(h,no,boleh){const[s,c]=hlStatus(h);return `<div class="hl-kartu${h.aktif?'':' mati'}">${hlDua({foto_id:h.foto_id,foto_hp_id:h.foto_hp_id,judul:h.judul,label:h.label,gambar:h.tampilan==='gambar'})}
+  <div class="hl-isi"><div class="hl-baris">${no?'<b class="hl-no">'+no+'</b>':''}<span class="badge ${c}">${s}</span><span>Slide buatan admin, urutan ${h.urutan}</span></div><b class="hl-jd">${hlE(h.judul)}</b>
+  <div>${h.mulai||h.selesai?(h.mulai?pjTgl(h.mulai):'sekarang')+' – '+(h.selesai?pjTgl(h.selesai):'seterusnya'):'Tanpa batas tanggal'}${h.tombol_url?' · '+hlE(h.tombol_teks)+' → <span class="mono">'+hlE(h.tombol_url)+'</span>':''}</div>
+  ${boleh?`<div class="hl-ak"><button class="btn btn-outline btn-sm" type="button" onclick="hlForm('${hlE(h.id)}')">Ubah</button></div>`:''}</div></div>`;}
+function hlKartuKmp(k,no,boleh){const sb=!k.tampil?['Disembunyikan','b-gray']:k.unggulan&&!k.foto_id?['Tidak diulang','b-gray']:no?['Tayang','b-green']:['Menunggu tempat','b-gold'];
+  return `<div class="hl-kartu${no?'':' mati'}">${hlDua({foto_id:k.foto_id,foto_hp_id:k.foto_hp_id,asli:k.foto_id?'':hlKmpSrc(k),judul:k.judul,gambar:k.tampilan==='gambar'})}
+  <div class="hl-isi"><div class="hl-baris">${no?'<b class="hl-no">'+no+'</b>':''}<span class="badge ${sb[1]}">${sb[0]}</span><span>Otomatis dari kampanye</span></div><b class="hl-jd">${hlE(k.judul)}</b>
+  <div>${k.foto_id?'Memakai gambar khusus banner':'Memakai foto kampanye'} · sampai ${pjTgl(k.sampai)}</div>${k.tampil&&k.unggulan&&!k.foto_id?'<div>Sudah tampil sebagai Kampanye unggulan. Beri gambar khusus bila ingin tampil juga di banner.</div>':''}
+  ${boleh?`<div class="hl-ak"><button class="btn btn-outline btn-sm" type="button" onclick="hlKmpForm('${hlE(k.id)}')">Atur gambar</button><button class="btn btn-outline btn-sm" type="button" onclick="hlKmpTampil('${hlE(k.id)}',${!k.tampil},this)">${k.tampil?'Sembunyikan dari banner':'Tampilkan di banner'}</button></div>`:''}</div></div>`;}
 async function hlMuat(){
   const box=document.getElementById('hl-daftar');if(!box)return;box.innerHTML='<div class="hint">Memuat…</div>';
   let r;try{r=await dbApi('highlight_daftar');}catch(e){box.innerHTML='<div class="hint" style="color:var(--red)">Gagal terhubung ke server.</div>';return;}
   if(!r.ok){box.innerHTML='<div class="hint" style="color:var(--red)">'+hlE(r.pesan)+'</div>';return;}
-  hlData=r;const tayang=r.data.filter(h=>h.tayang).length;
-  document.getElementById('hl-atas').innerHTML=(r.boleh_ubah?'<button class="btn btn-primary" type="button" onclick="hlForm()">+ Slide baru</button>':'<span class="hint">Mengatur Highlight khusus Wakil Ketua I & III.</span>')+
-    `<span class="hint">${tayang} slide tayang${tayang>r.maks_publik?' — hanya '+r.maks_publik+' urutan teratas yang tampil':''}${tayang<r.maks_publik?' · sisa tempat diisi kampanye berjalan':''}</span><button class="btn btn-outline btn-sm" type="button" onclick="hlMuat()">↻ Muat ulang</button>`;
-  box.innerHTML=r.data.length?r.data.map(h=>{const[s,c]=hlStatus(h);return `<div class="hl-kartu${h.aktif?'':' mati'}">
-    <div class="hl-foto" data-hlf="${hlE(h.foto_id)}"><div>${h.label?'<small>'+hlE(h.label)+'</small>':''}<b>${hlE(h.judul)}</b></div></div>
-    <div class="hl-isi"><div class="hl-baris"><span class="badge ${c}">${s}</span><span class="mono">${hlE(h.id)} · urutan ${h.urutan}</span></div>
-      <div>${h.mulai||h.selesai?'📅 '+(h.mulai?pjTgl(h.mulai):'sekarang')+' – '+(h.selesai?pjTgl(h.selesai):'seterusnya'):'📅 Tanpa batas tanggal'}</div>
-      ${h.tombol_url?'<div>🔗 '+hlE(h.tombol_teks)+' → <span class="mono">'+hlE(h.tombol_url)+'</span></div>':''}
-      <div>✏️ ${hlE(h.diubah_oleh||h.dibuat_oleh)}</div>
-      ${r.boleh_ubah?`<div style="margin-top:6px"><button class="btn btn-outline btn-sm" type="button" onclick="hlForm('${hlE(h.id)}')">Ubah</button></div>`:''}</div></div>`;}).join('')
-    :'<div class="hint">Belum ada slide. Banner kabar.html memakai kampanye yang sedang berjalan.</div>';
-  box.querySelectorAll('[data-hlf]').forEach(el=>hlFoto(el.dataset.hlf,el));
+  hlData=r;const L=hlTayangSekarang(r),K=r.kampanye||[],idT=new Set(L.map(x=>(x.h||x.k).id)),B=r.boleh_ubah;
+  document.getElementById('hl-atas').innerHTML=(B?'<button class="btn btn-primary" type="button" onclick="hlForm()">+ Slide baru</button>':'<span class="hint">Mengatur banner khusus Wakil Ketua I & III.</span>')+
+    '<button class="btn btn-outline" type="button" onclick="hlMuat()">Muat ulang</button>';
+  const lainH=r.data.filter(h=>!idT.has(h.id)),lainK=K.filter(k=>!idT.has(k.id));
+  box.innerHTML=`${r.kampanye?'':'<div class="tl-galat hl-h" style="font-size:14px">Server belum diperbarui, jadi gambar HP dan gambar kampanye belum bisa disimpan. Pasang Code.gs dan tataletak.gs yang baru lebih dulu.</div>'}<div class="hl-uk"><b>Ukuran gambar banner (panjang × lebar)</b><dl><div><dt>Komputer</dt><dd>${hlUkTeks('foto')}</dd></div><div><dt>HP</dt><dd>${hlUkTeks('foto_hp')}</dd></div></dl><span>JPG, PNG, atau WEBP. Gambar dengan ukuran ini tampil penuh tanpa terpotong. Di gambar komputer, kosongkan pojok kanan bawah (320 × 140 px) karena ditempati tombol geser.</span></div>
+    <h3 class="hl-h">Tayang di banner sekarang (${L.length} dari maksimal ${r.maks_publik})</h3>${L.length?L.map((x,i)=>x.h?hlKartuSlide(x.h,i+1,B):hlKartuKmp(x.k,i+1,B)).join(''):'<div class="hint hl-h">Belum ada yang tayang, jadi banner tidak tampil di kabar.html. Buat slide baru untuk mengisinya.</div>'}
+    ${lainH.length||lainK.length?'<h3 class="hl-h">Tidak tayang</h3>'+lainH.map(h=>hlKartuSlide(h,0,B)).join('')+lainK.map(k=>hlKartuKmp(k,0,B)).join(''):''}`;
+  box.querySelectorAll('.hl-bg').forEach(el=>hlIsiBingkai(el));
 }
 function hlModal(judul,isi,tombol){let m=document.getElementById('modal-hl');
-  if(!m){m=document.createElement('div');m.className='modal-overlay';m.id='modal-hl';m.innerHTML='<div class="modal" style="max-width:720px"><div class="modal-hdr"><h3 id="hl-judul"></h3><button class="x-btn" onclick="closeModal(\'modal-hl\')">×</button></div><div class="modal-body" id="hl-isi"></div><div class="modal-ftr" id="hl-ftr"></div></div>';document.body.appendChild(m);}
+  if(!m){m=document.createElement('div');m.className='modal-overlay';m.id='modal-hl';m.innerHTML='<div class="modal" style="max-width:760px"><div class="modal-hdr"><h3 id="hl-judul"></h3><button class="x-btn" aria-label="Tutup" onclick="closeModal(\'modal-hl\')">×</button></div><div class="modal-body" id="hl-isi"></div><div class="modal-ftr" id="hl-ftr"></div></div>';document.body.appendChild(m);}
   document.getElementById('hl-judul').textContent=judul;document.getElementById('hl-isi').innerHTML=isi;document.getElementById('hl-ftr').innerHTML=tombol;openModal('modal-hl');}
+/** Bagian gambar di formulir: tampilan + dua unggahan dengan pratinjau. o: {foto_id, foto_hp_id, asli, tampilan, wajib} */
+function hlGambarForm(o){const satu=(k,ada)=>`<div class="hl-up ${k==='foto'?'pc':'hp'}"><label for="hl-f-${k}"><b>Gambar ${HL_UK[k].n}: ${hlUkTeks(k)}</b>${k==='foto_hp'?' (boleh kosong)':o.wajib?' <span style="color:var(--red)">*</span>':''}</label>
+    <input id="hl-f-${k}" type="file" accept="image/jpeg,image/png,image/webp" onchange="hlPilih(this,'${k}')"/>${hlBingkai(k,k==='foto'?{fid:o.foto_id,src:o.foto_id?'':o.asli}:o.foto_hp_id?{fid:o.foto_hp_id}:{fid:o.foto_id,src:o.foto_id?'':o.asli,pinjam:true})}
+    <div class="hint" id="hl-p-${k}"></div>${k==='foto_hp'&&ada?'<button class="btn btn-outline btn-sm" type="button" id="hl-lepas-hp" onclick="hlLepasHp()">Hapus gambar HP</button>':''}</div>`;
+  return `<fieldset class="hl-tp"><legend>Tampilan</legend><label><input type="radio" name="hl-tp" value="teks" ${o.tampilan!=='gambar'?'checked':''} onchange="hlTeksPra()"/> Teks dan tombol di atas gambar</label><label><input type="radio" name="hl-tp" value="gambar" ${o.tampilan==='gambar'?'checked':''} onchange="hlTeksPra()"/> Gambar saja (tulisan sudah ada di desain)</label></fieldset>
+    <div class="hl-dua2">${satu('foto')}${satu('foto_hp',!!o.foto_hp_id)}</div>`;}
+function hlTeksPra(){const el=document.querySelector('#hl-isi .hl-up.pc .hl-bg');if(!el)return;const t=document.querySelector('[name=hl-tp]:checked').value==='teks',j=document.getElementById('hl-f-judul'),l=document.getElementById('hl-f-label');
+  let d=el.querySelector('.hl-tk');if(d)d.remove();if(t){d=document.createElement('div');d.className='hl-tk';d.innerHTML=(l&&l.value?'<small>'+hlE(l.value)+'</small>':'')+'<b>'+hlE(j?j.value||'Judul slide':el.dataset.judul||'')+'</b>';el.appendChild(d);}
+  const p=document.getElementById('hl-p-foto');if(p&&!hlBaru.foto)p.textContent=t?'Bagian kiri tertutup teks. Letakkan objek utama di sebelah kanan.':'Seluruh gambar terlihat dan bisa diklik.';}
+function hlPilih(inp,k){const f=inp.files&&inp.files[0];if(!f)return;const U=HL_UK[k],p=document.getElementById('hl-p-'+k),img=new Image(),u=URL.createObjectURL(f);
+  img.onerror=()=>{URL.revokeObjectURL(u);p.textContent='File ini bukan gambar yang bisa dibaca. Pilih JPG, PNG, atau WEBP.';p.className='hint ingat';inp.value='';};
+  img.onload=()=>{const s=Math.min(1,U.w/img.width,U.h*2/img.height),W=Math.round(img.width*s),H=Math.round(img.height*s),c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(img,0,0,W,H);
+    const d=c.toDataURL('image/jpeg',.9);URL.revokeObjectURL(u);hlBaru[k]={mime:'image/jpeg',base64:d.split(',')[1]};if(k==='foto_hp')hlBaru.lepas_foto_hp=false;
+    const pas=Math.abs(img.width/img.height/(U.w/U.h)-1)<=.03,kecil=img.width<U.w*.6;p.className='hint'+(pas&&!kecil?'':' ingat');
+    p.textContent=!pas?`Gambar Anda ${img.width} × ${img.height} px, yang pas ${hlUkTeks(k)}. Gambar tetap tampil utuh, tetapi ada ruang kosong di sisinya.`:kecil?`Gambar Anda ${img.width} × ${img.height} px. Rasionya pas, tetapi terlalu kecil sehingga bisa terlihat buram.`:`Ukuran pas: ${img.width} × ${img.height} px.`;
+    const up=document.querySelectorAll('#hl-isi .hl-up .hl-bg');const el=k==='foto'?up[0]:up[1];el.dataset.pinjam='';hlIsiBingkai(el,d);if(k==='foto'&&up[1].dataset.pinjam)hlIsiBingkai(up[1],d);hlTeksPra();};
+  img.src=u;}
+function hlLepasHp(){hlBaru.foto_hp=null;hlBaru.lepas_foto_hp=true;document.getElementById('hl-f-foto_hp').value='';document.getElementById('hl-lepas-hp').hidden=true;const p=document.getElementById('hl-p-foto_hp');p.className='hint';p.textContent='Gambar HP dihapus saat disimpan. HP memakai gambar komputer.';
+  const up=document.querySelectorAll('#hl-isi .hl-up .hl-bg'),im=up[0].querySelector('img');up[1].dataset.pinjam='1';hlIsiBingkai(up[1],im?im.src:'');}
+const HL_GALAT='<div id="hl-galat" role="alert" style="display:none;background:#fdecea;border:1px solid #f5c6c0;color:#c0392b;border-radius:8px;padding:8px 12px;margin-bottom:10px"></div>';
 function hlForm(id){
-  const h=id&&hlData?hlData.data.find(x=>x.id===id):null;if(id&&!h)return;hlFotoBaru=null;
+  const h=id&&hlData?hlData.data.find(x=>x.id===id):null;if(id&&!h)return;hlBaru={};
   const v=k=>hlE(h?h[k]:'');
-  hlModal(h?'Ubah '+h.id:'Slide Highlight baru',`<div id="hl-galat" style="display:none;background:#fdecea;border:1px solid #f5c6c0;color:#c0392b;border-radius:8px;padding:8px 12px;margin-bottom:10px"></div>
-    <div class="grid g2">
-    <div class="field c2"><label>Judul besar <span style="color:var(--red)">*</span></label><input id="hl-f-judul" maxlength="90" value="${v('judul')}" placeholder="mis. Tebar Kebaikan, Raih Keberkahan."/></div>
-    <div class="field"><label>Label kecil</label><input id="hl-f-label" maxlength="40" value="${v('label')}" placeholder="mis. Zakat untuk Negeri"/></div>
+  hlModal(h?'Ubah slide':'Slide baru',HL_GALAT+`<div class="grid g2">
+    <div class="field c2"><label>Judul besar <span style="color:var(--red)">*</span></label><input id="hl-f-judul" maxlength="90" value="${v('judul')}" oninput="hlTeksPra()" placeholder="mis. Tebar Kebaikan, Raih Keberkahan."/></div>
+    <div class="field c2">${hlGambarForm({foto_id:h&&h.foto_id,foto_hp_id:h&&h.foto_hp_id,tampilan:h&&h.tampilan,wajib:!h})}<div class="hint">Gunakan foto kegiatan sendiri dengan izin penerima; hindari wajah anak tanpa izin wali.</div></div>
+    <div class="field"><label>Label kecil</label><input id="hl-f-label" maxlength="40" value="${v('label')}" oninput="hlTeksPra()" placeholder="mis. Zakat untuk Negeri"/></div>
     <div class="field"><label>Urutan tampil</label><input id="hl-f-urutan" type="number" min="1" max="99" value="${h?h.urutan:1}"/></div>
     <div class="field c2"><label>Teks ajakan</label><textarea id="hl-f-teks" maxlength="200" rows="2" placeholder="1–2 kalimat">${v('teks')}</textarea></div>
     <div class="field"><label>Teks tombol</label><input id="hl-f-tt" maxlength="30" value="${v('tombol_teks')}" placeholder="mis. Tunaikan zakat"/></div>
     <div class="field"><label>Tautan tombol</label><input id="hl-f-url" maxlength="300" value="${v('tombol_url')}" placeholder="muzaki.html · #kabar · https://…"/></div>
     <div class="field"><label>Tayang mulai</label><input id="hl-f-mulai" type="date" value="${v('mulai')}"/></div>
     <div class="field"><label>Tayang sampai</label><input id="hl-f-selesai" type="date" value="${v('selesai')}"/></div>
-    <div class="field c2"><label><input type="checkbox" id="hl-f-aktif" ${!h||h.aktif?'checked':''}/> Aktif (hilangkan centang untuk menurunkan slide; data tidak dihapus)</label></div>
-    <div class="field c2"><label>Foto banner ${h?'(kosongkan bila tidak diganti)':'<span style="color:var(--red)">*</span>'}</label><input id="hl-f-foto" type="file" accept="image/jpeg,image/png,image/webp" onchange="hlPilihFoto(this)"/>
-      <div class="hint">Mendatar ±16:7, minimal 1600×700 px. Gunakan foto kegiatan sendiri dengan izin penerima; hindari wajah anak tanpa izin wali.</div>
-      <div class="hl-pra" id="hl-pra"></div></div></div>`,
+    <div class="field c2"><label><input type="checkbox" id="hl-f-aktif" ${!h||h.aktif?'checked':''}/> Aktif (hilangkan centang untuk menurunkan slide; data tidak dihapus)</label></div></div>`,
     `<button class="btn btn-outline" onclick="closeModal('modal-hl')">Batal</button><button class="btn btn-primary" id="hl-simpan" onclick="hlSimpan(${h?`'${hlE(h.id)}'`:'null'})">Simpan</button>`);
-  if(h)hlFoto(h.foto_id,document.getElementById('hl-pra'));
+  document.querySelectorAll('#hl-isi .hl-bg').forEach(el=>hlIsiBingkai(el));hlTeksPra();
 }
-function hlPilihFoto(inp){const f=inp.files&&inp.files[0];if(!f)return;
-  const img=new Image(),u=URL.createObjectURL(f);img.onload=()=>{const W=Math.min(2000,img.width),H=Math.round(img.height*W/img.width),c=document.createElement('canvas');c.width=W;c.height=H;
-    c.getContext('2d').drawImage(img,0,0,W,H);const d=c.toDataURL('image/jpeg',0.85);hlFotoBaru={mime:'image/jpeg',base64:d.split(',')[1]};
-    document.getElementById('hl-pra').style.backgroundImage='url("'+d+'")';URL.revokeObjectURL(u);
-    if(img.width<1200||img.width/img.height<1.6)toast('Foto kecil/kurang mendatar — banner bisa terlihat pecah atau terpotong.',true);};
-  img.src=u;}
-async function hlSimpan(id){
-  const g=document.getElementById('hl-galat'),b=document.getElementById('hl-simpan'),val=k=>document.getElementById('hl-f-'+k).value;
-  const d={id:id||'',judul:val('judul'),label:val('label'),urutan:val('urutan'),teks:val('teks'),tombol_teks:val('tt'),tombol_url:val('url').trim(),mulai:val('mulai'),selesai:val('selesai'),aktif:document.getElementById('hl-f-aktif').checked};
-  if(hlFotoBaru)d.foto=hlFotoBaru;b.disabled=true;g.style.display='none';
-  try{const r=await dbApi('highlight_simpan',d);if(!r.ok){g.textContent=r.pesan;g.style.display='block';return;}
-    toast(r.pesan);closeModal('modal-hl');hlMuat();}catch(e){toast('Gagal terhubung ke server.',true);}finally{b.disabled=false;}
-}
+function hlFotoKirim(d){d.tampilan=document.querySelector('[name=hl-tp]:checked').value;if(hlBaru.foto)d.foto=hlBaru.foto;if(hlBaru.foto_hp)d.foto_hp=hlBaru.foto_hp;if(hlBaru.lepas_foto_hp)d.lepas_foto_hp=true;return d;}
+async function hlKirim(aksi,d){const g=document.getElementById('hl-galat'),b=document.getElementById('hl-simpan');b.disabled=true;b.textContent='Menyimpan…';g.style.display='none';
+  try{const r=await dbApi(aksi,d);if(!r.ok){g.textContent=r.pesan;g.style.display='block';g.scrollIntoView({block:'nearest'});return;}toast(r.pesan);closeModal('modal-hl');hlMuat();}catch(e){g.textContent='Gagal terhubung ke server. Belum tersimpan; coba lagi.';g.style.display='block';}finally{b.disabled=false;b.textContent='Simpan';}}
+function hlSimpan(id){const val=k=>document.getElementById('hl-f-'+k).value;
+  return hlKirim('highlight_simpan',hlFotoKirim({id:id||'',judul:val('judul'),label:val('label'),urutan:val('urutan'),teks:val('teks'),tombol_teks:val('tt'),tombol_url:val('url').trim(),mulai:val('mulai'),selesai:val('selesai'),aktif:document.getElementById('hl-f-aktif').checked}));}
+function hlKmpForm(id){const k=(hlData.kampanye||[]).find(x=>x.id===id);if(!k)return;hlBaru={};
+  hlModal('Gambar banner kampanye',HL_GALAT+`<p style="margin:0 0 10px"><b>${hlE(k.judul)}</b></p><p class="hint">Gambar di sini hanya untuk banner. Foto asli kampanye tidak berubah.</p>
+    <label style="display:block;margin:0 0 10px"><input type="checkbox" id="hl-f-tampil" ${k.tampil?'checked':''}/> Tampilkan kampanye ini di banner</label>${hlGambarForm({foto_id:k.foto_id,foto_hp_id:k.foto_hp_id,asli:hlKmpSrc(k),tampilan:k.tampilan})}
+    ${k.foto_id?'<button class="btn btn-outline btn-sm" type="button" id="hl-asli" onclick="hlPakaiAsli()">Pakai foto kampanye lagi</button>':''}`,
+    `<button class="btn btn-outline" onclick="closeModal('modal-hl')">Batal</button><button class="btn btn-primary" id="hl-simpan" onclick="hlKmpSimpan('${hlE(k.id)}')">Simpan</button>`);
+  document.querySelectorAll('#hl-isi .hl-bg').forEach(el=>{el.dataset.judul=k.judul;hlIsiBingkai(el);});hlTeksPra();}
+function hlPakaiAsli(){const k=hlData.kampanye.find(x=>x.judul===document.querySelector('#hl-isi .hl-bg').dataset.judul);hlBaru={lepas_foto:true,lepas_foto_hp:true};document.getElementById('hl-asli').hidden=true;document.querySelector('[name=hl-tp][value=teks]').checked=true;
+  document.querySelectorAll('#hl-isi .hl-bg').forEach((el,i)=>{el.dataset.pinjam=i?'1':'';hlIsiBingkai(el,hlKmpSrc(k));});const b=document.getElementById('hl-lepas-hp');if(b)b.hidden=true;hlTeksPra();}
+function hlKmpSimpan(id){const k=hlData.kampanye.find(x=>x.id===id),d=hlFotoKirim({id,tampil:document.getElementById('hl-f-tampil').checked});if(hlBaru.lepas_foto&&!hlBaru.foto)d.lepas_foto=true;
+  if(d.tampilan==='gambar'&&!d.foto&&(!k.foto_id||d.lepas_foto)){const g=document.getElementById('hl-galat');g.textContent='Pilih gambar komputer dulu untuk memakai tampilan gambar saja.';g.style.display='block';g.scrollIntoView({block:'nearest'});return;}
+  return hlKirim('highlight_kmp_simpan',d);}
+async function hlKmpTampil(id,tampil,b){const k=hlData.kampanye.find(x=>x.id===id);b.disabled=true;
+  try{const r=await dbApi('highlight_kmp_simpan',{id,tampil,tampilan:k.tampilan});if(r.ok){toast(tampil?'Kampanye ditampilkan di banner.':'Kampanye disembunyikan dari banner.');hlMuat();}else{toast(r.pesan,true);b.disabled=false;}}catch(e){toast('Gagal terhubung ke server.',true);b.disabled=false;}}
 
 // ════════════════════════════════════════════
 // v268 — TATA LETAK KABAR: urutan, tampil/sembunyi, dan ukuran bagian kabar.html (di dalam menu Highlight Kabar). WK1 & WK3 mengubah; lainnya melihat.
 // Pratinjau = kabar.html?pratinjau=1 dalam bingkai; susunan dititipkan lewat localStorage "tl_pratinjau" dan belum terlihat pengunjung sampai diterbitkan.
 // ════════════════════════════════════════════
+let tlAsli=null,tlBuka=new Set();
+const TL_LOGO=[['Logo BAZNAS','logo-baznas.webp'],['Lambang Kota Lubuklinggau','lambang-kota.webp'],['Logo Linggau Juara','linggau-juara.webp']];
 let tlData=null,tlKini=null,tlAsal='',tlSeret=null,tlLayar='hp';
 const TL_KET={beranda:'Selalu di atas',banner:'Slide Highlight, sisanya kampanye berjalan',dampak:'Mustahik, dana tersalurkan, UPZ',unggulan:'Satu kampanye pilihan dengan tombol donasi',hitung:'Hari menuju acara atau batas kampanye',
   kabar:'Tersembunyi sendiri selama belum ada isinya',kampanye:'Semua kampanye berjalan dan selesai',zakat:'Selalu tampil, dituju tombol Tunaikan di HP',qurban:'Tersembunyi sendiri bila program tidak dibuka',rekening:'Selalu tampil',program:'Makmur, Cerdas, Peduli, Sehat',alur:'Tiga langkah berzakat',transparansi:'Laporan dan pengawasan'};
@@ -5805,7 +5854,7 @@ const tlSalin=o=>JSON.parse(JSON.stringify(o)),tlUbah=()=>tlKini&&JSON.stringify
     a.before(pil);d.after(k);
     pil.onclick=e=>{const b=e.target.closest('[data-tlv]');if(!b)return;const t=b.dataset.tlv==='tata';
       pil.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));a.style.display=t?'none':'flex';d.style.display=t?'none':'';k.hidden=!t;if(t&&!tlUbah())tlMuat();};
-    k.addEventListener('click',tlKlik);k.addEventListener('change',tlIsi);k.addEventListener('input',e=>{if(e.target.matches('input[type=text]'))tlIsi(e);});
+    k.addEventListener('click',tlKlik);k.addEventListener('change',tlIsi);k.addEventListener('input',e=>{if(e.target.matches('input[type=text],textarea'))tlIsi(e);});
     k.addEventListener('dragstart',e=>{const r=e.target.closest&&e.target.closest('.tl-item[draggable=true]');if(!r)return;tlSeret=r.dataset.id;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',tlSeret);r.classList.add('seret');});
     k.addEventListener('dragover',e=>{const r=e.target.closest('.tl-item');if(!tlSeret||!r)return;e.preventDefault();k.querySelectorAll('.tuju').forEach(x=>x.classList.remove('tuju'));if(r.dataset.id!==tlSeret&&r.dataset.id!=='beranda')r.classList.add('tuju');});
     k.addEventListener('drop',e=>{const r=e.target.closest('.tl-item');if(!tlSeret||!r)return;e.preventDefault();const S=tlKini.susunan;tlPindah(tlSeret,S.findIndex(x=>x.id===r.dataset.id));tlSeret=null;});
@@ -5829,10 +5878,12 @@ const tlSalin=o=>JSON.parse(JSON.stringify(o)),tlUbah=()=>tlKini&&JSON.stringify
 .tl-uk{display:inline-flex;background:var(--g100);border-radius:9px;padding:3px}.tl-uk button{padding:6px 12px;font-size:12.5px}
 .tl-pra-k{position:sticky;top:70px}.tl-bingkai{border:1px solid #cfd8d4;border-radius:14px;overflow:hidden;background:#fff;height:min(640px,calc(100vh - 190px));position:relative}
 .tl-bingkai iframe{border:0;transform-origin:0 0;position:absolute;left:0;top:0}
+.tl-teks{grid-column:2/-1;display:grid;gap:10px;padding:10px 0 6px;border-top:1px dashed #cfd8d4}.tl-teks label{display:grid;gap:4px;font-size:12.5px;color:var(--g500)}.tl-teks input,.tl-teks textarea{font:inherit;font-size:14px;line-height:1.45;padding:8px 10px;border:1px solid #cfd8d4;border-radius:8px;width:100%;box-sizing:border-box;background:#fff;color:#1d2b25;resize:vertical}.tl-teks .beda{border-color:#00593b}
+.tl-logo{background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:14px;margin-bottom:14px}.tl-logo>b{font-size:14px}.tl-l3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:10px}.tl-l1{display:grid;gap:8px;justify-items:start;align-content:start;font-size:13px;min-width:0}.tl-l1 .kt{width:72px;height:72px;border-radius:12px;background:var(--g100);display:grid;place-items:center}.tl-l1 .kt.gelap{background:radial-gradient(circle at 50% 35%,#1E5B3A,#06281A)}.tl-l1 img{max-width:60px;max-height:60px}.tl-l1 input[type=file]{position:absolute;opacity:0;width:1px;height:1px}.tl-l1 label.btn{cursor:pointer}.tl-l1 input[type=file]:focus-visible+span{outline:3px solid #C9A227}
 .tl-galat{background:#fdecea;border:1px solid #f5c6c0;color:#a93226;border-radius:8px;padding:8px 12px;margin-bottom:12px}
 #tl-kotak :focus-visible,.tl-pil :focus-visible{outline:3px solid #C9A227;outline-offset:1px}
 @media(max-width:1100px){.tl-kerja{grid-template-columns:minmax(0,1fr)}.tl-pra-k{position:static}}
-@media(max-width:560px){.tl-item{grid-template-columns:minmax(0,1fr) auto}.tl-peg{display:none}.tl-sk{grid-column:1}.tl-ak{grid-column:2;grid-row:1}.tl-opsi{grid-column:1/-1}.tl-ak button{width:42px;height:42px}}`;
+@media(max-width:560px){.tl-teks{grid-column:1/-1}.tl-item{grid-template-columns:minmax(0,1fr) auto}.tl-peg{display:none}.tl-sk{grid-column:1}.tl-ak{grid-column:2;grid-row:1}.tl-opsi{grid-column:1/-1}.tl-ak button{width:42px;height:42px}}`;
     document.head.appendChild(st);
   };
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',pasang);else pasang();setTimeout(pasang,0);
@@ -5841,11 +5892,11 @@ async function tlMuat(){
   const k=document.getElementById('tl-kotak');k.innerHTML='<div class="hint">Memuat…</div>';
   let r;try{r=await dbApi('highlight_tata_daftar');}catch(e){k.innerHTML='<div class="tl-galat">Gagal terhubung ke server. Periksa internet, lalu buka lagi Tata letak.</div>';return;}
   if(!r.ok){k.innerHTML='<div class="tl-galat">'+hlE(/tidak dikenal/i.test(r.pesan||'')?'Server belum mendukung tata letak. Pasang Code.gs dan tataletak.gs yang baru lebih dulu.':r.pesan)+'</div>';return;}
-  tlData=r;tlKini=tlSalin(r.data);tlKini.opsi=tlKini.opsi||{};tlKini.opsi.hitung=tlKini.opsi.hitung||{jenis:'otomatis'};tlAsal=JSON.stringify(tlKini);
+  tlData=r;tlKini=tlSalin(r.data);tlKini.opsi=tlKini.opsi||{};tlKini.opsi.hitung=tlKini.opsi.hitung||{jenis:'otomatis'};tlKini.opsi.teks=tlKini.opsi.teks||{};tlKini.opsi.logo=[0,1,2].map(i=>{const l=(tlKini.opsi.logo||[])[i]||{};return{foto:l.foto||'',nama:l.nama||'',tampil:l.tampil!==false};});tlAsal=JSON.stringify(tlKini);
   k.innerHTML=`<div id="tl-galat" class="tl-galat" role="alert" hidden></div><div class="tl-bar" id="tl-bar"></div>
-    <div class="tl-kerja"><ol class="tl-list" id="tl-list"></ol><div class="tl-pra-k"><div class="tl-bar"><b>Pratinjau</b><div class="tl-uk" role="group" aria-label="Ukuran layar pratinjau"><button type="button" data-tla="layar" data-v="hp">HP</button><button type="button" data-tla="layar" data-v="pc">Komputer</button></div></div>
+    <div class="tl-kerja"><div><div class="tl-logo" id="tl-logo"></div><ol class="tl-list" id="tl-list"></ol></div><div class="tl-pra-k"><div class="tl-bar"><b>Pratinjau</b><div class="tl-uk" role="group" aria-label="Ukuran layar pratinjau"><button type="button" data-tla="layar" data-v="hp">HP</button><button type="button" data-tla="layar" data-v="pc">Komputer</button></div></div>
     <div class="tl-bingkai" id="tl-bingkai"><iframe title="Pratinjau kabar.html"></iframe></div></div></div>`;
-  tlTitip();k.querySelector('iframe').src='kabar.html?pratinjau=1';tlGambar();tlSkala();
+  tlTitip();const fr=k.querySelector('iframe');fr.onload=()=>{try{tlAsli=fr.contentWindow.tlTeksAsli||null;}catch(e){tlAsli=null;}tlGambar();};fr.src='kabar.html?pratinjau=1';tlGambar();tlSkala();
 }
 function tlTitip(){try{localStorage.setItem('tl_pratinjau',JSON.stringify(tlKini));}catch(e){}}
 function tlSkala(){const b=document.getElementById('tl-bingkai');if(!b||!b.clientWidth)return;const W=tlLayar==='hp'?390:1280,s=Math.min(1,b.clientWidth/W),f=b.querySelector('iframe');
@@ -5863,22 +5914,42 @@ function tlGambar(){
     if(x.id==='hitung'){op+=`<label>Hitung menuju<select data-tlo="jenis"${dis}>${[['otomatis','Otomatis'],['iduladha','Iduladha'],['kampanye','Batas kampanye unggulan'],['khusus','Acara lain (mis. Ramadan)']].map(([v,l])=>`<option value="${v}"${h.jenis===v?' selected':''}>${l}</option>`).join('')}</select></label>`;
       if(h.jenis==='khusus')op+=`<label>Nama acara<input type="text" data-tlo="judul" maxlength="60" value="${hlE(h.judul||'')}" placeholder="Ramadan 1448 H"${dis}></label><label>Tanggal<input type="date" data-tlo="tanggal" value="${hlE(h.tanggal||'')}"${dis}></label><label class="cek"><input type="checkbox" data-tlo="perkiraan"${h.perkiraan?' checked':''}${dis}> Masih perkiraan</label>
         <label>Teks tombol<input type="text" data-tlo="tombol_teks" maxlength="30" value="${hlE(h.tombol_teks||'')}" placeholder="Hitung zakat"${dis}></label><label>Tautan tombol<input type="text" data-tlo="tombol_url" maxlength="300" value="${hlE(h.tombol_url||'')}" placeholder="#zakat"${dis}></label>`;}
+    const T=tlAsli&&tlAsli[x.id],U=(o.teks||{})[x.id]||{},bk=tlBuka.has(x.id);let tk='';
+    if(T){op+=`<button type="button" class="btn btn-outline btn-sm" data-tla="teks" aria-expanded="${bk}">${bk?'Tutup teks':'Ubah teks'}</button>${Object.keys(U).length?'<span class="hint" style="align-self:center">Teks sudah diubah</span>':''}`;
+      if(bk)tk=`<div class="tl-teks">${T.map(([kk,nm,asli])=>{const v=U[kk]||asli,p=asli.length>70||/^(isi|i\d|kosong|ajak)$/.test(kk)&&asli.length>45,at=`data-tlt="${kk}" class="${U[kk]?'beda':''}" maxlength="${p?500:120}"${dis}`;return `<label>${hlE(nm)}${p?`<textarea rows="3" ${at}>${hlE(v)}</textarea>`:`<input type="text" ${at} value="${hlE(v)}">`}</label>`;}).join('')}
+        <div class="tl-bar" style="margin:0">${boleh?`<button type="button" class="btn btn-outline btn-sm" data-tla="asli"${Object.keys(U).length?'':' disabled'}>Kembali ke teks asli</button>`:''}${T.some(q=>/\{tahun\}/.test(q[2]))?'<span class="hint">{tahun} diganti otomatis dengan tahun berjalan.</span>':''}</div></div>`;}
     return `<li class="tl-item${x.tampil?'':' mati'}" data-id="${hlE(x.id)}" draggable="${boleh&&!b.atas}"><span class="tl-peg" aria-hidden="true">${b.atas?'':'⠿'}</span><div class="tl-nm"><b>${hlE(b.nama)}</b><span>${hlE(TL_KET[x.id]||'')}</span></div>
       <label class="tl-sk"><input type="checkbox" data-tlo="tampil"${x.tampil?' checked':''}${b.wajib||!boleh?' disabled':''}> ${b.wajib?'Terkunci':'Tampil'}</label>
-      <div class="tl-ak"><button type="button" data-tla="naik" aria-label="Naikkan ${hlE(b.nama)}"${!boleh||i<2?' disabled':''}>↑</button><button type="button" data-tla="turun" aria-label="Turunkan ${hlE(b.nama)}"${!boleh||b.atas||i===S.length-1?' disabled':''}>↓</button></div>${op?'<div class="tl-opsi">'+op+'</div>':''}</li>`;}).join('');
-  tlBar();
+      <div class="tl-ak"><button type="button" data-tla="naik" aria-label="Naikkan ${hlE(b.nama)}"${!boleh||i<2?' disabled':''}>↑</button><button type="button" data-tla="turun" aria-label="Turunkan ${hlE(b.nama)}"${!boleh||b.atas||i===S.length-1?' disabled':''}>↓</button></div>${op?'<div class="tl-opsi">'+op+'</div>':''}${tk}</li>`;}).join('');
+  tlLogoGambar();tlBar();
 }
+function tlLogoGambar(){const k=document.getElementById('tl-logo'),L=tlKini.opsi.logo,boleh=tlData.boleh_ubah;if(!k)return;
+  k.innerHTML=`<b>Logo di header</b><div class="hint" style="margin:2px 0 0">Tiga logo sejajar di kiri atas kabar.html. Gambar persegi, PNG transparan, minimal 200 × 200 px.</div><div class="tl-l3">${TL_LOGO.map(([nm,f],i)=>{const l=L[i],ganti=l.pra||l.foto;return `<div class="tl-l1"><div class="kt${i===0&&!ganti?' gelap':''}"><img alt="" data-i="${i}" src="${l.pra||(l.foto&&hlFotoCache[l.foto])||f}"></div><b>${hlE(nm)}</b>
+    ${boleh?`<label class="btn btn-outline btn-sm"><input type="file" accept="image/png,image/webp,image/jpeg" data-tll="file" data-i="${i}"><span>Ganti gambar</span></label>${ganti?`<button type="button" class="btn btn-outline btn-sm" data-tla="logo0" data-i="${i}">Pakai gambar bawaan</button>`:''}`:''}
+    ${i?`<label class="tl-sk"><input type="checkbox" data-tll="tampil" data-i="${i}"${l.tampil?' checked':''}${boleh?'':' disabled'}> Tampil</label>`:'<span class="hint">Selalu tampil</span>'}</div>`;}).join('')}</div>`;
+  L.forEach((l,i)=>{if(l.foto&&!l.pra&&!hlFotoCache[l.foto])hlSrc(l.foto).then(s=>{const im=k.querySelector('img[data-i="'+i+'"]');if(s&&im)im.src=s;});});}
+function tlLogoIsi(t){const i=+t.dataset.i,l=tlKini.opsi.logo[i];
+  if(t.dataset.tll==='tampil'){l.tampil=t.checked;tlBerubah();return;}
+  const f=t.files&&t.files[0];if(!f)return;const im=new Image(),u=URL.createObjectURL(f);im.onerror=()=>{URL.revokeObjectURL(u);tlGalat('File logo tidak bisa dibaca. Pilih PNG, JPG, atau WEBP.');};
+  im.onload=()=>{const s=Math.min(1,320/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);l.pra=c.toDataURL('image/png');tlGalat('');
+    if(Math.max(im.width,im.height)<100)toast('Logo ini kecil dan bisa terlihat buram.',true);tlBerubah();tlLogoGambar();};im.src=u;}
+function tlTeksIsi(t){const id=t.closest('.tl-item').dataset.id,k=t.dataset.tlt,asli=tlAsli[id].find(q=>q[0]===k)[2],X=tlKini.opsi.teks,v=t.value;
+  if(v.trim()&&v!==asli)(X[id]=X[id]||{})[k]=v;else if(X[id]){delete X[id][k];if(!Object.keys(X[id]).length)delete X[id];}
+  const ada=!!X[id];t.classList.toggle('beda',!!(X[id]&&X[id][k]));const b=t.closest('.tl-teks').querySelector('[data-tla=asli]');if(b)b.disabled=!ada;tlBerubah();tlSorot(id);}
 function tlSorot(id){setTimeout(()=>{try{const f=document.querySelector('#tl-bingkai iframe'),d=f.contentDocument,e=d.querySelector(id==='banner'?'.kb-slider':`[data-tl="${id}"]`)||d.getElementById(id);if(e)f.contentWindow.scrollTo({top:e.getBoundingClientRect().top+f.contentWindow.scrollY-90,behavior:'instant'});}catch(x){}},250);}
 function tlBerubah(gambar){tlTitip();if(gambar)tlGambar();else tlBar();}
 function tlPindah(id,ke){const S=tlKini.susunan,i=S.findIndex(x=>x.id===id);if(i<1||ke<0)return;ke=Math.max(1,Math.min(S.length-1,ke));if(ke===i)return;const[x]=S.splice(i,1);S.splice(ke,0,x);tlBerubah(true);tlSorot(id);}
 function tlKlik(e){const b=e.target.closest('[data-tla]');if(!b||b.disabled)return;const a=b.dataset.tla,li=b.closest('.tl-item'),id=li&&li.dataset.id,S=tlKini.susunan,i=S.findIndex(x=>x.id===id);
   if(a==='naik'||a==='turun'){tlPindah(id,i+(a==='naik'?-1:1));const n=document.querySelector(`.tl-item[data-id="${id}"] [data-tla="${a}"]`);if(n)n.focus();}
   else if(a==='ukuran'){S[i].ukuran=b.dataset.v;tlBerubah(true);tlSorot(id);}
+  else if(a==='teks'){if(tlBuka.has(id))tlBuka.delete(id);else tlBuka.add(id);tlGambar();const n=document.querySelector(`.tl-item[data-id="${id}"] [data-tla=teks]`);if(n)n.focus();tlSorot(id);}
+  else if(a==='asli'){delete tlKini.opsi.teks[id];tlBerubah(true);tlSorot(id);}
+  else if(a==='logo0'){const l=tlKini.opsi.logo[+b.dataset.i];l.foto='';delete l.pra;tlBerubah();tlLogoGambar();}
   else if(a==='layar'){tlLayar=b.dataset.v;tlSkala();}
   else if(a==='batal'){tlKini=JSON.parse(tlAsal);tlGalat('');tlBerubah(true);}
-  else if(a==='awal'){tlKini=tlSalin(tlData.bawaan);tlGalat('');tlBerubah(true);}
+  else if(a==='awal'){const{teks,logo}=tlKini.opsi;tlKini=tlSalin(tlData.bawaan);Object.assign(tlKini.opsi,{teks,logo});tlGalat('');tlBerubah(true);}
   else if(a==='terbit')tlTerbit(b);}
-function tlIsi(e){const t=e.target,k=t.dataset.tlo;if(!k)return;const id=t.closest('.tl-item').dataset.id,o=tlKini.opsi,h=o.hitung;
+function tlIsi(e){const t=e.target,k=t.dataset.tlo;if(t.dataset.tlt)return tlTeksIsi(t);if(t.dataset.tll)return tlLogoIsi(t);if(!k)return;const id=t.closest('.tl-item').dataset.id,o=tlKini.opsi,h=o.hitung;
   if(k==='tampil'){tlKini.susunan.find(x=>x.id===id).tampil=t.checked;tlBerubah(true);}
   else if(k==='kampanye'){o.kampanye_id=t.value;tlBerubah();}
   else if(k==='jenis'){h.jenis=t.value;tlBerubah(true);}
@@ -5886,7 +5957,9 @@ function tlIsi(e){const t=e.target,k=t.dataset.tlo;if(!k)return;const id=t.close
   tlSorot(id);}
 function tlGalat(s){const g=document.getElementById('tl-galat');if(!g)return;g.textContent=s;g.hidden=!s;if(s)g.scrollIntoView({block:'nearest'});}
 async function tlTerbit(b){b.disabled=true;tlGalat('');
-  try{const r=await dbApi('highlight_tata_simpan',{versi:tlData.versi,susunan:tlKini.susunan,opsi:tlKini.opsi});
+  const op=tlSalin(tlKini.opsi),lf={};op.logo.forEach((l,i)=>{const m=/^data:([^;]+);base64,(.+)$/.exec(l.pra||'');if(m)lf[i]={mime:m[1],base64:m[2]};delete l.pra;});
+  Object.values(op.teks).forEach(x=>Object.keys(x).forEach(q=>{x[q]=x[q].replace(/(^|[\s(])"/g,'$1“').replace(/"/g,'”');}));   // server membuang tanda kutip lurus
+  try{const r=await dbApi('highlight_tata_simpan',{versi:tlData.versi,susunan:tlKini.susunan,opsi:op,logo_foto:lf});
     if(!r.ok){tlGalat(r.pesan);b.disabled=false;return;}
     toast(r.pesan);await tlMuat();}catch(e){tlGalat('Gagal terhubung ke server. Perubahan belum diterbitkan; coba lagi.');b.disabled=false;}}
 
@@ -26495,7 +26568,7 @@ function v14Init(){}
 // ════════════════════════════════════════════
 // v15 — Tanda versi aplikasi + pemberitahuan "Versi baru tersedia" + peringatan salinan file lama
 // ════════════════════════════════════════════
-const APP_VERSI='2027.01.02-1400';
+const APP_VERSI='2027.01.02-1900';
 const APP_URL_RESMI='https://baznaskotallg.vercel.app/form-mustahik-final_1.html';
 let _v15Tampil=false;
 function v15Pita(html,warna){
